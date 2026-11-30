@@ -1,21 +1,26 @@
 // 기능 스위치 — 키·단계·이름·한 줄 설명의 정본(서버 server/orgConfig.js·routes/org.js 와 화면이 함께 쓴다).
 // 설계: 단계별 기능 설계 절 1·4. 단계는 「스위치 묶음의 이름」일 뿐이다. 0단계(격자·내 정보·도움말)는 스위치가 없고 늘 켜져 있다.
-export const FEATURES = [
-  { key: 'setup', stage: 1, name: '우리 학교 넣기', why: '명단·반·교과를 넣고 손으로 짠 시간표를 확정합니다' },
-  { key: 'loads', stage: 2, name: '시수표', why: '과목별 주당 시간을 적어 두면 다 넣었는지 세어 줍니다' },
-  { key: 'output', stage: 2, name: '출력', why: 'PDF·엑셀·한글 파일로 받습니다' },
-  { key: 'import', stage: 2, name: '담임 과목 올리기', why: '담임들이 낸 과목 배정 파일을 시수표에 옮겨 적지 않게 합니다' },
-  { key: 'gen', stage: 3, name: '자동 생성', why: '몇 분 만에 시간표 초안 여러 개를 받아 골라 고칩니다' },
-  { key: 'pins', stage: 3, name: '고정·금지', why: '「이 수업은 이 칸」「이 선생님은 이 칸 금지」를 자동 생성에 알려 줍니다' },
-  { key: 'soft', stage: 4, name: '생성 설정', why: '권장 규칙의 우선순위·세부값·교사 티어를 학교 취향대로 정합니다' },
-  { key: 'small', stage: 4, name: '소규모교', why: '담임이 과목을 맡거나 두 학년이 한 교실인 학교의 자동 생성 설정입니다(단계와 따로 켤 수 있음)' },
-  { key: 'levels', stage: 4, name: '규칙 수위', why: '규칙을 어겼을 때 알림·경고·재확인·끔 중 얼마나 세게 말할지 정합니다' },
-  { key: 'sub', stage: 5, name: '보결', why: '결강 시간에 들어갈 수 있는 사람을 바로 보여 줍니다' },
-  { key: 'rooms', stage: 5, name: '특별실', why: '특별실 예약이 겹치면 경고하고 빈 방을 찾아 줍니다' },
-  { key: 'att', stage: 5, name: '근태', why: '보조인력 근무시간을 넣으면 달마다 합이 나옵니다' },
-  { key: 'audit', stage: 6, name: '기록', why: '누가 언제 무엇을 바꿨는지 되짚습니다' },
-  { key: 'orgcfg', stage: 6, name: '기관 설정', why: '상한·보결 순서·담당 구분·역할 표시명 같은 학교별 값을 화면에서 손봅니다' },
+import { t } from './text/index.js';
+
+const FEATURE_ROWS = [
+  { key: 'setup', stage: 1 },
+  { key: 'loads', stage: 2 },
+  { key: 'output', stage: 2 },
+  { key: 'import', stage: 2 },
+  { key: 'gen', stage: 3 },
+  { key: 'pins', stage: 3 },
+  { key: 'soft', stage: 4 },
+  { key: 'small', stage: 4 },
+  { key: 'levels', stage: 4 },
+  { key: 'sub', stage: 5 },
+  { key: 'rooms', stage: 5 },
+  { key: 'att', stage: 5 },
+  { key: 'audit', stage: 6 },
+  { key: 'orgcfg', stage: 6 },
 ];
+
+// 이름·한 줄 설명은 shared/text/guide.js 의 「feature_<키>」 묶음에 있다.
+export const FEATURES = FEATURE_ROWS.map((f) => ({ key: f.key, stage: f.stage, name: t(`guide.feature_${f.key}.name`), why: t(`guide.feature_${f.key}.why`) }));
 
 export const FEATURE_KEYS = FEATURES.map((f) => f.key);
 
@@ -46,18 +51,19 @@ export const featureDiff = (features, target) => Object.fromEntries(Object.entri
 
 // 끌 때 남는 자료를 셀 수 있는 키 — 이미 있는 목록 API 로 센다(서버는 안 고침). 목록 API 는 500건에서 끊으니 그 이상은 「500건 이상」.
 export const FEATURE_DATA = {
-  loads: { path: '/loads', unit: '줄', where: '「학교 기본 → 시수표」', count: (r) => r?.lines?.length },
-  pins: { path: '/pins', unit: '칸', where: '「학교 기본 → 고정·금지」', count: (r) => (Array.isArray(r) ? r.length : undefined) },
-  sub: { path: '/substitutes', unit: '건', where: '「보결」', count: (r) => r?.rows?.length, cap: 500 },
-  rooms: { path: '/special-rooms', unit: '개', where: '「학교 기본 → 특별실」', count: (r) => (Array.isArray(r) ? r.length : undefined) }, // 방 목록이 남는 자료(예약은 방에 딸림)
+  loads: { path: '/loads', unit: t('guide.data_loads.unit'), where: t('guide.data_loads.where'), count: (r) => r?.lines?.length },
+  pins: { path: '/pins', unit: t('guide.data_pins.unit'), where: t('guide.data_pins.where'), count: (r) => (Array.isArray(r) ? r.length : undefined) },
+  sub: { path: '/substitutes', unit: t('guide.data_sub.unit'), where: t('guide.data_sub.where'), count: (r) => r?.rows?.length, cap: 500 },
+  rooms: { path: '/special-rooms', unit: t('guide.data_rooms.unit'), where: t('guide.data_rooms.where'), count: (r) => (Array.isArray(r) ? r.length : undefined) }, // 방 목록이 남는 자료(예약은 방에 딸림)
 };
 // 끈 직후 보여 줄 안내 문장. n 이 숫자면 건수까지, 아니면(못 셈·셀 수 없는 기능) 건수 없이.
 export function offNotice(key, n) {
   const f = FEATURE_DATA[key];
   const what = FEATURES.find((x) => x.key === key)?.name ?? key;
-  const has = typeof n === 'number' ? (n === 0 ? '' : `(${f?.cap && n >= f.cap ? `${f.cap}${f.unit} 이상` : `${n}${f?.unit ?? '건'}`}) `) : '';
-  if (n === 0) return `「${what}」을 껐습니다. 남은 자료는 없습니다.`;
-  return `「${what}」을 껐습니다. 끄면 메뉴만 숨고 넣어 둔 자료는 남아요${has ? ` ${has.trim()}` : ''}. 지우려면 다시 켜고 ${f?.where ?? '그 메뉴'}에서 지우세요. 한꺼번에 비우는 길은 「기관 설정」 맨 아래 위험 구역입니다.`;
+  const unit = f?.unit ?? t('guide.off.default_unit');
+  const has = typeof n === 'number' ? (n === 0 ? '' : `(${f?.cap && n >= f.cap ? t('guide.off.over', { 상한: f.cap, 단위: unit }) : t('guide.off.count', { 개수: n, 단위: unit })}) `) : '';
+  if (n === 0) return t('guide.off.none', { 이름: what });
+  return t('guide.off.some', { 이름: what, 건수: has ? ` ${has.trim()}` : '', 자리: f?.where ?? t('guide.off.default_where') });
 }
 
 // 「써 보기」가 데려갈 메뉴(탭 값). intro·메뉴 없는 키는 시간표 격자.
