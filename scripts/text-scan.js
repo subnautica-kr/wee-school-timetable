@@ -27,6 +27,8 @@ export function scanSource(src, isJsx) {
   const res = []; let i = 0, line = 1; const n = src.length;
   let run = '', runLine = 0, runStart = 0;
   const flushRun = () => {
+    // 따옴표 없는 한글 객체 키(`{ 이름: x, 수: n }`)는 문구 변수 이름이지 글자가 아니다(T-1319c) — 앞이 `{`·`,` 이고 `키:` 로 시작하는 덩어리는 건넌다. 키 뒤 따옴표 값은 따로 센다
+    if (run && /^[가-힣\w$]+\s*:/.test(run) && /[{,]\s*$/.test(src.slice(Math.max(0, runStart - 40), runStart))) run = '';
     if (run && H.test(run)) { const s = run.replace(/\s+/g, ' ').trim(); if (s) res.push({ line: runLine, s, kind: 'jsx', pos: runStart }); }
     run = '';
   };

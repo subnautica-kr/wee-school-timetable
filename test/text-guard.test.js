@@ -167,6 +167,12 @@ test('text-scan: 토크나이저가 주석·문구-예외 줄은 빼고 리터�
   assert.ok(ROOT);
 });
 
+test('text-scan: 따옴표 없는 한글 객체 키는 안 세고, 키 뒤 한글 따옴표 값은 센다(T-1319c)', async () => {
+  const { scanSource } = await import('../scripts/text-scan.js');
+  assert.equal(scanSource("const a = <p>{t('k', { 이름: m.name, 수: rows.length })}</p>;", true).length, 0);
+  assert.deepEqual(scanSource("const a = <p>{t('k', { 이름: '홍길동' })}</p>;", true).map((i) => i.s), ['홍길동']);
+});
+
 test('text-guard: _자리 는 「화면 › 창·단추 › 언제」 세 토막(T-1316b · 설계 7절)', async () => {
   const { jariProblem } = await import('../scripts/text-sheet.js');
   const bad = [];
