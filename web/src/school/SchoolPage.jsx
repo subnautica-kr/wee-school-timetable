@@ -19,6 +19,8 @@ import SpecialRooms, { warnTexts } from './SpecialRooms.jsx';
 import SchoolSetup from './SchoolSetup.jsx';
 import SetupLink from './SetupLink.jsx';
 import { useRoute } from '../tabRoute.js';
+import { loadsOfClass } from '../grid/unplaced.js';
+import LoadsFilter from './LoadsFilter.jsx';
 import { t, 값이름 as valueName } from '../../../shared/text/index.js'; // 문구-예외: 함수 이름
 import { ROLE } from '../../../shared/codes.js';
 const termStatus = (tm) => valueName('term.status', tm.status);
@@ -381,7 +383,7 @@ function VacantBox({ P, admin, people, focus, onChanged }) {
   );
 }
 
-function Loads({ P, admin, focus }) {
+function Loads({ P, admin, focus, classId, onAllClasses }) {
   const org = useOrgConfig(P);
   const [d, reload, err] = useLoad(`${P}/loads`);
   const [people] = useLoad(`${P}/specialists`);
@@ -438,8 +440,9 @@ function Loads({ P, admin, focus }) {
       {notes.map((m, i) => <Alert key={i} color="yellow">{m}</Alert>)}
       {(d?.alerts || []).map((a, i) => <MissingBox key={i} a={a} />)}
       {admin && <LoadUpload P={P} onDone={reload} />}
+      <LoadsFilter classes={classes} classId={classId} onAll={onAllClasses} />
       <Table.ScrollContainer minWidth={0} type="native"><Table className="card-table"><Table.Tbody>
-        {(d?.lines || []).map((l) => (
+        {loadsOfClass(d?.lines, (classes || []).some((c) => String(c.id) === String(classId)) ? classId : null).map((l) => (
           <Table.Tr key={l.id} bg={l.incomplete ? 'yellow.0' : undefined}>
             {admin ? (
               <>
@@ -603,7 +606,7 @@ export default function SchoolPage({ user, goTab, focus, setupGo }) {
       {admin && <Tabs.Panel value="setup" pt="md"><SchoolSetup P={P} goOld={goOld} go={go} /></Tabs.Panel>}
       {has('basic') && <Tabs.Panel value="basic" pt="md"><Basics P={P} admin={admin} /></Tabs.Panel>}
       {has('spec') && <Tabs.Panel value="spec" pt="md"><Specialists P={P} admin={admin} /></Tabs.Panel>}
-      {has('loads') && <Tabs.Panel value="loads" pt="md"><TabIntro tab="loads" user={user} features={features} /><Text size="sm" c="dimmed" mb="sm"><Term k={t('school.tabs.loads')}>{t('school.tabs.loads')}</Term>{t('school.tabs.loads_intro')}</Text><SetupLink step="loads" onGo={goSetup} /><Loads P={P} admin={admin} focus={focus} /></Tabs.Panel>}
+      {has('loads') && <Tabs.Panel value="loads" pt="md"><TabIntro tab="loads" user={user} features={features} /><Text size="sm" c="dimmed" mb="sm"><Term k={t('school.tabs.loads')}>{t('school.tabs.loads')}</Term>{t('school.tabs.loads_intro')}</Text><SetupLink step="loads" onGo={goSetup} /><Loads P={P} admin={admin} focus={focus} classId={route[0] === 'school' && route[1] === 'loads' ? route[2] : null} onAllClasses={() => setTab('loads')} /></Tabs.Panel>}
       {has('pins') && <Tabs.Panel value="pins" pt="md">
         <TabIntro tab="pins" user={user} features={features} />
         <SetupLink step="pins" onGo={goSetup} />

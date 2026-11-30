@@ -13,6 +13,7 @@ import { ClearTermButton } from '../settings/DangerZone.jsx';
 import { emptyCount, confirmText } from '../../../shared/ttConfirm.js';
 import { outsideCells, periodsMax, periodsOn } from '../../../shared/periods.js';
 import { roomWeek, isClash, movePreview } from '../../../shared/ttDrag.js';
+import UnplacedList from './UnplacedList.jsx';
 import { findById, nthClash, clashSpots, pickOrFirst, sameId, loadPick, savePick } from './pick.js';
 import { teacherNames, teacherClashes, clashText } from './secondTeacher.js';
 import { withCurrent, markedName } from './vacant.js';
@@ -307,6 +308,7 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
           <Button color="red" variant="light" onClick={deleteTt}>{t('grid.bar.delete')}</Button>
         </Group>
       )}
+      <UnplacedList P={P} tid={tid} d={d} classId={cls.id} onPick={setClassId} />
       <Text className="print-only" fw={700}>{t('grid.bar.print_title', vPrint(d.timetable.name, cls))}</Text>
       {admin && !hasCells && <Finger text={t('grid.empty.finger_cell')} />}
       {msg && (
