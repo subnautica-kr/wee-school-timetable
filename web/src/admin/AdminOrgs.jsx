@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, Badge, Button, Code, Group, Modal, Select, Stack, Table, Text, TextInput, Title } from '@mantine/core';
 import { api } from '../api.js';
-import { t } from '../../../shared/text/index.js';
+import { t, 값이름 as valueName } from '../../../shared/text/index.js'; // 문구-예외: 함수 이름
 import { ORG_STATUS, ROLE } from '../../../shared/codes.js';
 import { downloadTemp } from './csv.js';
 import { useDelete } from '../DeleteDialog.jsx';
@@ -103,7 +103,7 @@ export default function AdminOrgs() {
           <TextInput label={t('admin.orgs.name_label')} value={form.name} onChange={(e) => setForm({ ...form, name: e.currentTarget.value })} required />
           <TextInput label={t('admin.orgs.ilgoa_label')} description={t('admin.orgs.ilgoa_hint')} value={form.ilgoaName} onChange={(e) => setForm({ ...form, ilgoaName: e.currentTarget.value })} />
           <TextInput label={t('admin.orgs.code_label')} value={form.orgCode} onChange={(e) => setForm({ ...form, orgCode: e.currentTarget.value })} w={140} />
-          <Select label={t('admin.orgs.kind_label')} data={KINDS} value={form.kind} onChange={(v) => setForm({ ...form, kind: v })} allowDeselect={false} w={90} />
+          <Select label={t('admin.orgs.kind_label')} data={KINDS.map((k) => ({ value: k, label: valueName('org.kind', k) }))} value={form.kind} onChange={(v) => setForm({ ...form, kind: v })} allowDeselect={false} w={90} />
           <Button type="submit">{t('admin.orgs.register')}</Button>
         </Group>
       </form>
@@ -113,11 +113,11 @@ export default function AdminOrgs() {
           <Table.Tbody>
             {orgs.map((o) => (
               <Table.Tr key={o.id}>
-                <Table.Td>{o.name} <Text span size="xs" c="dimmed">{o.kind}</Text></Table.Td>
+                <Table.Td>{o.name} <Text span size="xs" c="dimmed">{valueName('org.kind', o.kind)}</Text></Table.Td>
                 <Table.Td>{o.admins}</Table.Td>
                 <Table.Td>{o.users}</Table.Td>
                 <Table.Td>{o.lastActive ? new Date(o.lastActive).toLocaleString('ko-KR') : '-'}</Table.Td>
-                <Table.Td><Badge color={o.status === ORG_STATUS.USE ? 'green' : 'gray'}>{o.status}</Badge></Table.Td>
+                <Table.Td><Badge color={o.status === ORG_STATUS.USE ? 'green' : 'gray'}>{valueName('org.status', o.status)}</Badge></Table.Td>
                 <Table.Td>
                   {o.kind !== KIND_TOP && (
                     <Group gap="xs" wrap="nowrap">
@@ -150,7 +150,7 @@ export default function AdminOrgs() {
         <form onSubmit={addConc}>
           <Stack>
             <TextInput label={t('admin.orgs.login_label')} description={t('admin.orgs.conc_hint')} value={concForm.loginId} onChange={(e) => setConcForm({ ...concForm, loginId: e.currentTarget.value })} required />
-            <Select label={t('admin.orgs.role_label')} data={ROLES} value={concForm.role} onChange={(v) => setConcForm({ ...concForm, role: v })} allowDeselect={false} />
+            <Select label={t('admin.orgs.role_label')} data={ROLES.map((r) => ({ value: r, label: valueName('role.name', r) }))} value={concForm.role} onChange={(v) => setConcForm({ ...concForm, role: v })} allowDeselect={false} />
             <Button type="submit">{t('admin.orgs.conc_submit')}</Button>
           </Stack>
         </form>

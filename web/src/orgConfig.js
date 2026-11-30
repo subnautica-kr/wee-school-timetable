@@ -2,6 +2,7 @@
 // 서버가 아직 없거나 실패(404 포함)해도 DEFAULTS 로 화면이 돈다.
 import { useEffect, useState } from 'react';
 import { api } from './api.js';
+import { 값이름 as valueName } from '../../shared/text/index.js'; // 문구-예외: 함수 이름
 
 export const DEFAULTS = {
   weekdays: ['월', '화', '수', '목', '금'], // 문구-예외: 저장 값
@@ -46,7 +47,7 @@ export function useOrgConfig(P) {
 }
 
 // 역할 표시명(권한 키는 그대로, 보이는 글자만 바꾼다)
-export const roleLabel = (cfg, key) => cfg?.roleLabels?.[key] || key;
+export const roleLabel = (cfg, key) => cfg?.roleLabels?.[key] || valueName('role.name', key);
 
 // 담임/전담 고르기 목록 — 기관 설정 duties 하나(기본 담임·전담·비교과). 지금 값이 목록 밖이면 끝에 덧붙여 보인다.
 export function dutyOptions(cfg, current) {

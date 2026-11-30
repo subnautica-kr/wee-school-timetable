@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Badge, Button, Card, Checkbox, Group, Modal, SegmentedControl, Select, Stack, Text, TextInput, Textarea } from '@mantine/core';
 import { api } from '../api.js';
-import T, { t } from '../T.jsx';
+import T, { t, valueName } from '../T.jsx';
 import { SUB_GRADES } from '../../../shared/sub-grades.js';
 import { useConfirm } from '../Confirm.jsx';
 
@@ -50,7 +50,7 @@ export default function Substitute({ P, admin, onGo }) {
         <Card key={s.id} withBorder padding="sm" opacity={s.status === ST.CANCELED ? 0.5 : 1}>
           <Group justify="space-between" wrap="nowrap">
             <Text fw={600}>{dateText(s)}{s.grade ? ` · ${s.grade}-${s.class_no}` : ''}{s.subject ? ` ${s.subject}` : ''}</Text>
-            <Badge color={s.status === ST.OPEN ? 'orange' : s.status === ST.TAKEN ? 'green' : 'gray'}>{s.status}</Badge>
+            <Badge color={s.status === ST.OPEN ? 'orange' : s.status === ST.TAKEN ? 'green' : 'gray'}>{valueName('substitute.status', s.status)}</Badge>
           </Group>
           <Text size="sm">{absentText(s.absent_name)}{s.reason_kind ? ` (${s.reason_kind})` : ''}{s.reason ? ` — ${s.reason}` : ''}</Text>
           {s.status === ST.TAKEN && <Text size="sm">{takenText(s.taken_name || s.taken_outside_name)}{s.taken_outside_name ? t('operations.sub_list.outside_tag') : ''}{s.grade_ab ? ` · ${SUB_GRADES[s.grade_ab]?.name ?? s.grade_ab}` : ''}</Text>}

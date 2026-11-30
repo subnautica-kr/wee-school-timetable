@@ -1,4 +1,4 @@
-import { t } from '../../../shared/text/index.js';
+import { t, 값이름 as valueName } from '../../../shared/text/index.js'; // 문구-예외: 함수 이름
 // 순수: 「담당 비었음」 이름 찾기(T-1327b). 재직 선생님 목록(teachers)에 없으면 재직 아닌 목록(inactive_teachers)에서 찾는다.
 const same = (a, b) => String(a) === String(b);
 
@@ -21,9 +21,10 @@ export function withCurrent(options, value, inactive, label) {
 
 // 화면 글자 — 문구 변수를 여기서 채워 화면 파일에는 한국어 글자가 새지 않게 한다.
 export const markedName = (name) => t('grid.vacant.name_mark', { 이름: name, 표시: t('grid.vacant.mark') });
+const statusOf = (x) => valueName('membership.status', x.status);
 export const vacantText = {
   title: (n) => t('school.vacant.title', { 개수: n }),
-  who: (x) => t('school.vacant.who', { 이름: x.name, 상태: x.status }),
+  who: (x) => t('school.vacant.who', { 이름: x.name, 상태: statusOf(x) }),
   homeroom: (h) => t('school.vacant.homeroom', { 학년: h.grade, 반: h.class_no }),
   load: (l) => (l.classroom_id
     ? t('school.vacant.load_line', { 학년: l.grade, 반: l.class_no, 과목: l.subject_name ?? '', 시수: l.weekly_hours })

@@ -3,7 +3,7 @@ import { clearAllPartial } from './gen/store.js';
 import { Alert, Anchor, Button, Center, Checkbox, Container, Paper, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
 import { api, clearPending, onSessionEnded, readPending } from './api.js';
 import AdminScreens from './admin/Screens.jsx';
-import { t } from './T.jsx';
+import { t, valueName } from './T.jsx';
 import { CodeGate, SignupForm } from './signup/Signup.jsx';
 import PendingScreen from './signup/Pending.jsx';
 import CodeDialog from './signup/CodeDialog.jsx';
@@ -43,7 +43,7 @@ function Login({ onDone, onSignup, ended }) {
             {choose ? (
               <Stack>
                 <Text>{t('common.login.choose')}</Text>
-                {choose.map((o) => <Button key={o.orgId} type="submit" value={o.orgId} loading={busy} variant="light">{o.name} ({o.role})</Button>)}
+                {choose.map((o) => <Button key={o.orgId} type="submit" value={o.orgId} loading={busy} variant="light">{o.name} ({valueName('role.name', o.role)})</Button>)}
                 {error && <Alert color="red">{error}</Alert>}
               </Stack>
             ) : (
