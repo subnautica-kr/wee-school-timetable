@@ -14,6 +14,8 @@ import { hasTeacher } from '../../../shared/cellTeachers.js';
 import { buildSheets, SHEET_DEFAULTS } from '../../../shared/sheetCalc.js';
 import T, { t } from '../T.jsx';
 import { useConfirm } from '../Confirm.jsx';
+import { loadPick, savePick } from '../grid/pick.js';
+import { writeRoute } from '../tabRoute.js';
 import { cascadeOpts, useDelete } from '../DeleteDialog.jsx';
 
 const K = 8; // 후보 수 기본값(화면 입력칸이 덮고 localStorage 에 기억)
@@ -52,6 +54,7 @@ export default function AutoGen({ P, onGoVacant }) {
   const [list, setList] = useState([]);
   const [tid, setTid] = useState(null);
   const loadList = useCallback(() => api('GET', `${P}/timetables`).then(setList).catch((e) => setError(e.message)), [P]);
+  useEffect(() => { if (tid) savePick({ ...loadPick(), tid: String(tid) }); }, [tid]); // 방금 저장하거나 고른 시안을 기억 — 시간표 격자 탭이 그 시안부터 연다
   useEffect(() => {
     api('GET', `${P}/gen/input`).then(setInput).catch((e) => setError(e.message));
     loadList();
@@ -238,6 +241,10 @@ function Drafts({ P, input, list, tid, setTid, reload }) {
             <Button variant="default" onClick={act(async () => { const r = await api('POST', `${P}/timetables/${tid}/copy`, { name: copyName.trim() || t('generate.drafts_edit.copy_default', nameV(tt.name)) }); setCopyName(''); reload(); setTid(r.id); })}>{t('generate.drafts_edit.copy')}</Button>
             <Button color="red" variant="light" onClick={() => del(cascadeOpts(P, 'timetable', tid, tt.name, `${P}/timetables/${tid}`, {
               lead: deleteLead(tt), onDone: () => { setTid(null); reload(); } }))}>{t('generate.drafts_edit.delete')}</Button>
+          </Group>
+          <Group gap="sm">
+            <Button variant="light" data-testid="go-grid" onClick={() => { savePick({ ...loadPick(), tid: String(tid) }); writeRoute(['grid']); }}>{t('generate.drafts_edit.go_grid')}</Button>
+            <Text size="sm" c="dimmed">{t('generate.drafts_edit.no_undo')}</Text>
           </Group>
           <ModeGrid input={input} cells={d.cells} levels={d.levels} onSwap={swap} />
         </>

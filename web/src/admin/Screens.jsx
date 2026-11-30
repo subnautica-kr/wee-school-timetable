@@ -32,9 +32,11 @@ import Rooms from '../operations/Rooms.jsx';
 import Output from '../export/Output.jsx';
 import { useOrgConfig } from '../orgConfig.js';
 import { visibleMenus } from '../features.js';
+import { pickTab, useRoute } from '../tabRoute.js';
 
 const orderText = (features) => t('admin.screens.order_hint', { 순서: orderLine(features) }); // 문구-예외: 문구 변수 이름
-const userTitle = (u) => t('admin.screens.user_title', { 이름: u.name }); // 문구-예외: 문구 변수 이름
+// 머리줄 — 지금 고른 학교를 알면 같이 보인다(겸임이면 지금 들어와 있는 학교)
+const userTitle = (u, school) => (school ? t('admin.screens.user_title_org', { 학교: school, 이름: u.name }) : t('admin.screens.user_title', { 이름: u.name })); // 문구-예외: 문구 변수 이름
 // 화면 묶음 — 첫 로그인 비번 변경 · 시스템 관리자(기관 관리) · 기관 관리자(명단 · 내 정보)
 const A2HS_KEY = 'tt-a2hs-dismissed';
 // 「홈 화면에 추가」 안내 — 폰 폭에서 한 번만, 닫으면 다시 안 뜬다
@@ -87,14 +89,17 @@ function OrgTabs({ user, admin, P, phone, tabProps, onUser, onLogout, features, 
   const [focus, setFocus] = useState(null); // 자동 생성 점검 줄의 「빈 것 목록 보기」 → 학교 자료 시수표의 빈 것 목록
   const [setupGo, setSetupGo] = useState(null); // {k, n} — 옛 올리기 자리의 「학교 자료 넣기 n단계」 링크
   const goSetup = (k) => { setSetupGo({ k, n: Date.now() }); setTab('school'); };
-  const [want, setTab] = useState(admin && !phone ? 'roster' : admin ? 'grid' : 'mine');
+  const [route, goRoute] = useRoute(); // 보던 탭은 주소 해시에 — 새로 고침하면 그 탭, 뒤로 가기는 앞 탭
+  const dflt = admin && !phone ? 'roster' : admin ? 'grid' : 'mine';
+  const want = route[0] || dflt;
+  const setTab = (v) => goRoute([v]);
   const items = visibleMenus(all, features); // 권한(show) AND 기관 스위치. 「기능 고르기」는 MENU_FEATURES 에 없어 늘 보인다
   useEffect(() => { if (jump) { setTab(jump.v); if (jump.f) setFocus(Date.now()); } }, [jump]); // eslint-disable-line react-hooks/exhaustive-deps
   // // 도움말 같은 바깥 화면이 시키는 탭 이동
   const tryGo = (v, text) => { setTab(v); setTip(text); setTimeout(() => setTip(null), 12000); };
   const on = (v) => items.some((i) => i.v === v);
   const H = Object.fromEntries(items.map((i) => [i.v, i.hint]));
-  const tab = on(want) ? want : 'grid'; // 숨긴 탭이면 시간표로
+  const tab = pickTab(want, items.map((i) => i.v), on(dflt) ? dflt : 'grid'); // 숨겼거나 권한 없는 탭이면 기본 탭(없으면 시간표)
   // 훅은 아래 early return 보다 먼저 — 뒤에 두면 loaded 가 바뀔 때 훅 수가 달라져 React #310 으로 빈 화면(T-1204v)
   const listRef = useRef(null);
   const [seen, setSeen] = useState(readSeenVersion);
@@ -203,7 +208,7 @@ export default function Screens({ user, onLogout, onUser }) {
   return (
     <Container size="lg" py="md" className="app-body">
       <Group justify="space-between" mb="md">
-        <Title order={3}>{userTitle(user)}</Title>
+        <Title order={3}>{userTitle(user, inOrg ? mems.find((m) => Number(m.orgId) === Number(user.orgId))?.name : null)}</Title>
         <Group className="no-print">
           {mems.length > 1 && <Select aria-label={t('admin.screens.switch_org')} data={mems.map((m) => ({ value: String(m.orgId), label: m.name }))} value={String(user.orgId)} onChange={switchOrg} allowDeselect={false} w={200} />}
           {!user.mustChange && <><HelpRequestButton onClick={() => setBoard(true)} /><Bell onOpenBoard={(id) => { setBoardOpen({ id }); setBoard(true); }} onGoTab={inOrg ? goTab : undefined} onGoMe={inOrg ? () => goTab('me') : undefined} /></>}
