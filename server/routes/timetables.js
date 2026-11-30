@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { requireOrgAction } from '../guard.js';
 import { applyLevels, getRuleLevels } from '../rules.js';
 import { findOverlapsFor } from '../violations.js';
-import { appliedTimetable } from '../applied.js';
+import { appliedTimetable, todayKST } from '../applied.js';
 import { currentTerm, scopeTermId, ensureDefaultSubjects } from './school.js';
 import { CEIL, limitWarnings, loadConfig, withWarnings } from '../orgConfig.js';
 import { audit } from '../audit.js';
@@ -11,7 +11,7 @@ import { generateRouter } from './generate.js';
 import { inactiveMembers } from './loads.js';
 import { fail } from '../fail.js';
 import { t } from '../../shared/text/index.js';
-import { TIMETABLE_STATUS, MEMBER_STATUS, ROLE } from '../../shared/codes.js';
+import { TIMETABLE_STATUS, MEMBER_STATUS, ROLE, SUBSTITUTE_STATUS } from '../../shared/codes.js';
 
 // 시간표(시안) 만들기 · 칸 저장 · 내 시간표. 겹침은 거부하지 않고 목록으로 저장한다.
 const id = z.coerce.number().int().positive();
@@ -85,6 +85,24 @@ export function timetablesRouter(pool) {
       [req.orgId, tt.id, me?.id ?? -1],
     )).rows;
   }
+  // 내가 맡은 보결(오늘부터) — 내 시간표에 그 날·교시 칸으로 보인다
+  async function takenSubsOf(req) {
+    const me = await myMembership(req);
+    if (!me) return [];
+    const rows = (await pool.query(
+      `SELECT s.id, to_char(s.on_date,'YYYY-MM-DD') AS on_date, s.period, s.classroom_id, cl.grade, cl.class_no, am.name AS absent_name
+         FROM substitute s JOIN membership am ON am.id = s.absent_membership_id LEFT JOIN classroom cl ON cl.id = s.classroom_id
+        WHERE s.org_id = $1 AND s.taken_membership_id = $2 AND s.status = '${SUBSTITUTE_STATUS.TAKEN}' AND s.deleted_at IS NULL AND s.on_date >= $3::date
+        ORDER BY s.on_date, s.period, s.id`, [req.orgId, me.id, todayKST()])).rows;
+    const subjects = new Map();
+    for (const date of new Set(rows.map((x) => x.on_date))) {
+      const att = await appliedTimetable(pool, req.orgId, date);
+      if (!att) continue;
+      const wd = ((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7) + 1;
+      for (const c of (await pool.query(`SELECT c.classroom_id, c.period, sj.name FROM cell c LEFT JOIN subject sj ON sj.id = c.subject_id WHERE c.org_id = $1 AND c.timetable_id = $2 AND c.weekday = $3 AND c.deleted_at IS NULL`, [req.orgId, att.id, wd])).rows) subjects.set(`${date}:${c.classroom_id}:${c.period}`, c.name);
+    }
+    return rows.map((x) => ({ ...x, subject: subjects.get(`${x.on_date}:${x.classroom_id}:${x.period}`) ?? null }));
+  }
   // 위반을 다시 세어 저장하고, 수위를 붙여 돌려준다
   async function recheck(orgId, tt) {
     const raw = await findOverlapsFor(pool, orgId, await cellsOf(orgId, tt.id));
@@ -127,8 +145,9 @@ export function timetablesRouter(pool) {
   r.get('/timetables/applied/mine', view, async (req, res, next) => {
     try {
       const tt = await appliedTimetable(pool, req.orgId, dateQ(req));
-      if (!tt) return res.json({ timetable: null, cells: [] });
-      res.json({ timetable: tt, cells: await mineOf(req, tt) });
+      const substitutes = await takenSubsOf(req);
+      if (!tt) return res.json({ timetable: null, cells: [], substitutes });
+      res.json({ timetable: tt, cells: await mineOf(req, tt), substitutes });
     } catch (e) { next(e); }
   });
 
@@ -223,7 +242,7 @@ export function timetablesRouter(pool) {
     try {
       const tt = await getTt(req);
       if (!tt) return notFound(res);
-      res.json({ timetable: tt, cells: await mineOf(req, tt) });
+      res.json({ timetable: tt, cells: await mineOf(req, tt), substitutes: await takenSubsOf(req) });
     } catch (e) { next(e); }
   });
 

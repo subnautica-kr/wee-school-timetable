@@ -10,7 +10,8 @@ import { CEIL, limitWarnings, loadConfig, withWarnings } from '../orgConfig.js';
 import { appliedTimetable } from '../applied.js';
 import { fail } from '../fail.js';
 import { t } from '../../shared/text/index.js';
-import { SUBSTITUTE_STATUS, MEMBER_STATUS, ROLE, PIN_TARGET, PIN_KIND } from '../../shared/codes.js';
+import { SUBSTITUTE_STATUS, MEMBER_STATUS, ROLE, PIN_TARGET, PIN_KIND, NOTIFY_KIND } from '../../shared/codes.js';
+import { notify } from '../notify.js';
 
 // 보결: 올리기 · 후보(A~D·제외 사유) · 맡기(먼저 누른 한 명) · 형평성 · 관리자 강제 지정·해제.
 // 후보 밖 사람이 맡아도 거부하지 않고 경고 목록으로 돌려준다(업무 규칙은 알림·경고).
@@ -65,6 +66,42 @@ export function substituteRouter(pool, opts = {}) {
     return appliedTimetable(pool, orgId, date); // 규칙 한 곳: server/applied.js
   }
 
+  // 그 날 그 사람의 수업 칸(적용 중인 확정본 · 둘째 교사 칸은 기관 설정에 따라) — 결강 올리기의 「고를 수 있는 것」
+  async function lessonsFor(orgId, membershipId, date) {
+    const tt = await activeTimetable(orgId, date);
+    if (!tt) return [];
+    const withSecond = (await loadConfig(pool, orgId)).secondTeacher.inSubstitute !== false; // 기관 설정: 둘째 교사로만 든 칸도 결강에 넣나
+    return (await pool.query(
+      `SELECT c.period, c.classroom_id, cl.grade, cl.class_no, sj.name AS subject FROM cell c
+         JOIN classroom cl ON cl.id = c.classroom_id LEFT JOIN subject sj ON sj.id = c.subject_id
+        WHERE c.org_id = $1 AND c.timetable_id = $2 AND (c.membership_id = $3 OR ($5::boolean AND c.second_membership_id = $3)) AND c.weekday = $4 AND c.deleted_at IS NULL ORDER BY c.period, c.classroom_id`,
+      [orgId, tt.id, membershipId, weekdayOf(date), withSecond])).rows.map((x) => ({ ...x, classroom_id: Number(x.classroom_id) }));
+  }
+
+  // 결강 줄에 과목을 붙인다 — 그 날 적용 시간표의 같은 반·교시 칸에서
+  async function withSubject(orgId, rows) {
+    const maps = new Map();
+    for (const date of new Set(rows.map((x) => x.on_date))) {
+      const tt = await activeTimetable(orgId, date);
+      const m = new Map();
+      if (tt) {
+        for (const c of (await pool.query(`SELECT c.classroom_id, c.period, sj.name FROM cell c LEFT JOIN subject sj ON sj.id = c.subject_id WHERE c.org_id = $1 AND c.timetable_id = $2 AND c.weekday = $3 AND c.deleted_at IS NULL`, [orgId, tt.id, weekdayOf(date)])).rows) m.set(`${c.classroom_id}:${c.period}`, c.name);
+      }
+      maps.set(date, m);
+    }
+    return rows.map((x) => ({ ...x, subject: x.classroom_id ? maps.get(x.on_date)?.get(`${x.classroom_id}:${x.period}`) ?? null : null }));
+  }
+
+  // 알림 — 받는 사람은 소속 번호로 찾는다(계정이 없으면 건너뜀)
+  const userOf = async (membershipId) => (membershipId ? (await pool.query(`SELECT user_id FROM membership WHERE id = $1`, [membershipId])).rows[0]?.user_id ?? null : null);
+  const nameOf = async (membershipId) => (await pool.query(`SELECT name FROM membership WHERE id = $1`, [membershipId])).rows[0]?.name ?? '';
+  const roomOf = (s) => (s.grade ? `${s.grade}-${s.class_no}` : '');
+  const sendTo = async (req, membershipId, kind, key, vars) => {
+    const userId = await userOf(membershipId);
+    if (userId == null) return;
+    await notify(pool, { userId, orgId: req.orgId, kind, text: t(key, vars).replace(/\s+/g, ' ').trim(), link: 'tab:sub' });
+  };
+
   async function candidatesFor(orgId, s) {
     const tt = await activeTimetable(orgId, s.on_date);
     const weekday = weekdayOf(s.on_date);
@@ -104,7 +141,7 @@ export function substituteRouter(pool, opts = {}) {
       const { rows } = await pool.query(
         `${SEL} WHERE s.org_id = $1 AND s.deleted_at IS NULL AND ($2::date IS NULL OR s.on_date >= $2::date) AND ($3::date IS NULL OR s.on_date <= $3::date) AND ($4::text IS NULL OR s.status = $4)
          ORDER BY s.on_date DESC, s.period, s.id LIMIT 500`, [req.orgId, q.data.from ?? null, q.data.to ?? null, q.data.status ?? null]);
-      res.json({ me: m?.id ?? null, reasons: REASONS, rows: rows.map((x) => present(x, isAdmin(req), m?.id)) });
+      res.json({ me: m?.id ?? null, reasons: REASONS, rows: (await withSubject(req.orgId, rows)).map((x) => present(x, isAdmin(req), m?.id)) });
     } catch (e) { next(e); }
   });
 
@@ -122,7 +159,26 @@ export function substituteRouter(pool, opts = {}) {
     } catch (e) { next(e); }
   });
 
-  // 올리기 — 본인 결강(관리자는 남의 것도). 종일이면 그 날 그 사람의 칸 전부
+  // 그 날 내 수업 칸 — 결강 올리기에서 고르는 목록(이미 올린 교시는 표시). 관리자는 membership_id 로 남의 것도
+  r.get('/substitutes/lessons', own, async (req, res, next) => {
+    try {
+      const q = z.object({ date: DATE, membership_id: idz.optional() }).safeParse(req.query);
+      if (!q.success) return bad(res);
+      const m = await me(req);
+      if (!m) return notFound(res);
+      let who = m.id;
+      if (q.data.membership_id && Number(q.data.membership_id) !== Number(m.id)) {
+        if (!isAdmin(req)) return notFound(res);
+        if (!(await refOk(MEM, q.data.membership_id, req.orgId))) return notFound(res);
+        who = q.data.membership_id;
+      }
+      const posted = new Set((await pool.query(
+        `SELECT period FROM substitute WHERE org_id = $1 AND absent_membership_id = $2 AND on_date = $3::date AND deleted_at IS NULL AND status <> '${SUBSTITUTE_STATUS.CANCELLED}'`, [req.orgId, who, q.data.date])).rows.map((x) => x.period));
+      res.json({ rows: (await lessonsFor(req.orgId, who, q.data.date)).map((x) => ({ ...x, posted: posted.has(x.period) })) });
+    } catch (e) { next(e); }
+  });
+
+  // 올리기 — 본인 결강(관리자는 남의 것도). 종일이면 그 날 그 사람의 칸 전부. 고르는 교시는 그 날 그 사람의 수업이어야 한다
   r.post('/substitutes', own, async (req, res, next) => {
     try {
       const p = createIn.safeParse(req.body);
@@ -137,22 +193,27 @@ export function substituteRouter(pool, opts = {}) {
         absent = d.absent_membership_id;
       }
       const term = await currentTerm(pool, req.orgId);
-      let items = d.items ?? [];
-      if (d.all_day) {
-        const tt = await activeTimetable(req.orgId, d.on_date);
-        const withSecond = (await loadConfig(pool, req.orgId)).secondTeacher.inSubstitute !== false; // 기관 설정: 둘째 교사로만 든 칸도 결강에 넣나
-        items = tt ? (await pool.query(
-          `SELECT period, classroom_id FROM cell c WHERE org_id = $1 AND timetable_id = $2 AND (c.membership_id = $3 OR ($5::boolean AND c.second_membership_id = $3)) AND weekday = $4 AND deleted_at IS NULL ORDER BY period`,
-          [req.orgId, tt.id, absent, weekdayOf(d.on_date), withSecond])).rows : [];
+      for (const it of d.items ?? []) {
+        if (it.classroom_id && !(await refOk(`SELECT 1 FROM classroom WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, it.classroom_id, req.orgId))) return notFound(res); // 남의 기관 반은 404
+      }
+      const lessons = await lessonsFor(req.orgId, absent, d.on_date);
+      const items = [];
+      if (d.all_day) items.push(...lessons);
+      else {
+        for (const it of d.items ?? []) {
+          const hit = lessons.find((l) => l.period === it.period && (!it.classroom_id || l.classroom_id === Number(it.classroom_id)));
+          if (!hit) return fail(res, 400, 'operations.err.sub_bad_period', { 날짜: d.on_date, 교시: it.period });
+          if (!items.includes(hit)) items.push(hit);
+        }
       }
       if (!items.length) return fail(res, 400, 'operations.err.no_periods');
-      for (const it of items) {
-        if (it.classroom_id && !(await refOk(`SELECT 1 FROM classroom WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, it.classroom_id, req.orgId))) return notFound(res);
-      }
       const enc = seal(d.reason);
       const made = [];
       const dup = [];
+      // 이미 올린 교시(종일·교시 고르기 어느 쪽이든)와 겹치면 두 줄을 만들지 않는다
+      const had = new Set((await pool.query(`SELECT period FROM substitute WHERE org_id = $1 AND absent_membership_id = $2 AND on_date = $3::date AND deleted_at IS NULL AND status <> '${SUBSTITUTE_STATUS.CANCELLED}'`, [req.orgId, absent, d.on_date])).rows.map((x) => x.period));
       for (const it of items) {
+        if (had.has(it.period)) { dup.push(it.period); continue; }
         const ins = await pool.query(
           `INSERT INTO substitute (org_id, term_id, absent_membership_id, on_date, period, classroom_id, reason_kind, reason_enc, all_day)
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT DO NOTHING RETURNING id`,
@@ -160,7 +221,8 @@ export function substituteRouter(pool, opts = {}) {
         if (ins.rows[0]) made.push(ins.rows[0].id); else dup.push(it.period);
       }
       await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'substitute.create', table: 'substitute', rowId: made[0] ?? null, after: { on_date: d.on_date, ids: made, by_membership_id: Number(m.id), for_membership_id: Number(absent) } });
-      res.status(made.length ? 201 : 409).json(withWarnings({ ids: made, duplicate_periods: dup, ...(made.length ? {} : { error: t('common.err.duplicate'), code: 'common.err.duplicate' }) }, limitWarnings(await loadConfig(pool, req.orgId), { periods: Math.max(0, ...items.map((i) => i.period)) })));
+      if (made.length && !isAdmin(req)) await notify(pool, { orgId: req.orgId, kind: NOTIFY_KIND.SUB_POSTED, text: t('notify.sub.posted', { 이름: await nameOf(absent), 날짜: d.on_date, 건수: made.length }), link: 'tab:sub' });
+      res.status(made.length ? 201 : 409).json(withWarnings({ ids: made, duplicate_periods: dup, ...(made.length ? {} : { error: t('operations.err.sub_all_posted'), code: 'operations.err.sub_all_posted' }) }, limitWarnings(await loadConfig(pool, req.orgId), { periods: Math.max(0, ...items.map((i) => i.period)) })));
     } catch (e) { next(e); }
   });
 
@@ -179,6 +241,7 @@ export function substituteRouter(pool, opts = {}) {
     try {
       const s = await getOne(req);
       if (!s) return notFound(res);
+      if (membershipId && Number(membershipId) === Number(s.absent_membership_id)) return fail(res, 409, 'operations.err.sub_self_take');
       let grade = null;
       let warnings = [];
       if (membershipId) {
@@ -198,6 +261,9 @@ export function substituteRouter(pool, opts = {}) {
         [s.id, req.orgId, membershipId ?? null, outsideName ?? null, grade, allowReassign ? [SUBSTITUTE_STATUS.OPEN, SUBSTITUTE_STATUS.TAKEN] : [SUBSTITUTE_STATUS.OPEN]]);
       if (!up.rowCount) return fail(res, 409, 'operations.err.sub_taken');
       await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: allowReassign ? 'substitute.assign' : 'substitute.take', table: 'substitute', rowId: s.id, before: { status: s.status, taken: s.taken_membership_id ?? s.taken_outside_name }, after: { taken: membershipId ?? outsideName, grade } });
+      const when = { 날짜: s.on_date, 교시: s.period, 반: roomOf(s) };
+      if (allowReassign) await sendTo(req, membershipId, NOTIFY_KIND.SUB_ASSIGNED, 'notify.sub.assigned', when);
+      else await sendTo(req, s.absent_membership_id, NOTIFY_KIND.SUB_TAKEN, 'notify.sub.taken', { ...when, 이름: await nameOf(membershipId) });
       res.json({ ok: true, grade, warnings });
     } catch (e) { next(e); }
   }
@@ -240,8 +306,10 @@ export function substituteRouter(pool, opts = {}) {
       if (!s) return notFound(res);
       const m = await me(req);
       if (!isAdmin(req) && !(m && Number(s.absent_membership_id) === Number(m.id))) return notFound(res);
-      await pool.query(`UPDATE substitute SET status = '${SUBSTITUTE_STATUS.CANCELLED}' WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [s.id, req.orgId]);
+      const up = await pool.query(`UPDATE substitute SET status = '${SUBSTITUTE_STATUS.CANCELLED}' WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL AND status <> '${SUBSTITUTE_STATUS.CANCELLED}'`, [s.id, req.orgId]);
+      if (!up.rowCount) return res.json({ ok: true });
       await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'substitute.cancel', table: 'substitute', rowId: s.id });
+      if (s.status === SUBSTITUTE_STATUS.TAKEN) await sendTo(req, s.taken_membership_id, NOTIFY_KIND.SUB_CANCELLED, 'notify.sub.cancelled', { 날짜: s.on_date, 교시: s.period, 반: roomOf(s) });
       res.json({ ok: true });
     } catch (e) { next(e); }
   });

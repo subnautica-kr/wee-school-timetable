@@ -8,6 +8,9 @@ test('보결 대리 올리기: 관리자 됨(감사 로그에 누가 누구 대�
   const f = await setup(t);
   const P = `/api/orgs/${f.orgA}`;
   const admin = await f.as('adminA');
+  // 결강은 그 날 그 사람의 수업 칸에만 올릴 수 있다 — 확정본에 화요일(2026-11-17) 2교시 수업을 둔다
+  const ctt = (await f.pool.query(`INSERT INTO timetable (org_id, term_id, name, status) VALUES ($1, $2, '확정판', '확정') RETURNING id`, [f.orgA, f.A.term])).rows[0].id;
+  await f.pool.query(`INSERT INTO cell (org_id, timetable_id, classroom_id, weekday, period, membership_id) VALUES ($1, $2, $3, 2, 2, $4)`, [f.orgA, ctt, f.A.class, f.users.staffA.mid]);
   const body = (mid) => ({ on_date: '2026-11-17', absent_membership_id: Number(mid), items: [{ period: 2 }], reason: '연수' });
   const ok = await admin.call('POST', `${P}/substitutes`, body(f.users.staffA.mid));
   assert.equal(ok.status, 201);

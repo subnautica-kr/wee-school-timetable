@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Badge, Button, Card, Checkbox, Group, Modal, SegmentedControl, Select, Stack, Text, TextInput, Textarea } from '@mantine/core';
 import { api } from '../api.js';
-import { useOrgConfig } from '../orgConfig.js';
 import T, { t } from '../T.jsx';
 import { SUB_GRADES } from '../../../shared/sub-grades.js';
+import { useConfirm } from '../Confirm.jsx';
 
 import { todayStr as today } from '../today.js';
 const ST = { OPEN: '열림', TAKEN: '맡음', CANCELED: '취소' }; // 문구-예외: 저장 값
@@ -13,9 +13,10 @@ const absentText = (name) => t('operations.sub_list.absent', { 이름: name }); 
 const takenText = (name) => t('operations.sub_list.taken', { 이름: name }); // 문구-예외: 문구 변수 이름
 const noRoomTitle = (n) => t('operations.sub_cand.no_room_title', { 명수: n }); // 문구-예외: 문구 변수 이름
 const takeCountText = (n) => t('operations.sub_cand.take_count', { 횟수: n }); // 문구-예외: 문구 변수 이름
-const periodHint = (org) => t('operations.form.period_hint', { 교시: org.limits.periods }); // 문구-예외: 문구 변수 이름
 const countText = (n) => t('operations.sub_fair.count', { 횟수: n }); // 문구-예외: 문구 변수 이름
 const lastText = (d) => t('operations.sub_fair.last', { 날짜: d }); // 문구-예외: 문구 변수 이름
+const lessonText = (x) => t('operations.sub_new.pick_line', { 교시: x.period, 반: `${x.grade}-${x.class_no}`, 과목: x.subject || '' }).trim(); // 문구-예외: 문구 변수 이름
+const cancelAsk = (name) => t('operations.sub_list.cancel_confirm_taken', { 이름: name }); // 문구-예외: 문구 변수 이름
 const GRADE_COLOR = { A: 'green', B: 'teal', C: 'blue', D: 'gray' };
 
 // 보결 — 폰(390px) 먼저: 한 건이 카드 하나, 버튼은 줄바꿈되는 작은 버튼
@@ -25,6 +26,7 @@ export default function Substitute({ P, admin, onGo }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [cand, setCand] = useState(null);
+  const [ask, confirmBox] = useConfirm();
   const load = useCallback(() => api('GET', `${P}/substitutes?from=${today()}`).then((r) => setRows(r.rows)).catch((e) => setError(e.message)), [P]);
   useEffect(() => { load(); }, [load]);
 
@@ -47,19 +49,20 @@ export default function Substitute({ P, admin, onGo }) {
       {tab === 'list' && (rows === null ? null : rows.length === 0 ? <Text c="dimmed">{t('operations.sub_list.none')}</Text> : rows.map((s) => (
         <Card key={s.id} withBorder padding="sm" opacity={s.status === ST.CANCELED ? 0.5 : 1}>
           <Group justify="space-between" wrap="nowrap">
-            <Text fw={600}>{dateText(s)}{s.grade ? ` · ${s.grade}-${s.class_no}` : ''}</Text>
+            <Text fw={600}>{dateText(s)}{s.grade ? ` · ${s.grade}-${s.class_no}` : ''}{s.subject ? ` ${s.subject}` : ''}</Text>
             <Badge color={s.status === ST.OPEN ? 'orange' : s.status === ST.TAKEN ? 'green' : 'gray'}>{s.status}</Badge>
           </Group>
           <Text size="sm">{absentText(s.absent_name)}{s.reason_kind ? ` (${s.reason_kind})` : ''}{s.reason ? ` — ${s.reason}` : ''}</Text>
           {s.status === ST.TAKEN && <Text size="sm">{takenText(s.taken_name || s.taken_outside_name)}{s.taken_outside_name ? t('operations.sub_list.outside_tag') : ''}{s.grade_ab ? ` · ${SUB_GRADES[s.grade_ab]?.name ?? s.grade_ab}` : ''}</Text>}
           <Group mt="xs" gap="xs">
-            {s.status === ST.OPEN && <Button size="xs" onClick={() => act(`${s.id}/take`, undefined, t('operations.sub_done.took'))}>{t('operations.sub_list.take')}</Button>}
+            {s.status === ST.OPEN && !s.mine && <Button size="xs" onClick={() => act(`${s.id}/take`, undefined, t('operations.sub_done.took'))}>{t('operations.sub_list.take')}</Button>}
             {s.status !== ST.CANCELED && <Button size="xs" variant="default" onClick={() => api('GET', `${P}/substitutes/${s.id}/candidates`).then(setCand).catch((e) => setError(e.message))}>{t('operations.sub_list.candidates')}</Button>}
             {s.status === ST.TAKEN && (s.taken_by_me || admin) && <Button size="xs" variant="default" onClick={() => act(`${s.id}/release`, undefined, t('operations.sub_done.released'))}>{t('operations.sub_list.release')}</Button>}
-            {s.status !== ST.CANCELED && (s.mine || admin) && <Button size="xs" variant="subtle" color="red" onClick={() => act(`${s.id}/cancel`, undefined, t('operations.sub_done.canceled'))}>{t('operations.sub_list.cancel')}</Button>}
+            {s.status !== ST.CANCELED && (s.mine || admin) && <Button size="xs" variant="subtle" color="red" onClick={async () => { if (s.status === ST.TAKEN && !(await ask(cancelAsk(s.taken_name || s.taken_outside_name)))) return; act(`${s.id}/cancel`, undefined, t('operations.sub_done.canceled')); }}>{t('operations.sub_list.cancel')}</Button>}
           </Group>
         </Card>
       )))}
+      {confirmBox}
       <Modal opened={!!cand} onClose={() => setCand(null)} title={<T k="operations.sub_cand.title" />} fullScreen={typeof window !== 'undefined' && window.innerWidth < 600}>
         {cand && <Candidates data={cand} admin={admin} onGo={onGo ? () => { setCand(null); onGo('school'); } : null} onAssign={(body) => act(`${cand.substitute.id}/assign`, body, t('operations.sub_done.assigned'))} />}
       </Modal>
@@ -102,13 +105,20 @@ function Candidates({ data, admin, onAssign, onGo }) {
 }
 
 function NewForm({ P, admin, onDone }) {
-  const org = useOrgConfig(P);
   const [people, setPeople] = useState([]);
   const [who, setWho] = useState(null); // 관리자가 남을 대신해 올릴 때 결강자(비우면 본인)
   useEffect(() => { if (admin) api('GET', `${P}/specialists`).then(setPeople).catch(() => setPeople([])); }, [P, admin]);
   const [date, setDate] = useState(today());
   const [allDay, setAllDay] = useState(true);
-  const [period, setPeriod] = useState('');
+  const [lessons, setLessons] = useState(null); // 그 날 그 사람의 수업 칸
+  const [picked, setPicked] = useState([]); // 고른 칸의 `교시:반`
+  useEffect(() => {
+    setLessons(null); setPicked([]);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+    api('GET', `${P}/substitutes/lessons?date=${date}${who ? `&membership_id=${who}` : ''}`).then((r) => setLessons(r.rows)).catch((e) => { setLessons([]); setError(e.message); });
+  }, [P, date, who]);
+  const keyOf = (x) => `${x.period}:${x.classroom_id}`;
+  const open = (lessons || []).filter((x) => !x.posted);
   const [kind, setKind] = useState('');
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
@@ -117,7 +127,7 @@ function NewForm({ P, admin, onDone }) {
     try {
       await api('POST', `${P}/substitutes`, {
         on_date: date, all_day: allDay, absent_membership_id: who ? Number(who) : undefined, reason_kind: kind || null, reason: reason || null,
-        items: allDay ? undefined : [{ period: Number(period) }],
+        items: allDay ? undefined : (lessons || []).filter((x) => picked.includes(keyOf(x))).map((x) => ({ period: x.period, classroom_id: x.classroom_id })),
       });
       onDone(t('operations.sub_done.posted'));
     } catch (e) { setError(e.message); }
@@ -127,11 +137,20 @@ function NewForm({ P, admin, onDone }) {
       {admin && <Select label={t('operations.sub_new.absent_label')} placeholder={t('operations.sub_new.absent_ph')} clearable searchable data={people.map((x) => ({ value: String(x.membership_id), label: x.name }))} value={who} onChange={setWho} />}
       <TextInput type="date" label={t('operations.form.date_label')} value={date} onChange={(e) => setDate(e.target.value)} />
       <Checkbox label={t('operations.sub_new.all_day')} checked={allDay} onChange={(e) => setAllDay(e.currentTarget.checked)} />
-      {!allDay && <TextInput type="number" label={t('operations.form.period_label')} min={1} description={periodHint(org)} value={period} onChange={(e) => setPeriod(e.target.value)} />}
+      {!allDay && lessons && (
+        <Stack gap={4}>
+          <Text size="sm" fw={600}>{t('operations.sub_new.pick_title')}</Text>
+          {lessons.length === 0 && <Text size="sm" c="dimmed">{t('operations.sub_new.pick_none')}</Text>}
+          {lessons.map((x) => (
+            <Checkbox key={keyOf(x)} label={lessonText(x) + (x.posted ? ` · ${t('operations.sub_new.pick_posted')}` : '')} disabled={x.posted} checked={picked.includes(keyOf(x))}
+              onChange={(e) => setPicked(e.currentTarget.checked ? [...picked, keyOf(x)] : picked.filter((k) => k !== keyOf(x)))} />
+          ))}
+        </Stack>
+      )}
       <TextInput label={t('operations.sub_new.kind_label')} value={kind} onChange={(e) => setKind(e.target.value)} maxLength={20} />
       <Textarea label={t('operations.sub_new.reason_label')} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} autosize minRows={2} />
       {error && <Alert color="red">{error}</Alert>}
-      <Button onClick={submit} disabled={!allDay && !period}>{t('operations.sub_new.submit')}</Button>
+      <Button onClick={submit} disabled={allDay ? open.length === 0 : picked.length === 0}>{t('operations.sub_new.submit')}</Button>
     </Stack>
   );
 }

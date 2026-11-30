@@ -7,8 +7,14 @@ import { isSecondMark } from './secondTeacher.js';
 import { t } from '../T.jsx';
 
 import { useOrgConfig } from '../orgConfig.js';
+import { todayStr } from '../today.js';
 
 const vNow = (x) => ({ 이름: x.name, 시작: x.starts_on ? t('grid.mine.since', { 날짜: x.starts_on }) : '' }); // 문구-예외: 문구 변수 이름
+
+const subLine = (x) => t('operations.mine_sub.line', { 날짜: x.on_date, 교시: x.period, 반: `${x.grade}-${x.class_no}`, 과목: x.subject || '', 이름: x.absent_name }); // 문구-예외: 문구 변수 이름
+const ymd = (d) => todayStr(d);
+// 이번 주(월~일) 중 요일 w(1=월)의 날짜
+const dateOfWeekday = (w) => { const n = new Date(); const d = new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7) + (w - 1)); return ymd(d); };
 
 // 교직원 「내 시간표」 — 내 칸만 모아 요일×교시로
 export default function Mine({ P }) {
@@ -28,6 +34,8 @@ export default function Mine({ P }) {
   const cells = data?.cells || [];
   const max = Math.max(5, ...cells.map((c) => c.period));
   const at = (w, p) => cells.filter((c) => c.weekday === w && c.period === p);
+  const subs = data.substitutes || [];
+  const subAt = (w, p) => subs.filter((x) => x.on_date === dateOfWeekday(w) && x.period === p); // 이번 주 그 요일·교시에 맡은 보결
   return (
     <Stack>
       <Group className="no-print" align="end" justify="space-between">
@@ -50,6 +58,11 @@ export default function Mine({ P }) {
                         {c.room && <Text size="xs" c="dimmed">{c.room}</Text>}
                       </div>
                     ))}
+                    {subAt(wi + 1, p).map((x) => (
+                      <div key={`s${x.id}`}>
+                        <Text size="sm" fw={600}><Badge size="xs" color="orange" mr={4}>{t('operations.mine_sub.badge')}</Badge>{x.grade}-{x.class_no} {x.subject || ''}</Text>
+                      </div>
+                    ))}
                   </Table.Td>
                 ))}
               </Table.Tr>
@@ -57,6 +70,12 @@ export default function Mine({ P }) {
           </Table.Tbody>
         </Table>
       </div>
+      {subs.length > 0 && (
+        <Stack gap={2}>
+          <Text size="sm" fw={600}>{t('operations.mine_sub.title')}</Text>
+          {subs.map((x) => <Text key={x.id} size="sm">{subLine(x)}</Text>)}
+        </Stack>
+      )}
     </Stack>
   );
 }
