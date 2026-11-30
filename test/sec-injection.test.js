@@ -17,16 +17,36 @@ const SAFE = new Set(['COLS', 'CELL_COLS', 'SEL', 'BSEL', 'table', 'where', "set
   'STAMP', 'nameSql', 'termSql', 'guard', 'col', 'colType', 'pickCols']);
 const SAFE_RE = /^Number\([\w.]+\)$/;
 
+// shared/codes.js 의 얼어붙은 상수 — 그 파일이 codes.js 에서 import 한 이름의 `${이름}`·`${이름.키}` 만 허용한다.
+const codes = await import('../shared/codes.js');
+const CODE_VALUE_OK = (v) => typeof v === 'string' && v.length > 0 && v.length <= 20 && !/['"`\\;$]/.test(v);
+export function codesImports(src) {
+  const names = new Set();
+  for (const m of src.matchAll(/import\s*\{([^}]*)\}\s*from\s*['"](?:\.\.?\/)+shared\/codes\.js['"]/g)) {
+    for (const n of m[1].split(',')) { const nm = n.trim(); if (nm && !/\sas\s/.test(nm)) names.add(nm); }
+  }
+  return names;
+}
+export function isCodeRef(expr, imported) {
+  const m = /^([A-Z][A-Z0-9_]*)(?:\.([A-Z][A-Z0-9_]*))?$/.exec(expr.trim());
+  if (!m || !imported.has(m[1]) || !Object.hasOwn(codes, m[1])) return false;
+  const v = codes[m[1]];
+  if (m[2] === undefined) return CODE_VALUE_OK(v);
+  return v !== null && typeof v === 'object' && Object.isFrozen(v) && Object.hasOwn(v, m[2]) && CODE_VALUE_OK(v[m[2]]);
+}
+const isSafe = (expr, imported) => SAFE.has(expr.trim()) || SAFE_RE.test(expr.trim()) || isCodeRef(expr, imported);
+
 test('정적 검사: SQL 문자열에 값을 이어 붙인 곳이 없다(끼워 넣는 건 상수뿐)', () => {
   const bad = [];
   let seen = 0;
   for (const f of walk(root)) {
     const src = fs.readFileSync(f, 'utf8');
+    const imp = codesImports(src);
     for (const m of src.matchAll(/`([^`]*)`/g)) {
       if (!/\b(SELECT|INSERT|UPDATE|DELETE|WHERE)\b/.test(m[1])) continue;
       for (const e of m[1].matchAll(/\$\{([^}]*)\}/g)) {
         seen++;
-        if (!SAFE.has(e[1].trim()) && !SAFE_RE.test(e[1].trim())) bad.push(`${path.relative(root, f)}: \${${e[1]}}`);
+        if (!isSafe(e[1], imp)) bad.push(`${path.relative(root, f)}: \${${e[1]}}`);
       }
     }
     // 문자열 + 로 SQL 이어 붙이기
@@ -45,8 +65,9 @@ test('정적 검사기 자가 시험: 심은 구멍을 잡는다', () => {
 // query( 호출 자체를 훑는다 — 키워드가 없는 조각·따옴표 문자열 이어붙임도 잡는다. 허용 목록은 위 SAFE 와 같다.
 export function sqlConcatHits(src, name = '') {
   const hits = [];
+  const imp = codesImports(src);
   for (const m of src.matchAll(/\.query\(\s*`([^`]*)`/g)) {
-    for (const e of m[1].matchAll(/\$\{([^}]*)\}/g)) if (!SAFE.has(e[1].trim()) && !SAFE_RE.test(e[1].trim())) hits.push(`${name}: query(\`…\${${e[1]}}`);
+    for (const e of m[1].matchAll(/\$\{([^}]*)\}/g)) if (!isSafe(e[1], imp)) hits.push(`${name}: query(\`…\${${e[1]}}`);
   }
   for (const m of src.matchAll(/\.query\(\s*(['"])[^'"\n]*\1\s*\+/g)) hits.push(`${name}: ${m[0].slice(0, 60)}`);
   for (const m of src.matchAll(/['"]\s*(SELECT|INSERT INTO|UPDATE|DELETE FROM)\b[^'"\n]*['"]\s*\+/g)) hits.push(`${name}: ${m[0].slice(0, 60)}`);
@@ -63,6 +84,27 @@ test('정적 검사 2 자가 시험: 심은 구멍 셋을 잡고 허용 목록�
   assert.equal(sqlConcatHits(`db.query('SELECT 1 WHERE a=' + x)`).length >= 1, true);
   assert.equal(sqlConcatHits(`const s = "UPDATE t SET a=" + v;`).length, 1);
   assert.equal(sqlConcatHits('db.query(`SELECT ${COLS} FROM t WHERE id = $1`, [1])').length, 0);
+});
+
+test('codes.js 상수: 전부 얼어 있고 값은 따옴표·백슬래시·세미콜론 없는 짧은 문자열', () => {
+  let n = 0;
+  for (const [name, v] of Object.entries(codes)) {
+    if (typeof v === 'object') {
+      assert.ok(Object.isFrozen(v), `${name} 얼지 않음`);
+      for (const [k, x] of Object.entries(v)) if (!Array.isArray(v)) { n++; assert.ok(CODE_VALUE_OK(x), `${name}.${k} 값 위험`); }
+    } else { n++; assert.ok(CODE_VALUE_OK(v), `${name} 값 위험`); }
+  }
+  assert.ok(n > 20);
+});
+
+test('codes 상수 자가 시험: import 한 ${ROLE.X} 통과 · 지역 const 는 짚음', () => {
+  const imp = "import { ROLE } from '../../shared/codes.js';";
+  const q = (e) => 'db.query(`SELECT 1 WHERE r = ' + e + '`)';
+  assert.equal(sqlConcatHits([imp, q('${ROLE.SYSADMIN}')].join(String.fromCharCode(10)), 'a').length, 0);
+  assert.equal(sqlConcatHits(["const ROLE = { SYSADMIN: 'x' };", q('${ROLE.SYSADMIN}')].join(String.fromCharCode(10)), 'b').length, 1);
+  assert.equal(sqlConcatHits(["import { ROLE } from './mine.js';", q('${ROLE.SYSADMIN}')].join(String.fromCharCode(10)), 'c').length, 1);
+  assert.equal(sqlConcatHits([imp, q('${ROLE.NOPE}')].join(String.fromCharCode(10))).length, 1);
+  assert.equal(sqlConcatHits([imp, q('${ROLE}')].join(String.fromCharCode(10))).length, 1);
 });
 
 test('입력 인젝션', { skip: !HAS_DB && 'DB 없음' }, async (t) => {
