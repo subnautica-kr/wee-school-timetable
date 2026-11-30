@@ -3,6 +3,9 @@ import { Alert, Badge, Button, Group, NumberInput, Stack, Table, Text, TextInput
 import { api } from '../api.js';
 
 import { todayStr } from '../today.js';
+import { t } from '../T.jsx';
+const vWarn = (s) => ({ 목록: s }); // 문구-예외: 문구 변수 이름
+const vPerson = (p) => ({ 이름: p.name, 시간: p.total_hours, 일수: p.days }); // 문구-예외: 문구 변수 이름
 const thisMonth = () => todayStr().slice(0, 7);
 
 // 근태 — 폰에서 내 근무를 적고, 관리자는 월 집계 · 마감 · 남의 줄 고치기. 마감된 달을 고치면 한 번 되묻는다(거부 아님).
@@ -42,41 +45,41 @@ export default function Attendance({ P, admin }) {
   return (
     <Stack>
       <Group>
-        <TextInput type="month" label="달" value={ym} onChange={(e) => setYm(e.currentTarget.value)} />
-        {data.closed ? <Badge color="gray">마감됨</Badge> : <Badge color="green">열림</Badge>}
+        <TextInput type="month" label={t('attendance.bar.month')} value={ym} onChange={(e) => setYm(e.currentTarget.value)} />
+        {data.closed ? <Badge color="gray">{t('attendance.bar.closed')}</Badge> : <Badge color="green">{t('attendance.bar.open')}</Badge>}
         {admin && (data.closed
-          ? <Button variant="default" onClick={() => send('DELETE', `${P}/attendance/close/${ym}`)}>마감 풀기</Button>
-          : <Button variant="default" onClick={() => send('POST', `${P}/attendance/close`, { ym })}>이 달 마감</Button>)}
+          ? <Button variant="default" onClick={() => send('DELETE', `${P}/attendance/close/${ym}`)}>{t('attendance.bar.unclose')}</Button>
+          : <Button variant="default" onClick={() => send('POST', `${P}/attendance/close`, { ym })}>{t('attendance.bar.close_month')}</Button>)}
       </Group>
       {err && <Alert color="red">{err}</Alert>}
-      {warn.length > 0 && <Alert color="yellow">{warn.map((v) => v.label).join(' · ')} (저장됨)</Alert>}
+      {warn.length > 0 && <Alert color="yellow">{t('attendance.bar.warn_saved', vWarn(warn.map((v) => v.label).join(' · ')))}</Alert>}
 
       <Group align="end">
-        <TextInput type="date" label="날짜" value={form.on_date} onChange={(e) => setForm({ ...form, on_date: e.currentTarget.value })} />
-        <NumberInput label="시간" min={0} max={24} step={0.5} w={90} value={form.hours} onChange={(v) => setForm({ ...form, hours: Number(v) || 0 })} />
-        <TextInput label="한 교과" value={form.allowed_subject} onChange={(e) => setForm({ ...form, allowed_subject: e.currentTarget.value })} />
-        <TextInput label="메모(암호화 저장)" value={form.memo} onChange={(e) => setForm({ ...form, memo: e.currentTarget.value })} />
-        <Button onClick={() => send('POST', `${P}/attendance`, { on_date: form.on_date, hours: form.hours, allowed_subject: form.allowed_subject || null, memo: form.memo || null })}>저장</Button>
+        <TextInput type="date" label={t('attendance.form.date')} value={form.on_date} onChange={(e) => setForm({ ...form, on_date: e.currentTarget.value })} />
+        <NumberInput label={t('attendance.form.hours')} min={0} max={24} step={0.5} w={90} value={form.hours} onChange={(v) => setForm({ ...form, hours: Number(v) || 0 })} />
+        <TextInput label={t('attendance.form.subject')} value={form.allowed_subject} onChange={(e) => setForm({ ...form, allowed_subject: e.currentTarget.value })} />
+        <TextInput label={t('attendance.form.memo')} value={form.memo} onChange={(e) => setForm({ ...form, memo: e.currentTarget.value })} />
+        <Button onClick={() => send('POST', `${P}/attendance`, { on_date: form.on_date, hours: form.hours, allowed_subject: form.allowed_subject || null, memo: form.memo || null })}>{t('attendance.form.save')}</Button>
       </Group>
 
       <Table>
-        <Table.Thead><Table.Tr><Table.Th>날짜</Table.Th><Table.Th>시간</Table.Th><Table.Th>교과</Table.Th><Table.Th>메모</Table.Th><Table.Th /></Table.Tr></Table.Thead>
+        <Table.Thead><Table.Tr><Table.Th>{t('attendance.form.date')}</Table.Th><Table.Th>{t('attendance.form.hours')}</Table.Th><Table.Th>{t('attendance.table.th_subject')}</Table.Th><Table.Th>{t('attendance.table.th_memo')}</Table.Th><Table.Th /></Table.Tr></Table.Thead>
         <Table.Tbody>
           {data.rows.map((r) => (
             <Table.Tr key={r.id}>
               <Table.Td>{r.on_date}</Table.Td><Table.Td>{r.hours}</Table.Td><Table.Td>{r.allowed_subject}</Table.Td><Table.Td>{r.memo}</Table.Td>
-              <Table.Td><Button size="xs" variant="subtle" color="red" onClick={() => send('DELETE', `${P}/attendance/${r.id}`, {})}>지우기</Button></Table.Td>
+              <Table.Td><Button size="xs" variant="subtle" color="red" onClick={() => send('DELETE', `${P}/attendance/${r.id}`, {})}>{t('attendance.table.delete')}</Button></Table.Td>
             </Table.Tr>
           ))}
         </Table.Tbody>
       </Table>
 
-      <Text fw={600}>이 달 근무시간</Text>
-      {sum.people.map((p) => <Text key={p.membership_id}>{p.name} — {p.total_hours}시간 ({p.days}일)</Text>)}
+      <Text fw={600}>{t('attendance.sum.title')}</Text>
+      {sum.people.map((p) => <Text key={p.membership_id}>{t('attendance.sum.person', vPerson(p))}</Text>)}
 
-      <Modal opened={!!ask} onClose={() => setAsk(null)} title="마감된 달입니다">
-        <Text mb="md">이미 마감한 달의 근태를 고칩니다. 그래도 저장할까요?</Text>
-        <Group><Button onClick={() => ask.run()}>그래도 저장</Button><Button variant="default" onClick={() => setAsk(null)}>취소</Button></Group>
+      <Modal opened={!!ask} onClose={() => setAsk(null)} title={t('attendance.closed.title')}>
+        <Text mb="md">{t('attendance.closed.body')}</Text>
+        <Group><Button onClick={() => ask.run()}>{t('attendance.closed.save_anyway')}</Button><Button variant="default" onClick={() => setAsk(null)}>{t('attendance.closed.cancel')}</Button></Group>
       </Modal>
     </Stack>
   );

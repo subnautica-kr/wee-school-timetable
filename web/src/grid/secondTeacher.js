@@ -1,5 +1,6 @@
 // 순수: 둘째 교사(T-1206) 화면 계산. 서버·생성기와 같은 「이 칸의 교사들」(shared/cellTeachers.js)을 거친다.
 import { teachersOf, hasTeacher } from '../../../shared/cellTeachers.js';
+import { t } from '../../../shared/text/index.js';
 
 const same = (a, b) => String(a) === String(b);
 
@@ -28,7 +29,7 @@ export function teacherClashes(cells, pick) {
 
 // 칸 편집 창의 알림 문구. nameOf(id), classLabel(classroom_id) 는 화면이 준다.
 export function clashText(clashes, nameOf, classLabel) {
-  return clashes.map((x) => `${nameOf(x.membership_id) || '교사'} 선생님은 같은 시각 ${classLabel(x.classroom_id)}에 이미 들어 있습니다`).join(' · ');
+  return clashes.map((x) => t('grid.second.clash', { 이름: nameOf(x.membership_id) || t('grid.second.teacher'), 반: classLabel(x.classroom_id) })).join(' · ');
 }
 
 // 둘째 교사로만 든 칸인가(내 시간표의 「둘째」 표시)

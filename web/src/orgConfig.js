@@ -4,11 +4,11 @@ import { useEffect, useState } from 'react';
 import { api } from './api.js';
 
 export const DEFAULTS = {
-  weekdays: ['월', '화', '수', '목', '금'],
+  weekdays: ['월', '화', '수', '목', '금'], // 문구-예외: 저장 값
   semesterStarts: [3, 9],
   limits: { periods: 12, grades: 12, classNo: 60, students: 100, capacity: 500, loadPerWeek: 40, block: 3, cells: 5000, rosterRows: 1000 },
   substitute: { order: ['A', 'B', 'C', 'D'], assistants: 'warn', lunchDuty: 'warn' },
-  duties: ['담임', '전담', '비교과'],
+  duties: ['담임', '전담', '비교과'], // 문구-예외: 저장 값
   roleLabels: {},
   attendanceMonthlyCap: null,
   secondTeacher: { inSubstitute: true, inSoftScore: false },
