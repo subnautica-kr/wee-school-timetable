@@ -91,6 +91,7 @@ export default {
     "name_ph": "예: 2학기 자동 1",
     "save": "이 시안 저장",
     "saved": "「{이름}」 시안으로 저장했습니다",
+    "fix_class": "{학년}-{반} 이 반 고치기",
     "saved_alerts": "알림 {개수}건"
   },
   "drafts": {

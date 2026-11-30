@@ -14,7 +14,7 @@ import { hasTeacher } from '../../../shared/cellTeachers.js';
 import { buildSheets, SHEET_DEFAULTS } from '../../../shared/sheetCalc.js';
 import T, { t, valueName } from '../T.jsx';
 import { useConfirm } from '../Confirm.jsx';
-import { loadPick, savePick } from '../grid/pick.js';
+import { loadPick, savePick, problemClassIds, findById } from '../grid/pick.js';
 import { writeRoute } from '../tabRoute.js';
 import { cascadeOpts, useDelete } from '../DeleteDialog.jsx';
 
@@ -39,6 +39,8 @@ const pausedText = (s) => t('generate.gen_run.paused_line', { 시각: new Date(s
 const rankText = (rank, n) => t('generate.gen_cand.rank', { 순위: rank + 1, 전체: n }); // 문구-예외: 문구 변수 이름
 const elapsedText = (res) => t('generate.gen_cand.elapsed', { 초: (res.ms / 1000).toFixed(1), 시각: new Date(res.at).toLocaleString('ko-KR') }); // 문구-예외: 문구 변수 이름
 const movedText = (vs) => t('generate.drafts_move.done_with', { 목록: vs.map((v) => v.detail || v.label).join(' · ') }); // 문구-예외: 문구 변수 이름
+// 격자로 간다 — classId 가 있으면 그 반으로 열린다(격자가 기억한 반 값을 읽는다)
+const goGrid = (tid, classId) => { savePick({ ...loadPick(), tid: String(tid), ...(classId != null ? { classId: String(classId) } : {}) }); writeRoute(['grid']); };
 const dayOf = (v) => String(v).slice(0, 10);
 const draftFrom = (x) => (x.starts_on ? ` · ${t('generate.drafts.item_from', { 날짜: dayOf(x.starts_on) })}` : ''); // 문구-예외: 문구 변수 이름
 const statusOf = (x) => valueName('timetable.status', x.status);
@@ -131,7 +133,7 @@ function Generator({ P, input, onSaved, onGoVacant }) {
     try {
       const r = await api('POST', `${P}/timetables/generated`, { name: name.trim(), cells: cand.cells, gen_info: { rank, hard: cand.hard, rr: cand.rr, soft: cand.soft, unplaced: cand.unplaced } });
       setName('');
-      setMsg({ color: r.violations?.length ? 'yellow' : 'green', text: savedText(r), tid: r.violations?.length ? r.id : null });
+      setMsg({ color: r.violations?.length ? 'yellow' : 'green', text: savedText(r), tid: r.violations?.length ? r.id : null, classIds: problemClassIds(input.classrooms, { unplaced: cand.unplaced, over, violations: r.violations }) });
       onSaved(r);
     } catch (e) { setMsg({ color: 'red', text: e.message }); }
   };
@@ -168,7 +170,7 @@ function Generator({ P, input, onSaved, onGoVacant }) {
       )}
       {!input.classrooms.length && <Text size="sm" c="dimmed">{t('generate.gen_warn.no_class')}</Text>}
       {run && <Progress value={(run.done / run.k) * 100} animated />}
-      {msg && <Alert color={msg.color} withCloseButton onClose={() => setMsg(null)}>{msg.text}{msg.tid != null && <Button ml="sm" size="compact-sm" variant="light" data-testid="go-grid-alert" onClick={() => { savePick({ ...loadPick(), tid: String(msg.tid) }); writeRoute(['grid']); }}>{t('generate.drafts_edit.go_grid')}</Button>}</Alert>}
+      {msg && <Alert color={msg.color} withCloseButton onClose={() => setMsg(null)}>{msg.text}{msg.tid != null && <Button ml="sm" size="compact-sm" variant="light" data-testid="go-grid-alert" onClick={() => goGrid(msg.tid, msg.classIds?.[0])}>{t('generate.drafts_edit.go_grid')}</Button>}{msg.tid != null && msg.classIds?.length > 0 && <Group gap={6} mt={6} data-testid="fix-class-list">{msg.classIds.map((id) => { const k = findById(input.classrooms, id); return k && <Button key={id} size="compact-xs" variant="default" data-testid="fix-class" onClick={() => goGrid(msg.tid, id)}>{t('generate.gen_save.fix_class', { 학년: k.grade, 반: k.class_no })}</Button>; })}</Group>}</Alert>}
       {cand && (
         <Stack gap="xs">
           <Group>
@@ -244,7 +246,7 @@ function Drafts({ P, input, list, tid, setTid, reload }) {
               lead: deleteLead(tt), onDone: () => { setTid(null); reload(); } }))}>{t('generate.drafts_edit.delete')}</Button>
           </Group>
           <Group gap="sm">
-            <Button variant="light" data-testid="go-grid" onClick={() => { savePick({ ...loadPick(), tid: String(tid) }); writeRoute(['grid']); }}>{t('generate.drafts_edit.go_grid')}</Button>
+            <Button variant="light" data-testid="go-grid" onClick={() => goGrid(tid, problemClassIds(input.classrooms, { violations: d.violations })[0])}>{t('generate.drafts_edit.go_grid')}</Button>
             <Text size="sm" c="dimmed">{t('generate.drafts_edit.no_undo')}</Text>
           </Group>
           <ModeGrid input={input} cells={d.cells} levels={d.levels} onSwap={swap} />

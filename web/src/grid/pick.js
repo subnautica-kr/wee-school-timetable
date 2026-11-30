@@ -37,3 +37,11 @@ export function nthClash(violations, n = 0) {
 }
 export const loadPick = (store = globalThis.localStorage) => { try { return parsePick(store?.getItem(KEY)); } catch { return parsePick(null); } };
 export const savePick = (p, store = globalThis.localStorage) => { try { store?.setItem(KEY, JSON.stringify(p)); } catch { /* 저장 못 해도 화면은 동작 */ } };
+// 경고가 가리키는 반 id(문자열) — 못 놓은 수업·시수 초과·서버 위반의 반을 모아 classrooms 순서로 돌려준다(T-1352).
+export function problemClassIds(classrooms, { unplaced, over, violations } = {}) {
+  const ids = new Set();
+  for (const u of unplaced || []) if (u.classroom_id != null) ids.add(String(u.classroom_id));
+  for (const o of over || []) if (o.classroom_id != null) ids.add(String(o.classroom_id));
+  for (const v of violations || []) for (const c of v.classroom_ids || []) ids.add(String(c));
+  return (classrooms || []).map((c) => String(c.id)).filter((id) => ids.has(id));
+}
