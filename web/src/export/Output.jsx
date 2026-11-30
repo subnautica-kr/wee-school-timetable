@@ -10,14 +10,14 @@ import SetupLink from '../school/SetupLink.jsx';
 export default function Output({ P, admin, onGoSetup }) {
   // 출력(output)과 담임 과목 올리기(import)는 스위치가 따로다. 꺼진 탭은 숨기고 첫 탭은 켜진 첫째.
   const on = visibleTabs(OUT_TAB_FEATURE, useOrgConfig(P).features, ['down', 'lunch', 'cmp', ...(admin ? ['homeroom'] : [])]);
-  const has = (t) => on.includes(t);
+  const has = (tab) => on.includes(tab);
   return (
     <Tabs key={on[0]} defaultValue={on[0]} keepMounted={false} variant="pills">
       <Tabs.List mb="md">
-        {has('down') && <Tabs.Tab value="down">내려받기</Tabs.Tab>}
-        {has('lunch') && <Tabs.Tab value="lunch">급식 벽시계</Tabs.Tab>}
-        {has('cmp') && <Tabs.Tab value="cmp">반 비교</Tabs.Tab>}
-        {has('homeroom') && <Tabs.Tab value="homeroom">담임 과목 올리기</Tabs.Tab>}
+        {has('down') && <Tabs.Tab value="down">{t('output.screen_tabs.down')}</Tabs.Tab>}
+        {has('lunch') && <Tabs.Tab value="lunch">{t('output.screen_tabs.lunch')}</Tabs.Tab>}
+        {has('cmp') && <Tabs.Tab value="cmp">{t('output.screen_tabs.cmp')}</Tabs.Tab>}
+        {has('homeroom') && <Tabs.Tab value="homeroom">{t('output.screen_tabs.homeroom')}</Tabs.Tab>}
       </Tabs.List>
       {has('down') && <Tabs.Panel value="down"><Download P={P} admin={admin} /></Tabs.Panel>}
       {has('lunch') && <Tabs.Panel value="lunch"><LunchClock P={P} /></Tabs.Panel>}
@@ -27,6 +27,20 @@ export default function Output({ P, admin, onGoSetup }) {
   );
 }
 
+const targetName = (x) => t('output.screen_down.target_line', { 이름: x.name, 상태: x.status }); // 문구-예외: 문구 변수 이름
+const ymd = (v) => String(v).slice(0, 10);
+const targetFrom = (x) => t('output.screen_down.target_from', { 날짜: ymd(x.starts_on) }); // 문구-예외: 문구 변수 이름
+const barText = (s) => t('output.screen_lunch.bar', { 교대: s.shift, 학년: s.grades.join('·') }); // 문구-예외: 문구 변수 이름
+const commaJoin = (a) => a.join(', ');
+const gradesCell = (s) => t('output.screen_lunch.grades_cell', { 학년: commaJoin(s.grades) }); // 문구-예외: 문구 변수 이름
+const noLunchText = (g) => t('output.screen_lunch.no_lunch', { 학년: commaJoin(g) }); // 문구-예외: 문구 변수 이름
+const className = (c) => t('output.screen_compare.class_name', { 학년: c.grade, 반: c.class_no }); // 문구-예외: 문구 변수 이름
+const appliedText = (r) => t('output.screen_homeroom.applied', { 줄: r.applied }); // 문구-예외: 문구 변수 이름
+const skippedText = (r) => t('output.screen_homeroom.skipped', { 줄: r.skipped }); // 문구-예외: 문구 변수 이름
+const readText = (n) => t('output.screen_homeroom.read', { 수: n }); // 문구-예외: 문구 변수 이름
+const unreadText = (n) => t('output.screen_homeroom.unread', { 수: n }); // 문구-예외: 문구 변수 이름
+const applyText = (n) => t('output.screen_homeroom.apply', { 수: n }); // 문구-예외: 문구 변수 이름
+
 // 시간표 고르기 — 확정본이 먼저, 시안도 된다
 function useTargets(P) {
   const [list, setList] = useState(null);
@@ -34,15 +48,15 @@ function useTargets(P) {
   const [error, setError] = useState('');
   useEffect(() => { api('GET', `${P}/export/targets`).then((r) => { setList(r); setTid(r[0]?.id ?? null); }).catch((e) => setError(e.message)); }, [P]);
   const picker = list && (
-    <Select label="시간표 (확정본이 먼저)" w={300} allowDeselect={false} value={tid ? String(tid) : null} onChange={setTid}
-      data={list.map((t) => ({ value: String(t.id), label: `${t.name} · ${t.status}${t.starts_on ? ` · ${String(t.starts_on).slice(0, 10)}부터` : ''}` }))} />
+    <Select label={t('output.screen_down.picker_label')} w={300} allowDeselect={false} value={tid ? String(tid) : null} onChange={setTid}
+      data={list.map((x) => ({ value: String(x.id), label: `${targetName(x)}${x.starts_on ? targetFrom(x) : ''}` }))} />
   );
   return { list, tid, picker, error };
 }
 
 async function download(path, fallback) {
   const res = await fetch(`/api${path}`, { credentials: 'same-origin' });
-  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || '내려받지 못했습니다');
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || t('output.screen_down.fail'));
   const m = /filename\*=UTF-8''([^;]+)/.exec(res.headers.get('content-disposition') || '');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(await res.blob());
@@ -63,18 +77,18 @@ function Download({ P, admin }) {
   };
   if (error) return <Alert color="red">{error}</Alert>;
   if (!list) return null;
-  if (!list.length) return <Text c="dimmed">아직 시간표가 없습니다.</Text>;
+  if (!list.length) return <Text c="dimmed">{t('output.screen_down.empty')}</Text>;
   return (
     <Stack>
       {err && <Alert color="red">{err}</Alert>}
       <Group align="end">
         {picker}
-        <Select label="묶음" w={160} allowDeselect={false} value={view} onChange={setView} data={[{ value: 'class', label: '반별' }, { value: 'teacher', label: '교사별' }, { value: 'room', label: t('output.view.room') }]} />
+        <Select label={t('output.screen_down.view_label')} w={160} allowDeselect={false} value={view} onChange={setView} data={[{ value: 'class', label: t('output.screen_down.view_class') }, { value: 'teacher', label: t('output.screen_down.view_teacher') }, { value: 'room', label: t('output.view.room') }]} />
       </Group>
       <Group>
-        {['pdf', 'xlsx', 'hwpx'].map((f) => <Button key={f} loading={busy === f} disabled={!tid} onClick={() => go(f)}>{f === 'pdf' ? 'PDF' : f === 'xlsx' ? '엑셀' : '한글(HWPX)'}</Button>)}
+        {['pdf', 'xlsx', 'hwpx'].map((f) => <Button key={f} loading={busy === f} disabled={!tid} onClick={() => go(f)}>{f === 'pdf' ? 'PDF' : f === 'xlsx' ? t('output.screen_down.btn_xlsx') : t('output.screen_down.btn_hwpx')}</Button>)}
       </Group>
-      <Text size="sm" c="dimmed">창체는 파랑 · 전담은 빨강 · 과학실 칸은 회색(HWPX 는 음영 대신 굵은 밑줄). 색은 아래에서 바꿀 수 있습니다.</Text>
+      <Text size="sm" c="dimmed">{t('output.screen_down.color_note')}</Text>
       {admin && <Settings P={P} />}
     </Stack>
   );
@@ -86,19 +100,19 @@ function Settings({ P }) {
   useEffect(() => { api('GET', `${P}/export/settings`).then(setS).catch(() => {}); }, [P]);
   if (!s) return null;
   const set = (k, v) => setS({ ...s, [k]: v });
-  const words = (k) => <TextInput label={k === 'changcheNames' ? '창체로 볼 교과 이름(쉼표)' : '음영 칠할 특별실 낱말(쉼표)'} value={s[k].join(', ')} onChange={(e) => set(k, e.currentTarget.value.split(',').map((x) => x.trim()).filter(Boolean))} />;
+  const words = (k) => <TextInput label={k === 'changcheNames' ? t('output.screen_setting.changche_words') : t('output.screen_setting.shade_words')} value={s[k].join(', ')} onChange={(e) => set(k, e.currentTarget.value.split(',').map((x) => x.trim()).filter(Boolean))} />;
   return (
     <Stack gap="xs" mt="md">
-      <Text fw={600}>출력 설정</Text>
+      <Text fw={600}>{t('output.screen_setting.heading')}</Text>
       <Group align="end">
-        <ColorInput label="창체" w={130} value={s.changcheColor} onChange={(v) => set('changcheColor', v)} />
-        <ColorInput label="전담" w={130} value={s.specialistColor} onChange={(v) => set('specialistColor', v)} />
-        <ColorInput label="음영" w={130} value={s.shadeColor} onChange={(v) => set('shadeColor', v)} />
-        <NumberInput label="급식 한 교대(분)" w={130} min={10} max={120} value={s.lunchMinutes} onChange={(v) => set('lunchMinutes', Number(v) || 40)} />
+        <ColorInput label={t('output.screen_setting.changche')} w={130} value={s.changcheColor} onChange={(v) => set('changcheColor', v)} />
+        <ColorInput label={t('output.screen_setting.specialist')} w={130} value={s.specialistColor} onChange={(v) => set('specialistColor', v)} />
+        <ColorInput label={t('output.screen_setting.shade')} w={130} value={s.shadeColor} onChange={(v) => set('shadeColor', v)} />
+        <NumberInput label={t('output.screen_setting.lunch_minutes')} w={130} min={10} max={120} value={s.lunchMinutes} onChange={(v) => set('lunchMinutes', Number(v) || 40)} />
       </Group>
       <Group align="end">{words('changcheNames')}{words('shadeRoomKeywords')}</Group>
       <Group>
-        <Button variant="default" onClick={async () => { try { setS(await api('PUT', `${P}/export/settings`, s)); setMsg('저장했습니다'); } catch (e) { setMsg(e.message); } }}>설정 저장</Button>
+        <Button variant="default" onClick={async () => { try { setS(await api('PUT', `${P}/export/settings`, s)); setMsg(t('output.screen_setting.saved')); } catch (e) { setMsg(e.message); } }}>{t('output.screen_setting.save')}</Button>
         {msg && <Text size="sm">{msg}</Text>}
       </Group>
     </Stack>
@@ -114,10 +128,10 @@ function LunchClock({ P }) {
   useEffect(() => { api('GET', `${P}/lunch-clock`).then(setD).catch((e) => setError(e.message)); }, [P]);
   if (error) return <Alert color="red">{error}</Alert>;
   if (!d) return null;
-  if (!d.shifts.length) return <Text c="dimmed">학교 기본에서 학년별 점심 시각을 넣으면 여기에 시계표가 나옵니다.</Text>;
+  if (!d.shifts.length) return <Text c="dimmed">{t('output.screen_lunch.empty')}</Text>;
   const from = Math.floor(Math.min(...d.shifts.map((x) => toMin(x.start))) / 30) * 30 - 30;
   const to = Math.ceil(Math.max(...d.shifts.map((x) => toMin(x.end))) / 30) * 30 + 30;
-  const ticks = []; for (let t = from; t <= to; t += 30) ticks.push(t);
+  const ticks = []; for (let m = from; m <= to; m += 30) ticks.push(m);
   const pct = (m) => `${((m - from) / (to - from)) * 100}%`;
   const label = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
   const colors = ['blue', 'teal', 'orange', 'grape', 'pink', 'gray'];
@@ -125,22 +139,22 @@ function LunchClock({ P }) {
     <Stack>
       {d.notes.map((n) => <Alert key={n} color="yellow">{n}</Alert>)}
       <div style={{ position: 'relative', height: 40 + d.shifts.length * 34, borderLeft: '1px solid #bbb' }}>
-        {ticks.map((t) => (
-          <div key={t} style={{ position: 'absolute', left: pct(t), top: 0, bottom: 0, borderLeft: '1px dashed #ddd' }}>
-            <Text size="xs" c="dimmed" style={{ transform: 'translateX(-50%)' }}>{label(t)}</Text>
+        {ticks.map((tick) => (
+          <div key={tick} style={{ position: 'absolute', left: pct(tick), top: 0, bottom: 0, borderLeft: '1px dashed #ddd' }}>
+            <Text size="xs" c="dimmed" style={{ transform: 'translateX(-50%)' }}>{label(tick)}</Text>
           </div>
         ))}
         {d.shifts.map((s, i) => (
           <div key={s.shift} style={{ position: 'absolute', top: 28 + i * 34, left: pct(toMin(s.start)), width: `calc(${pct(toMin(s.end))} - ${pct(toMin(s.start))})`, height: 28, borderRadius: 6, background: `var(--mantine-color-${colors[i % colors.length]}-light)`, border: `1px solid var(--mantine-color-${colors[i % colors.length]}-4)`, padding: '3px 8px', overflow: 'hidden', whiteSpace: 'nowrap' }}>
-            <Text size="sm" fw={600}>{s.shift}교대 · {s.grades.join('·')}학년</Text>
+            <Text size="sm" fw={600}>{barText(s)}</Text>
           </div>
         ))}
       </div>
       <Table withTableBorder>
-        <Table.Thead><Table.Tr><Table.Th>교대</Table.Th><Table.Th>시각</Table.Th><Table.Th>학년</Table.Th></Table.Tr></Table.Thead>
-        <Table.Tbody>{d.shifts.map((s) => <Table.Tr key={s.shift}><Table.Td>{s.shift}</Table.Td><Table.Td>{s.start} ~ {s.end}</Table.Td><Table.Td>{s.grades.join(', ')}학년</Table.Td></Table.Tr>)}</Table.Tbody>
+        <Table.Thead><Table.Tr><Table.Th>{t('output.screen_lunch.th_shift')}</Table.Th><Table.Th>{t('output.screen_lunch.th_time')}</Table.Th><Table.Th>{t('output.screen_lunch.th_grade')}</Table.Th></Table.Tr></Table.Thead>
+        <Table.Tbody>{d.shifts.map((s) => <Table.Tr key={s.shift}><Table.Td>{s.shift}</Table.Td><Table.Td>{s.start} ~ {s.end}</Table.Td><Table.Td>{gradesCell(s)}</Table.Td></Table.Tr>)}</Table.Tbody>
       </Table>
-      {d.noLunch.length > 0 && <Text size="sm" c="dimmed">점심 시각이 없는 학년: {d.noLunch.join(', ')}학년</Text>}
+      {d.noLunch.length > 0 && <Text size="sm" c="dimmed">{noLunchText(d.noLunch)}</Text>}
     </Stack>
   );
 }
@@ -166,11 +180,11 @@ function Compare({ P }) {
   }, [P, tid, a, b]);
   if (error) return <Alert color="red">{error}</Alert>;
   if (!list) return null;
-  const opts = classes.map((c) => ({ value: String(c.id), label: `${c.grade}학년 ${c.class_no}반` }));
+  const opts = classes.map((c) => ({ value: String(c.id), label: className(c) }));
   return (
     <Stack>
       {err && <Alert color="red">{err}</Alert>}
-      <Group align="end">{picker}<Select label="왼쪽 반" w={140} data={opts} value={a} onChange={setA} allowDeselect={false} /><Select label="오른쪽 반" w={140} data={opts} value={b} onChange={setB} allowDeselect={false} /></Group>
+      <Group align="end">{picker}<Select label={t('output.screen_compare.left')} w={140} data={opts} value={a} onChange={setA} allowDeselect={false} /><Select label={t('output.screen_compare.right')} w={140} data={opts} value={b} onChange={setB} allowDeselect={false} /></Group>
       {d && (
         <Group align="flex-start" grow wrap="wrap">
           {d.sheets.map((sh, i) => (
@@ -211,24 +225,24 @@ function HomeroomUpload({ P, onGoSetup }) {
   async function apply() {
     try {
       const r = await api('POST', `${P}/homeroom-subjects/apply`, { rows: pv.rows.filter((x) => x.ok).map((x) => ({ classroom_id: x.classroom_id, subject_id: x.subject_id, hours: x.hours })) });
-      setMsg(`${r.applied}줄을 시수표에 넣었습니다${r.skipped ? ` (${r.skipped}줄 건너뜀)` : ''}`); setPv(null);
+      setMsg(`${appliedText(r)}${r.skipped ? skippedText(r) : ''}`); setPv(null);
     } catch (x) { setErr(x.message); }
   }
   return (
     <Stack>
-      <Text size="sm">엑셀(.xlsx)이나 한글(.hwpx) 표를 올리면 학년·반·교과·시수를 읽어 미리 보여 줍니다. 아직 아무것도 저장하지 않습니다.</Text>
+      <Text size="sm">{t('output.screen_homeroom.lead')}</Text>
       <Group>
-        <Button component="label" variant="default">파일 고르기<input type="file" hidden accept=".xlsx,.hwpx" onChange={pick} /></Button>
-        <Button variant="subtle" onClick={() => download(`${P}/homeroom-subjects/template`, 'homeroom-template.xlsx').catch((e) => setErr(e.message))}>엑셀 양식 받기</Button>
+        <Button component="label" variant="default">{t('output.screen_homeroom.pick')}<input type="file" hidden accept=".xlsx,.hwpx" onChange={pick} /></Button>
+        <Button variant="subtle" onClick={() => download(`${P}/homeroom-subjects/template`, 'homeroom-template.xlsx').catch((e) => setErr(e.message))}>{t('output.screen_homeroom.template')}</Button>
         <SetupLink step="loads" onGo={onGoSetup} />
       </Group>
       {err && <Alert color="red">{err}</Alert>}
       {msg && <Alert color="green">{msg}</Alert>}
       {pv && (
         <>
-          <Group><Badge color="green">읽음 {pv.ok}</Badge><Badge color="red">못 읽음 {pv.unread}</Badge></Group>
+          <Group><Badge color="green">{readText(pv.ok)}</Badge><Badge color="red">{unreadText(pv.unread)}</Badge></Group>
           <Table withTableBorder>
-            <Table.Thead><Table.Tr><Table.Th>줄</Table.Th><Table.Th>학년</Table.Th><Table.Th>반</Table.Th><Table.Th>교과</Table.Th><Table.Th>시수</Table.Th><Table.Th>비고</Table.Th></Table.Tr></Table.Thead>
+            <Table.Thead><Table.Tr><Table.Th>{t('output.screen_homeroom.th_line')}</Table.Th><Table.Th>{t('output.screen_homeroom.th_grade')}</Table.Th><Table.Th>{t('output.screen_homeroom.th_class')}</Table.Th><Table.Th>{t('output.screen_homeroom.th_subject')}</Table.Th><Table.Th>{t('output.screen_homeroom.th_hours')}</Table.Th><Table.Th>{t('output.screen_homeroom.th_note')}</Table.Th></Table.Tr></Table.Thead>
             <Table.Tbody>
               {pv.rows.map((x) => (
                 <Table.Tr key={x.line} style={x.ok ? undefined : { color: 'var(--mantine-color-red-7)', background: 'var(--mantine-color-red-0)' }}>
@@ -237,7 +251,7 @@ function HomeroomUpload({ P, onGoSetup }) {
               ))}
             </Table.Tbody>
           </Table>
-          <Group><Button disabled={!pv.ok} onClick={apply}>읽은 {pv.ok}줄을 시수표에 넣기</Button>{pv.unread > 0 && <Text size="sm" c="red">빨강 줄은 넣지 않습니다. 고쳐서 다시 올려 주세요.</Text>}</Group>
+          <Group><Button disabled={!pv.ok} onClick={apply}>{applyText(pv.ok)}</Button>{pv.unread > 0 && <Text size="sm" c="red">{t('output.screen_homeroom.red_note')}</Text>}</Group>
         </>
       )}
     </Stack>

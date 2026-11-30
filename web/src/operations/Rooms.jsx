@@ -4,9 +4,8 @@ import { api } from '../api.js';
 
 import { todayStr as today } from '../today.js';
 import { useOrgConfig } from '../orgConfig.js';
-import Term from '../Term.jsx';
 import { useConfirm } from '../Confirm.jsx';
-import { t } from '../../../shared/text/index.js';
+import T, { t } from '../T.jsx';
 
 // 특별실 — 예약 · 빈 교실 찾기 · (관리자) 고정 칸 잠금. 겹쳐도 저장되고 경고만 뜬다
 export default function Rooms({ P, admin, onGo }) {
@@ -38,9 +37,7 @@ export default function Rooms({ P, admin, onGo }) {
     // 겹치면 막지 않고 먼저 알린다 — 「그래도 예약」을 눌러야 넣는다
     const free = await api('GET', `${P}/rooms/free?on_date=${f.date}&period=${Number(f.period)}`);
     const busy = free.find((x) => String(x.id) === f.room)?.busy ?? [];
-    const again = (overlaps) => ask(`겹칩니다 — 이 시각 이 특별실은 이미 쓰입니다.
-${overlaps.join(' · ')}
-그래도 예약할까요?`, { yes: '그래도 예약', no: '그만두기' });
+    const again = (overlaps) => ask(t('operations.rooms_ask.overlap', { 겹침: overlaps.join(' · ') }), { yes: t('operations.rooms_ask.yes'), no: t('operations.rooms_ask.no') }); // 문구-예외: 문구 변수 이름
     if (busy.length && !(await again(busy))) return;
     const body = { special_room_id: Number(f.room), on_date: f.date, period: Number(f.period) };
     let r;
@@ -53,55 +50,58 @@ ${overlaps.join(' · ')}
     setWarn(r.warnings);
   });
   const usedText = (r) => t('school.special.free_used', { 사용: r.used, 정원: r.slots }); // 문구-예외: 문구 변수 이름
+  const bookLine = (b) => t('operations.rooms_book.line', { 날짜: b.on_date, 교시: b.period, 특별실: b.room_name }); // 문구-예외: 문구 변수 이름
+  const lockLine = (l) => t('operations.rooms_lock.line', { 특별실: l.room_name, 요일: DAYS[l.weekday - 1], 교시: l.period }); // 문구-예외: 문구 변수 이름
+  const periodHint = t('operations.form.period_hint', { 교시: org.limits.periods }); // 문구-예외: 문구 변수 이름
   const roomOpts = rooms.map((r) => ({ value: String(r.id), label: r.name }));
   const dateRow = (
     <Group grow wrap="nowrap">
-      <TextInput type="date" label="날짜" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} />
-      <TextInput type="number" label="교시" min={1} description={`기관 기준 ${org.limits.periods}교시`} value={f.period} onChange={(e) => setF({ ...f, period: e.target.value })} />
+      <TextInput type="date" label={t('operations.form.date_label')} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} />
+      <TextInput type="number" label={t('operations.form.period_label')} min={1} description={periodHint} value={f.period} onChange={(e) => setF({ ...f, period: e.target.value })} />
     </Group>
   );
 
   return (
     <Stack gap="sm" maw={560}>
       {confirmBox}
-      <SegmentedControl fullWidth value={tab} onChange={setTab} data={[{ value: 'book', label: '예약' }, { value: 'free', label: '빈 교실' }, ...(admin ? [{ value: 'lock', label: '고정 잠금' }] : [])]} />
+      <SegmentedControl fullWidth value={tab} onChange={setTab} data={[{ value: 'book', label: t('operations.rooms_tabs.book') }, { value: 'free', label: t('operations.rooms_tabs.free') }, ...(admin ? [{ value: 'lock', label: t('operations.rooms_tabs.lock') }] : [])]} />
       {error && <Alert color="red" withCloseButton onClose={() => setError('')}>{error}</Alert>}
       {tab === 'book' && (
         <>
           {roomsLoaded && !roomOpts.length && (
             <Alert color="blue" data-testid="rooms-empty">
-              <Term k="특별실">특별실</Term>은 「학교 기본」 화면의 특별실 칸에서 먼저 등록합니다. 등록하면 여기서 고를 수 있습니다.
-              <Group mt="xs"><Button size="compact-sm" variant="light" onClick={() => onGo?.('school')}>학교 기본에서 특별실 등록하러 가기</Button></Group>
-              {!admin && <Text size="xs" mt={4}>등록은 기관 관리자가 합니다.</Text>}
+              <T k="operations.rooms_book.empty_lead" />
+              <Group mt="xs"><Button size="compact-sm" variant="light" onClick={() => onGo?.('school')}>{t('operations.rooms_book.empty_go')}</Button></Group>
+              {!admin && <Text size="xs" mt={4}>{t('operations.rooms_book.empty_admin_only')}</Text>}
             </Alert>
           )}
-          <NativeSelect label={<Term k="특별실">특별실</Term>} data={roomOpts} value={f.room} onChange={(e) => setF({ ...f, room: e.target.value })} />
+          <NativeSelect label={<T k="operations.rooms_book.room_label" />} data={roomOpts} value={f.room} onChange={(e) => setF({ ...f, room: e.target.value })} />
           {dateRow}
-          <Button onClick={book} disabled={!f.room}>예약하기</Button>
+          <Button onClick={book} disabled={!f.room}>{t('operations.rooms_book.book_button')}</Button>
           {warn.map((w, i) => <Alert key={i} color={w.color} title={w.label}>{w.detail}</Alert>)}
           {rows?.map((b) => (
             <Card key={b.id} withBorder padding="sm">
               <Group justify="space-between" wrap="nowrap">
-                <Text fw={600}>{b.on_date} · {b.period}교시 · {b.room_name}</Text>
-                {(b.mine || admin) && <Button size="compact-xs" variant="subtle" color="red" onClick={() => run(() => api('DELETE', `${P}/bookings/${b.id}`))}>취소</Button>}
+                <Text fw={600}>{bookLine(b)}</Text>
+                {(b.mine || admin) && <Button size="compact-xs" variant="subtle" color="red" onClick={() => run(() => api('DELETE', `${P}/bookings/${b.id}`))}>{t('operations.rooms_book.cancel')}</Button>}
               </Group>
               <Text size="sm">{b.who}{b.grade ? ` · ${b.grade}-${b.class_no}` : ''}</Text>
               {b.warnings.map((w, i) => <Badge key={i} mt={4} mr={4} color={w.color} variant="light" style={{ whiteSpace: 'normal', height: 'auto' }}>{w.detail}</Badge>)}
             </Card>
           ))}
-          {rows?.length === 0 && <Text c="dimmed">오늘 이후 예약이 없습니다.</Text>}
+          {rows?.length === 0 && <Text c="dimmed">{t('operations.rooms_book.none')}</Text>}
         </>
       )}
       {tab === 'free' && (
         <>
           {dateRow}
-          <Button onClick={() => run(async () => setFree(await api('GET', `${P}/rooms/free?on_date=${f.date}&period=${f.period}`)))}>빈 교실 찾기</Button>
+          <Button onClick={() => run(async () => setFree(await api('GET', `${P}/rooms/free?on_date=${f.date}&period=${f.period}`)))}>{t('operations.rooms_free.find_button')}</Button>
           {free?.map((r) => (
             <Group key={r.id} justify="space-between" wrap="nowrap">
               <Text>{r.name}</Text>
               <Group gap="xs" wrap="nowrap">
                 {r.capacity > 0 && <Text size="xs" c="dimmed">{usedText(r)}</Text>}
-                {r.free ? <Badge color="green">비어 있음</Badge> : <Text size="xs" c="dimmed">{r.busy.join(' · ')}</Text>}
+                {r.free ? <Badge color="green">{t('operations.rooms_free.free_badge')}</Badge> : <Text size="xs" c="dimmed">{r.busy.join(' · ')}</Text>}
               </Group>
             </Group>
           ))}
@@ -109,17 +109,17 @@ ${overlaps.join(' · ')}
       )}
       {tab === 'lock' && admin && (
         <>
-          <NativeSelect label="특별실" data={roomOpts} value={f.room} onChange={(e) => setF({ ...f, room: e.target.value })} />
+          <NativeSelect label={t('operations.rooms_lock.room_label')} data={roomOpts} value={f.room} onChange={(e) => setF({ ...f, room: e.target.value })} />
           <Group grow wrap="nowrap">
-            <NativeSelect label="요일" data={DAYS.map((d, i) => ({ value: String(i + 1), label: d }))} value={lk.weekday} onChange={(e) => setLk({ ...lk, weekday: e.target.value })} />
-            <TextInput type="number" label="교시" min={1} description={`기관 기준 ${org.limits.periods}교시`} value={lk.period} onChange={(e) => setLk({ ...lk, period: e.target.value })} />
+            <NativeSelect label={t('operations.rooms_lock.weekday_label')} data={DAYS.map((d, i) => ({ value: String(i + 1), label: d }))} value={lk.weekday} onChange={(e) => setLk({ ...lk, weekday: e.target.value })} />
+            <TextInput type="number" label={t('operations.form.period_label')} min={1} description={periodHint} value={lk.period} onChange={(e) => setLk({ ...lk, period: e.target.value })} />
           </Group>
-          <TextInput label="메모" value={lk.note} onChange={(e) => setLk({ ...lk, note: e.target.value })} maxLength={60} />
-          <Button onClick={() => run(() => api('POST', `${P}/room-locks`, { special_room_id: Number(f.room), weekday: Number(lk.weekday), period: Number(lk.period), note: lk.note || null }))}>고정 칸 잠그기</Button>
+          <TextInput label={t('operations.rooms_lock.memo_label')} value={lk.note} onChange={(e) => setLk({ ...lk, note: e.target.value })} maxLength={60} />
+          <Button onClick={() => run(() => api('POST', `${P}/room-locks`, { special_room_id: Number(f.room), weekday: Number(lk.weekday), period: Number(lk.period), note: lk.note || null }))}>{t('operations.rooms_lock.lock_button')}</Button>
           {locks.map((l) => (
             <Group key={l.id} justify="space-between" wrap="nowrap">
-              <Text size="sm">{l.room_name} · {DAYS[l.weekday - 1]}요일 {l.period}교시{l.note ? ` · ${l.note}` : ''}</Text>
-              <Button size="compact-xs" variant="subtle" color="red" onClick={() => run(() => api('DELETE', `${P}/room-locks/${l.id}`))}>풀기</Button>
+              <Text size="sm">{lockLine(l)}{l.note ? ` · ${l.note}` : ''}</Text>
+              <Button size="compact-xs" variant="subtle" color="red" onClick={() => run(() => api('DELETE', `${P}/room-locks/${l.id}`))}>{t('operations.rooms_lock.release')}</Button>
             </Group>
           ))}
         </>
