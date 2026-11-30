@@ -202,3 +202,22 @@ test('text-guard: _자리 는 「화면 › 창·단추 › 언제」 세 토막
   }
   assert.deepEqual(bad, []);
 });
+
+// 낱말 통일(T-1358): 화면에 보이는 글에 옛 낱말 과목·학급·교사가 없다. 남기는 것: 「교사 티어」(요금제 이름) · 「복식 학급」(공식 용어).
+// 변수 이름({과목})은 글자가 아니라 자리표라 뺀다. 용어 사전의 쓰지않을말·메모, 문구의 _자리 설명은 화면에 안 보여 안 본다.
+test('text-guard: 화면 문구에 과목·학급·교사(교사 티어·복식 학급 제외) 없음', () => {
+  const OLD = /과목|학급|교사/;
+  const clean = (s) => String(s).replace(/\{[^}]*\}/g, '').replace(/교사 티어|복식 학급/g, '');
+  const bad = [];
+  for (const p of allPhrases()) if (OLD.test(clean(p.s))) bad.push(`${p.key}: ${p.s}`);
+  for (const [k, v] of Object.entries(GLOSSARY)) if (OLD.test(clean(`${k} ${v}`))) bad.push(`용어 사전 ${k}: ${v}`);
+  const labels = readTextFile('labels.js');
+  for (const [tbl, cols] of Object.entries(labels)) {
+    if (tbl.startsWith('_')) continue;
+    for (const [col, map] of Object.entries(cols)) {
+      if (col.startsWith('_')) continue;
+      for (const [val, name] of Object.entries(map)) if (OLD.test(clean(name))) bad.push(`labels ${tbl}.${col}.${val}: ${name}`);
+    }
+  }
+  assert.deepEqual(bad, [], '화면 낱말은 교과·반·선생님으로 쓴다(교사 티어·복식 학급만 예외)');
+});

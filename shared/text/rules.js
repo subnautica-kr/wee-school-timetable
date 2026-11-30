@@ -140,7 +140,7 @@ export default {
     "homeroom_fill_desc": "위 「담임이 메우는 교과」 줄에 선생님이 비어 있으면 그 반 담임을 넣어요. 끄면 빈 채로 둬요.",
     "combined_mode": "복식 묶기",
     "combined_mode_desc": "아래 묶음 반들의 같은 교과·같은 선생님 수업을 한 시간에 같이 놓아요(한 수업으로 세어요). 끄면 반마다 따로 놓아요.",
-    "groups_title": "복식(합친) 학급 묶음",
+    "groups_title": "복식(합친) 반 묶음",
     "name": "이름",
     "classes": "묶을 반(2~6)",
     "remove": "빼기",
