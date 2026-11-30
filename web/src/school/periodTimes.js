@@ -1,3 +1,4 @@
+import { t } from '../../../shared/text/index.js';
 // 순수: 교시 시작·끝 시각 칸 → 서버 period_config.times 형식([{start,end}], 1교시부터 차례로).
 // rows: [{start,end}] 화면 칸(빈 문자열 가능). 마지막 입력 칸까지 저장하고 빈 교시는 null 로 둔다. 틀린 칸이 있으면 ok:false.
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -8,8 +9,8 @@ export function buildTimes(rows) {
     const s = (rows[i]?.start ?? '').trim();
     const e = (rows[i]?.end ?? '').trim();
     if (!s && !e) { times.push(null); continue; }
-    if (!HHMM.test(s) || !HHMM.test(e)) return { ok: false, msg: `${i + 1}교시는 09:00 꼴로 적어 주세요`, pending: true };
-    if (s >= e) return { ok: false, msg: `${i + 1}교시 끝이 시작보다 늦어야 합니다` };
+    if (!HHMM.test(s) || !HHMM.test(e)) return { ok: false, msg: t('school.period_times.bad_format', { 교시: i + 1 }), pending: true };
+    if (s >= e) return { ok: false, msg: t('school.period_times.end_before_start', { 교시: i + 1 }) };
     times.push({ start: s, end: e });
     last = i;
   }
