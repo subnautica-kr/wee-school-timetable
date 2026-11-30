@@ -8,6 +8,7 @@ import { ACTION_LABEL, TABLE_LABEL, summarize } from '../shared/audit-labels.js'
 import { SUB_GRADES } from '../shared/sub-grades.js';
 import { rankCandidates } from '../server/candidates.js';
 import { NO_PERIODS } from '../server/routes/substitute.js';
+import { t } from '../shared/text/index.js';
 
 const HAS_DB = !!(process.env.DATABASE_URL || process.env.DATABASE_URL_FILE);
 const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.js') ? [path.join(d, e.name)] : []));
@@ -49,7 +50,7 @@ test('보결 등급 이름은 후보 판정 코드의 A~D 와 짝이 맞는다',
   assert.equal(g['전담다'], 'C');
   assert.equal(g['전담라'], 'D');
   for (const c of r.candidates) assert.ok(SUB_GRADES[c.grade]);
-  assert.match(NO_PERIODS, /수업이 없습니다/);
+  assert.equal(NO_PERIODS, t('operations.err.no_periods')); // 문구 파일을 읽는다
 });
 
 test('수업 없는 교사 결강은 다음 할 일을 알려 주고 · 후보에 학기 횟수 · 확정본 직접 수정은 기록에 남는다', { skip: !HAS_DB && 'DB 없음 — 건너뜀' }, async (t) => {
