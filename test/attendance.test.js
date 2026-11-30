@@ -69,7 +69,7 @@ test('경로: 허용 교과 알림 · 마감 뒤 재확인 · 메모는 DB 에 �
   assert.equal((await V.login(view.login)).status, 200);
   const P = `/api/orgs/${org}`;
 
-  await t.test('허용 교과 밖은 저장되고 알림만 · 같은 날 다시 저장하면 한 줄', async () => {
+  await t.test('허용 교과 밖은 저장되고 알림만 · 같은 날 다시 저장은 409(기존 값) → overwrite 하면 한 줄', async () => {
     assert.equal((await A.call('PUT', `${P}/attendance/allowed`, { membership_id: stf.m, subject_ids: [Number(sub)] })).status, 200);
     const r = await S.call('POST', `${P}/attendance`, { on_date: '2026-11-03', hours: 3.5, allowed_subject: '수학', memo: '병원 다녀옴' });
     assert.equal(r.status, 201);
@@ -77,7 +77,14 @@ test('경로: 허용 교과 알림 · 마감 뒤 재확인 · 메모는 DB 에 �
     assert.equal(r.json.row.memo, '병원 다녀옴');
     const raw = (await pool.query(`SELECT memo_enc FROM attendance WHERE id = $1`, [r.json.row.id])).rows[0].memo_enc;
     assert.ok(!raw.includes('병원'));
-    await S.call('POST', `${P}/attendance`, { on_date: '2026-11-03', hours: 4, allowed_subject: '영어' });
+    // T-1343: 묻지 않고 덮지 않는다 — 409 에 기존 값이 담기고 아무것도 안 바뀐다
+    const dup = await S.call('POST', `${P}/attendance`, { on_date: '2026-11-03', hours: 4, allowed_subject: '영어' });
+    assert.equal(dup.status, 409);
+    assert.equal(dup.json.code, 'attendance.err.same_day');
+    assert.equal(dup.json.existing.hours, 3.5);
+    assert.equal(dup.json.existing.memo, '병원 다녀옴');
+    assert.equal((await S.call('GET', `${P}/attendance?ym=2026-11`)).json.rows[0].memo, '병원 다녀옴');
+    assert.equal((await S.call('POST', `${P}/attendance`, { on_date: '2026-11-03', hours: 4, allowed_subject: '영어', overwrite: true })).status, 201);
     const l = await S.call('GET', `${P}/attendance?ym=2026-11`);
     assert.equal(l.json.rows.length, 1);
     assert.equal(l.json.rows[0].hours, 4);
@@ -86,15 +93,34 @@ test('경로: 허용 교과 알림 · 마감 뒤 재확인 · 메모는 DB 에 �
   await t.test('월 마감 뒤 고치면 거부가 아니라 재확인(409) → confirm 하면 저장', async () => {
     assert.equal((await S.call('POST', `${P}/attendance/close`, { ym: '2026-11' })).status, 404); // 마감은 관리자만
     assert.equal((await A.call('POST', `${P}/attendance/close`, { ym: '2026-11' })).status, 200);
-    const first = await S.call('POST', `${P}/attendance`, { on_date: '2026-11-03', hours: 5 });
+    const first = await S.call('POST', `${P}/attendance`, { on_date: '2026-11-03', hours: 5, overwrite: true });
     assert.equal(first.status, 409);
     assert.equal(first.json.needConfirm, true);
     assert.equal((await S.call('GET', `${P}/attendance?ym=2026-11`)).json.rows[0].hours, 4); // 아직 안 바뀜
-    const ok = await S.call('POST', `${P}/attendance`, { on_date: '2026-11-03', hours: 5, confirm: true });
+    const ok = await S.call('POST', `${P}/attendance`, { on_date: '2026-11-03', hours: 5, confirm: true, overwrite: true });
     assert.equal(ok.status, 201);
     const sum = await A.call('GET', `${P}/attendance/summary?ym=2026-11`);
     assert.equal(sum.json.closed, true);
     assert.equal(sum.json.people[0].total_hours, 5);
+  });
+
+  await t.test('시간 범위 밖은 말없이 바꾸지 않고 400 + 칸별 문구(0 이하 · 24 초과 · 비어 있음)', async () => {
+    for (const hours of [-3, 0, 25, 24.5]) {
+      const r = await S.call('POST', `${P}/attendance`, { on_date: '2026-12-01', hours });
+      assert.equal(r.status, 400, `hours ${hours}`);
+      assert.equal(r.json.fields.length, 1);
+      assert.equal(r.json.fields[0].field, 'hours');
+      assert.equal(r.json.fields[0].label, '시간');
+      assert.match(r.json.fields[0].message, /0시간보다 크고 하루 24시간 이하/);
+      assert.ok(r.json.error.includes('시간: 0시간보다 크고'));
+    }
+    const none = await S.call('POST', `${P}/attendance`, { hours: 3 });
+    assert.equal(none.status, 400);
+    assert.deepEqual(none.json.fields.map((x) => x.field), ['on_date']);
+    assert.equal(none.json.fields[0].label, '날짜');
+    assert.equal((await S.call('POST', `${P}/attendance`, { on_date: '2026-12-01', hours: 24 })).status, 201); // 상한 24 는 된다
+    assert.equal((await S.call('POST', `${P}/attendance`, { on_date: '2026-12-02', hours: 0.5 })).status, 201);
+    assert.equal((await S.call('GET', `${P}/attendance?ym=2026-12`)).json.rows.length, 2); // 거절된 것은 안 남음
   });
 
   await t.test('보기만은 근태 못 씀 · 남의 줄은 교직원에게 안 보임', async () => {

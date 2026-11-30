@@ -65,6 +65,33 @@ export default {
     "pw_current_wrong": "현재 비밀번호가 맞지 않아요",
     "pw_same": "현재와 다른 비밀번호로 정해 주세요"
   },
+  "input": {
+    "_자리": "모든 화면 › 서버가 입력을 거절할 때 › 어느 칸이 왜 틀렸는지 적은 문장",
+    "joined": "{머리} — {목록}",
+    "line": "{칸}: {이유}",
+    "required": "채워 주세요",
+    "str_small": "{값}자 이상 적어 주세요",
+    "str_big": "{값}자까지만 적을 수 있어요",
+    "num_small": "{값} 이상으로 적어 주세요",
+    "num_big": "{값} 이하로 적어 주세요",
+    "format": "형식이 맞지 않아요",
+    "invalid": "값이 맞지 않아요",
+    "unknown_field": "입력"
+  },
+  "field": {
+    "_자리": "모든 화면 › 서버가 입력을 거절할 때 › 칸 이름(화면에 따로 라벨이 없는 칸)",
+    "date": "날짜",
+    "period": "교시",
+    "special_room": "특별실",
+    "classroom": "학급",
+    "reason": "사유",
+    "reason_kind": "사유 종류",
+    "items": "결강 교시",
+    "absent": "결강하는 선생님",
+    "who": "맡을 선생님",
+    "weekday": "요일",
+    "note": "메모"
+  },
   "audit": {
     "_자리": "변경 기록 화면 › 계정 이름 자리 › 지운 계정일 때",
     "deleted_account": "지운 계정"

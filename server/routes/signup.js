@@ -7,7 +7,7 @@ import argon2 from 'argon2';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { secret } from '../db.js';
-import { fail } from '../fail.js';
+import { fail, failInput } from '../fail.js';
 import { t } from '../../shared/text/index.js';
 import { requireLogin } from '../guard.js';
 import { passwordProblem } from '../passwords.js';
@@ -42,6 +42,8 @@ const signupBody = z.object({
   website: z.string().max(500).optional(), // 숨은 칸 — 사람은 안 보니 비어 있다
   captcha: z.string().max(2000).optional(),
 });
+// 칸 이름 → 문구 키(가입 양식 라벨)
+const SIGNUP_LABELS = { name: 'signup.form.name', birthDate: 'signup.form.birth', loginId: 'signup.form.login_id', password: 'signup.form.password', code: 'signup.form.code', captcha: 'signup.form.captcha' };
 const codeBody = z.object({
   code: z.string().trim().min(1).max(100),
   confirm: z.enum(['ok', 'fix']).optional(), // 본인 재확인 — 맞아요 · 고칠게요
@@ -192,7 +194,12 @@ export function signupRouter(pool, opts = {}) {
   r.post('/', async (req, res, next) => {
     try {
       const p = signupBody.safeParse(req.body);
-      if (!p.success) return fail(res, 400, 'signup.err.bad_input');
+      if (!p.success) {
+        // 한 번에 다 보인다 — 칸마다 왜 틀렸는지, 비밀번호 규칙 위반도 같이
+        const pw = req.body?.password;
+        const problem = typeof pw === 'string' && pw ? passwordProblem(pw, req.body?.loginId) : null;
+        return failInput(res, p.error, { code: 'signup.err.bad_input', labels: SIGNUP_LABELS, messages: { birthDate: ['signup.err.birth_format'] }, more: problem ? [{ field: 'password', label: 'signup.form.password', message: problem }] : [] });
+      }
       const b = p.data;
       const hash = ipHash(req);
       if (b.website) { // 숨은 칸이 찼으면 봇 — 만들지 않고 성공인 척
