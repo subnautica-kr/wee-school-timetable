@@ -1,6 +1,6 @@
 // 기능 스위치 — 키·단계·이름·한 줄 설명의 정본(서버 server/orgConfig.js·routes/org.js 와 화면이 함께 쓴다).
 // 설계: 단계별 기능 설계 절 1·4. 단계는 「스위치 묶음의 이름」일 뿐이다. 0단계(격자·내 정보·도움말)는 스위치가 없고 늘 켜져 있다.
-import { t } from './text/index.js';
+import { t, liveText } from './text/index.js';
 
 const FEATURE_ROWS = [
   { key: 'setup', stage: 1 },
@@ -20,7 +20,7 @@ const FEATURE_ROWS = [
 ];
 
 // 이름·한 줄 설명은 shared/text/guide.js 의 「feature_<키>」 묶음에 있다.
-export const FEATURES = FEATURE_ROWS.map((f) => ({ key: f.key, stage: f.stage, name: t(`guide.feature_${f.key}.name`), why: t(`guide.feature_${f.key}.why`) }));
+export const FEATURES = liveText(() => FEATURE_ROWS.map((f) => ({ key: f.key, stage: f.stage, name: t(`guide.feature_${f.key}.name`), why: t(`guide.feature_${f.key}.why`) })));
 
 export const FEATURE_KEYS = FEATURES.map((f) => f.key);
 
@@ -50,12 +50,12 @@ export const visibleTabs = (map, features, tabs) => tabs.filter((t) => featureOn
 export const featureDiff = (features, target) => Object.fromEntries(Object.entries(target).filter(([k, v]) => featureOn(features, k) !== v));
 
 // 끌 때 남는 자료를 셀 수 있는 키 — 이미 있는 목록 API 로 센다(서버는 안 고침). 목록 API 는 500건에서 끊으니 그 이상은 「500건 이상」.
-export const FEATURE_DATA = {
+export const FEATURE_DATA = liveText(() => ({
   loads: { path: '/loads', unit: t('guide.data_loads.unit'), where: t('guide.data_loads.where'), count: (r) => r?.lines?.length },
   pins: { path: '/pins', unit: t('guide.data_pins.unit'), where: t('guide.data_pins.where'), count: (r) => (Array.isArray(r) ? r.length : undefined) },
   sub: { path: '/substitutes', unit: t('guide.data_sub.unit'), where: t('guide.data_sub.where'), count: (r) => r?.rows?.length, cap: 500 },
   rooms: { path: '/special-rooms', unit: t('guide.data_rooms.unit'), where: t('guide.data_rooms.where'), count: (r) => (Array.isArray(r) ? r.length : undefined) }, // 방 목록이 남는 자료(예약은 방에 딸림)
-};
+}));
 // 끈 직후 보여 줄 안내 문장. n 이 숫자면 건수까지, 아니면(못 셈·셀 수 없는 기능) 건수 없이.
 export function offNotice(key, n) {
   const f = FEATURE_DATA[key];

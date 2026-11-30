@@ -1,7 +1,7 @@
-import { t } from '../../../shared/text/index.js';
+import { t, liveText } from '../../../shared/text/index.js';
 
 // 권장 규칙 18개의 학교 사람 말 이름 + 한 줄 풀이(화면 표시용 — 저장 키·soft.js 라벨은 그대로). 글은 shared/text/rules.js 의 rule_name·rule_desc.
-export const RULE_TEXT = {
+export const RULE_TEXT = liveText(() => ({
   lunchBreak: [t('rules.rule_name.lunch_break'), t('rules.rule_desc.lunch_break')],
   roomClassSplit: [t('rules.rule_name.room_class_split'), t('rules.rule_desc.room_class_split')],
   oneSubjectDay: [t('rules.rule_name.one_subject_day'), t('rules.rule_desc.one_subject_day')],
@@ -20,4 +20,4 @@ export const RULE_TEXT = {
   teacherDayCompact: [t('rules.rule_name.teacher_day_compact'), t('rules.rule_desc.teacher_day_compact')],
   blockPref: [t('rules.rule_name.block_pref'), t('rules.rule_desc.block_pref')],
   priorityEarly: [t('rules.rule_name.priority_early'), t('rules.rule_desc.priority_early')],
-};
+}));
