@@ -9,7 +9,7 @@ import { t } from '../shared/text/index.js';
 
 // 해시 강도 한 곳(OWASP 하한). verify 는 해시 안의 값으로 읽어 예전 해시도 통과한다.
 export const ARGON = { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 };
-export const ID_RE = /^[^\s/\\<>"'`]{1,100}$/; // 공백·따옴표·슬래시 빼고 한글 허용(이름이 기본 ID)
+export const ID_RE = /^[^\s/\\<>"'`]{1,100}$/; // 공백·따옴표·슬래시 빼고 한글 허용(이름이 기본 ID) // 문구-예외: 정규식(토크나이저가 따옴표를 글자로 읽음)
 
 // 계정(사람) 하나 + 소속 한 줄을 만든다. ID 가 이미 있으면 (existing: 'add') 때만 그 사람에게 소속을 더한다.
 // 반환: { userId, membershipId, temp } (소속만 더했으면 temp = null) 또는 { error }
@@ -18,10 +18,10 @@ export async function createAccount(db, { orgId, name, loginId, role, duty = nul
   let userId;
   let temp = null;
   if (found) {
-    if (existing !== 'add' || found.deleted_at) return { error: '이미 쓰고 있는 ID 입니다' };
+    if (existing !== 'add' || found.deleted_at) return { error: t('admin.srv_account.login_taken') };
     userId = found.id;
     const m = (await db.query(`SELECT 1 FROM membership WHERE user_id = $1 AND org_id = $2 AND deleted_at IS NULL`, [userId, orgId])).rows[0];
-    if (m) return { error: '이 기관에 이미 소속된 사람입니다' };
+    if (m) return { error: t('admin.srv_account.already_member') };
   } else {
     temp = tempPassword();
     const ins = await db.query(
@@ -29,7 +29,7 @@ export async function createAccount(db, { orgId, name, loginId, role, duty = nul
        ON CONFLICT (lower(login_id)) DO NOTHING RETURNING id`,
       [name, loginId, await argon2.hash(temp, ARGON)],
     );
-    if (!ins.rows[0]) return { error: '이미 쓰고 있는 ID 입니다' };
+    if (!ins.rows[0]) return { error: t('admin.srv_account.login_taken') };
     userId = ins.rows[0].id;
   }
   // 이미 있는 계정에 소속을 더하면(겸임 데려오기) 본 소속이 따로 있을 때 겸임으로 넣는다

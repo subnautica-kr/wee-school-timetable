@@ -1,3 +1,4 @@
+import { t } from '../shared/text/index.js';
 // 감사 로그 한 줄. 실패해도 본 일을 막지 않는다(로그만 남김).
 export async function audit(db, { orgId = null, userId = null, action, table = null, rowId = null, before = null, after = null }) {
   try {
@@ -6,7 +7,7 @@ export async function audit(db, { orgId = null, userId = null, action, table = n
       [orgId, userId, action, table, rowId, before && JSON.stringify(before), after && JSON.stringify(after)],
     );
   } catch (e) {
-    console.error('감사 로그 실패', e.message);
+    console.error(t('admin.srv_boot.audit_fail'), e.message);
   }
 }
 

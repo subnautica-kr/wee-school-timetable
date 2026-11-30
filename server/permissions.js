@@ -2,12 +2,14 @@
 // 설계 「권한 — 역할 × 할 수 있는 일」 표를 그대로 옮겼다. 서버 검사가 방어선이고 버튼 숨김은 편의다.
 // 시스템 관리자는 기관 안 데이터를 못 본다 — 기관 안 동작은 하나도 없고 기관 관리 동작만 있다.
 
-export const ROLES = ['시스템관리자', '기관관리자', '교직원', '보기만'];
+import { ROLE } from '../shared/codes.js';
 
-const ADMIN = '기관관리자';
-const STAFF = '교직원';
-const VIEW = '보기만';
-const SYS = '시스템관리자';
+export const ROLES = [ROLE.SYSADMIN, ROLE.ORG_ADMIN, ROLE.STAFF, ROLE.VIEWER];
+
+const ADMIN = ROLE.ORG_ADMIN;
+const STAFF = ROLE.STAFF;
+const VIEW = ROLE.VIEWER;
+const SYS = ROLE.SYSADMIN;
 
 // 동작 이름 → 허용 역할
 export const PERMISSIONS = {

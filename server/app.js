@@ -32,6 +32,7 @@ import { meRouter } from './routes/me.js';
 import { boardRouter, recordServerError } from './routes/board.js';
 import { transferRouter } from './routes/transfer.js';
 import { preCompressed } from './precompressed.js';
+import { t } from '../shared/text/index.js';
 
 const PgStore = connectPgSimple(session);
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -61,10 +62,10 @@ export function createApp(pool, opts = {}) {
     depth > 20 ? false
       : typeof v === 'string' ? v.includes('\u0000')
         : v && typeof v === 'object' ? Object.entries(v).some(([k, x]) => k.includes('\u0000') || hasNul(x, depth + 1)) : false;
-  app.use((req, res, next) => (hasNul(req.body) || hasNul(req.query) ? res.status(400).json({ error: '입력을 확인해 주세요' }) : next()));
+  app.use((req, res, next) => (hasNul(req.body) || hasNul(req.query) ? res.status(400).json({ error: t('admin.err.bad_input') }) : next()));
 
   const sessionSecret = secret('SESSION_SECRET') || (opts.testMode ? 'test-secret' : null);
-  if (!sessionSecret) throw new Error('SESSION_SECRET 이 없다');
+  if (!sessionSecret) throw new Error(t('admin.srv_boot.no_session_secret'));
   app.use(
     session({
       store: new PgStore({ pool, tableName: 'session', pruneSessionInterval: 60 * 15 }),
@@ -88,7 +89,7 @@ export function createApp(pool, opts = {}) {
     const a = Buffer.from(sent);
     const b = Buffer.from(req.session.csrf);
     if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-      return res.status(403).json({ error: '요청을 확인할 수 없습니다. 새로고침 해 주세요.' });
+      return res.status(403).json({ error: t('admin.srv_app.csrf_bad') });
     }
     next();
   });
@@ -109,22 +110,22 @@ export function createApp(pool, opts = {}) {
   app.use('/api/orgs/:orgId/timetables/:tid', async (req, res, next) => {
     if (req.method === 'GET' || req.method === 'HEAD' || !/^\d+$/.test(req.params.tid) || !/^\d+$/.test(req.params.orgId)) return next();
     try {
-      const { rows } = await pool.query(`SELECT 1 FROM timetable tt JOIN term t ON t.id = tt.term_id WHERE tt.id = $1 AND tt.org_id = $2 AND t.status = '보관'`, [req.params.tid, req.params.orgId]);
-      return rows[0] ? res.status(409).json({ error: '보관된 학기의 시간표는 볼 수만 있습니다' }) : next();
+      const { rows } = await pool.query(`SELECT 1 FROM timetable tt JOIN term t ON t.id = tt.term_id WHERE tt.id = $1 AND tt.org_id = $2 AND t.status = '보관'`, [req.params.tid, req.params.orgId]); // 문구-예외: 저장 값
+      return rows[0] ? res.status(409).json({ error: t('admin.srv_app.archived_tt') }) : next();
     } catch (e) { return next(e); }
   });
   // 보관 학기의 시수·고정 핀·반도 id 로 직접 고치기 거부(같은 409)
   const ARCHIVED_SQL = {
-    loads: `SELECT 1 FROM teaching_load x JOIN term t ON t.id = x.term_id WHERE x.id = $1 AND x.org_id = $2 AND t.status = '보관'`,
-    pins: `SELECT 1 FROM pin x JOIN term t ON t.id = x.term_id WHERE x.id = $1 AND x.org_id = $2 AND t.status = '보관'`,
-    classrooms: `SELECT 1 FROM classroom x JOIN term t ON t.id = x.term_id WHERE x.id = $1 AND x.org_id = $2 AND t.status = '보관'`,
+    loads: `SELECT 1 FROM teaching_load x JOIN term t ON t.id = x.term_id WHERE x.id = $1 AND x.org_id = $2 AND t.status = '보관'`, // 문구-예외: 저장 값
+    pins: `SELECT 1 FROM pin x JOIN term t ON t.id = x.term_id WHERE x.id = $1 AND x.org_id = $2 AND t.status = '보관'`, // 문구-예외: 저장 값
+    classrooms: `SELECT 1 FROM classroom x JOIN term t ON t.id = x.term_id WHERE x.id = $1 AND x.org_id = $2 AND t.status = '보관'`, // 문구-예외: 저장 값
   };
   app.use('/api/orgs/:orgId/:kind/:id', async (req, res, next) => {
     const sql = Object.hasOwn(ARCHIVED_SQL, req.params.kind) && ARCHIVED_SQL[req.params.kind];
     if (!sql || req.method === 'GET' || req.method === 'HEAD' || !/^\d+$/.test(req.params.id) || !/^\d+$/.test(req.params.orgId)) return next();
     try {
       const { rows } = await pool.query(sql, [req.params.id, req.params.orgId]);
-      return rows[0] ? res.status(409).json({ error: '보관된 학기는 볼 수만 있습니다' }) : next();
+      return rows[0] ? res.status(409).json({ error: t('admin.srv_app.archived') }) : next();
     } catch (e) { return next(e); }
   });
   app.use('/api/orgs/:orgId/roster', rosterRouter(pool));
@@ -146,7 +147,7 @@ export function createApp(pool, opts = {}) {
   app.use('/api/orgs/:orgId', backupRouter(pool));
   app.use('/api/orgs/:orgId', trashRouter(pool));
 
-  app.use('/api', (req, res) => res.status(404).json({ error: '없습니다' }));
+  app.use('/api', (req, res) => res.status(404).json({ error: t('admin.err.not_found') }));
 
   // 화면 파일 — 해시 붙은 assets 는 1년 캐시
   const dist = process.env.WEB_DIST || path.join(here, '..', 'web', 'dist');
@@ -169,7 +170,7 @@ export function createApp(pool, opts = {}) {
     console.error(err);
     const status = err.status && err.status < 500 ? err.status : 500;
     const reportId = status === 500 ? await recordServerError(pool, req, err) : null;
-    res.status(status).json({ error: '처리하지 못했습니다', ...(reportId ? { reportId } : {}) });
+    res.status(status).json({ error: t('admin.srv_app.fail'), ...(reportId ? { reportId } : {}) });
   });
   return app;
 }

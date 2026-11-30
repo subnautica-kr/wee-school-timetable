@@ -8,9 +8,7 @@ export function todayKST(now = new Date()) {
 export async function appliedTimetable(pool, orgId, date) {
   const d = date || todayKST();
   const { rows } = await pool.query(
-    `SELECT id, term_id, name, status, to_char(starts_on, 'YYYY-MM-DD') AS starts_on FROM timetable
-      WHERE org_id = $1 AND status = '확정' AND deleted_at IS NULL AND (starts_on IS NULL OR starts_on <= $2::date)
-      ORDER BY starts_on DESC NULLS LAST, confirmed_at DESC NULLS LAST, id DESC LIMIT 1`,
+    `SELECT id, term_id, name, status, to_char(starts_on, 'YYYY-MM-DD') AS starts_on FROM timetable WHERE org_id = $1 AND status = '확정' AND deleted_at IS NULL AND (starts_on IS NULL OR starts_on <= $2::date) ORDER BY starts_on DESC NULLS LAST, confirmed_at DESC NULLS LAST, id DESC LIMIT 1`, // 문구-예외: 저장 값
     [orgId, d],
   );
   return rows[0] ?? null;

@@ -9,6 +9,7 @@
 // 겸임 교사: ctx.external 에 다른 기관의 「오늘 적용 중인 확정본」 수업을 넣으면 같이 본다(둘 다 시각이 있으면 시각, 아니면 교시 번호).
 import { appliedTimetable } from './applied.js';
 import { loadConfig } from './orgConfig.js';
+import { t } from '../shared/text/index.js';
 
 import { periodTime, combinedOf, findOverlaps as sharedOverlaps } from '../shared/overlap.js';
 import { teachersOf } from '../shared/cellTeachers.js';
@@ -26,7 +27,7 @@ export function findOverlaps(cells, ctx = {}) {
   if (weekdays) {
     const out = new Map();
     for (const c of cells) if (c.weekday > weekdays) (out.get(c.weekday) ?? out.set(c.weekday, []).get(c.weekday)).push(c);
-    for (const [wd, list] of out) found.push({ rule: 'weekday_range', weekday: wd, period: Math.min(...list.map((c) => c.period)), classroom_ids: [...new Set(list.map((c) => c.classroom_id))], detail: `요일 ${wd} — 기관 요일(${weekdays}일) 밖 칸 ${list.length}개` });
+    for (const [wd, list] of out) found.push({ rule: 'weekday_range', weekday: wd, period: Math.min(...list.map((c) => c.period)), classroom_ids: [...new Set(list.map((c) => c.classroom_id))], detail: t('rules.violation.weekday_out', { 요일: wd, 요일수: weekdays, 수: list.length }) });
   }
   for (const { cells: _cells, ...f } of sharedOverlaps(cells, ctx)) found.push(f);
 
@@ -35,16 +36,16 @@ export function findOverlaps(cells, ctx = {}) {
     const seen = new Set();
     for (const c of cells) {
       const mine = timeOf(c);
-      for (const t of teachersOf(c)) {
-        const second = String(t) !== String(c.membership_id);
+      for (const tid of teachersOf(c)) {
+        const second = String(tid) !== String(c.membership_id);
         for (const x of external) {
-          if (String(x.membership_id) !== String(t) || x.weekday !== c.weekday) continue;
+          if (String(x.membership_id) !== String(tid) || x.weekday !== c.weekday) continue;
           const hit = mine && x.start != null && x.end != null ? mine.start < x.end && x.start < mine.end : x.period === c.period;
           if (!hit) continue;
-          const k = `${t}:${c.classroom_id}:${c.weekday}:${c.period}`;
+          const k = `${tid}:${c.classroom_id}:${c.weekday}:${c.period}`;
           if (seen.has(k)) continue;
           seen.add(k);
-          found.push({ rule: 'teacher_overlap', other_org: true, weekday: c.weekday, period: c.period, membership_id: t, ...(second ? { second: true } : {}), classroom_ids: [c.classroom_id], detail: `교사 겹침${second ? '(둘째 교사)' : ''} — 다른 기관 수업과 (${c.weekday}요일 ${c.period}교시)` });
+          found.push({ rule: 'teacher_overlap', other_org: true, weekday: c.weekday, period: c.period, membership_id: tid, ...(second ? { second: true } : {}), classroom_ids: [c.classroom_id], detail: second ? t('rules.violation.other_org_second', { 요일: c.weekday, 교시: c.period }) : t('rules.violation.other_org', { 요일: c.weekday, 교시: c.period }) });
         }
       }
     }

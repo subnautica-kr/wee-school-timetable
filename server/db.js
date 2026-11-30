@@ -1,5 +1,6 @@
 import pg from 'pg';
 import fs from 'node:fs';
+import { t } from '../shared/text/index.js';
 
 // bigint(id 등)는 pg 가 문자열로 주는데, 우리 id 는 안전 정수 범위 안이라 숫자로 받는다(비교가 어긋나던 뿌리).
 pg.types.setTypeParser(20, (v) => (v == null ? v : Number(v)));
@@ -16,7 +17,7 @@ export function secret(name, fallback) {
 
 export function databaseUrl() {
   const url = secret('DATABASE_URL');
-  if (!url) throw new Error('DATABASE_URL 이 없다');
+  if (!url) throw new Error(t('admin.srv_boot.no_db_url'));
   return url;
 }
 
