@@ -2,10 +2,20 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, Badge, Button, Card, Checkbox, Group, Modal, SegmentedControl, Select, Stack, Text, TextInput, Textarea } from '@mantine/core';
 import { api } from '../api.js';
 import { useOrgConfig } from '../orgConfig.js';
-import Term from '../Term.jsx';
+import T, { t } from '../T.jsx';
 import { SUB_GRADES } from '../../../shared/sub-grades.js';
 
 import { todayStr as today } from '../today.js';
+const ST = { OPEN: '열림', TAKEN: '맡음', CANCELED: '취소' }; // 문구-예외: 저장 값
+const warnText = (w) => t('operations.sub_list.warn_prefix', { 내용: w.detail }); // 문구-예외: 문구 변수 이름
+const dateText = (s) => t('operations.sub_list.date_period', { 날짜: s.on_date, 교시: s.period }); // 문구-예외: 문구 변수 이름
+const absentText = (name) => t('operations.sub_list.absent', { 이름: name }); // 문구-예외: 문구 변수 이름
+const takenText = (name) => t('operations.sub_list.taken', { 이름: name }); // 문구-예외: 문구 변수 이름
+const noRoomTitle = (n) => t('operations.sub_cand.no_room_title', { 명수: n }); // 문구-예외: 문구 변수 이름
+const takeCountText = (n) => t('operations.sub_cand.take_count', { 횟수: n }); // 문구-예외: 문구 변수 이름
+const periodHint = (org) => t('operations.form.period_hint', { 교시: org.limits.periods }); // 문구-예외: 문구 변수 이름
+const countText = (n) => t('operations.sub_fair.count', { 횟수: n }); // 문구-예외: 문구 변수 이름
+const lastText = (d) => t('operations.sub_fair.last', { 날짜: d }); // 문구-예외: 문구 변수 이름
 const GRADE_COLOR = { A: 'green', B: 'teal', C: 'blue', D: 'gray' };
 
 // 보결 — 폰(390px) 먼저: 한 건이 카드 하나, 버튼은 줄바꿈되는 작은 버튼
@@ -22,36 +32,36 @@ export default function Substitute({ P, admin, onGo }) {
     setError(''); setNotice('');
     try {
       const r = await api('POST', `${P}/substitutes/${path}`, body);
-      setNotice([okMsg, ...(r.warnings || []).map((w) => `주의: ${w.detail}`)].filter(Boolean).join(' · '));
+      setNotice([okMsg, ...(r.warnings || []).map(warnText)].filter(Boolean).join(' · '));
     } catch (e) { setError(e.message); }
     load(); setCand(null);
   };
 
   return (
     <Stack gap="sm" maw={560}>
-      <SegmentedControl fullWidth value={tab} onChange={setTab} data={[{ value: 'list', label: '보결 목록' }, { value: 'new', label: '올리기' }, { value: 'fair', label: '형평성' }]} />
+      <SegmentedControl fullWidth value={tab} onChange={setTab} data={[{ value: 'list', label: t('operations.sub_tabs.list') }, { value: 'new', label: t('operations.sub_tabs.new') }, { value: 'fair', label: t('operations.sub_tabs.fair') }]} />
       {error && <Alert color="red" withCloseButton onClose={() => setError('')}>{error}</Alert>}
-      {notice && <Alert color={notice.includes('주의') ? 'yellow' : 'green'} withCloseButton onClose={() => setNotice('')}>{notice}</Alert>}
+      {notice && <Alert color={notice.includes(t('operations.sub_list.warn_word')) ? 'yellow' : 'green'} withCloseButton onClose={() => setNotice('')}>{notice}</Alert>}
       {tab === 'new' && <NewForm P={P} admin={admin} onDone={(m) => { setTab('list'); setNotice(m || ''); load(); }} />}
       {tab === 'fair' && <Fairness P={P} />}
-      {tab === 'list' && (rows === null ? null : rows.length === 0 ? <Text c="dimmed">오늘 이후 올라온 보결이 없습니다.</Text> : rows.map((s) => (
-        <Card key={s.id} withBorder padding="sm" opacity={s.status === '취소' ? 0.5 : 1}>
+      {tab === 'list' && (rows === null ? null : rows.length === 0 ? <Text c="dimmed">{t('operations.sub_list.none')}</Text> : rows.map((s) => (
+        <Card key={s.id} withBorder padding="sm" opacity={s.status === ST.CANCELED ? 0.5 : 1}>
           <Group justify="space-between" wrap="nowrap">
-            <Text fw={600}>{s.on_date} · {s.period}교시{s.grade ? ` · ${s.grade}-${s.class_no}` : ''}</Text>
-            <Badge color={s.status === '열림' ? 'orange' : s.status === '맡음' ? 'green' : 'gray'}>{s.status}</Badge>
+            <Text fw={600}>{dateText(s)}{s.grade ? ` · ${s.grade}-${s.class_no}` : ''}</Text>
+            <Badge color={s.status === ST.OPEN ? 'orange' : s.status === ST.TAKEN ? 'green' : 'gray'}>{s.status}</Badge>
           </Group>
-          <Text size="sm">결강 {s.absent_name}{s.reason_kind ? ` (${s.reason_kind})` : ''}{s.reason ? ` — ${s.reason}` : ''}</Text>
-          {s.status === '맡음' && <Text size="sm">맡은 분 {s.taken_name || s.taken_outside_name}{s.taken_outside_name ? ' (명단 밖)' : ''}{s.grade_ab ? ` · ${SUB_GRADES[s.grade_ab]?.name ?? s.grade_ab}` : ''}</Text>}
+          <Text size="sm">{absentText(s.absent_name)}{s.reason_kind ? ` (${s.reason_kind})` : ''}{s.reason ? ` — ${s.reason}` : ''}</Text>
+          {s.status === ST.TAKEN && <Text size="sm">{takenText(s.taken_name || s.taken_outside_name)}{s.taken_outside_name ? t('operations.sub_list.outside_tag') : ''}{s.grade_ab ? ` · ${SUB_GRADES[s.grade_ab]?.name ?? s.grade_ab}` : ''}</Text>}
           <Group mt="xs" gap="xs">
-            {s.status === '열림' && <Button size="xs" onClick={() => act(`${s.id}/take`, undefined, '맡았습니다')}>내가 맡기</Button>}
-            {s.status !== '취소' && <Button size="xs" variant="default" onClick={() => api('GET', `${P}/substitutes/${s.id}/candidates`).then(setCand).catch((e) => setError(e.message))}>후보 보기</Button>}
-            {s.status === '맡음' && (s.taken_by_me || admin) && <Button size="xs" variant="default" onClick={() => act(`${s.id}/release`, undefined, '해제했습니다')}>맡기 해제</Button>}
-            {s.status !== '취소' && (s.mine || admin) && <Button size="xs" variant="subtle" color="red" onClick={() => act(`${s.id}/cancel`, undefined, '취소했습니다')}>취소</Button>}
+            {s.status === ST.OPEN && <Button size="xs" onClick={() => act(`${s.id}/take`, undefined, t('operations.sub_done.took'))}>{t('operations.sub_list.take')}</Button>}
+            {s.status !== ST.CANCELED && <Button size="xs" variant="default" onClick={() => api('GET', `${P}/substitutes/${s.id}/candidates`).then(setCand).catch((e) => setError(e.message))}>{t('operations.sub_list.candidates')}</Button>}
+            {s.status === ST.TAKEN && (s.taken_by_me || admin) && <Button size="xs" variant="default" onClick={() => act(`${s.id}/release`, undefined, t('operations.sub_done.released'))}>{t('operations.sub_list.release')}</Button>}
+            {s.status !== ST.CANCELED && (s.mine || admin) && <Button size="xs" variant="subtle" color="red" onClick={() => act(`${s.id}/cancel`, undefined, t('operations.sub_done.canceled'))}>{t('operations.sub_list.cancel')}</Button>}
           </Group>
         </Card>
       )))}
-      <Modal opened={!!cand} onClose={() => setCand(null)} title={<><Term k="보결">보결</Term> 후보</>} fullScreen={typeof window !== 'undefined' && window.innerWidth < 600}>
-        {cand && <Candidates data={cand} admin={admin} onGo={onGo ? () => { setCand(null); onGo('school'); } : null} onAssign={(body) => act(`${cand.substitute.id}/assign`, body, '지정했습니다')} />}
+      <Modal opened={!!cand} onClose={() => setCand(null)} title={<T k="operations.sub_cand.title" />} fullScreen={typeof window !== 'undefined' && window.innerWidth < 600}>
+        {cand && <Candidates data={cand} admin={admin} onGo={onGo ? () => { setCand(null); onGo('school'); } : null} onAssign={(body) => act(`${cand.substitute.id}/assign`, body, t('operations.sub_done.assigned'))} />}
       </Modal>
     </Stack>
   );
@@ -64,27 +74,27 @@ function Candidates({ data, admin, onAssign, onGo }) {
   return (
     <Stack gap="xs">
       {noRoom.length > 0 && (
-        <Alert color="yellow" title={`담임 ${noRoom.length}명에 반이 안 붙어 있어 수업 중인지 모릅니다(후보 맨 아래에 있습니다)`}>
+        <Alert color="yellow" title={noRoomTitle(noRoom.length)}>
           <Text size="sm">{noRoom.map((e) => e.name).join(' · ')}</Text>
-          {onGo && <Button size="compact-sm" variant="subtle" onClick={onGo}>붙이러 가기 → 학교 기본의 반 표</Button>}
+          {onGo && <Button size="compact-sm" variant="subtle" onClick={onGo}>{t('operations.sub_cand.no_room_go')}</Button>}
         </Alert>
       )}
-      {!data.tt && <Alert color="yellow">그 날 적용되는 확정 시간표가 없어 등급을 못 냈습니다.</Alert>}
-      {data.candidates.length > 0 && <Text size="xs" c="dimmed">위에 있는 분부터 권합니다. 배지는 그 선생님이 어떤 처지인지를 말합니다.</Text>}
+      {!data.tt && <Alert color="yellow">{t('operations.sub_cand.no_timetable')}</Alert>}
+      {data.candidates.length > 0 && <Text size="xs" c="dimmed">{t('operations.sub_cand.order_hint')}</Text>}
       {data.candidates.map((c) => (
         <Group key={c.membership_id} justify="space-between" wrap="nowrap">
-          <Group gap="xs"><Badge color={GRADE_COLOR[c.grade]} title={SUB_GRADES[c.grade]?.hint}>{SUB_GRADES[c.grade]?.name ?? c.grade}</Badge><Text>{c.name}</Text><Text size="xs" c="dimmed">이번 학기 보결 {c.take_count ?? 0}회</Text>{c.taken && <Badge variant="outline" color="orange">같은 시간 맡음</Badge>}{c.warn && <Badge variant="light" color="yellow">{c.warn.detail}</Badge>}</Group>
-          {admin && <Button size="xs" variant="default" onClick={() => onAssign({ membership_id: c.membership_id })}>지정</Button>}
+          <Group gap="xs"><Badge color={GRADE_COLOR[c.grade]} title={SUB_GRADES[c.grade]?.hint}>{SUB_GRADES[c.grade]?.name ?? c.grade}</Badge><Text>{c.name}</Text><Text size="xs" c="dimmed">{takeCountText(c.take_count ?? 0)}</Text>{c.taken && <Badge variant="outline" color="orange">{t('operations.sub_cand.same_time')}</Badge>}{c.warn && <Badge variant="light" color="yellow">{c.warn.detail}</Badge>}</Group>
+          {admin && <Button size="xs" variant="default" onClick={() => onAssign({ membership_id: c.membership_id })}>{t('operations.sub_cand.assign')}</Button>}
         </Group>
       ))}
-      {why.length > 0 && <Text size="sm" fw={600} mt="sm">제외 — 왜 안 되는지</Text>}
+      {why.length > 0 && <Text size="sm" fw={600} mt="sm">{t('operations.sub_cand.why_title')}</Text>}
       {why.map((e) => (
-        <Group key={e.membership_id} gap="xs"><Text size="sm">{e.name}</Text><Text size="xs" c="dimmed">{e.reason}</Text>{admin && <Button size="compact-xs" variant="subtle" onClick={() => onAssign({ membership_id: e.membership_id })}>그래도 지정</Button>}</Group>
+        <Group key={e.membership_id} gap="xs"><Text size="sm">{e.name}</Text><Text size="xs" c="dimmed">{e.reason}</Text>{admin && <Button size="compact-xs" variant="subtle" onClick={() => onAssign({ membership_id: e.membership_id })}>{t('operations.sub_cand.assign_anyway')}</Button>}</Group>
       ))}
       {admin && (
         <Group mt="md" align="end" wrap="nowrap">
-          <TextInput style={{ flex: 1 }} label="명단 밖 이름(강사 등)" value={outside} onChange={(e) => setOutside(e.target.value)} maxLength={40} />
-          <Button disabled={!outside.trim()} onClick={() => onAssign({ outside_name: outside.trim() })}>지정</Button>
+          <TextInput style={{ flex: 1 }} label={t('operations.sub_cand.outside_label')} value={outside} onChange={(e) => setOutside(e.target.value)} maxLength={40} />
+          <Button disabled={!outside.trim()} onClick={() => onAssign({ outside_name: outside.trim() })}>{t('operations.sub_cand.assign')}</Button>
         </Group>
       )}
     </Stack>
@@ -109,19 +119,19 @@ function NewForm({ P, admin, onDone }) {
         on_date: date, all_day: allDay, absent_membership_id: who ? Number(who) : undefined, reason_kind: kind || null, reason: reason || null,
         items: allDay ? undefined : [{ period: Number(period) }],
       });
-      onDone('보결을 올렸습니다.');
+      onDone(t('operations.sub_done.posted'));
     } catch (e) { setError(e.message); }
   };
   return (
     <Stack gap="sm">
-      {admin && <Select label="결강하는 분(관리자 대신 올리기)" placeholder="비우면 나" clearable searchable data={people.map((x) => ({ value: String(x.membership_id), label: x.name }))} value={who} onChange={setWho} />}
-      <TextInput type="date" label="날짜" value={date} onChange={(e) => setDate(e.target.value)} />
-      <Checkbox label="종일 결강(그 날 내 수업 전부)" checked={allDay} onChange={(e) => setAllDay(e.currentTarget.checked)} />
-      {!allDay && <TextInput type="number" label="교시" min={1} description={`기관 기준 ${org.limits.periods}교시`} value={period} onChange={(e) => setPeriod(e.target.value)} />}
-      <TextInput label="구분(병가·출장 등)" value={kind} onChange={(e) => setKind(e.target.value)} maxLength={20} />
-      <Textarea label="사유 (암호화되어 본인·관리자만 봅니다)" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} autosize minRows={2} />
+      {admin && <Select label={t('operations.sub_new.absent_label')} placeholder={t('operations.sub_new.absent_ph')} clearable searchable data={people.map((x) => ({ value: String(x.membership_id), label: x.name }))} value={who} onChange={setWho} />}
+      <TextInput type="date" label={t('operations.form.date_label')} value={date} onChange={(e) => setDate(e.target.value)} />
+      <Checkbox label={t('operations.sub_new.all_day')} checked={allDay} onChange={(e) => setAllDay(e.currentTarget.checked)} />
+      {!allDay && <TextInput type="number" label={t('operations.form.period_label')} min={1} description={periodHint(org)} value={period} onChange={(e) => setPeriod(e.target.value)} />}
+      <TextInput label={t('operations.sub_new.kind_label')} value={kind} onChange={(e) => setKind(e.target.value)} maxLength={20} />
+      <Textarea label={t('operations.sub_new.reason_label')} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} autosize minRows={2} />
       {error && <Alert color="red">{error}</Alert>}
-      <Button onClick={submit} disabled={!allDay && !period}>보결 올리기</Button>
+      <Button onClick={submit} disabled={!allDay && !period}>{t('operations.sub_new.submit')}</Button>
     </Stack>
   );
 }
@@ -132,11 +142,11 @@ function Fairness({ P }) {
   if (!rows) return null;
   return (
     <Stack gap={4}>
-      <Text size="sm" c="dimmed">이번 학기에 맡은 횟수 — 적게 간(안 간) 분이 위에 옵니다.</Text>
+      <Text size="sm" c="dimmed">{t('operations.sub_fair.lead')}</Text>
       {rows.map((x) => (
         <Group key={x.key} justify="space-between" wrap="nowrap">
-          <Text>{x.name}{x.outside ? ' (명단 밖)' : ''}</Text>
-          <Text c={x.count === 0 ? 'orange' : undefined} fw={x.count === 0 ? 700 : 400}>{x.count}회{x.last ? ` · 마지막 ${x.last}` : ''}</Text>
+          <Text>{x.name}{x.outside ? t('operations.sub_list.outside_tag') : ''}</Text>
+          <Text c={x.count === 0 ? 'orange' : undefined} fw={x.count === 0 ? 700 : 400}>{countText(x.count)}{x.last ? lastText(x.last) : ''}</Text>
         </Group>
       ))}
     </Stack>
