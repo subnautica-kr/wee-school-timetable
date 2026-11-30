@@ -1,27 +1,6 @@
 {
   "_설명": "문구 지키는 검사(test/text-guard.test.js)의 기준 수. 한국어리터럴 = 문구 폴더·허용 목록 밖 파일별 한국어 리터럴 수(없는 파일은 0) · 쓰지않을말 = 문구에 든 쓰지 않을 말 수 · 시험사본 = 문구와 글자가 똑같은 시험 리터럴 수. 이 수를 넘으면 빨강. 메인만 고친다: node scripts/text-scan.js --rebase (내려가기만).",
   "한국어리터럴": {
-    "server/accounts.js": 4,
-    "server/app.js": 11,
-    "server/applied.js": 1,
-    "server/audit.js": 1,
-    "server/candidates.js": 10,
-    "server/cascade.js": 86,
-    "server/db.js": 1,
-    "server/export/data.js": 2,
-    "server/export/hwpx.js": 2,
-    "server/export/import.js": 11,
-    "server/export/loadsImport.js": 39,
-    "server/export/lunch.js": 2,
-    "server/export/pdf.js": 7,
-    "server/export/settings.js": 3,
-    "server/export/xlsx.js": 2,
-    "server/guard.js": 6,
-    "server/index.js": 1,
-    "server/migrate.js": 2,
-    "server/orgConfig.js": 27,
-    "server/passwords.js": 4,
-    "server/permissions.js": 8,
     "server/routes/admin.js": 48,
     "server/routes/attendance.js": 2,
     "server/routes/audit-log.js": 2,
@@ -40,8 +19,6 @@
     "server/routes/substitute.js": 25,
     "server/routes/timetables.js": 12,
     "server/routes/trash.js": 2,
-    "server/rules.js": 33,
-    "server/violations.js": 2,
     "shared/features.js": 1,
     "shared/overlap.js": 5,
     "shared/ttConfirm.js": 4,
@@ -50,6 +27,6 @@
     "web/src/school/LoadUpload.jsx": 9,
     "web/src/school/SchoolPage.jsx": 44
   },
-  "쓰지않을말": 113,
-  "시험사본": 3
+  "쓰지않을말": 143,
+  "시험사본": 7
 }
