@@ -79,13 +79,12 @@
     "web/src/rules/SoftSettings.jsx": 50,
     "web/src/rules/extra.js": 12,
     "web/src/rules/ruleText.js": 34,
-    "web/src/school/LoadUpload.jsx": 23,
-    "web/src/school/SchoolPage.jsx": 174,
-    "web/src/school/periodTimes.js": 2,
+    "web/src/school/LoadUpload.jsx": 9,
+    "web/src/school/SchoolPage.jsx": 44,
     "web/src/settings/DangerZone.jsx": 26,
     "web/src/settings/FeatureBoard.jsx": 30,
     "web/src/settings/OrgConfig.jsx": 41
   },
-  "쓰지않을말": 20,
+  "쓰지않을말": 40,
   "시험사본": 1
 }
