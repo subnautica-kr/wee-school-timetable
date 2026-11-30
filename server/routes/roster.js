@@ -31,6 +31,8 @@ const isDate = (s) => { const m = DATE_RE.exec(s); const d = m && new Date(Date.
 const birthIn = z.string().trim().refine(isDate).nullable().optional();
 const STATUSES = Object.values(MEMBER_STATUS); // 재직(사용)·휴직·전출·퇴직(숨김) — 저장 값
 const STATUS_ORDER = [MEMBER_STATUS.ACTIVE, MEMBER_STATUS.LEAVE, MEMBER_STATUS.TRANSFERRED, MEMBER_STATUS.RETIRED];
+const STATE_FIRST_LOGIN = '첫 로그인 전'; // 문구-예외: 저장 값(화면이 읽는 명단 상태 값)
+const STATE_IN_USE = '사용 중'; // 문구-예외: 저장 값(화면이 읽는 명단 상태 값)
 // 줄 넣기 — loginId 가 없으면 계정 없는 줄(새 길) · 있으면 「계정 만들어 주기」(옛 길: 계정 + 임시 비밀번호)
 const personBody = z.object({
   name: z.string().trim().min(1).max(50),
@@ -65,8 +67,8 @@ export function rosterRouter(pool) {
       await db.query(
         `SELECT m.id, m.org_id, m.user_id, m.role, m.status AS m_status, u.login_id, m.name
            FROM membership m LEFT JOIN app_user u ON u.id = m.user_id AND u.deleted_at IS NULL
-          WHERE m.id = $1 AND m.org_id = $2 AND m.deleted_at IS NULL AND m.role <> '${ROLE.SYSADMIN}' AND (m.user_id IS NULL OR u.id IS NOT NULL)`,
-        [req.params.mid, req.orgId],
+          WHERE m.id = $1 AND m.org_id = $2 AND m.deleted_at IS NULL AND m.role <> $3 AND (m.user_id IS NULL OR u.id IS NOT NULL)`,
+        [req.params.mid, req.orgId, ROLE.SYSADMIN],
       )
     ).rows[0];
 
@@ -84,14 +86,14 @@ export function rosterRouter(pool) {
         `SELECT m.id, m.name, u.login_id AS "loginId", m.role, m.duty, m.status AS "listStatus",
                 to_char(m.birth_date, 'YYYY-MM-DD') AS "birthDate", (m.user_id IS NOT NULL) AS "hasAccount",
                 CASE WHEN m.user_id IS NULL THEN $2::text
-                     WHEN u.status = '${USER_STATUS.LOCKED}' OR (u.locked_until IS NOT NULL AND u.locked_until > now()) THEN '${USER_STATUS.LOCKED}'
-                     WHEN u.last_login_at IS NULL THEN '첫 로그인 전' ELSE '사용 중' END AS "state", -- 문구-예외: 저장 값(화면이 읽는 상태 값)
-                COALESCE(u.status = '${USER_STATUS.LOCKED}', FALSE) AS "manualLock", u.last_login_at AS "lastLogin",
+                     WHEN u.status = $5::text OR (u.locked_until IS NOT NULL AND u.locked_until > now()) THEN $5::text
+                     WHEN u.last_login_at IS NULL THEN $6::text ELSE $7::text END AS "state",
+                COALESCE(u.status = $5::text, FALSE) AS "manualLock", u.last_login_at AS "lastLogin",
                 (m.user_id IS NOT NULL AND m.is_concurrent) AS "isConcurrent", to_char(m.concurrent_until, 'YYYY-MM-DD') AS "concurrentUntil"
            FROM membership m LEFT JOIN app_user u ON u.id = m.user_id AND u.deleted_at IS NULL
-          WHERE m.org_id = $1 AND m.deleted_at IS NULL AND m.role <> '${ROLE.SYSADMIN}' AND (m.user_id IS NULL OR u.id IS NOT NULL)
+          WHERE m.org_id = $1 AND m.deleted_at IS NULL AND m.role <> $4 AND (m.user_id IS NULL OR u.id IS NOT NULL)
           ORDER BY array_position($3::text[], m.status), m.name, m.id`,
-        [req.orgId, t('roster.state.none'), STATUS_ORDER],
+        [req.orgId, t('roster.state.none'), STATUS_ORDER, ROLE.SYSADMIN, USER_STATUS.LOCKED, STATE_FIRST_LOGIN, STATE_IN_USE],
       );
       res.json(rows);
     } catch (e) {
