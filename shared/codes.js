@@ -36,7 +36,7 @@ export const TERM_STATUS = freeze({ ACTIVE: '진행', ARCHIVED: '보관' });
 export const TIMETABLE_STATUS = freeze({ CONFIRMED: '확정', DRAFT: '시안' });
 export const SUBSTITUTE_STATUS = freeze({ OPEN: '열림', TAKEN: '맡음', CANCELLED: '취소' });
 // 알림 종(notification.kind) — 보결
-export const NOTIFY_KIND = freeze({ SUB_POSTED: 'substitute.posted', SUB_TAKEN: 'substitute.taken', SUB_CANCELLED: 'substitute.cancelled', SUB_ASSIGNED: 'substitute.assigned' });
+export const NOTIFY_KIND = freeze({ SUB_POSTED: 'substitute.posted', SUB_TAKEN: 'substitute.taken', SUB_CANCELLED: 'substitute.cancelled', SUB_ASSIGNED: 'substitute.assigned', SUB_RELEASED: 'substitute.released' });
 export const ROOM_PURPOSE = freeze({ CLASS: '수업용', BOOKING: '예약용' });
 export const DUTY_HOMEROOM = '담임';
 export const DEFAULT_DRAFT_NAME = '시안 1'; // 새 학기 첫 시간표 이름(저장 값)

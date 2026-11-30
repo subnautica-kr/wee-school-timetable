@@ -35,4 +35,5 @@ export async function api(method, path, body) {
 }
 
 // 오늘 적용 중인 확정본의 내 칸 — 적용 시작일이 미래인 확정본은 서버가 걸러 준다
-export const appliedMinePath = (P) => `${P}/timetables/applied/mine`;
+// week = { from, to }(YYYY-MM-DD)를 주면 그 주의 보결을 받는다(다음·지난 주로 넘겨 볼 때) · date 는 그 주에 적용 중인 확정본을 고른다
+export const appliedMinePath = (P, week) => `${P}/timetables/applied/mine${week ? `?weekFrom=${week.from}&weekTo=${week.to}${week.date ? `&date=${week.date}` : ''}` : ''}`;

@@ -36,7 +36,7 @@ export const makeFailInput = (tr) => (res, zerr, opts = {}) => {
     const path = is.path.filter((x) => typeof x !== 'number');
     const field = path.join('.') || '_';
     const head = path[0] ?? '_';
-    const labelKey = labels[field] ?? labels[head];
+    const labelKey = labels[field] ?? labels[head] ?? labels[path[path.length - 1]]; // 줄 안의 칸(rows.name · grades.1.periods)은 마지막 토막으로도 찾는다
     const m = messages[field] ?? messages[head];
     const [key, vars] = m ?? reasonOf(is);
     const label = labelKey ? tr(labelKey) : tr('common.input.unknown_field');
@@ -51,3 +51,8 @@ export const makeFailInput = (tr) => (res, zerr, opts = {}) => {
   return res.status(status).json({ error, code, head: tr(code), fields });
 };
 export const failInput = makeFailInput(t);
+
+// 라우트 파일마다 쓰는 짧은 꼴 — const bad = inputFailer(LABELS); bad(res, p.error) 는 칸별, bad(res) 는 옛 한 문장.
+export const inputFailer = (labels, opts = {}) => (res, zerr) => (zerr
+  ? failInput(res, zerr, { labels, ...opts })
+  : fail(res, 400, opts.code ?? 'common.err.bad_input'));

@@ -13,8 +13,10 @@ const vNow = (x) => ({ 이름: x.name, 시작: x.starts_on ? t('grid.mine.since'
 
 const subLine = (x) => t('operations.mine_sub.line', { 날짜: x.on_date, 교시: x.period, 반: `${x.grade}-${x.class_no}`, 과목: x.subject || '', 이름: x.absent_name }); // 문구-예외: 문구 변수 이름
 const ymd = (d) => todayStr(d);
-// 이번 주(월~일) 중 요일 w(1=월)의 날짜
-const dateOfWeekday = (w) => { const n = new Date(); const d = new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7) + (w - 1)); return ymd(d); };
+// 보고 있는 주(off=0 이번 주 · 1 다음 주 · -1 지난 주)의 월요일부터 일요일 날짜
+const weekOf = (off) => { const n = new Date(); const mon = new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7) + off * 7); const sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6); return { from: ymd(mon), to: ymd(sun), mon }; };
+// 그 주 중 요일 w(1=월)의 날짜
+const dateOfWeekday = (mon, w) => ymd(new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + (w - 1)));
 
 // 교직원 「내 시간표」 — 내 칸만 모아 요일×교시로
 export default function Mine({ P }) {
@@ -22,12 +24,14 @@ export default function Mine({ P }) {
   const [data, setData] = useState(null);
   const [list, setList] = useState([]);
   const [error, setError] = useState('');
+  const [off, setOff] = useState(0); // 보는 주: 0 이번 주 · 다른 주로 넘기면 그 주의 보결과 그 주에 적용 중인 확정본
+  const wk = weekOf(off);
 
-  // 오늘 적용 중인 확정본의 내 칸(적용 시작일이 아직 안 온 확정본은 서버가 걸러 준다)
+  // 보는 주에 적용 중인 확정본의 내 칸(적용 시작일이 아직 안 온 확정본은 서버가 걸러 준다)
   useEffect(() => {
-    api('GET', appliedMinePath(P)).then(setData).catch((e) => setError(e.message));
-    api('GET', `${P}/timetables`).then(setList).catch(() => setList([]));
-  }, [P]);
+    api('GET', appliedMinePath(P, { from: wk.from, to: wk.to, date: off ? wk.from : undefined })).then(setData).catch((e) => setError(e.message));
+  }, [P, wk.from, wk.to, off]);
+  useEffect(() => { api('GET', `${P}/timetables`).then(setList).catch(() => setList([])); }, [P]);
 
   if (error) return <Alert color="red">{error}</Alert>;
   if (!data) return null;
@@ -35,12 +39,18 @@ export default function Mine({ P }) {
   const max = Math.max(5, ...cells.map((c) => c.period));
   const at = (w, p) => cells.filter((c) => c.weekday === w && c.period === p);
   const subs = data.substitutes || [];
-  const subAt = (w, p) => subs.filter((x) => x.on_date === dateOfWeekday(w) && x.period === p); // 이번 주 그 요일·교시에 맡은 보결
+  const subAt = (w, p) => subs.filter((x) => x.on_date === dateOfWeekday(wk.mon, w) && x.period === p); // 보는 주 그 요일·교시에 맡은 보결
   return (
     <Stack>
       <Group className="no-print" align="end" justify="space-between">
         <Text size="sm" c="dimmed">{data.timetable ? t('grid.mine.now', vNow(data.timetable)) : t('grid.mine.none')}</Text>
-        <Button variant="default" onClick={() => window.print()}>{t('grid.mine.print')}</Button>
+        <Group gap="xs">
+          <Button variant="default" size="xs" onClick={() => setOff(off - 1)}>{t('grid.mine.prev_week')}</Button>
+          <Text size="sm">{t('grid.mine.week_range', { 시작: wk.from, 끝: wk.to })}</Text>
+          <Button variant="default" size="xs" onClick={() => setOff(off + 1)}>{t('grid.mine.next_week')}</Button>
+          {off !== 0 && <Button variant="subtle" size="xs" onClick={() => setOff(0)}>{t('grid.mine.this_week')}</Button>}
+          <Button variant="default" onClick={() => window.print()}>{t('grid.mine.print')}</Button>
+        </Group>
       </Group>
       {!cells.length && (() => { const r = emptyReason(data.timetable, list); return <EmptyHint title={r.title} body={r.body} />; })()}
       <div className="grid-scroll">

@@ -173,7 +173,11 @@ export default {
     "since": " · {날짜} 시작",
     "none": "적용 중인 시간표 없음",
     "print": "인쇄",
-    "second": "둘째"
+    "second": "둘째",
+    "prev_week": "이전 주",
+    "next_week": "다음 주",
+    "this_week": "이번 주",
+    "week_range": "{시작} ~ {끝}"
   },
   "mine_reason": {
     "_자리": "내 시간표 화면 › 빈 화면 안내 › 내 칸이 하나도 없을 때",

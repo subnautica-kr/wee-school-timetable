@@ -87,14 +87,18 @@ export function timetablesRouter(pool) {
     )).rows;
   }
   // 내가 맡은 보결(오늘부터) — 내 시간표에 그 날·교시 칸으로 보인다
+  // ?weekFrom=&weekTo=(YYYY-MM-DD)가 오면 그 범위(지난 주 포함), 없으면 오늘부터 — 화면이 다른 주로 넘겨 볼 때 그 주의 보결을 받는다
+  const dayQ = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v ?? '')) && !Number.isNaN(Date.parse(v)) ? String(v) : null);
   async function takenSubsOf(req) {
     const me = await myMembership(req);
     if (!me) return [];
+    const from = dayQ(req.query.weekFrom) ?? todayKST();
+    const to = dayQ(req.query.weekTo);
     const rows = (await pool.query(
       `SELECT s.id, to_char(s.on_date,'YYYY-MM-DD') AS on_date, s.period, s.classroom_id, cl.grade, cl.class_no, am.name AS absent_name
          FROM substitute s JOIN membership am ON am.id = s.absent_membership_id LEFT JOIN classroom cl ON cl.id = s.classroom_id
-        WHERE s.org_id = $1 AND s.taken_membership_id = $2 AND s.status = '${SUBSTITUTE_STATUS.TAKEN}' AND s.deleted_at IS NULL AND s.on_date >= $3::date
-        ORDER BY s.on_date, s.period, s.id`, [req.orgId, me.id, todayKST()])).rows;
+        WHERE s.org_id = $1 AND s.taken_membership_id = $2 AND s.status = '${SUBSTITUTE_STATUS.TAKEN}' AND s.deleted_at IS NULL AND s.on_date >= $3::date AND ($4::date IS NULL OR s.on_date <= $4::date)
+        ORDER BY s.on_date, s.period, s.id`, [req.orgId, me.id, from, to])).rows;
     const subjects = new Map();
     for (const date of new Set(rows.map((x) => x.on_date))) {
       const att = await appliedTimetable(pool, req.orgId, date);

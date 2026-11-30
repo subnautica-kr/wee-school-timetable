@@ -90,6 +90,24 @@ test('경로: 허용 교과 알림 · 마감 뒤 재확인 · 메모는 DB 에 �
     assert.equal(l.json.rows[0].hours, 4);
   });
 
+  await t.test('고치기로 날짜를 이미 줄 있는 날로 옮기면 409(기존 값) → overwrite 하면 그 줄을 덮고 한 줄', async () => {
+    const mv = await S.call('POST', `${P}/attendance`, { on_date: '2026-11-04', hours: 2 });
+    assert.equal(mv.status, 201);
+    const clash = await S.call('PATCH', `${P}/attendance/${mv.json.row.id}`, { on_date: '2026-11-03' });
+    assert.equal(clash.status, 409);
+    assert.equal(clash.json.code, 'attendance.err.same_day');
+    assert.equal(clash.json.existing.hours, 4);
+    assert.equal((await S.call('GET', `${P}/attendance?ym=2026-11`)).json.rows.length, 2); // 아무것도 안 바뀜
+    // 같은 날 그대로 고치기(시간만)는 409 가 아니다
+    assert.equal((await S.call('PATCH', `${P}/attendance/${mv.json.row.id}`, { hours: 2.5 })).status, 200);
+    const ok = await S.call('PATCH', `${P}/attendance/${mv.json.row.id}`, { on_date: '2026-11-03', hours: 4, overwrite: true });
+    assert.equal(ok.status, 200);
+    const l = await S.call('GET', `${P}/attendance?ym=2026-11`);
+    assert.equal(l.json.rows.length, 1);
+    assert.equal(l.json.rows[0].on_date, '2026-11-03');
+    assert.equal(l.json.rows[0].hours, 4);
+  });
+
   await t.test('월 마감 뒤 고치면 거부가 아니라 재확인(409) → confirm 하면 저장', async () => {
     assert.equal((await S.call('POST', `${P}/attendance/close`, { ym: '2026-11' })).status, 404); // 마감은 관리자만
     assert.equal((await A.call('POST', `${P}/attendance/close`, { ym: '2026-11' })).status, 200);

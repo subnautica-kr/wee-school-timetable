@@ -10,7 +10,7 @@ import { currentTerm } from './school.js';
 import { audit, killSessions } from '../audit.js';
 import { inTx, removeWithCascade } from '../cascade.js';
 import { EXCEL_SPECS, rosterSpec, applyPlans, makeWorkbook, markErrors, planSheet, readWorkbook, undoExcel } from '../export/import.js';
-import { fail } from '../fail.js';
+import { fail, failInput, inputFailer } from '../fail.js';
 import { t, 값이름 } from '../../shared/text/index.js';
 import { MEMBER_STATUS, MEMBER_STATUS_LOGIN, ROLE, USER_STATUS, DORMANT_REASON, TRANSFER_STATUS, UNLINKED_REASON, INVITE_KIND, LOGIN_STATE } from '../../shared/codes.js';
 import { linkAccount, unlinkAccount, withTx, hasPrimaryLine } from '../link.js';
@@ -31,6 +31,9 @@ const isDate = (s) => { const m = DATE_RE.exec(s); const d = m && new Date(Date.
 const birthIn = z.string().trim().refine(isDate).nullable().optional();
 const STATUSES = Object.values(MEMBER_STATUS); // 재직(사용)·휴직·전출·퇴직(숨김) — 저장 값
 const STATUS_ORDER = [MEMBER_STATUS.ACTIVE, MEMBER_STATUS.LEAVE, MEMBER_STATUS.TRANSFERRED, MEMBER_STATUS.RETIRED];
+// 칸 이름 → 문구 키. 줄 안의 칸(rows.name)은 마지막 토막으로 찾는다.
+const LABELS = { name: 'common.field.name', loginId: 'signup.form.login_id', birthDate: 'signup.form.birth', role: 'common.field.role', duty: 'common.field.duty', status: 'common.field.status', ids: 'common.field.teacher', classroom: 'common.field.classroom', until: 'common.field.date' };
+const badIn = inputFailer(LABELS, { code: 'roster.err.bad_input' });
 // 줄 넣기 — loginId 가 없으면 계정 없는 줄(새 길) · 있으면 「계정 만들어 주기」(옛 길: 계정 + 임시 비밀번호)
 const personBody = z.object({
   name: z.string().trim().min(1).max(50),
@@ -102,7 +105,7 @@ export function rosterRouter(pool) {
   r.post('/', async (req, res, next) => {
     try {
       const p = personBody.safeParse(req.body);
-      if (!p.success) return fail(res, 400, 'roster.err.bad_login_chars');
+      if (!p.success) return failInput(res, p.error, { code: 'roster.err.bad_input', labels: LABELS, messages: { loginId: ['common.input.login_chars'] } });
       const d = p.data;
       const warn = async () => dutyWarnings(await loadConfig(pool, req.orgId), d.duty);
       if (!d.loginId) {
@@ -182,7 +185,7 @@ export function rosterRouter(pool) {
   r.patch('/:mid', async (req, res, next) => {
     try {
       const p = patchBody.safeParse(req.body);
-      if (!p.success) return fail(res, 400, 'roster.err.bad_input');
+      if (!p.success) return badIn(res, p.error);
       const ln = await target(req);
       if (!ln) return nf(res);
       const d = p.data;
@@ -225,7 +228,7 @@ export function rosterRouter(pool) {
   r.post('/status', async (req, res, next) => {
     try {
       const p = bulkStatusBody.safeParse(req.body);
-      if (!p.success) return fail(res, 400, 'roster.err.bad_input');
+      if (!p.success) return badIn(res, p.error);
       const results = [];
       for (const id of [...new Set(p.data.ids)]) {
         const out = await withTx(pool, async (c) => {
@@ -333,7 +336,7 @@ export function rosterRouter(pool) {
       const ln = await lineFor(req.params.mid, req.orgId);
       if (!ln) return nf(res);
       const p = linkIn.safeParse(req.body);
-      if (!p.success) return fail(res, 400, 'roster.err.bad_input');
+      if (!p.success) return badIn(res, p.error);
       const user = await userByLogin(p.data.loginId);
       if (!user) return fail(res, 404, 'roster.err.account_not_found');
       await linkChecked(req, res, ln, user, p.data.force, p.data.concurrent, p.data.until);
@@ -898,7 +901,7 @@ export function rosterRouter(pool) {
   r.post('/import', async (req, res, next) => {
     try {
       const p = z.object({ rows: z.array(z.object({ name: z.string().max(200), loginId: z.string().max(200).optional(), role: z.string().max(50).optional(), duty: z.string().max(50).optional(), classroom: z.string().max(50).optional() })).max(MAX_ROWS), confirm: z.boolean().optional() }).safeParse(req.body);
-      if (!p.success) return fail(res, 400, 'common.err.bad_input');
+      if (!p.success) return badIn(res, p.error);
       const cfg = await loadConfig(pool, req.orgId);
       const warnings = limitWarnings(cfg, { rosterRows: p.data.rows.length });
       const results = [];

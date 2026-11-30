@@ -323,6 +323,21 @@ test('경로: 동시 맡기 20건 중 1건만 성공 · 후보 등급 · 형평�
     assert.ok(bell.includes('substitute.assigned') && bell.includes('substitute.cancelled'));
   });
 
+  await t.test('알림: 맡기 해제(맡은 분이 풂) → 결강 올린 분에게 · 푼 본인에게는 안 감', async () => {
+    const mk = await absC('POST', `${P}/substitutes`, { on_date: NEXT_MON, items: [{ period: 2 }] });
+    assert.equal(mk.status, 201);
+    const rid = mk.json.ids[0];
+    const freeC = await client(org, free.login);
+    assert.equal((await freeC('POST', `${P}/substitutes/${rid}/take`)).status, 200);
+    const before = (await newsOf('substitute.released', await userOf(abs.m))).length;
+    assert.equal((await freeC('POST', `${P}/substitutes/${rid}/release`)).status, 200);
+    const got = await newsOf('substitute.released', await userOf(abs.m));
+    assert.equal(got.length, before + 1);
+    assert.ok(got[got.length - 1].text.includes('2교시') && got[got.length - 1].audience === 'user');
+    assert.equal((await newsOf('substitute.released', await userOf(free.m))).length, 0); // 푼 본인에게는 안 감
+    await absC('POST', `${P}/substitutes/${rid}/cancel`);
+  });
+
   await t.test('내 시간표: 맡은 보결이 날짜·교시와 함께 온다', async () => {
     const mk2 = await absC('POST', `${P}/substitutes`, { on_date: NEXT_MON, items: [{ period: 2 }] });
     assert.equal(mk2.status, 201);
@@ -331,5 +346,12 @@ test('경로: 동시 맡기 20건 중 1건만 성공 · 후보 등급 · 형평�
     const mine = (await freeC('GET', `${P}/timetables/applied/mine`)).json;
     assert.deepEqual(mine.substitutes.map((x) => [x.on_date, x.period, x.grade, x.class_no, x.absent_name]), [[NEXT_MON, 2, 1, 2, 'abs']]);
     assert.equal((await absC('GET', `${P}/timetables/applied/mine`)).json.substitutes.length, 0);
+    // 다른 주로 넘기면(weekFrom~weekTo) 그 주의 보결만 온다 · 범위 밖 주는 비어 있다 · 틀린 날짜는 기본(오늘부터)
+    const wk = (a, b) => freeC('GET', `${P}/timetables/applied/mine?weekFrom=${a}&weekTo=${b}`);
+    const sun = new Date(Date.parse(`${NEXT_MON}T00:00:00Z`) + 6 * 86400000).toISOString().slice(0, 10);
+    const lastWeek = new Date(Date.parse(`${NEXT_MON}T00:00:00Z`) - 7 * 86400000).toISOString().slice(0, 10);
+    assert.equal((await wk(NEXT_MON, sun)).json.substitutes.length, 1);
+    assert.equal((await wk(lastWeek, new Date(Date.parse(`${NEXT_MON}T00:00:00Z`) - 86400000).toISOString().slice(0, 10))).json.substitutes.length, 0);
+    assert.equal((await freeC('GET', `${P}/timetables/applied/mine?weekFrom=가나다`)).json.substitutes.length, 1);
   });
 });
