@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { t as tx } from '../shared/text/index.js';
 import { HAS_DB, setup } from './sec-helpers.js';
 import { readdirSync } from 'node:fs';
 const LAST_MIGRATION = readdirSync(new URL('../server/migrations/', import.meta.url)).filter((f) => f.endsWith('.sql')).sort().at(-1).slice(0, -'.sql'.length); // 마지막 마이그레이션 — 새 판이 더해도 따라간다
 
-test('학교 자료 내려받기(백업)', { skip: !HAS_DB }, async (t) => {
+test(tx('admin.backup.button'), { skip: !HAS_DB }, async (t) => {
   const f = await setup(t);
   const { pool } = f;
   const o = `/api/orgs/${f.orgA}/backup`;

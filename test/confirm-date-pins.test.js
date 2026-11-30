@@ -2,6 +2,7 @@
 process.env.TZ = 'Asia/Seoul'; // 한국 시각대에서만 DATE 가 하루 어긋난다
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { t as tx } from '../shared/text/index.js';
 import fs from 'node:fs';
 import { setup } from './sec-helpers.js';
 import { emptyReason } from '../web/src/grid/mineReason.js';
@@ -67,7 +68,7 @@ test('화면 약속: 확인창은 모달 · 탭 이름표에 낱말 풀이 없�
   for (const tab of ['loads', 'pins', 'rules']) assert.ok(sp.includes(`<TabIntro tab="${tab}"`));
   assert.ok(src('web/src/operations/Rooms.jsx').includes('rooms-empty'));
   const ag = src('shared/text/generate.js');
-  assert.ok(ag.includes('4단계(생성 설정)를 켜면 가중을 바꿀 수 있습니다.'));
+  assert.ok(ag.includes(tx('generate.gen_intro.soft_off')));
   assert.ok(ag.includes('전담 선생님이 점심때 쉴 칸'));
 });
 

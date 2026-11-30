@@ -3,6 +3,7 @@
 // ② 51반 가명 명단 67줄을 같은 요청 네 번으로 올려도 사람은 한 번씩만 만들어지고, 올린 뒤 명단 읽기가 200 이다.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { t as tx } from '../shared/text/index.js';
 import { bigSchool } from './fixtures/schools.js';
 import { setupSchoolEnv, HAS_DB } from './fixtures/school-env.js';
 
@@ -39,6 +40,6 @@ test('51반 가명 재현: 같은 명단 67줄을 네 번 겹쳐 올려도 67명
   console.log('51반 재현:', JSON.stringify({ statuses: outs.map((o) => o.status), made, failedMsgs: [...failedMsgs], rosterStatus: list.status, rssMBBefore: Math.round(base / 1048576), rssMBPeak: Math.round(peak / 1048576), rosterRows: list.json?.length, members: n }));
   assert.equal(made, 67);
   assert.equal(n, 67);
-  assert.ok([...failedMsgs].every((m) => m === '이미 쓰고 있는 ID 입니다'));
+  assert.ok([...failedMsgs].every((m) => m === tx('admin.srv_account.login_taken')));
   assert.equal(list.status, 200);
 });

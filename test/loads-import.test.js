@@ -1,6 +1,7 @@
 // 시수표 엑셀 올리기(T-1204) — 반 칸 세 꼴 · 미리보기/반영 · 같은 파일 또 올려도 두 배 안 됨 · 교사 못 찾음 → 교사 빈 줄 받기
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { t as tx } from '../shared/text/index.js';
 import ExcelJS from 'exceljs';
 import { parseBlock, parseClassCell, parseLoadRows } from '../server/export/loadsImport.js';
 import { bigSchool, smallSchool, seedPeople, seedStructure } from './fixtures/schools.js';
@@ -49,9 +50,9 @@ test('표 읽기(순수): 학년+반 목록 · 학년 전체 · 학교 전체 ·
   assert.deepEqual(r[0].classroom_ids, [1, 3]);
   assert.deepEqual([r[1].ok, r[1].classroom_ids, r[1].block, r[1].membership_id], [true, [1, 2, 3], 2, 5]); // ID 로 찾음(대소문자 무시)
   assert.deepEqual([r[2].ok, r[2].classroom_ids], [true, null]); // 학교 전체
-  assert.deepEqual([r[3].ok, r[3].blank_teacher_ok, r[3].reason], [false, true, '교사를 찾지 못함']);
+  assert.deepEqual([r[3].ok, r[3].blank_teacher_ok, r[3].reason], [false, true, tx('output.load_err.teacher_none')]);
   assert.match(r[4].reason, /이름이 같은/);
-  assert.deepEqual([r[5].ok, r[5].blank_teacher_ok, r[5].reason], [false, false, '교과를 찾지 못함']);
+  assert.deepEqual([r[5].ok, r[5].blank_teacher_ok, r[5].reason], [false, false, tx('output.load_err.subject_none')]);
   assert.match(r[6].reason, /9반을 찾지 못함/);
   // 머리 줄에 연강 열이 없는 파일
   const noBlock = parseLoadRows([['교사', '교과', '학년', '반', '시수'], ['가나다', '체육', '3', '1', '2']], { people, classrooms, subjects });
@@ -100,7 +101,7 @@ test('올리기: 학년 전체·반 목록이 반마다 줄로 · 교사 못 찾
   ]);
   const pv = (await call('POST', `${P}/loads/preview`, file)).json;
   assert.deepEqual([pv.ok, pv.unread, pv.blankTeacher], [3, 2, 1]);
-  assert.equal(pv.rows[3].reason, '교사를 찾지 못함'); // 버리지 않고 사유와 함께
+  assert.equal(pv.rows[3].reason, tx('output.load_err.teacher_none')); // 버리지 않고 사유와 함께
   assert.equal(pv.rows[4].blank_teacher_ok, false);
   const pick = (x) => ({ membership_id: x.membership_id, subject_id: x.subject_id, classroom_ids: x.classroom_ids, hours: x.hours, block: x.block });
   // 기본(체크 꺼짐): 읽힌 줄만

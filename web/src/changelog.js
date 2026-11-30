@@ -29,7 +29,7 @@ export function parseChangelog(text) {
 // `**굵게**`·`` `코드` `` 만 잘라 [{ t: 'text'|'b'|'code', s }] 로. HTML 을 만들지 않는다.
 export function splitInline(s) {
   const parts = [];
-  const re = /\*\*([^*]+)\*\*|`([^`]+)`/g;
+  const re = /\*\*([^*]+)\*\*|\x60([^\x60]+)\x60/g; // 백틱을 \x60 으로 — 글자 훑기가 정규식 속 백틱을 문자열 시작으로 읽는다
   let last = 0;
   let m;
   while ((m = re.exec(s))) {
