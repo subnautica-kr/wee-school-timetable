@@ -9,7 +9,7 @@ import { currentConflicts, moveConflicts, generate } from '../web/src/gen/core.j
 import { rankCandidates } from '../server/candidates.js';
 import { mergeSettings } from '../server/export/settings.js';
 import { classSheet, teacherSheet } from '../server/export/data.js';
-import { parseLoadRows } from '../server/export/loadsImport.js';
+import { parseLoadRows, LOAD_TEMPLATE_HEADER } from '../server/export/loadsImport.js';
 import { teachersOf, isSecondOnly } from '../shared/cellTeachers.js';
 
 test('이 칸의 교사들: 첫째+둘째 · 둘째 없으면 하나 · 같은 사람은 한 번', () => {
@@ -32,7 +32,7 @@ test('겹침 경고: 둘째 교사로 든 칸도 겹침 · 서버=화면 · 문�
     assert.equal(out.length, 1, '교사 7 겹침 하나');
     assert.equal(String(out[0].membership_id), '7');
     assert.equal(out[0].second, true);
-    assert.match(out[0].detail, /둘째 교사/);
+    assert.match(out[0].detail, /둘째 선생님/);
   }
   // 둘째 교사가 없으면 겹침 아님(대조)
   const plain = pair.map(({ second_membership_id, ...c }) => c);
@@ -95,10 +95,14 @@ test('엑셀 읽기: 「둘째 교사」·「함께 시수」 열 · 못 찾음�
   ], { people, classrooms, subjects });
   assert.deepEqual([r[0].ok, r[0].membership_id, r[0].second_membership_id, r[0].second_hours], [true, 5, 6, 2]);
   assert.deepEqual([r[1].second_membership_id, r[1].second_hours], [6, null], '함께 시수 비우면 전부(null)');
-  assert.match(r[2].reason, /둘째 교사를 찾지 못함/);
-  assert.match(r[3].reason, /첫째 교사와 같음/);
+  assert.match(r[2].reason, /둘째 선생님을 찾지 못함/);
+  assert.match(r[3].reason, /첫째 선생님과 같음/);
   assert.match(r[4].reason, /함께 시수가 주당 시수보다 큼/);
   assert.equal(r[5].second_membership_id, undefined, '둘째 칸이 비면 그 키가 없다');
+  // 새 양식(내려받은 머리 그대로 · 「선생님」 말)도 읽힌다
+  const nu = parseLoadRows([LOAD_TEMPLATE_HEADER,
+    ['김영어', '영어', '3', '1', '3', '', '박원어민', '2']], { people, classrooms, subjects });
+  assert.deepEqual([nu[0].ok, nu[0].membership_id, nu[0].second_membership_id, nu[0].second_hours], [true, 5, 6, 2]);
   // 둘째 교사 열이 없는 옛 파일도 그대로 읽힌다
   const old = parseLoadRows([['교사', '교과', '학년', '반', '시수'], ['김영어', '영어', '3', '1', '2']], { people, classrooms, subjects });
   assert.deepEqual([old[0].ok, old[0].membership_id, old[0].second_membership_id], [true, 5, undefined]);

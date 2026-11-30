@@ -12,7 +12,7 @@ test('확인 글자: 같을 때만 켜진다(앞뒤 공백은 봐줌)', () => {
 test('영향 줄: 수 0 은 숨기고 기관 삭제 counts 도 읽는다', () => {
   assert.deepEqual(effectLines({ effects: [{ label: '시간표 칸', count: 12 }, { label: '보결', count: 0 }] }), ['시간표 칸 12개']);
   const l = effectLines({ counts: { accounts: 3, concurrentKept: 1, classrooms: 0, terms: 2 } });
-  assert.ok(l.includes('이 기관에서만 쓰던 계정 3개') && l.includes('학기 2개') && l.length === 3);
+  assert.ok(l.includes('이 학교에서만 쓰던 계정 3개') && l.includes('학기 2개') && l.length === 3);
 });
 
 import { deleteOrgBlock, kindTag } from '../web/src/deleteDialog.js';

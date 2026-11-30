@@ -28,7 +28,7 @@ test('상한 경고: 기관 limits 를 넘을 때만 · 거부 아님', () => {
   assert.deepEqual(limitWarnings(DEFAULTS, { periods: 12, classNo: 60 }), []);
   const w = limitWarnings(DEFAULTS, { periods: 14, classNo: 61 });
   assert.deepEqual(w.map((x) => x.key), ['periods', 'classNo']);
-  assert.match(w[0].msg, /평소보다 큽니다/);
+  assert.match(w[0].msg, /평소보다 커요/);
   assert.equal(limitWarnings(mergeConfig({ limits: { periods: 14 } }), { periods: 14 }).length, 0);
 });
 

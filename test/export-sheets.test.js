@@ -93,7 +93,7 @@ test('담임 과목 취합본: 읽은 줄 · 못 읽은 줄(거부 아님) · hw
   z.file('Contents/section0.xml', `<hs:sec><hp:tbl>${tr(['학년', '반', '교과', '시수'])}${tr(['3', '1', '체육', '2'])}</hp:tbl></hs:sec>`);
   const t2 = await readTable(await z.generateAsync({ type: 'nodebuffer' }));
   assert.equal(parseRows(t2, ctx)[0].ok, true);
-  await assert.rejects(() => readTable(Buffer.from('not a zip')), /파일이 아닙니다/);
+  await assert.rejects(() => readTable(Buffer.from('not a zip')), /파일이 아니에요/);
 });
 
 test('경로: 출력 3종 · 벽시계 · 반 비교 · 취합본 올리기(교직원 막힘)', { skip: !HAS_DB && 'DB 없음 — 건너뜀' }, async (t) => {
