@@ -88,6 +88,8 @@ const periodConfig = z.object({
 });
 const classroomIn = z.object({ grade: z.number().int().min(1).max(CEIL.grades), class_no: z.number().int().min(1).max(CEIL.classNo), student_count: z.number().int().min(0).max(CEIL.students).nullable().optional() });
 const subjectIn = z.object({ name: z.string().trim().min(1).max(40), short_name: z.string().trim().max(10).nullable().optional(), color: z.string().max(20).nullable().optional() });
+// 정원은 반 수 — 7 이상이면 학생 수로 잘못 넣었을 수 있어 되묻는 알림(저장은 막지 않는다)
+const bigCapWarning = (n) => (n >= 7 ? [{ key: 'capacity', msg: t('school.room.capacity_big', { 수: n }) }] : []);
 const roomIn = z.object({ name: z.string().trim().min(1).max(40), purpose: z.enum([ROOM_PURPOSE.CLASS, ROOM_PURPOSE.BOOKING]).optional(), capacity: z.number().int().min(0).max(CEIL.capacity).nullable().optional() });
 
 export function schoolRouter(pool) {
@@ -336,7 +338,7 @@ export function schoolRouter(pool) {
     const p = roomIn.safeParse(req.body);
     if (!p.success) return bad(res);
     const { rows } = await pool.query(`INSERT INTO special_room (org_id, name, purpose, capacity) VALUES ($1,$2,$3,$4) RETURNING id, name, purpose, capacity`, [req.orgId, p.data.name, p.data.purpose ?? ROOM_PURPOSE.CLASS, p.data.capacity ?? null]);
-    res.status(201).json(withWarnings(rows[0], limitWarnings(await loadConfig(pool, req.orgId), { capacity: p.data.capacity ?? 0 })));
+    res.status(201).json(withWarnings(rows[0], [...limitWarnings(await loadConfig(pool, req.orgId), { capacity: p.data.capacity ?? 0 }), ...bigCapWarning(p.data.capacity)]));
   }));
   r.patch('/special-rooms/:id', manage, guard(async (req, res) => {
     const rid = id.safeParse(req.params.id);
@@ -346,7 +348,7 @@ export function schoolRouter(pool) {
       `UPDATE special_room SET name = COALESCE($3, name), purpose = COALESCE($4, purpose), capacity = CASE WHEN $6::boolean THEN $5 ELSE capacity END WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL RETURNING id, name, purpose, capacity`,
       [rid.data, req.orgId, p.data.name ?? null, p.data.purpose ?? null, p.data.capacity ?? null, 'capacity' in p.data], // 정원 null 을 보내면 비운다(= 1반으로 셈)
     );
-    rows[0] ? res.json(withWarnings(rows[0], limitWarnings(await loadConfig(pool, req.orgId), { capacity: p.data.capacity ?? 0 }))) : notFound(res);
+    rows[0] ? res.json(withWarnings(rows[0], [...limitWarnings(await loadConfig(pool, req.orgId), { capacity: p.data.capacity ?? 0 }), ...bigCapWarning(p.data.capacity)])) : notFound(res);
   }));
   r.delete('/special-rooms/:id', manage, removeRoute(pool, 'special_room'));
 

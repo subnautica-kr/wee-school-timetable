@@ -155,8 +155,7 @@ export default {
     "second_mark": "(둘째 교사)",
     "mixed_note": "— 교시 시각이 없어 교시 번호로 비교함",
     "room_cap": "특별실 정원 초과 — {수} > 정원 {정원} ({요일}요일 {교시}교시)",
-    "cap_classes": "{수}개 반",
-    "cap_students": "학생 {수}명"
+    "cap_classes": "{수}개 반"
   },
   "confirm": {
     "_자리": "시간표 확정 › 확정 전 재확인 창 › 확정 버튼을 누를 때(서버·화면 공용)",

@@ -21,7 +21,6 @@ export const DEFAULTS = {
   secondTeacher: { inSubstitute: true, inSoftScore: false },
   transferAutoApprove: false, // 전출 요청 자동 승인 — 보내는 학교(지금 소속 학교)의 설정. 켜면 다른 학교의 전출 요청을 묻지 않고 승인(기본 끔)
   contact: '', // 기관 관리자 연락처 글(T-1330) — 비면 승인 대기·연결 해제 화면에서 그 줄이 안 보인다
-  roomCapacity: { count: 'students' }, // 특별실 정원 합을 학생 수('students')로 볼지 반 수('classes')로 볼지. 수위는 rule_levels.room_capacity
 };
 
 // 새 기관의 시작 묶음 = 1단계(열린 물음 1 초안 권고).
