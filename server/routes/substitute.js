@@ -8,7 +8,7 @@ import { rankCandidates, fairness, REASONS } from '../candidates.js';
 import { currentTerm } from './school.js';
 import { CEIL, limitWarnings, loadConfig, withWarnings } from '../orgConfig.js';
 import { appliedTimetable } from '../applied.js';
-import { fail } from '../fail.js';
+import { fail, failInput } from '../fail.js';
 import { t } from '../../shared/text/index.js';
 import { SUBSTITUTE_STATUS, MEMBER_STATUS, ROLE, PIN_TARGET, PIN_KIND, NOTIFY_KIND } from '../../shared/codes.js';
 import { notify } from '../notify.js';
@@ -19,7 +19,9 @@ const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const idz = z.coerce.number().int().positive();
 export const NO_PERIODS = t('operations.err.no_periods');
 const notFound = (res) => fail(res, 404, 'common.err.not_found');
-const bad = (res) => fail(res, 400, 'common.err.bad_input');
+const bad = (res, zerr) => (zerr ? failInput(res, zerr, { labels: LABELS }) : fail(res, 400, 'common.err.bad_input'));
+// 칸 이름 → 문구 키(칸 라벨)
+const LABELS = { on_date: 'common.field.date', absent_membership_id: 'common.field.absent', items: 'common.field.items', period: 'common.field.period', classroom_id: 'common.field.classroom', reason_kind: 'common.field.reason_kind', reason: 'common.field.reason', membership_id: 'common.field.who', outside_name: 'common.field.who' };
 const weekdayOf = (d) => ((new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7) + 1;
 
 const createIn = z.object({
@@ -182,7 +184,7 @@ export function substituteRouter(pool, opts = {}) {
   r.post('/substitutes', own, async (req, res, next) => {
     try {
       const p = createIn.safeParse(req.body);
-      if (!p.success) return bad(res);
+      if (!p.success) return bad(res, p.error);
       const d = p.data;
       const m = await me(req);
       if (!m) return notFound(res);
@@ -278,7 +280,7 @@ export function substituteRouter(pool, opts = {}) {
   r.post('/substitutes/:sid/assign', requireOrgAction('substitute.force'), async (req, res, next) => {
     try {
       const p = assignIn.safeParse(req.body);
-      if (!p.success) return bad(res);
+      if (!p.success) return bad(res, p.error);
       if (p.data.membership_id && !(await refOk(MEM, p.data.membership_id, req.orgId))) return notFound(res);
       return claim(req, res, next, { membershipId: p.data.membership_id, outsideName: p.data.outside_name, allowReassign: true });
     } catch (e) { next(e); }

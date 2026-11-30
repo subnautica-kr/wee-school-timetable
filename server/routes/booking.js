@@ -6,14 +6,16 @@ import { audit } from '../audit.js';
 import { applyLevels, getRuleLevels } from '../rules.js';
 import { appliedTimetable, todayKST } from '../applied.js';
 import { CEIL, limitWarnings, loadConfig, periodsOf, withWarnings } from '../orgConfig.js';
-import { fail } from '../fail.js';
+import { fail, failInput } from '../fail.js';
 import { t } from '../../shared/text/index.js';
 
 // 특별실 예약 · 고정 칸 잠금 · 빈 교실 찾기. 겹쳐도 거부하지 않고 저장한다 — 경고 목록만 수위대로 붙인다.
 const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const idz = z.coerce.number().int().positive();
 const notFound = (res) => fail(res, 404, 'common.err.not_found');
-const bad = (res) => fail(res, 400, 'common.err.bad_input');
+const bad = (res, zerr) => (zerr ? failInput(res, zerr, { labels: LABELS }) : fail(res, 400, 'common.err.bad_input'));
+// 칸 이름 → 문구 키(칸 라벨)
+const LABELS = { special_room_id: 'common.field.special_room', on_date: 'common.field.date', period: 'common.field.period', classroom_id: 'common.field.classroom', weekday: 'common.field.weekday', note: 'common.field.note' };
 const weekdayOf = (d) => ((new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7) + 1;
 
 export function bookingRouter(pool) {
@@ -77,7 +79,7 @@ export function bookingRouter(pool) {
   r.post('/bookings', own, async (req, res, next) => {
     try {
       const p = z.object({ special_room_id: idz, on_date: DATE, period: z.number().int().min(1).max(CEIL.periods), classroom_id: idz.nullable().optional(), force: z.boolean().optional() }).safeParse(req.body);
-      if (!p.success) return bad(res);
+      if (!p.success) return bad(res, p.error);
       const { force, ...d } = p.data;
       const m = await me(req);
       if (!m) return notFound(res);
@@ -131,7 +133,7 @@ export function bookingRouter(pool) {
   r.post('/room-locks', manage, async (req, res, next) => {
     try {
       const p = z.object({ special_room_id: idz, weekday: z.number().int().min(1).max(7), period: z.number().int().min(1).max(CEIL.periods), note: z.string().trim().max(60).nullable().optional() }).safeParse(req.body);
-      if (!p.success) return bad(res);
+      if (!p.success) return bad(res, p.error);
       const d = p.data;
       if (!(await pool.query(`SELECT 1 FROM special_room WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [d.special_room_id, req.orgId])).rows[0]) return notFound(res);
       const ins = await pool.query(`INSERT INTO room_lock (org_id, special_room_id, weekday, period, note) VALUES ($1,$2,$3,$4,$5) RETURNING id`, [req.orgId, d.special_room_id, d.weekday, d.period, d.note ?? null]);

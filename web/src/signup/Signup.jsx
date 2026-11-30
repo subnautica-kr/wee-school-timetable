@@ -1,8 +1,22 @@
 import { useEffect, useState } from 'react';
-import { Alert, Button, Center, Container, Paper, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Button, Center, Container, Paper, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
 import { api } from '../api.js';
+import ErrorList from '../ErrorList.jsx';
 import T, { t } from '../T.jsx';
 import { digitsOnly, isBirth8 } from './birth.js';
+
+// 보내기 전에 화면에서 아는 틀림을 한꺼번에 모은다 — 서버가 주는 칸별 목록과 같은 꼴(ErrorList 가 같이 그린다)
+const PW_MIN = 8;
+function localProblems(f) {
+  const out = [];
+  const add = (field, label, message) => out.push({ field, label: t(label), message });
+  if (!f.name.trim()) add('name', 'signup.form.name', t('common.input.required'));
+  if (!isBirth8(f.birth)) add('birthDate', 'signup.form.birth', t('signup.err.birth_format'));
+  if (!f.loginId.trim()) add('loginId', 'signup.form.login_id', t('common.input.required'));
+  if (f.password.length < PW_MIN) add('password', 'signup.form.password', t('admin.srv_password.too_short'));
+  else if (f.loginId.trim() && f.password.toLowerCase() === f.loginId.trim().toLowerCase()) add('password', 'signup.form.password', t('admin.srv_password.same_as_id'));
+  return out;
+}
 
 function Shell({ children }) {
   return (
@@ -39,7 +53,7 @@ export function SignupForm({ code: codeProp, onBack, onSession }) {
   const [f, setF] = useState({ name: '', birth: '', loginId: '', password: '', code: codeProp || '' });
   const [captcha, setCaptcha] = useState(false);
   const [captchaAnswer, setCaptchaAnswer] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(null); // 오류 객체(칸별 목록은 body.fields) 또는 글자
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.currentTarget.value });
 
@@ -49,8 +63,9 @@ export function SignupForm({ code: codeProp, onBack, onSession }) {
 
   async function submit(e) {
     e.preventDefault();
-    setError('');
-    if (!isBirth8(f.birth)) { setError(t('signup.err.bad_input')); return; }
+    setError(null);
+    const problems = localProblems(f);
+    if (problems.length) { const head = t('signup.err.bad_input'); setError({ message: head, body: { head, fields: problems } }); return; }
     setBusy(true);
     try {
       const body = { name: f.name.trim(), birthDate: f.birth, loginId: f.loginId.trim(), password: f.password, website: '' };
@@ -60,7 +75,7 @@ export function SignupForm({ code: codeProp, onBack, onSession }) {
       try { sessionStorage.setItem('signup.loginId', body.loginId); } catch { /* 저장 못 해도 화면은 선다 */ }
       await onSession(r);
     } catch (err) {
-      setError(err.message);
+      setError(err);
     } finally {
       setBusy(false);
     }
@@ -83,11 +98,11 @@ export function SignupForm({ code: codeProp, onBack, onSession }) {
             required
           />
           <TextInput label={t('signup.form.login_id')} value={f.loginId} onChange={set('loginId')} autoComplete="username" required />
-          <PasswordInput label={t('signup.form.password')} value={f.password} onChange={set('password')} autoComplete="new-password" required />
+          <PasswordInput label={t('signup.form.password')} description={t('signup.form.password_hint')} value={f.password} onChange={set('password')} autoComplete="new-password" required />
           <TextInput label={t('signup.form.code')} value={f.code} onChange={set('code')} />
           {captcha && <TextInput label={t('signup.form.captcha')} value={captchaAnswer} onChange={(e) => setCaptchaAnswer(e.currentTarget.value)} required />}
           <Text size="sm" c="dimmed"><T k="signup.form.old_account" /></Text>
-          {error && <Alert color="red">{error}</Alert>}
+          <ErrorList err={error} />
           <Button type="submit" loading={busy}>{t('signup.form.submit')}</Button>
           <Button variant="subtle" onClick={onBack}>{t('signup.form.back')}</Button>
         </Stack>

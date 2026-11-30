@@ -7,22 +7,26 @@ import { audit } from '../audit.js';
 import { seal, unseal } from '../seal.js';
 import { currentTerm } from './school.js';
 import { loadConfig } from '../orgConfig.js';
-import { fail } from '../fail.js';
+import { fail, failInput } from '../fail.js';
+import { ATTENDANCE_MAX_HOURS } from '../../shared/limits.js';
 
 // 보조인력 근태. 업무 규칙(허용 교과 밖·마감된 달)은 거부하지 않는다 — 수위에 따라 알리거나, 「재확인」이면 한 번 되묻고(409 needConfirm) 저장한다.
 // 거부는 보안(권한·기관 경계·형식)뿐이다. 메모는 암호화 칸에 둔다.
 const notFound = (res) => fail(res, 404, 'common.err.not_found');
-const bad = (res) => fail(res, 400, 'common.err.bad_input');
+const bad = (res, zerr) => (zerr ? failInput(res, zerr, { labels: LABELS, messages: { hours: ['attendance.err.hours_range', { 최대: ATTENDANCE_MAX_HOURS }] } }) : fail(res, 400, 'common.err.bad_input'));
+// 칸 이름 → 문구 키(화면 라벨과 같은 글자)
+const LABELS = { on_date: 'attendance.form.date', hours: 'attendance.form.hours', allowed_subject: 'attendance.form.subject', memo: 'attendance.form.memo', membership_id: 'common.field.who', ym: 'attendance.bar.month' };
 const ym = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 const idP = z.coerce.number().int().positive();
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((s) => !Number.isNaN(Date.parse(s)));
 const body = z.object({
   membership_id: z.coerce.number().int().positive().optional(),
   on_date: day,
-  hours: z.number().min(0).max(24),
+  hours: z.number().gt(0).max(ATTENDANCE_MAX_HOURS),
   allowed_subject: z.string().max(50).nullable().optional(),
   memo: z.string().max(500).nullable().optional(),
   confirm: z.boolean().optional(),
+  overwrite: z.boolean().optional(), // 같은 날 줄이 있을 때 덮어쓰겠다는 명시 — 없으면 409
 });
 const patchBody = body.partial();
 const COLS = `a.id, a.membership_id, to_char(a.on_date,'YYYY-MM-DD') AS on_date, a.hours::float8 AS hours, a.allowed_subject, a.memo_enc`;
@@ -123,9 +127,14 @@ export function attendanceRouter(pool) {
 
   r.post('/attendance', own, guard(async (req, res) => {
     const p = body.safeParse(req.body);
-    if (!p.success) return bad(res);
+    if (!p.success) return bad(res, p.error);
     const memId = await target(req, p.data.membership_id);
     if (!memId) return notFound(res);
+    // 같은 사람·같은 날 줄이 이미 있으면 묻지 않고 덮지 않는다 — 기존 값과 함께 409, 덮으려면 overwrite: true
+    if (!p.data.overwrite) {
+      const dup = await pool.query(`SELECT ${COLS} FROM attendance a WHERE a.org_id = $1 AND a.membership_id = $2 AND a.on_date = $3::date AND a.deleted_at IS NULL`, [req.orgId, memId, p.data.on_date]);
+      if (dup.rows[0]) return fail(res, 409, 'attendance.err.same_day', undefined, { existing: outRow(dup.rows[0]) });
+    }
     const vios = await check(req, res, memId, p.data.allowed_subject, [p.data.on_date], p.data.confirm, { on_date: p.data.on_date, hours: p.data.hours });
     if (!vios) return;
     const term = await currentTerm(pool, req.orgId);
@@ -151,7 +160,8 @@ export function attendanceRouter(pool) {
   r.patch('/attendance/:id', own, guard(async (req, res) => {
     const idv = idP.safeParse(req.params.id);
     const p = patchBody.safeParse(req.body);
-    if (!idv.success || !p.success) return bad(res);
+    if (!idv.success) return bad(res);
+    if (!p.success) return bad(res, p.error);
     const row = await loadRow(req, idv.data);
     if (!row) return notFound(res);
     const next = {

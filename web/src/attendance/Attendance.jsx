@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Badge, Button, Group, NumberInput, Stack, Table, Text, TextInput, Modal } from '@mantine/core';
 import { api } from '../api.js';
+import ErrorList from '../ErrorList.jsx';
+import { ATTENDANCE_MAX_HOURS } from '../../../shared/limits.js';
 
 import { todayStr } from '../today.js';
 import { t } from '../T.jsx';
 const vWarn = (s) => ({ 목록: s }); // 문구-예외: 문구 변수 이름
+const vDup = (x) => ({ 날짜: x.on_date, 시간: x.hours }); // 문구-예외: 문구 변수 이름
 const vPerson = (p) => ({ 이름: p.name, 시간: p.total_hours, 일수: p.days }); // 문구-예외: 문구 변수 이름
 const thisMonth = () => todayStr().slice(0, 7);
 
@@ -16,29 +19,34 @@ export default function Attendance({ P, admin }) {
   const [form, setForm] = useState({ on_date: todayStr(), hours: 4, allowed_subject: '', memo: '' });
   const [warn, setWarn] = useState([]);
   const [ask, setAsk] = useState(null); // 재확인 대기 { run, violations }
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState(null); // 오류 객체(칸별 목록은 err.body.fields) 또는 글자
+  const [ok, setOk] = useState('');
 
   const load = useCallback(async () => {
     try {
       setData(await api('GET', `${P}/attendance?ym=${ym}`));
       setSum(await api('GET', `${P}/attendance/summary?ym=${ym}`));
-    } catch (e) { setErr(e.message); }
+    } catch (e) { setErr(e); }
   }, [P, ym]);
   useEffect(() => { load(); }, [load]);
 
   // 저장·삭제 공통: 409 needConfirm 이면 묻고, 확인하면 confirm 을 붙여 다시 보낸다
-  const send = async (method, path, payload) => {
-    setErr('');
+  // 같은 날 줄이 이미 있으면 409(기존 값 함께) — 묻고, 확인하면 overwrite 를 붙여 다시 보낸다
+  const send = async (method, path, payload, doneMsg) => {
+    setErr(null);
+    setOk('');
     try {
       const r = await api(method, path, payload);
       setWarn(r.violations || []);
       setAsk(null);
+      if (doneMsg) setOk(doneMsg);
       await load();
     } catch (e) {
-      if (e.status === 409) {
-        // api() 는 본문을 버리므로 한 번 더 같은 요청을 confirm 없이 보내 목록을 받지 않고, 일반 문구로 묻는다
-        setAsk({ run: () => send(method, path, { ...payload, confirm: true }) });
-      } else setErr(e.message);
+      if (e.status === 409 && e.body?.existing) {
+        setAsk({ dup: e.body.existing, run: () => send(method, path, { ...payload, overwrite: true }, doneMsg) });
+      } else if (e.status === 409) {
+        setAsk({ run: () => send(method, path, { ...payload, confirm: true }, doneMsg) });
+      } else { setAsk(null); setErr(e); }
     }
   };
 
@@ -51,15 +59,16 @@ export default function Attendance({ P, admin }) {
           ? <Button variant="default" onClick={() => send('DELETE', `${P}/attendance/close/${ym}`)}>{t('attendance.bar.unclose')}</Button>
           : <Button variant="default" onClick={() => send('POST', `${P}/attendance/close`, { ym })}>{t('attendance.bar.close_month')}</Button>)}
       </Group>
-      {err && <Alert color="red">{err}</Alert>}
+      <ErrorList err={err} />
+      {ok && <Alert color="green">{ok}</Alert>}
       {warn.length > 0 && <Alert color="yellow">{t('attendance.bar.warn_saved', vWarn(warn.map((v) => v.label).join(' · ')))}</Alert>}
 
       <Group align="end">
         <TextInput type="date" label={t('attendance.form.date')} value={form.on_date} onChange={(e) => setForm({ ...form, on_date: e.currentTarget.value })} />
-        <NumberInput label={t('attendance.form.hours')} min={0} max={24} step={0.5} w={90} value={form.hours} onChange={(v) => setForm({ ...form, hours: Number(v) || 0 })} />
+        <NumberInput label={t('attendance.form.hours')} min={0} max={ATTENDANCE_MAX_HOURS} clampBehavior="none" step={0.5} w={90} value={form.hours} onChange={(v) => setForm({ ...form, hours: v === '' ? '' : Number(v) })} />
         <TextInput label={t('attendance.form.subject')} value={form.allowed_subject} onChange={(e) => setForm({ ...form, allowed_subject: e.currentTarget.value })} />
         <TextInput label={t('attendance.form.memo')} value={form.memo} onChange={(e) => setForm({ ...form, memo: e.currentTarget.value })} />
-        <Button onClick={() => send('POST', `${P}/attendance`, { on_date: form.on_date, hours: form.hours, allowed_subject: form.allowed_subject || null, memo: form.memo || null })}>{t('attendance.form.save')}</Button>
+        <Button onClick={() => send('POST', `${P}/attendance`, { on_date: form.on_date, hours: form.hours === '' ? undefined : form.hours, allowed_subject: form.allowed_subject || null, memo: form.memo || null }, t('attendance.done.saved'))}>{t('attendance.form.save')}</Button>
       </Group>
 
       <Table>
@@ -77,9 +86,9 @@ export default function Attendance({ P, admin }) {
       <Text fw={600}>{t('attendance.sum.title')}</Text>
       {sum.people.map((p) => <Text key={p.membership_id}>{t('attendance.sum.person', vPerson(p))}</Text>)}
 
-      <Modal opened={!!ask} onClose={() => setAsk(null)} title={t('attendance.closed.title')}>
-        <Text mb="md">{t('attendance.closed.body')}</Text>
-        <Group><Button onClick={() => ask.run()}>{t('attendance.closed.save_anyway')}</Button><Button variant="default" onClick={() => setAsk(null)}>{t('attendance.closed.cancel')}</Button></Group>
+      <Modal opened={!!ask} onClose={() => setAsk(null)} title={ask?.dup ? t('attendance.dup.title') : t('attendance.closed.title')}>
+        <Text mb="md">{ask?.dup ? t('attendance.dup.body', vDup(ask.dup)) : t('attendance.closed.body')}</Text>
+        <Group><Button onClick={() => ask.run()}>{ask?.dup ? t('attendance.dup.replace') : t('attendance.closed.save_anyway')}</Button><Button variant="default" onClick={() => setAsk(null)}>{ask?.dup ? t('attendance.dup.cancel') : t('attendance.closed.cancel')}</Button></Group>
       </Modal>
     </Stack>
   );
