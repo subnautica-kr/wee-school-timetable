@@ -2,12 +2,13 @@ import express from 'express';
 import { z } from 'zod';
 import { requireOrgAction } from '../guard.js';
 import { audit } from '../audit.js';
+import { fail } from '../fail.js';
 
 // 권장 규칙 17의 가중(기관 설정 JSON) · 교사 티어 · 소규모교 설정.
 // 기본값은 web/src/gen/soft.js 의 DEFAULT_WEIGHTS 다 — 서버 이미지엔 web/src 가 없어 여기엔 「바꾼 것만」 저장한다(비면 기본값).
 // 거부하는 건 형식뿐이다.
-const bad = (res) => res.status(400).json({ error: '입력을 확인해 주세요' });
-const notFound = (res) => res.status(404).json({ error: '없습니다' });
+const bad = (res) => fail(res, 400, 'common.err.bad_input');
+const notFound = (res) => fail(res, 404, 'common.err.not_found');
 const w = z.number().min(0).max(100000);
 const idP = z.coerce.number().int().positive();
 const weights = z.object({

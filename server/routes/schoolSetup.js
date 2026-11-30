@@ -29,7 +29,7 @@ const STEPS = {
 };
 const ITEM_LIMIT = 50; // 점검 항목은 종류마다 앞 50개만 싣고 건수는 전체로 센다
 
-const nf = (res) => res.status(404).json({ error: '없습니다' }); // 문구-예외: 앱 가드와 같은 404 본문
+const nf = (res) => fail(res, 404, 'common.err.not_found'); // 문구-예외: 앱 가드와 같은 404 본문
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 export function schoolSetupRouter(pool) {

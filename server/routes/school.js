@@ -7,6 +7,7 @@ import { inTx, removeWithCascade } from '../cascade.js';
 import { periodsMax } from '../../shared/periods.js';
 import { t } from '../../shared/text/index.js';
 import { CEIL, dutyWarnings, limitWarnings, loadConfig, semesterOf, withWarnings } from '../orgConfig.js';
+import { fail } from '../fail.js';
 
 // 학교 기본: 학기 · 반 · 학년별 교시·점심 · 기본 교과 14 · 특별실 · 전담·비교과
 const id = z.coerce.number().int().positive();
@@ -19,9 +20,9 @@ export function loadSubjectPreset() {
     .map(([n, s, k, old]) => [n.trim(), s ?? null, typeof k === 'string' && k.trim() ? k.trim() : n.trim(), Array.isArray(old) ? old.filter((x) => typeof x === 'string').map((x) => x.trim()) : []]);
 }
 
-const notFound = (res) => res.status(404).json({ error: '없습니다' });
-const bad = (res) => res.status(400).json({ error: '입력을 확인해 주세요' });
-const dup = (res) => res.status(409).json({ error: '이미 같은 것이 있습니다' });
+const notFound = (res) => fail(res, 404, 'common.err.not_found');
+const bad = (res) => fail(res, 400, 'common.err.bad_input');
+const dup = (res) => fail(res, 409, 'common.err.duplicate');
 const guard = (fn) => async (req, res, next) => {
   try { await fn(req, res); } catch (e) { e.code === '23505' ? dup(res) : e.expose ? res.status(e.status).json({ error: e.message }) : next(e); }
 };
@@ -121,7 +122,7 @@ export function schoolRouter(pool) {
     const cur = await currentTerm(pool, req.orgId);
     const next = p.data.year && p.data.semester ? { year: p.data.year, semester: p.data.semester } : cur.semester === 1 ? { year: cur.year, semester: 2 } : { year: cur.year + 1, semester: 1 };
     if (!p.data.confirm) {
-      return res.status(409).json({ needConfirm: true, error: `${cur.year}년 ${cur.semester}학기를 보관(읽기 전용)하고 ${next.year}년 ${next.semester}학기를 시작합니다. 시간표·시수표·담임 반은 새 학기에서 비어 시작하고 명단은 그대로입니다. 되돌릴 수 없습니다.`, current: cur, next });
+      return fail(res, 409, 'school.err.new_semester_confirm', { 현재연도: cur.year, 현재학기: cur.semester, 다음연도: next.year, 다음학기: next.semester }, { needConfirm: true, current: cur, next });
     }
     const c = await pool.connect();
     let made;
@@ -139,13 +140,13 @@ export function schoolRouter(pool) {
   r.post('/terms/import-previous', manage, guard(async (req, res) => {
     const cur = await currentTerm(pool, req.orgId);
     const prev = (await pool.query(`SELECT id FROM term WHERE org_id = $1 AND id <> $2 AND status = '보관' AND deleted_at IS NULL ORDER BY year DESC, semester DESC LIMIT 1`, [req.orgId, cur.id])).rows[0];
-    if (!prev) return res.status(404).json({ error: '가져올 지난 학기가 없습니다' });
+    if (!prev) return fail(res, 404, 'school.err.no_prev_term');
     const c = await pool.connect();
     try {
       await c.query('BEGIN');
       if ((await c.query(`SELECT 1 FROM classroom WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL LIMIT 1`, [req.orgId, cur.id])).rows[0]) {
         await c.query('ROLLBACK');
-        return res.status(409).json({ error: '이번 학기에 이미 반이 있습니다' });
+        return fail(res, 409, 'school.err.term_has_classes');
       }
       const cls = (await c.query(
         `INSERT INTO classroom (org_id, term_id, grade, class_no, homeroom_membership_id, student_count)
@@ -176,7 +177,7 @@ export function schoolRouter(pool) {
     const hasClasses = !!(await pool.query(`SELECT 1 FROM classroom WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL LIMIT 1`, [req.orgId, t.id])).rows[0];
     if (!boxed && !hasClasses) return bad(res);
     if (boxed && hasClasses) {
-      return res.status(409).json({ error: '이미 학급이 있습니다. 빠른 시작은 빈 학교에서만 쓸 수 있습니다.', exists: true });
+      return fail(res, 409, 'school.err.quick_start_exists', undefined, { exists: true });
     }
     await ensureDefaultSubjects(pool, req.orgId);
     const grades = Object.entries(p.data.classes ?? {}).filter(([, n]) => n > 0).map(([g, n]) => [Number(g), n]);

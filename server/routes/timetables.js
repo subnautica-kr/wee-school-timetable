@@ -9,11 +9,13 @@ import { CEIL, limitWarnings, loadConfig, withWarnings } from '../orgConfig.js';
 import { audit } from '../audit.js';
 import { generateRouter } from './generate.js';
 import { inactiveMembers } from './loads.js';
+import { fail } from '../fail.js';
+import { t } from '../../shared/text/index.js';
 
 // 시간표(시안) 만들기 · 칸 저장 · 내 시간표. 겹침은 거부하지 않고 목록으로 저장한다.
 const id = z.coerce.number().int().positive();
 const ref = z.union([z.null(), z.coerce.number().int().positive()]).optional();
-const notFound = (res) => res.status(404).json({ error: '없습니다' });
+const notFound = (res) => fail(res, 404, 'common.err.not_found');
 const cellIn = z.object({
   classroom_id: z.coerce.number().int().positive(),
   weekday: z.number().int().min(1).max(7),
@@ -87,7 +89,7 @@ export function timetablesRouter(pool) {
     const raw = await findOverlapsFor(pool, orgId, await cellsOf(orgId, tt.id));
     await pool.query(`UPDATE timetable SET violations = $3 WHERE id = $1 AND org_id = $2`, [tt.id, orgId, JSON.stringify(raw)]);
     const levels = await getRuleLevels(pool, orgId);
-    const extra = tt.status === '확정' ? [{ rule: 'edit_confirmed', detail: '확정된 시간표를 고쳤습니다' }] : [];
+    const extra = tt.status === '확정' ? [{ rule: 'edit_confirmed', detail: t('operations.sub_warn.edit_confirmed') }] : [];
     return { levels, violations: applyLevels(levels, [...raw, ...extra]) };
   }
 
@@ -101,7 +103,7 @@ export function timetablesRouter(pool) {
   r.post('/timetables', edit, async (req, res, next) => {
     try {
       const p = z.object({ name: z.string().trim().min(1).max(60) }).safeParse(req.body);
-      if (!p.success) return res.status(400).json({ error: '입력을 확인해 주세요' });
+      if (!p.success) return fail(res, 400, 'common.err.bad_input');
       const t = await currentTerm(pool, req.orgId);
       const me = await myMembership(req);
       const { rows } = await pool.query(
@@ -110,7 +112,7 @@ export function timetablesRouter(pool) {
       );
       res.status(201).json(rows[0]);
     } catch (e) {
-      if (e.code === '23505') return res.status(409).json({ error: '이미 같은 것이 있습니다' });
+      if (e.code === '23505') return fail(res, 409, 'common.err.duplicate');
       next(e);
     }
   });
@@ -160,7 +162,7 @@ export function timetablesRouter(pool) {
       const tt = await getTt(req);
       if (!tt) return notFound(res);
       const p = cellIn.safeParse(req.body);
-      if (!p.success) return res.status(400).json({ error: '입력을 확인해 주세요' });
+      if (!p.success) return fail(res, 400, 'common.err.bad_input');
       const d = p.data;
       for (const k of Object.keys(REFS)) {
         if (d[k] && !(await pool.query(REFS[k], [d[k], req.orgId])).rows[0]) return notFound(res);
@@ -170,7 +172,7 @@ export function timetablesRouter(pool) {
       const w = limitWarnings(await loadConfig(pool, req.orgId), { periods: d.period });
       res.json(withWarnings({ ok: true, ...(await recheck(req.orgId, tt)) }, w));
     } catch (e) {
-      if (e.code === '23505') return res.status(409).json({ error: '이미 같은 것이 있습니다' });
+      if (e.code === '23505') return fail(res, 409, 'common.err.duplicate');
       next(e);
     }
   });
@@ -181,7 +183,7 @@ export function timetablesRouter(pool) {
       const tt = await getTt(req);
       if (!tt) return notFound(res);
       const p = swapIn.safeParse(req.body);
-      if (!p.success) return res.status(400).json({ error: '입력을 확인해 주세요' });
+      if (!p.success) return fail(res, 400, 'common.err.bad_input');
       const { from, to } = p.data;
       for (const x of [from, to]) {
         if (!(await pool.query(REFS.classroom_id, [x.classroom_id, req.orgId])).rows[0]) return notFound(res);
@@ -210,7 +212,7 @@ export function timetablesRouter(pool) {
       const w = limitWarnings(await loadConfig(pool, req.orgId), { periods: Math.max(from.period, to.period) });
       res.json(withWarnings({ ok: true, ...(await recheck(req.orgId, tt)) }, w));
     } catch (e) {
-      if (e.code === '23505') return res.status(409).json({ error: '이미 같은 것이 있습니다' });
+      if (e.code === '23505') return fail(res, 409, 'common.err.duplicate');
       next(e);
     }
   });

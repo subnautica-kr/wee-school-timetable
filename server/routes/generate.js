@@ -9,13 +9,15 @@ import { CEIL, limitWarnings, loadConfig, periodsOf, withWarnings } from '../org
 import { audit } from '../audit.js';
 import { removeWithCascade } from '../cascade.js';
 import { expandMaster, inactiveMembers, vacantOf } from './loads.js';
+import { fail } from '../fail.js';
+import { t } from '../../shared/text/index.js';
 
 // 자동 생성 짝 — 생성 자체는 브라우저 웹 워커가 한다. 서버는 재료 내주기 · 시안 저장 · 복제 · 삭제 · 확정만.
 // 규칙 위반은 거부하지 않고 목록으로 저장한다. 거부는 권한·기관 경계·형식뿐.
 const id = z.coerce.number().int().positive();
 const ref = z.union([z.null(), z.coerce.number().int().positive()]).optional();
-const notFound = (res) => res.status(404).json({ error: '없습니다' });
-const bad = (res) => res.status(400).json({ error: '입력을 확인해 주세요' });
+const notFound = (res) => fail(res, 404, 'common.err.not_found');
+const bad = (res) => fail(res, 400, 'common.err.bad_input');
 const cellIn = z.object({
   classroom_id: z.coerce.number().int().positive(),
   weekday: z.number().int().min(1).max(7),
@@ -117,7 +119,7 @@ export function generateRouter(pool) {
       throw e;
     } finally { c.release(); }
   };
-  const dupOr = (res, next) => (e) => (e.code === '23505' ? res.status(409).json({ error: '이미 같은 것이 있습니다' }) : next(e));
+  const dupOr = (res, next) => (e) => (e.code === '23505' ? fail(res, 409, 'common.err.duplicate') : next(e));
 
   // 생성 재료 한 번에: 반 · 교시 · 시수표 펼침 · 고정/금지 · 교과 · 교사 · 특별실 · 규칙 수위
   r.get('/gen/input', edit, async (req, res, next) => {
@@ -162,7 +164,7 @@ export function generateRouter(pool) {
     if (!p.success) return bad(res);
     try {
       const keys = new Set(p.data.cells.map((c) => `${c.classroom_id}:${c.weekday}:${c.period}`));
-      if (keys.size !== p.data.cells.length) return res.status(409).json({ error: '같은 칸이 둘 있습니다' });
+      if (keys.size !== p.data.cells.length) return fail(res, 409, 'generate.err.dup_cells');
       if (!(await refsOk(req.orgId, p.data.cells))) return notFound(res);
       const tt = await tx((c) => newTimetable(req, c, p.data.name, p.data.cells, p.data.gen_info ?? null));
       await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'timetable.save', table: 'timetable', rowId: tt.id, after: { name: tt.name, cells: p.data.cells.length } });
@@ -213,7 +215,7 @@ export function generateRouter(pool) {
         [req.orgId, tt.term_id, p.data.starts_on, tt.id],
       )).rows;
       await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'timetable.confirm', table: 'timetable', rowId: tt.id, after: { name: rows[0].name, starts_on: p.data.starts_on } });
-      const notes = same.map((s) => ({ level: '알림', color: 'yellow', detail: `같은 날 시작하는 확정본이 있습니다: ${s.name}` }));
+      const notes = same.map((s) => ({ level: '알림', color: 'yellow', detail: t('generate.warn.same_day_confirmed', { 이름: s.name }) }));
       res.json({ ...rows[0], notes });
     } catch (e) { next(e); }
   });

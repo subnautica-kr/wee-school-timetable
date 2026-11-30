@@ -30,12 +30,12 @@ export function idsIn(...objs) {
 }
 export function nameIds(o, names) {
   if (!o || typeof o !== 'object') return o;
-  return Object.fromEntries(Object.entries(o).map(([k, v]) => (k in ID_KEYS && isId(v) ? [ID_KEYS[k], names.get(String(v)) ?? '지운 계정'] : [k, v])));
+  return Object.fromEntries(Object.entries(o).map(([k, v]) => (k in ID_KEYS && isId(v) ? [ID_KEYS[k], names.get(String(v)) ?? t('common.audit.deleted_account')] : [k, v])));
 }
 
 export async function auditPage(pool, orgId, query) {
   const p = q.safeParse(query);
-  if (!p.success) return { error: '조건을 확인해 주세요' };
+  if (!p.success) return { error: t('common.err.bad_filter'), code: 'common.err.bad_filter' };
   const d = p.data;
   // 값은 전부 자리표시자 — 안 쓴 거르기는 NULL 로 넘겨 꺼진다
   const { rows } = await pool.query(

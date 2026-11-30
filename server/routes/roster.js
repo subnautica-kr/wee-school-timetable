@@ -56,7 +56,7 @@ const MAX_COLS = 20;
 export function rosterRouter(pool) {
   const r = express.Router({ mergeParams: true });
   r.use(requireOrgAction('school.manage'));
-  const nf = (res) => res.status(404).json({ error: '없습니다' });
+  const nf = (res) => fail(res, 404, 'common.err.not_found');
   const me = (req) => ({ orgId: req.orgId, userId: req.session.userId });
 
   // 이 기관의 줄 하나(시스템관리자 줄 제외)
@@ -72,7 +72,6 @@ export function rosterRouter(pool) {
 
   // 겸임(다른 기관에도 소속) 계정은 계정 전체에 닿는 일(비번·잠금·ID·이름)을 이 기관 관리자가 못 한다.
   // 막지 않으면 A 관리자가 비번을 초기화해 그 사람의 B 기관 권한(예: B 관리자)으로 로그인할 수 있다.
-  const SHARED = '다른 기관에도 소속된 계정입니다. 비밀번호·잠금·ID·이름은 시스템 관리자에게 부탁해 주세요';
   const sharedElsewhere = async (t) =>
     !!(await pool.query(`SELECT 1 FROM membership WHERE user_id = $1 AND org_id <> $2 AND deleted_at IS NULL LIMIT 1`, [t.user_id, t.org_id ?? 0])).rows[0];
 
@@ -103,7 +102,7 @@ export function rosterRouter(pool) {
   r.post('/', async (req, res, next) => {
     try {
       const p = personBody.safeParse(req.body);
-      if (!p.success) return res.status(400).json({ error: '입력을 확인해 주세요(ID 에는 공백·따옴표·슬래시를 쓸 수 없습니다)' });
+      if (!p.success) return fail(res, 400, 'roster.err.bad_login_chars');
       const d = p.data;
       const warn = async () => dutyWarnings(await loadConfig(pool, req.orgId), d.duty);
       if (!d.loginId) {
@@ -125,9 +124,9 @@ export function rosterRouter(pool) {
   r.post('/concurrent', async (req, res, next) => {
     try {
       const p = z.object({ loginId: z.string().trim().regex(ID_RE), role: z.enum(ROLES).default('교직원') }).safeParse(req.body);
-      if (!p.success) return res.status(400).json({ error: '입력을 확인해 주세요' });
+      if (!p.success) return fail(res, 400, 'common.err.bad_input');
       const u = (await pool.query(`SELECT login_id, name FROM app_user WHERE lower(login_id) = lower($1) AND deleted_at IS NULL`, [p.data.loginId])).rows[0];
-      const none = () => res.status(404).json({ error: '데려올 수 없습니다. ID 를 확인해 주세요' }); // 없음·이미 소속·실패를 한 응답으로(ID 존재 여부를 드러내지 않는다)
+      const none = () => fail(res, 404, 'roster.err.cannot_bring'); // 없음·이미 소속·실패를 한 응답으로(ID 존재 여부를 드러내지 않는다)
       if (!u) return none();
       const a = await createAccount(pool, { orgId: req.orgId, name: '', loginId: u.login_id, role: p.data.role, existing: 'add' });
       if (a.error) return none();
@@ -192,11 +191,11 @@ export function rosterRouter(pool) {
       // 이름은 줄 이름(학교가 적은 이름)이라 계정에 안 닿는다 — 계정에 닿는 건 아이디뿐
       if (d.loginId && !ln.user_id) return nf(res); // 계정 없는 줄엔 아이디가 없다(연결은 따로 하는 일)
       const touchesAccount = !!(d.loginId && d.loginId !== ln.login_id);
-      if (touchesAccount && (await sharedElsewhere(ln))) return res.status(409).json({ error: SHARED });
+      if (touchesAccount && (await sharedElsewhere(ln))) return fail(res, 409, 'roster.err.shared_account');
       if (losesAdmin && !forced(req) && (await isLastAdmin(pool, req.orgId, { mid: ln.id }))) return fail(res, 409, 'roster.err.last_admin_warn', undefined, lastWarn());
       if (d.loginId && d.loginId.toLowerCase() !== ln.login_id.toLowerCase()) {
         const dup = await pool.query(`SELECT 1 FROM app_user WHERE lower(login_id) = lower($1)`, [d.loginId]);
-        if (dup.rows[0]) return res.status(409).json({ error: '이미 쓰고 있는 ID 입니다' });
+        if (dup.rows[0]) return fail(res, 409, 'roster.err.login_in_use');
       }
       // 재직 상태 먼저(거절되면 아무것도 안 바뀐다)
       let st = null;
@@ -252,7 +251,7 @@ export function rosterRouter(pool) {
     try {
       const t = await target(req);
       if (!t) return nf(res);
-      if (t.user_id === req.session.userId) return res.status(409).json({ error: '내 소속은 뗄 수 없습니다' });
+      if (t.user_id === req.session.userId) return fail(res, 409, 'roster.err.self_leave');
       if (t.role === ROLE.ORG_ADMIN && !forced(req) && (await isLastAdmin(pool, req.orgId, { mid: t.id }))) return fail(res, 409, 'roster.err.last_admin_warn', undefined, lastWarn());
       const out = await inTx(pool, async (c) => {
         if (t.user_id != null) {
@@ -680,8 +679,8 @@ export function rosterRouter(pool) {
     try {
       const t = await target(req);
       if (!t?.user_id) return nf(res); // 계정 없는 줄엔 비밀번호가 없다
-      if (t.user_id === req.session.userId) return res.status(409).json({ error: '내 비밀번호는 「내 정보」에서 바꿔 주세요' });
-      if (await sharedElsewhere(t)) return res.status(409).json({ error: SHARED });
+      if (t.user_id === req.session.userId) return fail(res, 409, 'roster.err.self_password');
+      if (await sharedElsewhere(t)) return fail(res, 409, 'roster.err.shared_account');
       const temp = await resetPassword(pool, t.user_id);
       await killSessions(pool, t.user_id);
       await audit(pool, { ...me(req), action: 'roster.reset-password', table: 'app_user', rowId: t.user_id });
@@ -841,10 +840,10 @@ export function rosterRouter(pool) {
   r.get('/template', async (req, res, next) => {
     try {
       const wb = new ExcelJS.Workbook();
-      const ws = wb.addWorksheet('명단');
-      ws.addRow(['이름', 'ID', '역할', '담임/전담', '반']);
-      ws.addRow(['홍길동', '홍길동', '교직원', '담임', '3-1']);
-      ws.addRow(['(예시 줄은 지우고 채우세요. 역할: 기관관리자·교직원·보기만 / 담임·전담·비교과는 비워도 됩니다. ID 를 비우면 이름이 ID 가 됩니다. 「반」은 선택 — 3-1 꼴로 적으면 그 반 담임으로 붙고, 비워도 됩니다)']);
+      const ws = wb.addWorksheet(t('roster.legacy_sheet.sheet'));
+      ws.addRow([t('roster.legacy_sheet.h_name'), t('roster.legacy_sheet.h_id'), t('roster.legacy_sheet.h_role'), t('roster.legacy_sheet.h_duty'), t('roster.legacy_sheet.h_class')]);
+      ws.addRow([t('roster.legacy_sheet.ex_name'), t('roster.legacy_sheet.ex_name'), t('roster.legacy_sheet.ex_role'), t('roster.legacy_sheet.ex_duty'), '3-1']);
+      ws.addRow([t('roster.legacy_sheet.note')]);
       ws.getRow(1).font = { bold: true };
       ws.columns.forEach((c, i) => (c.width = [14, 16, 14, 14, 10][i]));
       res.set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -858,15 +857,15 @@ export function rosterRouter(pool) {
   // 올린 파일을 읽어 열 이름 + 줄만 돌려준다(저장 안 함). 열 맞추기는 화면이 하고 /import 로 보낸다.
   r.post('/import/preview', express.raw({ type: () => true, limit: '2mb' }), async (req, res, next) => {
     try {
-      if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: '파일이 비어 있습니다' });
+      if (!Buffer.isBuffer(req.body) || !req.body.length) return fail(res, 400, 'roster.err.legacy_empty_file');
       const wb = new ExcelJS.Workbook();
       try {
         await wb.xlsx.load(req.body);
       } catch {
-        return res.status(400).json({ error: '엑셀(.xlsx) 파일을 읽지 못했습니다' });
+        return fail(res, 400, 'roster.err.legacy_unreadable');
       }
       const ws = wb.worksheets[0];
-      if (!ws) return res.status(400).json({ error: '시트가 없습니다' });
+      if (!ws) return fail(res, 400, 'roster.err.legacy_no_sheet');
       const cell = (v) => {
         if (v == null) return '';
         if (typeof v === 'object') return String(v.text ?? v.result ?? (v.richText ? v.richText.map((x) => x.text).join('') : '')).trim();
@@ -879,7 +878,7 @@ export function rosterRouter(pool) {
         for (let c = 1; c <= Math.min(MAX_COLS, ws.columnCount); c++) vals.push(cell(row.getCell(c).value));
         if (vals.some(Boolean)) all.push(vals);
       });
-      if (all.length < 2) return res.status(400).json({ error: '머리 줄 아래에 사람 줄이 없습니다' });
+      if (all.length < 2) return fail(res, 400, 'roster.err.legacy_no_rows');
       const headers = all[0];
       const guess = (names) => headers.findIndex((h) => names.some((n) => h.replace(/\s/g, '').includes(n)));
       res.json({
@@ -899,7 +898,7 @@ export function rosterRouter(pool) {
   r.post('/import', async (req, res, next) => {
     try {
       const p = z.object({ rows: z.array(z.object({ name: z.string().max(200), loginId: z.string().max(200).optional(), role: z.string().max(50).optional(), duty: z.string().max(50).optional(), classroom: z.string().max(50).optional() })).max(MAX_ROWS), confirm: z.boolean().optional() }).safeParse(req.body);
-      if (!p.success) return res.status(400).json({ error: '입력을 확인해 주세요' });
+      if (!p.success) return fail(res, 400, 'common.err.bad_input');
       const cfg = await loadConfig(pool, req.orgId);
       const warnings = limitWarnings(cfg, { rosterRows: p.data.rows.length });
       const results = [];
@@ -919,7 +918,7 @@ export function rosterRouter(pool) {
         const dutyText = (raw.duty || '').trim();
         // 담임·전담/비교과는 옛 말 그대로 읽고, 그 밖의 글은 기관 목록에서 찾는다. 목록에 없어도 거부하지 않고 줄에 경고를 붙인다.
         const duty = dutyFromText(cfg, dutyText);
-        const bad = !name ? '이름이 비었습니다' : !ID_RE.test(loginId) ? 'ID 에 쓸 수 없는 글자가 있습니다' : !ROLES.includes(role) ? `역할을 알 수 없습니다(${ROLES.join('·')})` : duty === undefined ? '담임/전담 칸을 알 수 없습니다' : null;
+        const bad = !name ? t('roster.row_err.no_name') : !ID_RE.test(loginId) ? t('roster.row_err.bad_login') : !ROLES.includes(role) ? t('roster.row_err.bad_role', { 목록: ROLES.join('·') }) : duty === undefined ? t('roster.row_err.bad_duty') : null;
         if (bad) {
           return { line, name, loginId, ok: false, error: bad };
         }

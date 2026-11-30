@@ -3,11 +3,12 @@ import { z } from 'zod';
 import { requireOrgAction } from '../guard.js';
 import { currentTerm } from './school.js';
 import { CEIL, limitWarnings, loadConfig, withWarnings } from '../orgConfig.js';
+import { fail } from '../fail.js';
 
 // 고정·금지 — 탭 셋(교사/반/특별실). 같은 칸에 같은 종류가 둘이면 409(같은 것이 둘), 그 밖엔 거부하지 않는다.
 const id = z.coerce.number().int().positive();
 const ref = z.union([z.null(), z.coerce.number().int().positive()]).optional();
-const notFound = (res) => res.status(404).json({ error: '없습니다' });
+const notFound = (res) => fail(res, 404, 'common.err.not_found');
 const TARGET_SQL = {
   교사: `SELECT 1 FROM membership WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`,
   반: `SELECT 1 FROM classroom WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`,
@@ -41,7 +42,7 @@ export function pinsRouter(pool) {
   r.post('/pins', requireOrgAction('timetable.edit'), async (req, res, next) => {
     try {
       const p = body.safeParse(req.body);
-      if (!p.success) return res.status(400).json({ error: '입력을 확인해 주세요' });
+      if (!p.success) return fail(res, 400, 'common.err.bad_input');
       const d = p.data;
       if (!(await pool.query(TARGET_SQL[d.target_kind], [d.target_id, req.orgId])).rows[0]) return notFound(res);
       if (d.subject_id && !(await pool.query(`SELECT 1 FROM subject WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [d.subject_id, req.orgId])).rows[0]) return notFound(res);
@@ -52,7 +53,7 @@ export function pinsRouter(pool) {
       );
       res.status(201).json(withWarnings(rows[0], limitWarnings(await loadConfig(pool, req.orgId), { periods: d.period })));
     } catch (e) {
-      if (e.code === '23505') return res.status(409).json({ error: '이미 같은 것이 있습니다' });
+      if (e.code === '23505') return fail(res, 409, 'common.err.duplicate');
       next(e);
     }
   });

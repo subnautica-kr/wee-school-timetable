@@ -7,11 +7,12 @@ import { audit } from '../audit.js';
 import { seal, unseal } from '../seal.js';
 import { currentTerm } from './school.js';
 import { loadConfig } from '../orgConfig.js';
+import { fail } from '../fail.js';
 
 // 보조인력 근태. 업무 규칙(허용 교과 밖·마감된 달)은 거부하지 않는다 — 수위에 따라 알리거나, 「재확인」이면 한 번 되묻고(409 needConfirm) 저장한다.
 // 거부는 보안(권한·기관 경계·형식)뿐이다. 메모는 암호화 칸에 둔다.
-const notFound = (res) => res.status(404).json({ error: '없습니다' });
-const bad = (res) => res.status(400).json({ error: '입력을 확인해 주세요' });
+const notFound = (res) => fail(res, 404, 'common.err.not_found');
+const bad = (res) => fail(res, 400, 'common.err.bad_input');
 const ym = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 const idP = z.coerce.number().int().positive();
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((s) => !Number.isNaN(Date.parse(s)));
