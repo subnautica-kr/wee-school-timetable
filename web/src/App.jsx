@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { clearAllPartial } from './gen/store.js';
 import { Alert, Anchor, Button, Center, Checkbox, Container, Paper, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
-import { api, clearPending, onSessionEnded, readPending } from './api.js';
+import { api, clearPending, notifyDataChanged, onSessionEnded, readPending } from './api.js';
 import AdminScreens from './admin/Screens.jsx';
 import { t, valueName } from './T.jsx';
 import { CodeGate, SignupForm } from './signup/Signup.jsx';
@@ -71,7 +71,7 @@ function PendingWrite() {
   if (!p && !msg) return null;
   const drop = () => { clearPending(); setP(null); setMsg(null); };
   async function retry() {
-    try { await api(p.method, p.path, p.body); clearPending(); setP(null); setMsg(t('common.api.pending_done')); } catch { setMsg(t('common.api.pending_fail')); }
+    try { await api(p.method, p.path, p.body); clearPending(); setP(null); setMsg(t('common.api.pending_done')); notifyDataChanged(); } catch { setMsg(t('common.api.pending_fail')); } // 떠 있는 화면(근태 목록 등)이 새로고침 없이 바로 보이게(T-1349)
   }
   if (!p) return <Alert color="blue" mb="md" withCloseButton onClose={drop}>{msg}</Alert>;
   return (

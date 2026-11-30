@@ -13,7 +13,7 @@ import { ClearTermButton } from '../settings/DangerZone.jsx';
 import { emptyCount, confirmText } from '../../../shared/ttConfirm.js';
 import { outsideCells, periodsMax, periodsOn } from '../../../shared/periods.js';
 import { roomWeek, isClash, movePreview } from '../../../shared/ttDrag.js';
-import { findById, nthClash, pickOrFirst, sameId, loadPick, savePick } from './pick.js';
+import { findById, nthClash, clashSpots, pickOrFirst, sameId, loadPick, savePick } from './pick.js';
 import { teacherNames, teacherClashes, clashText } from './secondTeacher.js';
 import { withCurrent, markedName } from './vacant.js';
 import GridExcel from './GridExcel.jsx';
@@ -256,6 +256,7 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
   };
   const hasCells = d.cells.length > 0;
   const redCount = d.violations.filter((v) => v.color === 'red').length;
+  const clashCount = clashSpots(d.violations).length || redCount; // 「n곳」 = 배지가 도는 칸 수(칸 없는 빨강만 있으면 위반 수)
   const gradeOf = Object.fromEntries(d.classrooms.map((k) => [k.id, k.grade]));
   const pv = drag && over ? movePreview(d.cells, { classroom_id: cls.id, ...drag }, { classroom_id: cls.id, ...over }, { periods: d.periods, gradeOf, roomCap: Object.fromEntries(d.rooms.filter((r) => r.capacity != null).map((r) => [r.id, r.capacity])) }) : null;
   const drop = async (w, p) => {
@@ -291,7 +292,7 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
       <Group className="no-print" justify="space-between">
         <Select label={t('grid.bar.class_label')} data={d.classrooms.map((c) => ({ value: String(c.id), label: t('grid.bar.class_item', vClass(c)) }))} value={String(cls.id)} onChange={(v) => setClassId(v)} allowDeselect={false} w={150} />
         <Group>
-          {redCount > 0 && <Badge color="red" size="lg" component="button" type="button" style={{ cursor: 'pointer' }} title={t('grid.bar.clash_go')} data-testid="clash-badge" onClick={goClash}>{t('grid.bar.clash', vCount(redCount))}</Badge>}
+          {redCount > 0 && <Badge color="red" size="lg" component="button" type="button" style={{ cursor: 'pointer' }} title={t('grid.bar.clash_go')} data-testid="clash-badge" onClick={goClash}>{t('grid.bar.clash', vCount(clashCount))}</Badge>}
           {d.violations.some((v) => v.color === 'yellow') && <Badge color="yellow" size="lg">{t('grid.bar.warn')}</Badge>}
           {admin && <Button variant="default" disabled={!undo.length} onClick={undoOnce}>{t('grid.bar.undo', vCount(undo.length))}</Button>}
           <Button variant="default" onClick={() => window.print()}>{t('grid.bar.print')}</Button>

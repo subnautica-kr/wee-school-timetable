@@ -12,12 +12,19 @@ let onEnded = null;
 export const onSessionEnded = (fn) => { onEnded = fn; return () => { if (onEnded === fn) onEnded = null; }; };
 export const readPending = () => { try { return JSON.parse(sessionStorage.getItem(PENDING_KEY) || 'null'); } catch { return null; } };
 export const clearPending = () => { try { sessionStorage.removeItem(PENDING_KEY); } catch { /* 없어도 된다 */ } };
-function endSession(method, path, body) {
+async function endSession(method, path, body) {
   if (method !== 'GET' && body && !(body instanceof Blob)) {
     try { sessionStorage.setItem(PENDING_KEY, JSON.stringify({ method, path, body })); } catch { /* 못 남겨도 로그인으로는 보낸다 */ }
   }
+  // 로그인 화면으로 넘기기 전에 새 세션의 CSRF 토큰을 받는다 — 옛 토큰을 쥔 채면 그 자리 로그인이 「새로고침 해 주세요」로 막힌다(T-1349)
+  try { await api('GET', '/auth/session'); } catch { /* 못 받아도 로그인으로는 보낸다 */ }
   onEnded?.();
 }
+
+// 다른 길(다시 저장 등)로 자료가 바뀌었으니 떠 있는 화면은 다시 불러오라는 신호
+const changed = new Set();
+export const onDataChanged = (fn) => { changed.add(fn); return () => changed.delete(fn); };
+export const notifyDataChanged = () => { for (const fn of [...changed]) { try { fn(); } catch { /* 한 화면 실패가 나머지를 막지 않게 */ } } };
 
 export async function api(method, path, body) {
   const res = await fetch(`/api${path}`, {
@@ -29,7 +36,7 @@ export async function api(method, path, body) {
   const json = await res.json().catch(() => ({}));
   if (json.csrf) csrf = json.csrf;
   // 서버의 오류 본문을 버리지 않는다: message 는 사람이 읽을 문장, body 는 통째(재확인 사유 목록 등)
-  if (!res.ok && isSessionEnded(path, res.status, json)) endSession(method, path, body);
+  if (!res.ok && isSessionEnded(path, res.status, json)) await endSession(method, path, body);
   if (!res.ok) throw Object.assign(new Error(json.error || json.message || t('common.api.fail')), { status: res.status, body: json });
   return json;
 }
