@@ -3,6 +3,7 @@ import { Alert, Badge, Button, Group, MultiSelect, NumberInput, Select, Stack, S
 import { api } from '../api.js';
 import { buildTimes, rowsOf } from './periodTimes.js';
 import { numOfText } from './numberText.js';
+import { onEnterDown } from './enterNext.js';
 import { periodsMax } from '../../../shared/periods.js';
 
 // 학교 기본 · 전담·비교과 · 시수표 · 고정·금지 · 규칙 수위 거부 없이 저장하고 알림만 띄운다.
@@ -457,14 +458,14 @@ function Loads({ P, admin, focus }) {
               {admin ? (
                 <Group gap="xs" wrap="nowrap">
                   <Select aria-label={t('school.loads.second')} placeholder={t('school.loads.second_ph')} clearable searchable data={opt(people, { v: (x) => x.membership_id, l: (x) => x.name }).filter((o) => o.value !== String(l.membership_id))} value={l.second_membership_id ? String(l.second_membership_id) : null} onChange={(v) => patch(l, v ? { second_membership_id: Number(v) } : { second_membership_id: null, second_hours: null })} w={130} />
-                  {l.second_membership_id && <NumberInput aria-label={t('school.loads.second_hours')} placeholder={t('school.loads.all')} min={0} allowDecimal={false} key={`${l.id}:h2:${l.second_hours}`} defaultValue={l.second_hours ?? ''} onBlur={(e) => { const v = numOfText(e.currentTarget.value); if (v !== (l.second_hours ?? null)) patch(l, { second_hours: v }); }} w={90} suffix={t('school.loads.hours')} />}
+                  {l.second_membership_id && <NumberInput aria-label={t('school.loads.second_hours')} onKeyDown={onEnterDown} placeholder={t('school.loads.all')} min={0} allowDecimal={false} key={`${l.id}:h2:${l.second_hours}`} defaultValue={l.second_hours ?? ''} onBlur={(e) => { const v = numOfText(e.currentTarget.value); if (v !== (l.second_hours ?? null)) patch(l, { second_hours: v }); }} w={90} suffix={t('school.loads.hours')} />}
                 </Group>
               ) : (l.second_membership_id ? <>{t('school.loads.second_show', { 이름: secondName(l) })}{l.second_hours != null ? t('school.loads.second_show_hours', { 시수: l.second_hours }) : t('school.loads.second_show_all')}</> : null)}
             </Table.Td>
             <Table.Td>
               {admin ? (
                 <Group gap="xs" wrap="nowrap">
-                  <NumberInput aria-label={t('school.loads.hours')} min={0} allowDecimal={false} key={`${l.id}:${l.weekly_hours}`} defaultValue={l.weekly_hours} onBlur={(e) => { const v = numOfText(e.currentTarget.value); if (v !== null && v !== l.weekly_hours) patch(l, { weekly_hours: v }); }} w={70} suffix={t('school.loads.hours')} />
+                  <NumberInput aria-label={t('school.loads.hours')} onKeyDown={onEnterDown} min={0} allowDecimal={false} key={`${l.id}:${l.weekly_hours}`} defaultValue={l.weekly_hours} onBlur={(e) => { const v = numOfText(e.currentTarget.value); if (v !== null && v !== l.weekly_hours) patch(l, { weekly_hours: v }); }} w={70} suffix={t('school.loads.hours')} />
                   <Switch size="xs" label={t('school.loads.block')} checked={l.block === 2} onChange={(e) => patch(l, { block: e.currentTarget.checked ? 2 : 1 })} />
                   {l.sync_progress && <Text size="xs" c="dimmed">{t('school.loads.sync')}</Text>}
                 </Group>
@@ -474,7 +475,7 @@ function Loads({ P, admin, focus }) {
               {admin ? (
                 <Group gap="xs" wrap="nowrap">
                   <Select aria-label={t('school.room.load_room_label')} placeholder={t('school.room.load_room_ph')} clearable searchable data={roomData} value={roomVal(l)} onChange={(v) => patch(l, roomBody(v))} w={150} />
-                  {roomVal(l) && <NumberInput aria-label={t('school.room.load_hours_label')} placeholder={t('school.room.load_hours_ph')} min={0} allowDecimal={false} key={`${l.id}:rh:${l.room_hours}`} defaultValue={l.room_hours ?? ''} onBlur={(e) => { const v = numOfText(e.currentTarget.value); if (v !== (l.room_hours ?? null)) patch(l, { room_hours: v }); }} w={110} suffix={t('school.room.load_hours_suffix')} />}
+                  {roomVal(l) && <NumberInput aria-label={t('school.room.load_hours_label')} onKeyDown={onEnterDown} placeholder={t('school.room.load_hours_ph')} min={0} allowDecimal={false} key={`${l.id}:rh:${l.room_hours}`} defaultValue={l.room_hours ?? ''} onBlur={(e) => { const v = numOfText(e.currentTarget.value); if (v !== (l.room_hours ?? null)) patch(l, { room_hours: v }); }} w={110} suffix={t('school.room.load_hours_suffix')} />}
                 </Group>
               ) : roomShow(l)}
             </Table.Td>
