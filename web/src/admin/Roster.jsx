@@ -12,6 +12,7 @@ import BulkLink from './BulkLink.jsx';
 import RosterExcel from './RosterExcel.jsx';
 import { TransferNote } from './Transfers.jsx';
 import { useLastAdmin } from './LastAdminAsk.jsx';
+import { useConfirm } from '../Confirm.jsx';
 import { flaggedRows, forcePath, mergeBulkStatus, transferNote } from './forceView.js';
 import { accountColumnShown } from './linkView.js';
 import { dutyOptions, roleLabel, useOrgConfig } from '../orgConfig.js';
@@ -24,6 +25,7 @@ const FIELDS = [['name', t('roster.import_ui.field_name')], ['loginId', t('roste
 const colName = (i) => t('roster.import_ui.col_n', { 번호: i + 1 }); // 문구-예외: 문구 변수 이름
 const oddRow = (x) => t('roster.import_ui.odd_row', { 줄: x.line, 이름: x.name, 담당: x.duty }); // 문구-예외: 문구 변수 이름
 const oddList = (o) => t('roster.import_ui.odd_list', { 목록: o.duties.join('·') }); // 문구-예외: 문구 변수 이름
+const resetAsk = (m) => t('roster.row.reset_ask', { 이름: m.name }); // 문구-예외: 문구 변수 이름
 const goText = (n) => t('roster.import_ui.go', { 수: n }); // 문구-예외: 문구 변수 이름
 const resultTitle = (r) => t('roster.import_ui.result_title', { 만듦: r?.made ?? '', 못읽음: r?.failed ?? '' }); // 문구-예외: 문구 변수 이름
 const madeText = (r) => (r.warnings?.length ? t('roster.import_ui.made_warn', { 경고: r.warnings.map((w) => w.msg).join(' ') }) : t('roster.import_ui.made')); // 문구-예외: 문구 변수 이름
@@ -65,6 +67,7 @@ export default function Roster({ orgId, onGoSetup }) {
   const [bulkStatus, setBulkStatus] = useState(null);
   const [bulkRes, setBulkRes] = useState(null);
   const [ask, askBox, guarded] = useLastAdmin(); // 마지막 기관 관리자 경고 → 확인하면 force 로 다시
+  const [askReset, resetBox] = useConfirm(); // 비밀번호 초기화는 이름을 보이고 한 번 묻는다
   const [bulkLink, setBulkLink] = useState(false); // 계정 일괄 연결 창
   const [moveNote, setMoveNote] = useState(null); // 학교 옮기기 안내(전출 요청이 나갔거나 그 자리에서 옮겨짐)
   const statusData = STATUS_KEYS.map((v) => ({ value: v, label: 값이름('membership.status', v) })); // 문구-예외: 함수 이름
@@ -154,7 +157,7 @@ export default function Roster({ orgId, onGoSetup }) {
         ? <Button size="xs" variant="default" disabled={busy} onClick={() => setUnlinkAsk(m)}>{t('roster.unlink.menu')}</Button>
         : <Button size="xs" variant="default" disabled={busy} onClick={() => setLinkLine(m)}>{t('roster.link.menu')}</Button>}
       {m.isConcurrent && <Button size="xs" variant="default" disabled={busy} onClick={() => setConcLine(m)}>{t('roster.concurrent_ui.edit')}</Button>}
-      {m.hasAccount && <Button size="xs" variant="default" disabled={busy} onClick={() => post(m, 'reset-password')}>{t('roster.row.reset')}</Button>}
+      {m.hasAccount && <Button size="xs" variant="default" disabled={busy} onClick={async () => { if (await askReset(resetAsk(m),{ yes: t('roster.row.reset_yes') })) post(m, 'reset-password'); }}>{t('roster.row.reset')}</Button>}
       <Button size="xs" variant="subtle" color="red" disabled={busy} onClick={() => del(cascadeOpts(`/orgs/${orgId}`, 'membership', m.id, m.name, `${base}/${m.id}`, {
         run: async () => { const r = await guarded((force) => api('DELETE', forcePath(`${base}/${m.id}`, force))); if (r) setMoved(r.unlinked ? m.name : null); }, title: t('roster.del.title', { 이름: m.name }), yes: t('roster.del.yes'), onDone: load,
         lead: t('roster.del.lead') + (hv.byMember[m.id] ? ` ${t('roster.del.has_duty')}` : '') }))}>{t('roster.row.delete')}</Button>
@@ -177,7 +180,7 @@ export default function Roster({ orgId, onGoSetup }) {
   return (
     <Stack>
       {delBox}
-      {askBox}
+      {askBox}{resetBox}
       <TransferNote note={moveNote} onClose={() => setMoveNote(null)} />
       <Title order={4}>{t('roster.head.title', { 수: rows.length })}</Title>
       {err && <Alert color="red">{err}</Alert>}

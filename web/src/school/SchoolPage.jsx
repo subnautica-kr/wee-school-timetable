@@ -18,6 +18,7 @@ import { findPerson, withCurrent, markedName, vacantText } from '../grid/vacant.
 import SpecialRooms, { warnTexts } from './SpecialRooms.jsx';
 import SchoolSetup from './SchoolSetup.jsx';
 import SetupLink from './SetupLink.jsx';
+import { useRoute } from '../tabRoute.js';
 import { t } from '../../../shared/text/index.js';
 import { ROLE } from '../../../shared/codes.js';
 
@@ -572,10 +573,13 @@ export default function SchoolPage({ user, goTab, focus, setupGo }) {
   const features = useOrgConfig(P).features;
   const on = visibleTabs(SCHOOL_TAB_FEATURE, features, ['basic', 'spec', 'loads', 'pins', ...(admin ? ['rules'] : [])]);
   const has = (t) => on.includes(t);
-  const [tab, setTab] = useState(admin ? 'setup' : null);
-  useEffect(() => { if (focus) setTab('loads'); }, [focus]); // 「빈 것 목록」으로 오라는 말이 오면 시수표 탭으로
+  const [route, goRoute] = useRoute(); // 하위 탭도 주소 해시에 — #/school/loads
+  const setTab = (v, opt) => goRoute(['school', v], opt);
+  const tab = route[0] === 'school' && route[1] ? route[1] : admin ? 'setup' : null;
+  const pinKind = route[0] === 'school' && route[1] === 'pins' && [PIN.TEACHER, PIN.CLASS, PIN.ROOM].includes(route[2]) ? route[2] : PIN.TEACHER;
+  useEffect(() => { if (focus) setTab('loads', { replace: true }); }, [focus]); // 「빈 것 목록」으로 오라는 말이 오면 시수표 탭으로 // eslint-disable-line react-hooks/exhaustive-deps
   const [go, setGo] = useState(setupGo || null); // {k, n} — 옛 올리기 자리에서 단계 화면으로 가라는 말
-  useEffect(() => { if (setupGo) { setGo(setupGo); setTab('setup'); } }, [setupGo]);
+  useEffect(() => { if (setupGo) { setGo(setupGo); setTab('setup', { replace: true }); } }, [setupGo]); // eslint-disable-line react-hooks/exhaustive-deps
   const goSetup = admin ? (k) => { setGo({ k, n: Date.now() }); setTab('setup'); } : undefined;
   const cur = tab && (tab === 'setup' || has(tab)) ? tab : on[0];
   // 7단계 화면의 「직접 고치는 화면」 링크 — 학교 자료 안 탭은 여기서 옮기고, 바깥 탭(명단·특별실·자동 생성)은 윗줄 탭을 바꾸는 goTab 으로 옮긴다
@@ -586,7 +590,7 @@ export default function SchoolPage({ user, goTab, focus, setupGo }) {
     goTab?.(OUTER[k]);
   };
   return (
-    <Tabs key={cur === 'setup' ? 'setup' : on[0]} value={cur} onChange={setTab} keepMounted={false}>
+    <Tabs key={cur === 'setup' ? 'setup' : on[0]} value={cur} onChange={(v) => setTab(v)} keepMounted={false}>
       <Tabs.List>
         {admin && <Tabs.Tab value="setup">{t('school.wizard.tab')}</Tabs.Tab>}
         {has('basic') && <Tabs.Tab value="basic">{t('school.tabs.basic')}</Tabs.Tab>}
@@ -602,7 +606,7 @@ export default function SchoolPage({ user, goTab, focus, setupGo }) {
       {has('pins') && <Tabs.Panel value="pins" pt="md">
         <TabIntro tab="pins" user={user} features={features} />
         <SetupLink step="pins" onGo={goSetup} />
-        <Tabs defaultValue={PIN.TEACHER} keepMounted={false}>
+        <Tabs value={pinKind} onChange={(k) => goRoute(['school', 'pins', k])} keepMounted={false}>
           <Tabs.List>{[PIN.TEACHER, PIN.CLASS, PIN.ROOM].map((k) => <Tabs.Tab key={k} value={k}>{k}</Tabs.Tab>)}</Tabs.List>
           {[PIN.TEACHER, PIN.CLASS, PIN.ROOM].map((k) => <Tabs.Panel key={k} value={k} pt="md"><Pins P={P} admin={admin} kind={k} /></Tabs.Panel>)}
         </Tabs>

@@ -207,6 +207,7 @@ export default {
     "new_feature": "새 기능이 있어요",
     "tab_orgs": "기관 관리",
     "user_title": "{이름}님",
+    "user_title_org": "{학교} · {이름}님",
     "switch_org": "기관 바꾸기",
     "help": "도움말",
     "logout": "로그아웃"

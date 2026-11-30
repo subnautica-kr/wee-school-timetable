@@ -114,6 +114,8 @@ export default function App() {
 
   async function logout() {
     await api('POST', '/auth/logout');
+    setView('login'); // 가입 직후 로그아웃해도 가입 화면이 아니라 로그인 화면으로
+    setEnded(false);
     await clearAllPartial(); // 생성 중간 결과는 로그아웃 때 지운다
     await reload();
   }

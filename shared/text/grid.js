@@ -115,6 +115,7 @@ export default {
     "class_label": "반",
     "class_item": "{학년}학년 {반}반",
     "clash": "겹침 {수}곳",
+    "clash_go": "누르면 겹친 칸으로 가요. 다시 누르면 다음 겹침으로 가요",
     "warn": "알림 있음",
     "undo": "되돌리기 ({수})",
     "print": "인쇄",

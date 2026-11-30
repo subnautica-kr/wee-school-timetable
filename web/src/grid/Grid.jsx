@@ -13,7 +13,7 @@ import { ClearTermButton } from '../settings/DangerZone.jsx';
 import { emptyCount, confirmText } from '../../../shared/ttConfirm.js';
 import { outsideCells, periodsMax, periodsOn } from '../../../shared/periods.js';
 import { roomWeek, isClash, movePreview } from '../../../shared/ttDrag.js';
-import { findById, pickOrFirst, sameId, loadPick, savePick } from './pick.js';
+import { findById, nthClash, pickOrFirst, sameId, loadPick, savePick } from './pick.js';
 import { teacherNames, teacherClashes, clashText } from './secondTeacher.js';
 import { withCurrent, markedName } from './vacant.js';
 import GridExcel from './GridExcel.jsx';
@@ -101,6 +101,7 @@ export default function Grid({ P, admin }) {
 
   const loadList = useCallback(() => api('GET', `${P}/timetables`).then((r) => { setList(r); setTid((t) => (findById(r, t) ? t : r[0]?.id ?? null)); }).catch((e) => setError(e.message)), [P]);
   useEffect(() => { loadList(); }, [loadList]);
+  useEffect(() => { if (tid != null) savePick({ ...loadPick(), tid: String(tid) }); }, [tid]); // 고른 시안을 기억 — 다시 열면 그 시안(자동 생성에서 방금 저장한 시안도 같은 자리에 적는다)
 
   async function create() {
     setError('');
@@ -156,6 +157,15 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
 
   const load = useCallback(() => api('GET', `${P}/timetables/${tid}`).then((r) => { setD(r); setClassId((c) => (findById(r.classrooms, c) ? c : r.classrooms[0]?.id ?? null)); }).catch((e) => setError(e.message)), [P, tid]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { if (classId != null) savePick({ ...loadPick(), classId: String(classId) }); }, [classId]);
+  const [spot, setSpot] = useState(null); // 겹침 배지가 가리킨 칸 {weekday, period}
+  const [clashN, setClashN] = useState(0);
+  useEffect(() => { // 가리킨 칸으로 스크롤하고 잠깐 테두리를 보인다
+    if (!spot) return undefined;
+    document.querySelector(`[data-w="${spot.weekday}"][data-p="${spot.period}"]`)?.scrollIntoView?.({ block: 'center', inline: 'center' });
+    const id = setTimeout(() => setSpot(null), 4000);
+    return () => clearTimeout(id);
+  }, [spot, classId]);
 
   const cellMap = useMemo(() => {
     const m = new Map();
@@ -236,6 +246,14 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
     teacherClashes(d.cells, { classroom_id: cls.id, weekday: sel.weekday, period: sel.period, membership_id: num(form.membership_id), second_membership_id: num(form.second_membership_id) }),
     (id) => name(d.teachers, id)?.name,
     (cid) => { const k = findById(d.classrooms, cid); return k ? `${k.grade}-${k.class_no}` : t('grid.cell.other_class'); }) : '';
+  const goClash = () => { // 겹침 배지 → 겹친 칸이 있는 반으로 바꾸고 그 칸으로(누를 때마다 다음 겹침)
+    const s = nthClash(d.violations, clashN);
+    if (!s) return;
+    setClashN(clashN + 1);
+    if (s.classId != null && findById(d.classrooms, s.classId)) setClassId(s.classId);
+    setDay(s.weekday);
+    setSpot({ weekday: s.weekday, period: s.period });
+  };
   const hasCells = d.cells.length > 0;
   const redCount = d.violations.filter((v) => v.color === 'red').length;
   const gradeOf = Object.fromEntries(d.classrooms.map((k) => [k.id, k.grade]));
@@ -273,7 +291,7 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
       <Group className="no-print" justify="space-between">
         <Select label={t('grid.bar.class_label')} data={d.classrooms.map((c) => ({ value: String(c.id), label: t('grid.bar.class_item', vClass(c)) }))} value={String(cls.id)} onChange={(v) => setClassId(v)} allowDeselect={false} w={150} />
         <Group>
-          {redCount > 0 && <Badge color="red" size="lg">{t('grid.bar.clash', vCount(redCount))}</Badge>}
+          {redCount > 0 && <Badge color="red" size="lg" component="button" type="button" style={{ cursor: 'pointer' }} title={t('grid.bar.clash_go')} data-testid="clash-badge" onClick={goClash}>{t('grid.bar.clash', vCount(redCount))}</Badge>}
           {d.violations.some((v) => v.color === 'yellow') && <Badge color="yellow" size="lg">{t('grid.bar.warn')}</Badge>}
           {admin && <Button variant="default" disabled={!undo.length} onClick={undoOnce}>{t('grid.bar.undo', vCount(undo.length))}</Button>}
           <Button variant="default" onClick={() => window.print()}>{t('grid.bar.print')}</Button>
@@ -281,7 +299,7 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
       </Group>
       {admin && (
         <Group className="no-print" align="end">
-          {d.timetable.status === CONFIRMED
+          {d.timetable.status === CONFIRMED
             ? <><Badge color="green" size="lg">{t('grid.bar.confirmed')}{d.timetable.starts_on ? t('grid.bar.since', vDate(String(d.timetable.starts_on).slice(0, 10))) : ''}</Badge><Button variant="default" onClick={unconfirmTt}>{t('grid.confirm.unconfirm')}</Button></>
             : <><TextInput type="date" label={t('grid.bar.start_label')} value={date} onChange={(e) => setDate(e.currentTarget.value)} /><Button color="green" disabled={!date} onClick={confirmTt}>{t('grid.confirm.yes')}</Button></>}
           <GridExcel P={P} tid={tid} name={d.timetable.name} onDone={load} />
@@ -319,7 +337,7 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
                   const here = pv && over.weekday === w && over.period === p; // 놓을 자리 미리보기
                   const bad = here && pv.overlaps.length > 0;
                   return (
-                    <Table.Td key={w} className={`${w === day ? 'day-on' : 'day-off'} ${v ? `cell-${v.color}` : ''}`} style={{ cursor: admin ? 'pointer' : 'default', ...(admin && c ? { touchAction: 'none', userSelect: 'none' } : {}), background: here ? (bad ? 'var(--mantine-color-red-2)' : 'var(--mantine-color-green-1)') : v ? (v.color === 'red' ? 'var(--mantine-color-red-1)' : 'var(--mantine-color-yellow-1)') : undefined }} onClick={() => { if (moved.current) { moved.current = false; return; } open(w, p); }}
+                    <Table.Td key={w} className={`${w === day ? 'day-on' : 'day-off'} ${v ? `cell-${v.color}` : ''}`} style={{ cursor: admin ? 'pointer' : 'default', ...(spot && spot.weekday === w && spot.period === p ? { outline: '3px solid var(--mantine-color-red-6)', outlineOffset: -3 } : {}),...(admin && c ? { touchAction: 'none', userSelect: 'none' } : {}), background: here ? (bad ? 'var(--mantine-color-red-2)' : 'var(--mantine-color-green-1)') : v ? (v.color === 'red' ? 'var(--mantine-color-red-1)' : 'var(--mantine-color-yellow-1)') : undefined }} onClick={() => { if (moved.current) { moved.current = false; return; } open(w, p); }}
                       data-w={w} data-p={p} {...(admin && c ? { 'data-drag': 1 } : {})}
                       onPointerDown={(e) => { moved.current = false; if (admin && c && e.button === 0) { setDrag({ weekday: w, period: p }); } }}>
                       {c ? (

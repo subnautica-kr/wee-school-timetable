@@ -12,5 +12,12 @@ export function parsePick(raw) {
     return { tid: o?.tid != null ? String(o.tid) : null, classId: o?.classId != null ? String(o.classId) : null };
   } catch { return { tid: null, classId: null }; }
 }
+// 겹침(빨강) 위반 중 칸이 있는 것의 n 번째(넘치면 처음으로 돌아옴) — 배지를 누를 때마다 다음 칸으로 간다
+export function nthClash(violations, n = 0) {
+  const spots = (violations || []).filter((v) => v.color === 'red' && v.weekday != null && v.period != null);
+  if (!spots.length) return null;
+  const v = spots[((n % spots.length) + spots.length) % spots.length];
+  return { weekday: Number(v.weekday), period: Number(v.period), classId: v.classroom_ids?.length ? String(v.classroom_ids[0]) : null };
+}
 export const loadPick = (store = globalThis.localStorage) => { try { return parsePick(store?.getItem(KEY)); } catch { return parsePick(null); } };
 export const savePick = (p, store = globalThis.localStorage) => { try { store?.setItem(KEY, JSON.stringify(p)); } catch { /* 저장 못 해도 화면은 동작 */ } };

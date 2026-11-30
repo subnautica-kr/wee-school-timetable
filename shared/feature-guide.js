@@ -25,13 +25,15 @@ export function pitchKeyFor(menu, features, pitch) {
 
 const anyOn = (features, keys) => !keys.length || keys.some((k) => featureOn(features, k));
 
-// 「처음이면 이 순서로」 — 켜진 것만. keys 가 비면 늘 있음.
+// 「처음이면 이 순서로」 — 켜진 것만. keys 가 비면 늘 있음. 순서는 학교 자료 넣기 7단계(학교 기본 → 특별실 → 명단 → 시수표 → … → 자동 생성)와 같다.
 const ORDER = [
-  { keys: ['setup'], t: t('guide.order.s1') },
-  { keys: MENU_FEATURES.school, t: t('guide.order.s2') },
-  { keys: ['gen'], t: t('guide.order.s3') },
-  { keys: [], t: t('guide.order.s4') },
-  { keys: ['output', 'import'], t: t('guide.order.s5') },
+  { keys: MENU_FEATURES.school, t: t('guide.order.s1') },
+  { keys: ['rooms'], t: t('guide.order.s2') },
+  { keys: ['setup'], t: t('guide.order.s3') },
+  { keys: ['loads'], t: t('guide.order.s4') },
+  { keys: ['gen'], t: t('guide.order.s5') },
+  { keys: [], t: t('guide.order.s6') },
+  { keys: ['output', 'import'], t: t('guide.order.s7') },
 ];
 export const orderLine = (features) => ORDER.filter((o) => anyOn(features, o.keys)).map((o) => o.t).join(' → ');
 
