@@ -37,7 +37,7 @@ function LunchInput({ value, disabled, onSave, label }) {
     return () => clearTimeout(t);
   }, [v]); // eslint-disable-line
   const flush = () => { if (/^\d\d:\d\d$/.test(v) && v !== last.current) { last.current = v; onSave(v); } };
-  return <TextInput aria-label={label} disabled={disabled} placeholder="점심 12:10" value={v} onChange={(e) => setV(e.currentTarget.value)} onBlur={flush} w={110} />;
+  return <TextInput aria-label={label} disabled={disabled} placeholder={t('school.period_ui.lunch_ph')} value={v} onChange={(e) => setV(e.currentTarget.value)} onBlur={flush} w={110} />;
 }
 // 교시 시각 표 — 두 칸이 다 09:00 꼴이면 0.8초 쉴 때나 blur 때 저장한다(점심 칸과 같은 꼴). 틀린 칸은 이유를 적는다.
 function TimesTable({ n, times, disabled, onSave }) {
@@ -57,13 +57,13 @@ function TimesTable({ n, times, disabled, onSave }) {
       <Table><Table.Tbody>
         {rows.map((r, i) => (
           <Table.Tr key={i}>
-            <Table.Td>{i + 1}교시</Table.Td>
-            <Table.Td><TextInput aria-label={`${i + 1}교시 시작`} disabled={disabled} placeholder="시작 09:00" value={r.start} onChange={(e) => set(i, 'start', e.currentTarget.value)} onBlur={doSave} w={110} /></Table.Td>
-            <Table.Td><TextInput aria-label={`${i + 1}교시 끝`} disabled={disabled} placeholder="끝 09:40" value={r.end} onChange={(e) => set(i, 'end', e.currentTarget.value)} onBlur={doSave} w={110} /></Table.Td>
+            <Table.Td>{t('school.period_ui.row_label', { 교시: i + 1 })}</Table.Td>
+            <Table.Td><TextInput aria-label={t('school.period_ui.start_aria', { 교시: i + 1 })} disabled={disabled} placeholder={t('school.period_ui.start_ph')} value={r.start} onChange={(e) => set(i, 'start', e.currentTarget.value)} onBlur={doSave} w={110} /></Table.Td>
+            <Table.Td><TextInput aria-label={t('school.period_ui.end_aria', { 교시: i + 1 })} disabled={disabled} placeholder={t('school.period_ui.end_ph')} value={r.end} onChange={(e) => set(i, 'end', e.currentTarget.value)} onBlur={doSave} w={110} /></Table.Td>
           </Table.Tr>
         ))}
       </Table.Tbody></Table>
-      {!res.ok && <Text size="sm" c="red">{res.msg}(저장하지 않았습니다)</Text>}
+      {!res.ok && <Text size="sm" c="red">{res.msg}{t('school.period_ui.unsaved')}</Text>}
     </Stack>
   );
 }
@@ -72,7 +72,7 @@ function GradeTimes({ label, n, times, disabled, onSave }) {
   const [open, setOpen] = useState(false);
   return (
     <Stack gap={4}>
-      <Button size="compact-xs" variant="subtle" aria-label={`${label} 교시 시각 넣기`} onClick={() => setOpen(!open)}>{open ? '교시 시각 접기' : `교시 시각 넣기${times?.length ? ' (넣음)' : ''}`}</Button>
+      <Button size="compact-xs" variant="subtle" aria-label={t('school.period_ui.times_aria', { 학년: label })} onClick={() => setOpen(!open)}>{open ? t('school.period_ui.times_close') : `${t('school.period_ui.times_open')}${times?.length ? t('school.period_ui.has_mark') : ''}`}</Button>
       {open && <TimesTable n={n} times={times} disabled={disabled} onSave={onSave} />}
     </Stack>
   );
@@ -92,11 +92,11 @@ function ByDay({ label, days, base, byDay, disabled, onSave }) {
   };
   return (
     <Stack gap={4}>
-      <Button size="compact-xs" variant="subtle" aria-label={`${label} 요일마다 다르게`} onClick={() => setOpen(!open)}>{open ? '요일별 접기' : `요일마다 다르게${has ? ' (넣음)' : ''}`}</Button>
+      <Button size="compact-xs" variant="subtle" aria-label={t('school.period_ui.byday_aria', { 학년: label })} onClick={() => setOpen(!open)}>{open ? t('school.period_ui.byday_close') : `${t('school.period_ui.byday_open')}${has ? t('school.period_ui.has_mark') : ''}`}</Button>
       {open && (
         <Group gap={4} wrap="nowrap">
           {days.map((d, i) => (
-            <NumberInput key={`${d}:${byDay?.[String(i + 1)] ?? ''}`} aria-label={`${label} ${d}요일 교시 수`} disabled={disabled} min={1} allowDecimal={false} label={d} placeholder={String(base)} defaultValue={byDay?.[String(i + 1)] ?? ''} onBlur={(e) => save(i + 1, e.currentTarget.value)} w={56} hideControls />
+            <NumberInput key={`${d}:${byDay?.[String(i + 1)] ?? ''}`} aria-label={t('school.period_ui.byday_cell_aria', { 학년: label, 요일: d })} disabled={disabled} min={1} allowDecimal={false} label={d} placeholder={String(base)} defaultValue={byDay?.[String(i + 1)] ?? ''} onBlur={(e) => save(i + 1, e.currentTarget.value)} w={56} hideControls />
           ))}
         </Group>
       )}
@@ -120,36 +120,36 @@ function Subjects({ P, admin }) {
     <Stack>
       {delBox}
       <Err e={error} />
-      <Text fw={600}>교과 ({shown.length})</Text>
+      <Text fw={600}>{t('school.subjects.title', { 개수: shown.length })}</Text>
       {!admin && <Text size="sm">{shown.map((s) => s.name).join(' · ')}</Text>}
       {admin && (
         <Table.ScrollContainer minWidth={0} type="native"><Table><Table.Tbody>
           {shown.map((s) => (
             <Table.Tr key={s.id}>
               <Table.Td><TextInput defaultValue={s.name} onBlur={(e) => e.currentTarget.value.trim() && e.currentTarget.value !== s.name && patch(s, { name: e.currentTarget.value })} w={{ base: 140, sm: 190 }} /></Table.Td>
-              <Table.Td><TextInput defaultValue={s.short_name ?? ''} placeholder="줄임말" onBlur={(e) => e.currentTarget.value !== (s.short_name ?? '') && patch(s, { short_name: e.currentTarget.value })} w={80} /></Table.Td>
-              <Table.Td><Group gap={4} wrap="nowrap"><Button size="xs" variant="default" onClick={() => patch(s, { hidden: true })}>숨김</Button><Button size="xs" variant="subtle" color="red" onClick={() => del(cascadeOpts(P, 'subject', s.id, s.name, `${P}/subjects/${s.id}`, { lead: '이 교과를 목록에서 없앱니다. 숨김과 달리 시수표·시간표에서도 빠집니다.', onDone: reload }))}>지우기</Button></Group></Table.Td>
+              <Table.Td><TextInput defaultValue={s.short_name ?? ''} placeholder={t('school.subjects.short_ph')} onBlur={(e) => e.currentTarget.value !== (s.short_name ?? '') && patch(s, { short_name: e.currentTarget.value })} w={80} /></Table.Td>
+              <Table.Td><Group gap={4} wrap="nowrap"><Button size="xs" variant="default" onClick={() => patch(s, { hidden: true })}>{t('school.subjects.hide')}</Button><Button size="xs" variant="subtle" color="red" onClick={() => del(cascadeOpts(P, 'subject', s.id, s.name, `${P}/subjects/${s.id}`, { lead: t('school.subjects.delete_lead'), onDone: reload }))}>{t('school.page_common.delete')}</Button></Group></Table.Td>
             </Table.Tr>
           ))}
         </Table.Tbody></Table></Table.ScrollContainer>
       )}
       {admin && (
         <Group>
-          <TextInput placeholder="새 교과 이름" value={nw.name} onChange={(e) => setNw({ ...nw, name: e.currentTarget.value })} />
-          <TextInput placeholder="줄임말" value={nw.short_name} onChange={(e) => setNw({ ...nw, short_name: e.currentTarget.value })} w={80} />
-          <Button onClick={run(async () => { await api('POST', `${P}/subjects`, { name: nw.name, short_name: nw.short_name || null }); setNw({ name: '', short_name: '' }); })}>교과 추가</Button>
+          <TextInput placeholder={t('school.subjects.new_ph')} value={nw.name} onChange={(e) => setNw({ ...nw, name: e.currentTarget.value })} />
+          <TextInput placeholder={t('school.subjects.short_ph')} value={nw.short_name} onChange={(e) => setNw({ ...nw, short_name: e.currentTarget.value })} w={80} />
+          <Button onClick={run(async () => { await api('POST', `${P}/subjects`, { name: nw.name, short_name: nw.short_name || null }); setNw({ name: '', short_name: '' }); })}>{t('school.subjects.add')}</Button>
           <Button variant="default" onClick={run(async () => {
             const r = await api('POST', `${P}/subjects/preset-reload`);
-            setNote(r.added.length ? `더했습니다: ${r.added.join(' · ')}` : '더할 것이 없습니다(프리셋 교과가 모두 있거나 숨겨져 있습니다)');
-          })}>프리셋 다시 불러오기(없는 것만 더함)</Button>
+            setNote(r.added.length ? t('school.subjects.preset_added', { 목록: r.added.join(' · ') }) : t('school.subjects.preset_none'));
+          })}>{t('school.subjects.preset_button')}</Button>
         </Group>
       )}
       {note && <Text size="sm" c="dimmed">{note}</Text>}
       {admin && hidden.length > 0 && (
         <>
-          <Text size="sm" fw={600}>숨긴 교과</Text>
+          <Text size="sm" fw={600}>{t('school.subjects.hidden_title')}</Text>
           {hidden.map((s) => (
-            <Group key={s.id} gap="xs"><Text size="sm">{s.name}</Text><Button size="xs" variant="default" onClick={() => patch(s, { hidden: false })}>다시 보이기</Button></Group>
+            <Group key={s.id} gap="xs"><Text size="sm">{s.name}</Text><Button size="xs" variant="default" onClick={() => patch(s, { hidden: false })}>{t('school.subjects.show_again')}</Button></Group>
           ))}
         </>
       )}
@@ -169,9 +169,7 @@ function Semester({ P, admin, term, classes, onDone }) {
       await api('POST', `${P}/terms/new-semester`, {});
     } catch (e) {
       if (e.status !== 409 || !e.body?.needConfirm) return setErr(e.message);
-      if (!(await ask(`${e.message}
-
-계속할까요?`, { yes: '새 학기 시작' }))) return;
+      if (!(await ask(t('school.semester.confirm_ask', { 내용: e.message }), { yes: t('school.semester.start') }))) return;
       try { await api('POST', `${P}/terms/new-semester`, { confirm: true }); onDone(); } catch (e2) { setErr(e2.message); }
     }
   };
@@ -181,17 +179,17 @@ function Semester({ P, admin, term, classes, onDone }) {
       {confirmBox}
       <Err e={err} />
       <Group>
-        {admin && <Button color="red" variant="light" onClick={start}>새 학기 시작</Button>}
-        {admin && !classes?.length && (terms || []).length > 1 && <Button variant="default" onClick={async () => { setErr(''); try { await api('POST', `${P}/terms/import-previous`, {}); onDone(); } catch (e) { setErr(e.message); } }}>지난 학기 반·과목 가져오기</Button>}
+        {admin && <Button color="red" variant="light" onClick={start}>{t('school.semester.start')}</Button>}
+        {admin && !classes?.length && (terms || []).length > 1 && <Button variant="default" onClick={async () => { setErr(''); try { await api('POST', `${P}/terms/import-previous`, {}); onDone(); } catch (e) { setErr(e.message); } }}>{t('school.semester.import_prev')}</Button>}
         {admin && classes?.length > 0 && (terms || []).length > 1 && (
-          <Text component="div" size="sm" c="dimmed" data-testid="import-blocked">지난 학기 반·과목 가져오기는 이번 학기에 반이 없을 때만 됩니다(지금 {classes.length}개). 가져오려면 이번 학기를 먼저 비우세요.{' '}<ClearTermButton P={P} level="classes" label="이번 학기 비우고 다시 하기…" variant="light" onDone={onDone} /></Text>
+          <Text component="div" size="sm" c="dimmed" data-testid="import-blocked">{t('school.semester.import_blocked', { 개수: classes.length })}{' '}<ClearTermButton P={P} level="classes" label={t('school.semester.clear_button')} variant="light" onDone={onDone} /></Text>
         )}
-        <Select placeholder="보관 학기 보기" clearable w={200} onChange={view}
-          data={(terms || []).filter((t) => t.id !== term?.id).map((t) => ({ value: String(t.id), label: `${t.year}년 ${t.semester}학기 (${t.status})` }))} />
+        <Select placeholder={t('school.semester.view_ph')} clearable w={200} onChange={view}
+          data={(terms || []).filter((tm) => tm.id !== term?.id).map((tm) => ({ value: String(tm.id), label: t('school.semester.term_label', { 년: tm.year, 학기: tm.semester, 상태: tm.status }) }))} />
       </Group>
       {ov && (
         <Alert color="gray" title={`${ov.term.year}년 ${ov.term.semester}학기 — 읽기 전용`}>
-          <Text size="sm">반 {ov.classrooms.map((c) => `${c.grade}-${c.class_no}`).join(' · ') || '없음'} · 시수 줄 {ov.loadCount}개 · 시간표 {ov.timetables.map((t) => `${t.name}(${t.status})`).join(', ') || '없음'}</Text>
+          <Text size="sm">{t('school.semester.ov_text', { 반목록: ov.classrooms.map((c) => `${c.grade}-${c.class_no}`).join(' · ') || t('school.semester.ov_none'), 개수: ov.loadCount, 시간표: ov.timetables.map((tt) => `${tt.name}(${tt.status})`).join(', ') || t('school.semester.ov_none') })}</Text>
         </Alert>
       )}
     </Stack>
@@ -207,8 +205,8 @@ function ClassTable({ P, admin, classes, reload, setError }) {
   const list = classes || [];
   const nameOf = (mid) => (people || []).find((x) => x.membership_id === mid)?.name;
   const data = [
-    { group: '담임', items: (people || []).filter((x) => x.duty === '담임').map((x) => ({ value: String(x.membership_id), label: x.name })) },
-    { group: '그 밖의 분', items: (people || []).filter((x) => x.duty !== '담임').map((x) => ({ value: String(x.membership_id), label: `${x.name}${x.duty ? ` (${x.duty})` : ''}` })) },
+    { group: t('school.class_table.group_home'), items: (people || []).filter((x) => x.duty === '담임').map((x) => ({ value: String(x.membership_id), label: x.name })) },
+    { group: t('school.class_table.group_other'), items: (people || []).filter((x) => x.duty !== '담임').map((x) => ({ value: String(x.membership_id), label: `${x.name}${x.duty ? ` (${x.duty})` : ''}` })) },
   ].filter((g) => g.items.length);
   const byHome = {};
   for (const c of list) if (c.homeroom_membership_id) (byHome[c.homeroom_membership_id] ||= []).push(`${c.grade}-${c.class_no}`);
@@ -222,7 +220,7 @@ function ClassTable({ P, admin, classes, reload, setError }) {
       if (!mid) return;
       const blank = ((await api('GET', `${P}/loads`)).lines || []).filter((l) => l.classroom_id === c.id && !l.membership_id);
       if (blank.length && (await ask(`${c.grade}-${c.class_no}반 시수표에 교사가 빈 줄이 ${blank.length}개 있습니다.
-이 반의 교사 빈 줄 ${blank.length}개를 ${nameOf(mid) ?? '담임'} 선생님으로 채울까요?`, { yes: '채우기', no: '그대로 두기' }))) {
+이 반의 교사 빈 줄 ${blank.length}개를 ${nameOf(mid) ?? '담임'} 선생님으로 채울까요?`, { yes: t('school.class_table.fill_yes'), no: t('school.class_table.fill_no') }))) {
         for (const l of blank) await api('PATCH', `${P}/loads/${l.id}`, { membership_id: mid });
       }
     } catch (e) { setError(e.message); }
@@ -230,14 +228,14 @@ function ClassTable({ P, admin, classes, reload, setError }) {
   return (
     <Stack gap="xs">
       {box}{delBox}
-      {dup.map(([mid, v]) => <Alert key={mid} color="yellow">{nameOf(Number(mid)) ?? '한 분'} 선생님이 {v.join('·')} 두 반 이상의 담임입니다(막지는 않습니다).</Alert>)}
-      {list.length === 0 ? <Text size="sm">아직 없음</Text> : (
+      {dup.map(([mid, v]) => <Alert key={mid} color="yellow">{t('school.class_table.dup_alert', { 이름: nameOf(Number(mid)) ?? t('school.class_table.someone'), 반목록: v.join('·') })}</Alert>)}
+      {list.length === 0 ? <Text size="sm">{t('school.class_table.none')}</Text> : (
         <Table w="auto"><Table.Tbody>
           {list.map((c) => (
             <Table.Tr key={c.id}>
               <Table.Td>{c.grade}-{c.class_no}</Table.Td>
-              <Table.Td><Select aria-label={`${c.grade}-${c.class_no} 담임`} placeholder="담임 없음" clearable searchable disabled={!admin} data={data} value={c.homeroom_membership_id ? String(c.homeroom_membership_id) : null} onChange={(v) => pick(c, v)} w={200} /></Table.Td>
-              {admin && <Table.Td><Button size="xs" variant="subtle" color="red" onClick={() => del(cascadeOpts(P, 'classroom', c.id, `${c.grade}-${c.class_no}반`, `${P}/classrooms/${c.id}`, { lead: '이 반을 없앱니다. 이 반의 시수표 줄과 시간표 칸도 함께 사라집니다.', onDone: reload }))}>지우기</Button></Table.Td>}
+              <Table.Td><Select aria-label={t('school.class_table.home_aria', { 반: `${c.grade}-${c.class_no}` })} placeholder={t('school.class_table.home_ph')} clearable searchable disabled={!admin} data={data} value={c.homeroom_membership_id ? String(c.homeroom_membership_id) : null} onChange={(v) => pick(c, v)} w={200} /></Table.Td>
+              {admin && <Table.Td><Button size="xs" variant="subtle" color="red" onClick={() => del(cascadeOpts(P, 'classroom', c.id, `${c.grade}-${c.class_no}반`, `${P}/classrooms/${c.id}`, { lead: t('school.class_table.delete_lead'), onDone: reload }))}>{t('school.page_common.delete')}</Button></Table.Td>}
             </Table.Tr>
           ))}
         </Table.Tbody></Table>
@@ -266,38 +264,38 @@ function Basics({ P, admin }) {
   const run = (fn) => async () => { setError(''); try { await fn(); } catch (e) { setError(e.message); } };
   const grades = cfg?.grades || {};
   const [saved, setSaved] = useState('');
-  const setG = (g, patch) => { setSaved('저장 중…'); return api('PUT', `${P}/school/periods`, { ...(cfg?.times ? { times: cfg.times } : {}), grades: { ...grades, [g]: { periods: 5, ...grades[g], ...patch } } }).then(() => { setSaved('저장됨'); return reloadCfg(); }).catch((e) => { setSaved(''); throw e; }); };
-  const saveTimes = (times) => { setSaved('저장 중…'); return api('PUT', `${P}/school/periods`, { grades, times }).then(() => { setSaved('저장됨'); return reloadCfg(); }).catch((e) => { setSaved(''); throw e; }); };
+  const setG = (g, patch) => { setSaved(t('school.basics.saving')); return api('PUT', `${P}/school/periods`, { ...(cfg?.times ? { times: cfg.times } : {}), grades: { ...grades, [g]: { periods: 5, ...grades[g], ...patch } } }).then(() => { setSaved(t('school.basics.saved')); return reloadCfg(); }).catch((e) => { setSaved(''); throw e; }); };
+  const saveTimes = (times) => { setSaved(t('school.basics.saving')); return api('PUT', `${P}/school/periods`, { grades, times }).then(() => { setSaved(t('school.basics.saved')); return reloadCfg(); }).catch((e) => { setSaved(''); throw e; }); };
   const maxP = Math.max(1, ...Object.keys(grades).map((g) => periodsMax(cfg, g, 0)));
   return (
     <Stack>
       <Err e={error} />
-      {term && <Text size="sm" c="dimmed">지금 {term.year}년 {term.semester}학기 · 학기 시작 달 {org.semesterStarts.join('·')}월(기관 설정)</Text>}
+      {term && <Text size="sm" c="dimmed">{t('school.basics.term_line', { 년: term.year, 학기: term.semester, 달: org.semesterStarts.join('·') })}</Text>}
       <Semester P={P} admin={admin} term={term} classes={classes} onDone={() => { reloadTerm(); reloadC(); }} />
-      <Text fw={600}>반</Text>
+      <Text fw={600}>{t('school.basics.class_title')}</Text>
       <ClassTable P={P} admin={admin} classes={classes} reload={reloadC} setError={setError} />
       {admin && (
         <Group>
-          <NumberInput label="학년" description={`기관 기준 ${org.limits.grades}`} min={1} value={grade} onChange={setGrade} w={80} />
-          <NumberInput label="반 수" description={`반 번호 ${org.limits.classNo}까지`} min={1} value={count} onChange={setCount} w={80} />
-          <Button mt={24} onClick={run(async () => { await api('POST', `${P}/classrooms/bulk`, { grade, count }); reloadC(); })}>반 만들기</Button>
+          <NumberInput label={t('school.basics.grade_label')} description={`기관 기준 ${org.limits.grades}`} min={1} value={grade} onChange={setGrade} w={80} />
+          <NumberInput label={t('school.basics.count_label')} description={t('school.basics.class_no_hint', { 상한: org.limits.classNo })} min={1} value={count} onChange={setCount} w={80} />
+          <Button mt={24} onClick={run(async () => { await api('POST', `${P}/classrooms/bulk`, { grade, count }); reloadC(); })}>{t('school.basics.make_button')}</Button>
           <Button mt={24} variant="default" color="red" onClick={shrink}>{t('school.class.shrink_button', gradeVar)}</Button>
         </Group>
       )}
-      <Group gap="xs"><Text fw={600}>학년별 교시 · 점심</Text>{saved && <Badge variant="light" color={saved === '저장됨' ? 'green' : 'gray'}>{saved}</Badge>}</Group>
+      <Group gap="xs"><Text fw={600}>{t('school.basics.periods_title')}</Text>{saved && <Badge variant="light" color={saved === t('school.basics.saved') ? 'green' : 'gray'}>{saved}</Badge>}</Group>
       <Table className="card-table"><Table.Tbody>
         {[1, 2, 3, 4, 5, 6].map((g) => (
           <Table.Tr key={g}>
-            <Table.Td>{g}학년</Table.Td>
-            <Table.Td><NumberInput aria-label={`${g}학년 교시 수`} disabled={!admin} min={1} description={`기관 기준 ${org.limits.periods}`} value={grades[g]?.periods ?? ''} onChange={(v) => v && run(() => setG(g, { periods: v }))()} w={80} suffix="교시" /></Table.Td>
-            <Table.Td><LunchInput key={`${g}:${grades[g]?.lunch ?? ''}`} label={`${g}학년 점심 시각`} disabled={!admin} value={grades[g]?.lunch ?? ''} onSave={(v) => run(() => setG(g, { lunch: v }))()} /></Table.Td>
-            <Table.Td><NumberInput aria-label={`${g}학년 점심은 몇 교시 뒤`} disabled={!admin} min={0} max={org.limits.periods} allowDecimal={false} placeholder="점심" key={`${g}:la:${grades[g]?.lunchAfter ?? ''}`} defaultValue={grades[g]?.lunchAfter ?? ''} onBlur={(e) => { const n = numOfText(e.currentTarget.value); const v = n === null ? undefined : n; if (v !== grades[g]?.lunchAfter) run(() => setG(g, { lunchAfter: v }))(); }} w={110} suffix="교시 뒤" /></Table.Td>
-            <Table.Td><ByDay label={`${g}학년`} days={org.weekdays} base={grades[g]?.periods || 5} byDay={grades[g]?.byDay} disabled={!admin} onSave={(b) => run(() => setG(g, { byDay: b }))()} /></Table.Td>
-            <Table.Td><GradeTimes label={`${g}학년`} n={periodsMax(cfg, g)} times={grades[g]?.times} disabled={!admin} onSave={(t) => run(() => setG(g, { times: t }))()} /></Table.Td>
+            <Table.Td>{t('school.basics.grade_n', { 학년: g })}</Table.Td>
+            <Table.Td><NumberInput aria-label={t('school.basics.periods_aria', { 학년: g })} disabled={!admin} min={1} description={`기관 기준 ${org.limits.periods}`} value={grades[g]?.periods ?? ''} onChange={(v) => v && run(() => setG(g, { periods: v }))()} w={80} suffix={t('school.basics.suffix_period')} /></Table.Td>
+            <Table.Td><LunchInput key={`${g}:${grades[g]?.lunch ?? ''}`} label={t('school.basics.lunch_aria', { 학년: g })} disabled={!admin} value={grades[g]?.lunch ?? ''} onSave={(v) => run(() => setG(g, { lunch: v }))()} /></Table.Td>
+            <Table.Td><NumberInput aria-label={t('school.basics.lunch_after_aria', { 학년: g })} disabled={!admin} min={0} max={org.limits.periods} allowDecimal={false} placeholder={t('school.basics.lunch_after_ph')} key={`${g}:la:${grades[g]?.lunchAfter ?? ''}`} defaultValue={grades[g]?.lunchAfter ?? ''} onBlur={(e) => { const n = numOfText(e.currentTarget.value); const v = n === null ? undefined : n; if (v !== grades[g]?.lunchAfter) run(() => setG(g, { lunchAfter: v }))(); }} w={110} suffix={t('school.basics.suffix_after')} /></Table.Td>
+            <Table.Td><ByDay label={t('school.basics.grade_n', { 학년: g })} days={org.weekdays} base={grades[g]?.periods || 5} byDay={grades[g]?.byDay} disabled={!admin} onSave={(b) => run(() => setG(g, { byDay: b }))()} /></Table.Td>
+            <Table.Td><GradeTimes label={t('school.basics.grade_n', { 학년: g })} n={periodsMax(cfg, g)} times={grades[g]?.times} disabled={!admin} onSave={(t) => run(() => setG(g, { times: t }))()} /></Table.Td>
           </Table.Tr>
         ))}
       </Table.Tbody></Table>
-      <Text fw={600}>교시 시작·끝 시각</Text>
+      <Text fw={600}>{t('school.basics.times_title')}</Text>
       <Text size="sm" c="dimmed">전 학년 공통입니다. 적어 두면 학년마다 점심 자리가 달라도 교사·특별실 겹침을 시각으로 셉니다. 비우면 교시 번호로 셉니다. 09:00 꼴로 적습니다.</Text>
       <TimesTable key={cfg ? 'ready' : 'wait'} n={maxP} times={cfg?.times} disabled={!admin} onSave={(t) => run(() => saveTimes(t))()} />
       {delBox}
@@ -318,7 +316,7 @@ function Specialists({ P, admin }) {
           <Table.Tr key={r.membership_id}>
             <Table.Td>{r.name}</Table.Td>
             <Table.Td>
-              <Switch disabled={!admin} label="전담·비교과" checked={!!r.duty && r.duty !== '담임'}
+              <Switch disabled={!admin} label={t('school.basics.specialist_switch')} checked={!!r.duty && r.duty !== '담임'}
                 onChange={(e) => api('PATCH', `${P}/specialists/${r.membership_id}`, { duty: e.currentTarget.checked ? (cfg.duties.find((d) => d !== '담임') ?? '전담') : '담임' }).then(reload)} />
             </Table.Td>
           </Table.Tr>
@@ -334,8 +332,8 @@ function MissingBox({ a }) {
   const people = a.detail?.people;
   if (!people) return <Alert color={a.color}>{a.label}: {a.detail?.name}</Alert>;
   return (
-    <Alert color={a.color} title={`${a.label} ${a.detail.count}명`}>
-      <Button size="compact-xs" variant="subtle" onClick={() => setOpen(!open)}>{open ? '접기' : '이름 펼치기'}</Button>
+    <Alert color={a.color} title={t('school.basics.missing_title', { 이름: a.label, 명수: a.detail.count })}>
+      <Button size="compact-xs" variant="subtle" onClick={() => setOpen(!open)}>{open ? t('school.basics.fold') : t('school.basics.unfold')}</Button>
       {open && <Text size="sm">{people.map((x) => x.name).join(' · ')}</Text>}
     </Alert>
   );
@@ -530,7 +528,7 @@ function Pins({ P, admin, kind }) {
         <Group align="end">
           <Select placeholder={kind} data={targets} value={f.t ?? null} onChange={(v) => setF({ ...f, t: v })} w={130} />
           <Select data={DAYS.map((d, i) => ({ value: String(i + 1), label: d }))} value={f.weekday} onChange={(v) => setF({ ...f, weekday: v })} w={80} />
-          <NumberInput min={1} description={`기관 기준 ${org.limits.periods}교시`} value={f.period} onChange={(v) => setF({ ...f, period: v })} w={80} suffix="교시" />
+          <NumberInput min={1} description={`기관 기준 ${org.limits.periods}교시`} value={f.period} onChange={(v) => setF({ ...f, period: v })} w={80} suffix={t('school.basics.suffix_period')} />
           <Select data={['고정', '금지']} value={f.kind} onChange={(v) => setF({ ...f, kind: v })} w={90} />
           {kind === '반' && f.kind === '고정' && <Select placeholder="교과(선택)" description="비워도 됩니다" clearable data={(subjects || []).map((x) => ({ value: String(x.id), label: x.name }))} value={f.s ?? null} onChange={(v) => setF({ ...f, s: v })} w={130} />}
           <Button disabled={!f.t} onClick={add}>추가</Button>
