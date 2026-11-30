@@ -4,8 +4,11 @@ import { api, appliedMinePath } from '../api.js';
 import { EmptyHint } from './Guide.jsx';
 import { emptyReason } from './mineReason.js';
 import { isSecondMark } from './secondTeacher.js';
+import { t } from '../T.jsx';
 
 import { useOrgConfig } from '../orgConfig.js';
+
+const vNow = (x) => ({ 이름: x.name, 시작: x.starts_on ? t('grid.mine.since', { 날짜: x.starts_on }) : '' }); // 문구-예외: 문구 변수 이름
 
 // 교직원 「내 시간표」 — 내 칸만 모아 요일×교시로
 export default function Mine({ P }) {
@@ -28,13 +31,13 @@ export default function Mine({ P }) {
   return (
     <Stack>
       <Group className="no-print" align="end" justify="space-between">
-        <Text size="sm" c="dimmed">{data.timetable ? `${data.timetable.name} (오늘 적용 중${data.timetable.starts_on ? ` · ${data.timetable.starts_on} 시작` : ''})` : '적용 중인 시간표 없음'}</Text>
-        <Button variant="default" onClick={() => window.print()}>인쇄</Button>
+        <Text size="sm" c="dimmed">{data.timetable ? t('grid.mine.now', vNow(data.timetable)) : t('grid.mine.none')}</Text>
+        <Button variant="default" onClick={() => window.print()}>{t('grid.mine.print')}</Button>
       </Group>
       {!cells.length && (() => { const r = emptyReason(data.timetable, list); return <EmptyHint title={r.title} body={r.body} />; })()}
       <div className="grid-scroll">
         <Table withTableBorder withColumnBorders className="tt-grid">
-          <Table.Thead><Table.Tr><Table.Th w={50}>교시</Table.Th>{DAYS.map((x) => <Table.Th key={x} ta="center">{x}</Table.Th>)}</Table.Tr></Table.Thead>
+          <Table.Thead><Table.Tr><Table.Th w={50}>{t('grid.cell.period')}</Table.Th>{DAYS.map((x) => <Table.Th key={x} ta="center">{x}</Table.Th>)}</Table.Tr></Table.Thead>
           <Table.Tbody>
             {Array.from({ length: max }, (_, i) => i + 1).map((p) => (
               <Table.Tr key={p}>
@@ -43,7 +46,7 @@ export default function Mine({ P }) {
                   <Table.Td key={wi} >
                     {at(wi + 1, p).map((c) => (
                       <div key={c.classroom_id}>
-                        <Text size="sm" fw={600}>{c.grade}-{c.class_no} {c.subject || ''}{isSecondMark(c) && <Badge size="xs" variant="light" ml={4}>둘째</Badge>}</Text>
+                        <Text size="sm" fw={600}>{c.grade}-{c.class_no} {c.subject || ''}{isSecondMark(c) && <Badge size="xs" variant="light" ml={4}>{t('grid.mine.second')}</Badge>}</Text>
                         {c.room && <Text size="xs" c="dimmed">{c.room}</Text>}
                       </div>
                     ))}

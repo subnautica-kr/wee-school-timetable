@@ -1,3 +1,5 @@
+import { t } from '../../shared/text/index.js';
+
 // 서버와 말하는 한 곳. CSRF 토큰은 메모리에만 둔다.
 let csrf = '';
 
@@ -11,7 +13,7 @@ export async function api(method, path, body) {
   const json = await res.json().catch(() => ({}));
   if (json.csrf) csrf = json.csrf;
   // 서버의 오류 본문을 버리지 않는다: message 는 사람이 읽을 문장, body 는 통째(재확인 사유 목록 등)
-  if (!res.ok) throw Object.assign(new Error(json.error || json.message || '처리하지 못했습니다'), { status: res.status, body: json });
+  if (!res.ok) throw Object.assign(new Error(json.error || json.message || t('common.api.fail')), { status: res.status, body: json });
   return json;
 }
 

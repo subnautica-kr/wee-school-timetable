@@ -37,22 +37,22 @@ function Login({ onDone, onSignup }) {
   return (
     <Center mih="100vh" p="md">
       <Container size={400} w="100%">
-        <Title order={2} ta="center" mb="md">우리학교 시간표</Title>
+        <Title order={2} ta="center" mb="md">{t('common.login.title')}</Title>
         <Paper withBorder shadow="sm" p="lg" radius="md">
           <form onSubmit={submit}>
             {choose ? (
               <Stack>
-                <Text>소속을 고르세요</Text>
+                <Text>{t('common.login.choose')}</Text>
                 {choose.map((o) => <Button key={o.orgId} type="submit" value={o.orgId} loading={busy} variant="light">{o.name} ({o.role})</Button>)}
                 {error && <Alert color="red">{error}</Alert>}
               </Stack>
             ) : (
             <Stack>
               <TextInput label="ID" value={loginId} onChange={(e) => setLoginId(e.currentTarget.value)} autoComplete="username" required />
-              <PasswordInput label="비밀번호" value={password} onChange={(e) => setPassword(e.currentTarget.value)} autoComplete="current-password" description={t('signup.login.pw_help')} required />
-              <Checkbox label="로그인 유지(30일)" checked={remember} onChange={(e) => setRemember(e.currentTarget.checked)} />
+              <PasswordInput label={t('common.login.password')} value={password} onChange={(e) => setPassword(e.currentTarget.value)} autoComplete="current-password" description={t('signup.login.pw_help')} required />
+              <Checkbox label={t('common.login.remember')} checked={remember} onChange={(e) => setRemember(e.currentTarget.checked)} />
               {error && <Alert color="red">{error}</Alert>}
-              <Button type="submit" loading={busy}>로그인</Button>
+              <Button type="submit" loading={busy}>{t('common.login.submit')}</Button>
               <Text size="sm" ta="center">{t('signup.form.to_login_first')} <Anchor component="button" type="button" onClick={onSignup}>{t('signup.form.to_signup')}</Anchor></Text>
             </Stack>
             )}

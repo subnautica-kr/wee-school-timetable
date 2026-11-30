@@ -20,6 +20,19 @@ import GridExcel from './GridExcel.jsx';
 
 const UNDO_MAX = 50;
 const GRADES = [1, 2, 3, 4, 5, 6];
+const CONFIRMED = '확정'; // 문구-예외: 저장 값
+const RECHECK = '재확인'; // 문구-예외: 저장 값
+const vGrade = (g) => ({ 학년: g }); // 문구-예외: 문구 변수 이름
+const vTimetable = (x) => ({ 이름: x.name, 상태: x.status }); // 문구-예외: 문구 변수 이름
+const vStatus = (s) => ({ 상태: s }); // 문구-예외: 문구 변수 이름
+const vClass = (c) => ({ 학년: c.grade, 반: c.class_no }); // 문구-예외: 문구 변수 이름
+const vCount = (n) => ({ 수: n }); // 문구-예외: 문구 변수 이름
+const vDate = (d) => ({ 날짜: d }); // 문구-예외: 문구 변수 이름
+const vPrint = (name, c) => ({ 이름: name, 학년: c.grade, 반: c.class_no }); // 문구-예외: 문구 변수 이름
+const vDay = (d) => ({ 요일: d }); // 문구-예외: 문구 변수 이름
+const vOver = (s) => ({ 겹침: s }); // 문구-예외: 문구 변수 이름
+const vModal = (c, day, p) => ({ 학년: c.grade, 반: c.class_no, 요일: day, 교시: p }); // 문구-예외: 문구 변수 이름
+const vNote = (s) => ({ 알림: s }); // 문구-예외: 문구 변수 이름
 // 폰은 오늘 요일부터. 기관 요일 수보다 큰 날(주말인데 토요일이 없는 학교)은 월
 const todayDay = (n) => { const w = new Date().getDay(); const k = w === 0 ? 7 : w; return k <= n ? k : 1; };
 
@@ -56,23 +69,23 @@ function QuickStart({ P, onDone }) {
   return (
     <Card withBorder maw={420}>
       <Stack gap="xs">
-        <Text fw={700}>빠른 시작 — 반 수와 교시 수만 정하세요</Text>
+        <Text fw={700}>{t('grid.quick_start.title')}</Text>
         {error && <Alert color="red">{error}</Alert>}
         {blocked && (
-          <Alert color="yellow" title="이번 학기에 이미 반이 있어서 막혔습니다" data-testid="quick-blocked">
-            <Text size="sm" mb="xs">빠른 시작은 반이 하나도 없는 빈 학기에서만 됩니다. 처음부터 다시 만들고 싶다면 이번 학기를 비운 뒤 다시 하세요. 비우는 범위는 「반까지 전부」이고, 명단·교과·특별실은 그대로 남으며 지운 것은 「내 정보 → 지운 것 보관함」에서 되살릴 수 있습니다.</Text>
-            <ClearTermButton P={P} level="classes" label="이번 학기 비우고 다시 하기…" onDone={() => { setBlocked(false); setError(''); onDone(); }} />
+          <Alert color="yellow" title={t('grid.quick_start.blocked_title')} data-testid="quick-blocked">
+            <Text size="sm" mb="xs">{t('grid.quick_start.blocked_body')}</Text>
+            <ClearTermButton P={P} level="classes" label={t('grid.quick_start.clear_button')} onDone={() => { setBlocked(false); setError(''); onDone(); }} />
           </Alert>
         )}
-        <Table><Table.Thead><Table.Tr><Table.Th>학년</Table.Th><Table.Th>반 수(0이면 안 만듦)</Table.Th><Table.Th>하루 교시 수</Table.Th></Table.Tr></Table.Thead>
+        <Table><Table.Thead><Table.Tr><Table.Th>{t('grid.quick_start.th_grade')}</Table.Th><Table.Th>{t('grid.quick_start.th_classes')}</Table.Th><Table.Th>{t('grid.quick_start.th_periods')}</Table.Th></Table.Tr></Table.Thead>
           <Table.Tbody>{GRADES.map((g) => (
-            <Table.Tr key={g}><Table.Td>{g}학년</Table.Td>
-              <Table.Td><NumberInput aria-label={`${g}학년 반 수`} min={0} max={30} w={90} value={cls[g]} onChange={(v) => setCls({ ...cls, [g]: Number(v) || 0 })} /></Table.Td>
-              <Table.Td><NumberInput aria-label={`${g}학년 교시 수`} min={1} max={10} w={90} value={per[g]} onChange={(v) => setPer({ ...per, [g]: Number(v) || 1 })} /></Table.Td></Table.Tr>
+            <Table.Tr key={g}><Table.Td>{t('grid.quick_start.grade', vGrade(g))}</Table.Td>
+              <Table.Td><NumberInput aria-label={t('grid.quick_start.classes_aria', vGrade(g))} min={0} max={30} w={90} value={cls[g]} onChange={(v) => setCls({ ...cls, [g]: Number(v) || 0 })} /></Table.Td>
+              <Table.Td><NumberInput aria-label={t('grid.quick_start.periods_aria', vGrade(g))} min={1} max={10} w={90} value={per[g]} onChange={(v) => setPer({ ...per, [g]: Number(v) || 1 })} /></Table.Td></Table.Tr>
           ))}</Table.Tbody></Table>
         {fromSchool && <Text size="xs" c="dimmed"><T k="grid.quick.school_hint" /></Text>}
-        <Button disabled={busy || !total} onClick={go}>만들기</Button>
-        <Text size="xs" c="dimmed">선생님·시수·자동 생성은 나중에 필요할 때 켜면 됩니다</Text>
+        <Button disabled={busy || !total} onClick={go}>{t('grid.quick_start.make')}</Button>
+        <Text size="xs" c="dimmed">{t('grid.quick_start.later')}</Text>
       </Stack>
     </Card>
   );
@@ -102,17 +115,17 @@ export default function Grid({ P, admin }) {
     <Stack>
       {error && <Alert color="red">{error}</Alert>}
       <Group className="no-print" align="end">
-        {list.length > 0 && <Select label="시간표" data={list.map((t) => ({ value: String(t.id), label: `${t.name} (${t.status})` }))} value={tid ? String(tid) : null} onChange={(v) => setTid(Number(v))} allowDeselect={false} />}
+        {list.length > 0 && <Select label={t('grid.list.label')} data={list.map((x) => ({ value: String(x.id), label: t('grid.list.item', vTimetable(x)) }))} value={tid ? String(tid) : null} onChange={(v) => setTid(Number(v))} allowDeselect={false} />}
         {admin && (
           <>
-            <TextInput label="새 시안 이름" placeholder="예: 2학기 시안 1" value={name} onChange={(e) => setName(e.currentTarget.value)} />
-            <Button disabled={!name.trim()} onClick={create}>시안 만들기</Button>
+            <TextInput label={t('grid.list.new_label')} placeholder={t('grid.list.new_ph')} value={name} onChange={(e) => setName(e.currentTarget.value)} />
+            <Button disabled={!name.trim()} onClick={create}>{t('grid.list.create')}</Button>
           </>
         )}
       </Group>
       {list.length === 0 && (admin
         ? <QuickStart P={P} onDone={loadList} />
-        : <EmptyHint title="아직 시간표가 없습니다" body="관리자가 시안을 만들면 여기에 보입니다." />)}
+        : <EmptyHint title={t('grid.list.empty_title')} body={t('grid.list.empty_body')} />)}
       {tid && <Editor key={tid} P={P} tid={tid} admin={admin} onChanged={loadList} onDeleted={() => { setTid(null); loadList(); }} />}
     </Stack>
   );
@@ -151,7 +164,7 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
   }, [d]);
   if (!d) return error ? <Alert color="red">{error}</Alert> : null;
   if (!d.classrooms.length && admin) return <QuickStart P={P} onDone={load} />;
-  if (!d.classrooms.length) return <Finger text="학교 기본 메뉴에서 반을 먼저 만드세요"><EmptyHint title="반이 없습니다" body="「학교 기본」에서 학년별 반 수를 정하면 격자가 생깁니다." /></Finger>;
+  if (!d.classrooms.length) return <Finger text={t('grid.empty.finger')}><EmptyHint title={t('grid.empty.title')} body={t('grid.empty.body')} /></Finger>;
 
   const cls = pickOrFirst(d.classrooms, classId);
   const pcount = periodsMax(d.periods, cls.grade); // 가장 긴 날까지 줄을 그린다 — 그날 교시 수 밖은 「수업 없음」(T-1205)
@@ -166,8 +179,8 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
     setError('');
     const key = `${cell.classroom_id}:${cell.weekday}:${cell.period}`;
     const prev = cellMap.get(key) || { ...cell, subject_id: null, membership_id: null, second_membership_id: null, special_room_id: null };
-    if (d.timetable.status === '확정' && levelOf('edit_confirmed') === '재확인') {
-      const a = await ask('확정된 시간표입니다. 어떻게 고칠까요?', { yes: '확정 풀고 고치기', alt: '확정본 그대로 고치기(기록에 남음)', no: '취소' });
+    if (d.timetable.status === CONFIRMED && levelOf('edit_confirmed') === RECHECK) {
+      const a = await ask(t('grid.confirm.edit_ask'), { yes: t('grid.confirm.edit_unlock'), alt: t('grid.confirm.edit_keep'), no: t('grid.confirm.no') });
       if (!a) return;
       if (a === true) {
         try { await api('POST', `${P}/timetables/${tid}/unconfirm`); onChanged(); } catch (e) { setError(e.message); return; }
@@ -176,7 +189,7 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
     try {
       const r = await api('PUT', `${P}/timetables/${tid}/cells`, cell);
       if (record) setUndo((u) => [...u.slice(-(UNDO_MAX - 1)), prev]);
-      setMsg(r.violations.length ? { head: '저장했습니다.', list: r.violations } : null);
+      setMsg(r.violations.length ? { head: t('grid.confirm.saved'), list: r.violations } : null);
       await load();
     } catch (e) { setError(e.message); }
   }
@@ -207,22 +220,22 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
   };
   const run = async (fn) => { setError(''); try { await fn(); } catch (e) { setError(e.message); } };
   const confirmTt = () => run(async () => {
-    const t = d.timetable;
-    if (!(await ask(confirmText(t.name, date, d.violations.length, emptyCount(d.classrooms, d.periods, d.cells, DAYS), outsideCells(d.classrooms, d.periods, d.cells).length), { yes: '확정' }))) return;
+    const tt = d.timetable;
+    if (!(await ask(confirmText(tt.name, date, d.violations.length, emptyCount(d.classrooms, d.periods, d.cells, DAYS), outsideCells(d.classrooms, d.periods, d.cells).length), { yes: t('grid.confirm.yes') }))) return;
     const r = await api('POST', `${P}/timetables/${tid}/confirm`, { starts_on: date });
-    setMsg(r.notes?.length ? { head: '확정했습니다.', list: r.notes } : null);
+    setMsg(r.notes?.length ? { head: t('grid.confirm.done'), list: r.notes } : null);
     await load(); onChanged();
   });
   const unconfirmTt = () => run(async () => {
-    if (!(await ask('확정을 풀고 시안으로 돌릴까요?', { yes: '확정 풀기' }))) return;
+    if (!(await ask(t('grid.confirm.unconfirm_ask'), { yes: t('grid.confirm.unconfirm') }))) return;
     await api('POST', `${P}/timetables/${tid}/unconfirm`); setMsg(null); await load(); onChanged();
   });
   const deleteTt = () => del(cascadeOpts(P, 'timetable', tid, d.timetable.name, `${P}/timetables/${tid}`, {
-    lead: `이 시간표(${d.timetable.status})를 지웁니다.${d.timetable.status === '확정' ? ' 확정된 시간표라 교직원 화면에서도 사라집니다.' : ''}`, onDone: onDeleted }));
+    lead: t('grid.confirm.delete_lead', vStatus(d.timetable.status)) + (d.timetable.status === CONFIRMED ? t('grid.confirm.delete_lead_confirmed') : ''), onDone: onDeleted }));
   const clashNote = sel ? clashText(
     teacherClashes(d.cells, { classroom_id: cls.id, weekday: sel.weekday, period: sel.period, membership_id: num(form.membership_id), second_membership_id: num(form.second_membership_id) }),
     (id) => name(d.teachers, id)?.name,
-    (cid) => { const k = findById(d.classrooms, cid); return k ? `${k.grade}-${k.class_no}` : '다른 반'; }) : '';
+    (cid) => { const k = findById(d.classrooms, cid); return k ? `${k.grade}-${k.class_no}` : t('grid.cell.other_class'); }) : '';
   const hasCells = d.cells.length > 0;
   const redCount = d.violations.filter((v) => v.color === 'red').length;
   const gradeOf = Object.fromEntries(d.classrooms.map((k) => [k.id, k.grade]));
@@ -258,40 +271,40 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
       {confirmBox}{delBox}
       {error && <Alert color="red">{error}</Alert>}
       <Group className="no-print" justify="space-between">
-        <Select label="반" data={d.classrooms.map((c) => ({ value: String(c.id), label: `${c.grade}학년 ${c.class_no}반` }))} value={String(cls.id)} onChange={(v) => setClassId(v)} allowDeselect={false} w={150} />
+        <Select label={t('grid.bar.class_label')} data={d.classrooms.map((c) => ({ value: String(c.id), label: t('grid.bar.class_item', vClass(c)) }))} value={String(cls.id)} onChange={(v) => setClassId(v)} allowDeselect={false} w={150} />
         <Group>
-          {redCount > 0 && <Badge color="red" size="lg">겹침 {redCount}곳</Badge>}
-          {d.violations.some((v) => v.color === 'yellow') && <Badge color="yellow" size="lg">알림 있음</Badge>}
-          {admin && <Button variant="default" disabled={!undo.length} onClick={undoOnce}>되돌리기 ({undo.length})</Button>}
-          <Button variant="default" onClick={() => window.print()}>인쇄</Button>
+          {redCount > 0 && <Badge color="red" size="lg">{t('grid.bar.clash', vCount(redCount))}</Badge>}
+          {d.violations.some((v) => v.color === 'yellow') && <Badge color="yellow" size="lg">{t('grid.bar.warn')}</Badge>}
+          {admin && <Button variant="default" disabled={!undo.length} onClick={undoOnce}>{t('grid.bar.undo', vCount(undo.length))}</Button>}
+          <Button variant="default" onClick={() => window.print()}>{t('grid.bar.print')}</Button>
         </Group>
       </Group>
       {admin && (
         <Group className="no-print" align="end">
-          {d.timetable.status === '확정'
-            ? <><Badge color="green" size="lg">확정됨{d.timetable.starts_on ? ` · ${String(d.timetable.starts_on).slice(0, 10)}부터` : ''}</Badge><Button variant="default" onClick={unconfirmTt}>확정 풀기</Button></>
-            : <><TextInput type="date" label="적용 시작일" value={date} onChange={(e) => setDate(e.currentTarget.value)} /><Button color="green" disabled={!date} onClick={confirmTt}>확정</Button></>}
+          {d.timetable.status === CONFIRMED
+            ? <><Badge color="green" size="lg">{t('grid.bar.confirmed')}{d.timetable.starts_on ? t('grid.bar.since', vDate(String(d.timetable.starts_on).slice(0, 10))) : ''}</Badge><Button variant="default" onClick={unconfirmTt}>{t('grid.confirm.unconfirm')}</Button></>
+            : <><TextInput type="date" label={t('grid.bar.start_label')} value={date} onChange={(e) => setDate(e.currentTarget.value)} /><Button color="green" disabled={!date} onClick={confirmTt}>{t('grid.confirm.yes')}</Button></>}
           <GridExcel P={P} tid={tid} name={d.timetable.name} onDone={load} />
-          <Button color="red" variant="light" onClick={deleteTt}>지우기</Button>
+          <Button color="red" variant="light" onClick={deleteTt}>{t('grid.bar.delete')}</Button>
         </Group>
       )}
-      <Text className="print-only" fw={700}>{d.timetable.name} — {cls.grade}학년 {cls.class_no}반</Text>
-      {admin && !hasCells && <Finger text="아무 칸이나 눌러 교과와 교사를 넣어 보세요" />}
+      <Text className="print-only" fw={700}>{t('grid.bar.print_title', vPrint(d.timetable.name, cls))}</Text>
+      {admin && !hasCells && <Finger text={t('grid.empty.finger_cell')} />}
       {msg && (
         <Alert className="no-print" color={msg.list.some((v) => v.color === 'red') ? 'red' : 'yellow'} withCloseButton onClose={() => setMsg(null)}>
           {msg.head} {msg.list.map((v) => v.detail || v.label).join(' · ')}
         </Alert>
       )}
       <Group className="phone-only no-print" justify="space-between">
-        <Button variant="default" size="xs" disabled={day <= 1} onClick={() => go(-1)}>◀ 전날</Button>
-        <Text fw={700}>{DAYS[day - 1]}요일</Text>
-        <Button variant="default" size="xs" disabled={day >= DAYS.length} onClick={() => go(1)}>다음날 ▶</Button>
+        <Button variant="default" size="xs" disabled={day <= 1} onClick={() => go(-1)}>◀ {t('grid.day.prev')}</Button>
+        <Text fw={700}>{t('grid.day.name', vDay(DAYS[day - 1]))}</Text>
+        <Button variant="default" size="xs" disabled={day >= DAYS.length} onClick={() => go(1)}>{t('grid.day.next')} ▶</Button>
       </Group>
       <div className="grid-scroll" onPointerMove={pMove} onPointerUp={pUp} onPointerCancel={() => { setDrag(null); setOver(null); }} onTouchStart={(e) => setTx(e.target.closest?.('[data-drag]') ? null : e.touches[0].clientX)} onTouchEnd={(e) => { if (tx != null && Math.abs(e.changedTouches[0].clientX - tx) > 60) go(e.changedTouches[0].clientX < tx ? 1 : -1); setTx(null); }}>
         <Table withTableBorder withColumnBorders className="tt-grid">
           <Table.Thead>
             <Table.Tr>
-              <Table.Th w={50}>교시</Table.Th>
+              <Table.Th w={50}>{t('grid.cell.period')}</Table.Th>
               {DAYS.map((x, i) => <Table.Th key={x} ta="center" className={i + 1 === day ? 'day-on' : 'day-off'}>{x}</Table.Th>)}
             </Table.Tr>
           </Table.Thead>
@@ -314,10 +327,10 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
                           <Text size="sm" fw={600}>{subjName(c.subject_id) || '·'}</Text>
                           <Text size="xs" c="dimmed">{teacherNames(c, d.teachers, d.inactive_teachers, t('grid.vacant.mark')).join(' · ')}{c.special_room_id ? ` @${name(d.rooms, c.special_room_id)?.name || ''}` : ''}</Text>
                           {v && <Text size="xs" c={v.color} fw={700}>{v.label}</Text>}
-                          {offDay(w, p) && <Text size="xs" c="orange" fw={700}>교시 수 밖</Text>}
+                          {offDay(w, p) && <Text size="xs" c="orange" fw={700}>{t('grid.cell.off_period')}</Text>}
                         </>
-                      ) : <Text size="xs" c="dimmed">{offDay(w, p) ? '수업 없음' : ' '}</Text>}
-                      {here && <Text size="xs" fw={700} c={bad ? 'red' : 'green'} data-testid="drag-preview">{bad ? `옮기면 ${pv.overlaps.join(' · ')}` : '겹침 없음'}{pv.vacates ? ' · 보낸 칸은 빈칸이 됩니다' : ' · 맞바꿈'}</Text>}
+                      ) : <Text size="xs" c="dimmed">{offDay(w, p) ? t('grid.cell.off_day') : ' '}</Text>}
+                      {here && <Text size="xs" fw={700} c={bad ? 'red' : 'green'} data-testid="drag-preview">{bad ? t('grid.cell.drag_overlap', vOver(pv.overlaps.join(' · '))) : t('grid.cell.drag_ok')}{pv.vacates ? t('grid.cell.drag_vacate') : t('grid.cell.drag_swap')}</Text>}
                     </Table.Td>
                   );
                 })}
@@ -327,14 +340,14 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
         </Table>
       </div>
       {roomsOn && <Stack gap={4} className="no-print">
-        <Select label="특별실 주간 보기" placeholder="방을 고르면 그 방을 쓰는 칸이 나옵니다" clearable data={d.rooms.map((r) => ({ value: String(r.id), label: r.name }))} value={roomView} onChange={setRoomView} w={260} />
+        <Select label={t('grid.room_week.label')} placeholder={t('grid.room_week.ph')} clearable data={d.rooms.map((r) => ({ value: String(r.id), label: r.name }))} value={roomView} onChange={setRoomView} w={260} />
         {roomView && (() => {
           const wk = roomWeek(d.cells, roomView);
           const maxP = Math.max(1, ...d.classrooms.map((k) => periodsMax(d.periods, k.grade)), ...[...wk.keys()].map((k) => Number(k.split(':')[1])));
           return (
             <div style={{ overflowX: 'auto' }} data-testid="room-week">
               <Table withTableBorder withColumnBorders style={{ minWidth: 80 + DAYS.length * 110 }}>
-                <Table.Thead><Table.Tr><Table.Th w={50}>교시</Table.Th>{DAYS.map((x) => <Table.Th key={x} ta="center">{x}</Table.Th>)}</Table.Tr></Table.Thead>
+                <Table.Thead><Table.Tr><Table.Th w={50}>{t('grid.cell.period')}</Table.Th>{DAYS.map((x) => <Table.Th key={x} ta="center">{x}</Table.Th>)}</Table.Tr></Table.Thead>
                 <Table.Tbody>{Array.from({ length: maxP }, (_, i) => i + 1).map((p) => (
                   <Table.Tr key={p}>
                     <Table.Td ta="center" fw={600}>{p}</Table.Td>
@@ -347,7 +360,7 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
                             const k = findById(d.classrooms, c.classroom_id);
                             return <Text size="xs" key={c.classroom_id} c={clash ? 'red' : undefined}>{k ? `${k.grade}-${k.class_no}` : ''} {name(d.subjects, c.subject_id)?.name || ''} {teacherNames(c, d.teachers, d.inactive_teachers, t('grid.vacant.mark')).join(' · ')}</Text>;
                           })}
-                          {clash && <Text size="xs" c="red" fw={700}>겹침</Text>}
+                          {clash && <Text size="xs" c="red" fw={700}>{t('grid.room_week.clash')}</Text>}
                         </Table.Td>
                       );
                     })}
@@ -358,17 +371,17 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
           );
         })()}
       </Stack>}
-      <Modal opened={!!sel} onClose={() => setSel(null)} title={sel ? `${cls.grade}-${cls.class_no} ${DAYS[sel.weekday - 1]}요일 ${sel.period}교시` : ''}>
+      <Modal opened={!!sel} onClose={() => setSel(null)} title={sel ? t('grid.modal.title', vModal(cls, DAYS[sel.weekday - 1], sel.period)) : ''}>
         <Stack>
-          <Select label="교과" allowDeselect={false} searchable data={d.subjects.map((s) => ({ value: String(s.id), label: s.name }))} value={form.subject_id} onChange={(v) => setForm({ ...form, subject_id: v })} />
-          <TextInput label="또는 과목 이름 직접 쓰기" placeholder="목록에 없으면 여기에 (예: 창체)" value={form.newSubject || ''} onChange={(e) => setForm({ ...form, newSubject: e.currentTarget.value })} />
-          <Select label="교사(비워도 됩니다)" clearable searchable data={withCurrent(d.teachers.map((x) => ({ value: String(x.id), label: x.name })), form.membership_id, d.inactive_teachers, (x) => markedName(x.name))} value={form.membership_id} onChange={(v) => setForm({ ...form, membership_id: v })} />
-          <Select label="둘째 교사(선택 — 한 수업에 교사 둘일 때)" clearable searchable placeholder="없음" data={withCurrent(d.teachers.filter((x) => String(x.id) !== String(form.membership_id)).map((x) => ({ value: String(x.id), label: x.name })), form.second_membership_id, d.inactive_teachers, (x) => markedName(x.name))} value={form.second_membership_id ?? null} onChange={(v) => setForm({ ...form, second_membership_id: v })} />
-          {clashNote && <Alert color="yellow" data-testid="second-clash">{clashNote} (막지 않습니다)</Alert>}
-          {roomsOn && <Select label="특별실" clearable placeholder="없음" data={d.rooms.map((r) => ({ value: String(r.id), label: r.name }))} value={form.special_room_id} onChange={(v) => setForm({ ...form, special_room_id: v })} />}
+          <Select label={t('grid.modal.subject')} allowDeselect={false} searchable data={d.subjects.map((s) => ({ value: String(s.id), label: s.name }))} value={form.subject_id} onChange={(v) => setForm({ ...form, subject_id: v })} />
+          <TextInput label={t('grid.modal.subject_new')} placeholder={t('grid.modal.subject_new_ph')} value={form.newSubject || ''} onChange={(e) => setForm({ ...form, newSubject: e.currentTarget.value })} />
+          <Select label={t('grid.modal.teacher')} clearable searchable data={withCurrent(d.teachers.map((x) => ({ value: String(x.id), label: x.name })), form.membership_id, d.inactive_teachers, (x) => markedName(x.name))} value={form.membership_id} onChange={(v) => setForm({ ...form, membership_id: v })} />
+          <Select label={t('grid.modal.second')} clearable searchable placeholder={t('grid.modal.none')} data={withCurrent(d.teachers.filter((x) => String(x.id) !== String(form.membership_id)).map((x) => ({ value: String(x.id), label: x.name })), form.second_membership_id, d.inactive_teachers, (x) => markedName(x.name))} value={form.second_membership_id ?? null} onChange={(v) => setForm({ ...form, second_membership_id: v })} />
+          {clashNote && <Alert color="yellow" data-testid="second-clash">{t('grid.modal.clash_note', vNote(clashNote))}</Alert>}
+          {roomsOn && <Select label={t('grid.modal.room')} clearable placeholder={t('grid.modal.none')} data={d.rooms.map((r) => ({ value: String(r.id), label: r.name }))} value={form.special_room_id} onChange={(v) => setForm({ ...form, special_room_id: v })} />}
           <Group justify="space-between">
-            <Button color="red" variant="light" onClick={() => commit(true)}>칸 비우기</Button>
-            <Button onClick={() => commit(false)}>넣기</Button>
+            <Button color="red" variant="light" onClick={() => commit(true)}>{t('grid.modal.clear')}</Button>
+            <Button onClick={() => commit(false)}>{t('grid.modal.put')}</Button>
           </Group>
         </Stack>
       </Modal>
