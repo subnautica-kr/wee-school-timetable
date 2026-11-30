@@ -243,4 +243,90 @@ test('경로: 동시 맡기 20건 중 1건만 성공 · 후보 등급 · 형평�
     assert.equal((await o('GET', `${P}/substitutes/${sid}/candidates`)).status, 404);
     assert.equal((await o('POST', `${P}/substitutes/${sid}/take`)).status, 404);
   });
+
+  // ── T-1341 보결 흐름 ──
+  const userOf = async (m) => Number((await pool.query(`SELECT user_id FROM membership WHERE id = $1`, [m])).rows[0].user_id);
+  const newsOf = async (kind, userId = null) => (await pool.query(`SELECT user_id, audience, text, link FROM notification WHERE org_id = $1 AND kind = $2 AND ($3::bigint IS NULL OR user_id = $3)`, [org, kind, userId])).rows;
+  const NEXT_MON = '2026-12-07';
+
+  await t.test('본인 맡기 거절: 결강자가 자기 보결을 맡으려 하면 409 · 관리자 지정도 같다', async () => {
+    const r = await absC('POST', `${P}/substitutes/${sid}/take`);
+    assert.equal(r.status, 409);
+    assert.equal(r.json.code, 'operations.err.sub_self_take');
+    assert.equal((await A('POST', `${P}/substitutes/${sid}/assign`, { membership_id: abs.m })).status, 409);
+    assert.equal((await pool.query(`SELECT status FROM substitute WHERE id = $1`, [sid])).rows[0].status, '열림');
+  });
+
+  await t.test('수업 없는 교시는 400 · 무엇이 틀렸는지 말한다 · 반이 다른 것도 400', async () => {
+    const r = await absC('POST', `${P}/substitutes`, { on_date: NEXT_MON, items: [{ period: 5 }] });
+    assert.equal(r.status, 400);
+    assert.equal(r.json.code, 'operations.err.sub_bad_period');
+    assert.ok(r.json.error.includes('5교시') && r.json.error.includes(NEXT_MON));
+    const wrongRoom = await absC('POST', `${P}/substitutes`, { on_date: NEXT_MON, items: [{ period: 2, classroom_id: Number(c11) }] });
+    assert.equal(wrongRoom.status, 400);
+    const tue = await absC('POST', `${P}/substitutes`, { on_date: '2026-12-08', items: [{ period: 2 }] }); // 화요일엔 수업이 없다
+    assert.equal(tue.status, 400);
+    assert.equal((await pool.query(`SELECT count(*)::int AS n FROM substitute WHERE org_id = $1 AND on_date >= '2026-12-01'`, [org])).rows[0].n, 0);
+  });
+
+  await t.test('고르기 목록: 그 날 내 수업만 · 이미 올린 건 표시 · 남의 목록은 관리자만', async () => {
+    const l = await absC('GET', `${P}/substitutes/lessons?date=${MON}`);
+    assert.equal(l.status, 200);
+    assert.deepEqual(l.json.rows.map((x) => [x.period, x.grade, x.class_no, x.posted]), [[2, 1, 2, true]]);
+    assert.equal((await absC('GET', `${P}/substitutes/lessons?date=${NEXT_MON}&membership_id=${free.m}`)).status, 404);
+    const adminView = await A('GET', `${P}/substitutes/lessons?date=${NEXT_MON}&membership_id=${free.m}`);
+    assert.deepEqual(adminView.json.rows.map((x) => x.period), [3]);
+  });
+
+  await t.test('종일과 교시 고르기가 겹쳐도 한 줄 · 결강 줄에 반·과목이 붙는다', async () => {
+    const one = await absC('POST', `${P}/substitutes`, { on_date: NEXT_MON, items: [{ period: 2 }] });
+    assert.equal(one.status, 201);
+    assert.equal(Number((await pool.query(`SELECT classroom_id FROM substitute WHERE id = $1`, [one.json.ids[0]])).rows[0].classroom_id), Number(c12)); // 반이 칸에서 채워진다
+    const all = await absC('POST', `${P}/substitutes`, { on_date: NEXT_MON, all_day: true });
+    assert.equal(all.status, 409);
+    assert.deepEqual(all.json.duplicate_periods, [2]);
+    assert.equal((await pool.query(`SELECT count(*)::int AS n FROM substitute WHERE org_id = $1 AND on_date = $2 AND status <> '취소'`, [org, NEXT_MON])).rows[0].n, 1);
+    const row = (await absC('GET', `${P}/substitutes?from=${NEXT_MON}&to=${NEXT_MON}`)).json.rows[0];
+    assert.equal(row.grade, 1);
+    assert.equal(row.class_no, 2);
+    assert.equal(row.subject, null); // 칸에 교과를 안 넣었다
+    await pool.query(`INSERT INTO subject (org_id, name) VALUES ($1, '국어')`, [org]);
+    await pool.query(`UPDATE cell SET subject_id = (SELECT id FROM subject WHERE org_id = $1 AND name = '국어') WHERE org_id = $1 AND classroom_id = $2 AND weekday = 1 AND period = 2`, [org, c12]);
+    assert.equal((await absC('GET', `${P}/substitutes?from=${NEXT_MON}&to=${NEXT_MON}`)).json.rows[0].subject, '국어');
+    await absC('POST', `${P}/substitutes/${one.json.ids[0]}/cancel`);
+  });
+
+  await t.test('알림: 올림(관리자) · 맡기(결강자) · 지정(지정된 분) · 취소(맡은 분)', async () => {
+    // 맨 앞 시험에서 결강자가 올린 건 → 기관 관리자 소식
+    assert.ok((await newsOf('substitute.posted')).some((x) => x.audience === 'org_admins' && x.link === 'tab:sub'));
+    // 맡기 → 결강자(abs)에게
+    const taken = await newsOf('substitute.taken', await userOf(abs.m));
+    assert.ok(taken.length >= 1 && taken[0].audience === 'user');
+    // 관리자 지정 → 지정된 분에게
+    assert.equal((await A('POST', `${P}/substitutes/${sid}/assign`, { membership_id: bike.m })).status, 200);
+    const assigned = await newsOf('substitute.assigned', await userOf(bike.m));
+    assert.equal(assigned.length, 1);
+    assert.ok(assigned[0].text.includes('2교시'));
+    // 맡은 보결을 취소 → 맡은 분(bike)에게
+    assert.equal((await absC('POST', `${P}/substitutes/${sid}/cancel`)).status, 200);
+    assert.equal((await newsOf('substitute.cancelled', await userOf(bike.m))).length, 1);
+    // 맡은 사람이 없던 보결을 취소하면 알림이 늘지 않는다
+    const again = await absC('POST', `${P}/substitutes/${sid}/cancel`);
+    assert.equal(again.status, 200);
+    assert.equal((await newsOf('substitute.cancelled')).length, 1);
+    // 종 화면에도 보인다
+    const bikeC = await client(org, bike.login);
+    const bell = (await bikeC('GET', '/api/notifications')).json.items.map((x) => x.kind);
+    assert.ok(bell.includes('substitute.assigned') && bell.includes('substitute.cancelled'));
+  });
+
+  await t.test('내 시간표: 맡은 보결이 날짜·교시와 함께 온다', async () => {
+    const mk2 = await absC('POST', `${P}/substitutes`, { on_date: NEXT_MON, items: [{ period: 2 }] });
+    assert.equal(mk2.status, 201);
+    const freeC = await client(org, free.login);
+    assert.equal((await freeC('POST', `${P}/substitutes/${mk2.json.ids[0]}/take`)).status, 200);
+    const mine = (await freeC('GET', `${P}/timetables/applied/mine`)).json;
+    assert.deepEqual(mine.substitutes.map((x) => [x.on_date, x.period, x.grade, x.class_no, x.absent_name]), [[NEXT_MON, 2, 1, 2, 'abs']]);
+    assert.equal((await absC('GET', `${P}/timetables/applied/mine`)).json.substitutes.length, 0);
+  });
 });
