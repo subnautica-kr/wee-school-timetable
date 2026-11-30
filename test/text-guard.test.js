@@ -92,6 +92,21 @@ test('text-guard: 쓰지 않을 말·시험 사본이 기준 수를 넘지 않�
   assert.ok(copies.length <= base.시험사본, `시험이 문구를 베껴 쥠 ${copies.length} > 기준 ${base.시험사본} — t('키') 로 읽어 비교\n` + copies.map((c) => `${c.f}:${c.line} ${c.s}`).join('\n'));
 });
 
+// 말투(T-1356c · 설계 9절): 화면 문구는 해요체 하나. 합니다체는 본인 편지·엑셀 양식 안 글만(용어 사전 풀이는 AREAS 밖).
+const FORMAL_OK = [/^signup\.copy\.body$/, /^roster\.legacy_sheet\./];
+test('text-guard: 화면 문구는 해요체 — 합니다체(…니다)는 예외 목록만', () => {
+  const bad = [];
+  for (const [a, obj] of Object.entries(AREAS)) for (const [g, grp] of Object.entries(obj)) {
+    if (g.startsWith('_')) continue;
+    for (const [u, v] of Object.entries(grp)) {
+      const key = `${a}.${g}.${u}`;
+      if (u.startsWith('_') || FORMAL_OK.some((re) => re.test(key))) continue;
+      if (/[가-힣]니다(?![가-힣])|[가-힣]니까\?/.test(v)) bad.push(`${key}: ${v}`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
 test('text-guard: 용어 사전 — 0.2.2 낱말 풀이 27개가 다 있고 꼴이 맞는다', () => {
   const OLD = ['시간표 격자', '교시', '시수', '시수표', '담임', '전담', '비교과', '연강', '진도 맞춤', '특별실', '시안', '확정', '고정', '금지', '권장 규칙', '규칙 수위', '가중', '라운드로빈', '교사 티어', '복식 학급', '소규모교', '결강', '보결', '형평성', '근태', '마감', '기록'];
   assert.equal(OLD.length, 27);

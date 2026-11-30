@@ -5,21 +5,21 @@ export default {
     "down": "내려받기",
     "lunch": "급식 벽시계",
     "cmp": "반 비교",
-    "homeroom": "담임 과목 올리기"
+    "homeroom": "담임 교과 올리기"
   },
   "screen_down": {
     "_자리": "출력 화면 › 내려받기 탭 › 시간표를 고르고 받을 때",
     "picker_label": "시간표 (확정본이 먼저)",
     "target_line": "{이름} · {상태}",
     "target_from": " · {날짜}부터",
-    "fail": "내려받지 못했습니다",
-    "empty": "아직 시간표가 없습니다.",
+    "fail": "내려받지 못했어요",
+    "empty": "아직 시간표가 없어요.",
     "view_label": "묶음",
     "view_class": "반별",
     "view_teacher": "선생님별",
     "btn_xlsx": "엑셀",
     "btn_hwpx": "한글(HWPX)",
-    "color_note": "창체는 파랑 · 전담은 빨강 · 과학실 칸은 회색(HWPX 는 음영 대신 굵은 밑줄). 색은 아래에서 바꿀 수 있습니다."
+    "color_note": "창체는 파랑 · 전담은 빨강 · 과학실 칸은 회색(HWPX 는 음영 대신 굵은 밑줄). 색은 아래에서 바꿀 수 있어요."
   },
   "screen_setting": {
     "_자리": "출력 화면 › 출력 설정 칸 › 관리자가 색·낱말을 고칠 때",
@@ -30,12 +30,12 @@ export default {
     "specialist": "전담",
     "shade": "음영",
     "lunch_minutes": "급식 한 교대(분)",
-    "saved": "저장했습니다",
+    "saved": "저장했어요",
     "save": "설정 저장"
   },
   "screen_lunch": {
     "_자리": "출력 화면 › 급식 벽시계 탭 › 점심 교대를 볼 때",
-    "empty": "학교 기본에서 학년별 점심 시각을 넣으면 여기에 시계표가 나옵니다.",
+    "empty": "학교 기본에서 학년별 점심 시각을 넣으면 여기에 시계표가 나와요.",
     "bar": "{교대}교대 · {학년}학년",
     "th_shift": "교대",
     "th_time": "시각",
@@ -55,7 +55,7 @@ export default {
     "skipped": " ({줄}줄 건너뜀)",
     "lead": "엑셀(.xlsx)이나 한글(.hwpx) 표를 올리면 학년·반·교과·시수를 읽어 미리 보여 줘요. 아직 아무것도 저장하지 않아요.",
     "pick": "파일 고르기",
-    "template": "엑셀 양식 받기",
+    "template": "엑셀 양식 내려받기",
     "read": "읽음 {수}",
     "unread": "못 읽음 {수}",
     "th_line": "줄",
@@ -81,20 +81,20 @@ export default {
     "cls": "반",
     "subject": "교과",
     "hours": "주당 시수",
-    "sheet": "담임 과목",
+    "sheet": "담임 교과",
     "ex_subject": "체육"
   },
   "import_err": {
     "_자리": "담임 과목 취합본 올리기 › 미리 보기 빨간 줄·오류 › 파일을 못 읽을 때",
-    "not_hwpx": "hwpx 가 아닙니다",
-    "not_table": "엑셀(.xlsx)이나 한글(.hwpx) 파일이 아닙니다",
+    "not_hwpx": "hwpx 가 아니에요",
+    "not_table": "엑셀(.xlsx)이나 한글(.hwpx) 파일이 아니에요",
     "no_class": "반을 찾지 못함",
     "no_subject": "교과를 찾지 못함",
     "no_hours": "시수를 읽지 못함"
   },
   "load_head": {
     "_자리": "시수표 올리기 › 양식 엑셀 머리 줄·보기 줄 › 양식 내려받을 때(올리면 낱말로 다시 읽는다)",
-    "teacher": "선생님(이름 또는 ID)",
+    "teacher": "선생님(이름 또는 아이디)",
     "subject": "교과",
     "grade": "학년",
     "cls": "반(비우면 그 학년 전체)",
@@ -117,9 +117,9 @@ export default {
     "block_bad": "연강 칸을 읽지 못함(「{값}」)",
     "block_ceil": "연강이 한도 {한도}을 넘음",
     "teacher_empty": "선생님 칸이 비어 있음",
-    "teacher_dup": "이름이 같은 분이 여럿 — ID로 적어 주세요",
+    "teacher_dup": "이름이 같은 분이 여럿 — 아이디로 적어 주세요",
     "teacher_none": "선생님을 찾지 못함",
-    "second_dup": "둘째 선생님 이름이 같은 분이 여럿 — ID로 적어 주세요",
+    "second_dup": "둘째 선생님 이름이 같은 분이 여럿 — 아이디로 적어 주세요",
     "second_none": "둘째 선생님을 찾지 못함",
     "second_same": "둘째 선생님이 첫째 선생님과 같음",
     "hours2_bad": "함께 시수를 읽지 못함",
@@ -141,8 +141,8 @@ export default {
   },
   "lunch_note": {
     "_자리": "출력 파일 › 급식 교대 알림 › 교대가 이상할 때(거부 안 함)",
-    "count": "급식 교대가 {수}개입니다(3교대가 아님)",
-    "overlap": "{앞}교대와 {뒤}교대 시각이 겹칩니다"
+    "count": "급식 교대가 {수}개예요(3교대가 아님)",
+    "overlap": "{앞}교대와 {뒤}교대 시각이 겹쳐요"
   },
   "legend": {
     "_자리": "출력 파일 › 범례 줄 › 엑셀·PDF·한글 만들 때",

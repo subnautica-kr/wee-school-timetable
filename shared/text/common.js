@@ -29,12 +29,12 @@ export default {
     "yes": "지우기",
     "title": "「{이름}」 지우기",
     "effect": "{이름} {수}개",
-    "concurrent": "다른 기관에도 속한 계정 {수}개는 이 기관 소속만 떼고 계정은 남아요",
+    "concurrent": "다른 학교에도 속한 계정 {수}개는 이 학교 소속만 떼고 계정은 남아요",
     "org_block": "「{이름}」은 사용 중이라 지울 수 없어요. 먼저 「중지」를 누른 뒤 다시 「지우기」를 눌러 주세요."
   },
   "kind": {
     "_자리": "지우기 창·보관함 › 종류 글자 › 지울 것의 종류를 보여 줄 때",
-    "accounts": "이 기관에서만 쓰던 계정",
+    "accounts": "이 학교에서만 쓰던 계정",
     "classrooms": "반",
     "terms": "학기",
     "timetables": "시간표",
@@ -46,7 +46,7 @@ export default {
   },
   "api": {
     "_자리": "모든 화면 › 서버 오류 알림 › 서버가 이유를 안 줬을 때",
-    "fail": "처리하지 못했습니다",
+    "fail": "처리하지 못했어요",
     "session_ended": "로그인이 풀렸어요. 다시 로그인해 주세요.",
     "pending_title": "로그인이 풀리기 전에 저장하지 못한 입력이 있어요. 다시 저장할까요?",
     "pending_retry": "다시 저장",
@@ -62,7 +62,7 @@ export default {
     "bad_file": "파일을 확인해 주세요",
     "bad_filter": "조건을 확인해 주세요",
     "file_unreadable": "파일을 읽지 못했어요. 한글에서 hwpx·엑셀로 다른 이름 저장 해 주세요",
-    "login_failed": "ID 또는 비밀번호가 맞지 않아요",
+    "login_failed": "아이디 또는 비밀번호가 맞지 않아요",
     "pw_current_wrong": "현재 비밀번호가 맞지 않아요",
     "pw_same": "현재와 다른 비밀번호로 정해 주세요"
   },
@@ -85,7 +85,7 @@ export default {
     "date": "날짜",
     "period": "교시",
     "special_room": "특별실",
-    "classroom": "학급",
+    "classroom": "반",
     "reason": "사유",
     "reason_kind": "사유 종류",
     "items": "결강 교시",
