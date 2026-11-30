@@ -235,7 +235,7 @@ export default {
     "fold": "접기",
     "unfold": "펼치기",
     "col_class": "반",
-    "col_subject": "과목",
+    "col_subject": "교과",
     "col_teacher": "선생님",
     "col_hours": "못 놓은 시수",
     "hours": "{시수}시간",

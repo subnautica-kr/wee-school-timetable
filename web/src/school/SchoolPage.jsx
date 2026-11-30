@@ -536,7 +536,7 @@ function Pins({ P, admin, kind }) {
       ))}
       {admin && (
         <Group align="end">
-          <Select placeholder={kind} data={targets} value={f.t ?? null} onChange={(v) => setF({ ...f, t: v })} w={130} />
+          <Select placeholder={valueName('pin.target_kind', kind)} data={targets} value={f.t ?? null} onChange={(v) => setF({ ...f, t: v })} w={130} />
           <Select data={DAYS.map((d, i) => ({ value: String(i + 1), label: d }))} value={f.weekday} onChange={(v) => setF({ ...f, weekday: v })} w={80} />
           <NumberInput min={1} description={t('school.pin.org_limit', { 값: org.limits.periods })} value={f.period} onChange={(v) => setF({ ...f, period: v })} w={80} suffix={t('school.basics.suffix_period')} />
           <Select data={[PIN.FIX, PIN.BAN].map((k) => ({ value: k, label: valueName('pin.kind', k) }))} value={f.kind} onChange={(v) => setF({ ...f, kind: v })} w={90} />
@@ -612,7 +612,7 @@ export default function SchoolPage({ user, goTab, focus, setupGo }) {
         <TabIntro tab="pins" user={user} features={features} />
         <SetupLink step="pins" onGo={goSetup} />
         <Tabs value={pinKind} onChange={(k) => goRoute(['school', 'pins', k])} keepMounted={false}>
-          <Tabs.List>{[PIN.TEACHER, PIN.CLASS, PIN.ROOM].map((k) => <Tabs.Tab key={k} value={k}>{k}</Tabs.Tab>)}</Tabs.List>
+          <Tabs.List>{[PIN.TEACHER, PIN.CLASS, PIN.ROOM].map((k) => <Tabs.Tab key={k} value={k}>{valueName('pin.target_kind', k)}</Tabs.Tab>)}</Tabs.List>
           {[PIN.TEACHER, PIN.CLASS, PIN.ROOM].map((k) => <Tabs.Panel key={k} value={k} pt="md"><Pins P={P} admin={admin} kind={k} /></Tabs.Panel>)}
         </Tabs>
       </Tabs.Panel>}
