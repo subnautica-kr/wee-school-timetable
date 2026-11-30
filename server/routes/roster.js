@@ -12,7 +12,7 @@ import { inTx, removeWithCascade } from '../cascade.js';
 import { EXCEL_SPECS, rosterSpec, applyPlans, makeWorkbook, markErrors, planSheet, readWorkbook, undoExcel } from '../export/import.js';
 import { fail } from '../fail.js';
 import { t, 값이름 } from '../../shared/text/index.js';
-import { MEMBER_STATUS, MEMBER_STATUS_LOGIN, ROLE, DORMANT_REASON, TRANSFER_STATUS, UNLINKED_REASON, INVITE_KIND } from '../../shared/codes.js';
+import { MEMBER_STATUS, MEMBER_STATUS_LOGIN, ROLE, USER_STATUS, DORMANT_REASON, TRANSFER_STATUS, UNLINKED_REASON, INVITE_KIND } from '../../shared/codes.js';
 import { linkAccount, unlinkAccount, withTx, hasPrimaryLine } from '../link.js';
 import { homeOrgOf, requestTransfer } from './transfer.js';
 import { notify } from '../notify.js';
@@ -24,7 +24,7 @@ import { CEIL, dutyFromText, dutyKnown, dutyWarnings, limitWarnings, loadConfig,
 // 명단 탭 — 줄 = 계정. 관리자만(school.manage). 모든 쿼리에 membership.org_id = req.orgId.
 // 시스템관리자 줄은 명단에 안 나오고 못 건드린다.
 const idParam = z.coerce.number().int().positive();
-const ROLES = ['기관관리자', '교직원', '보기만'];
+const ROLES = [ROLE.ORG_ADMIN, ROLE.STAFF, ROLE.VIEWER];
 const dutyIn = z.string().trim().min(1).max(20); // 목록 밖이면 거부 대신 경고(기관 설정 duties)
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const isDate = (s) => { const m = DATE_RE.exec(s); const d = m && new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); return !!d && d.getUTCDate() === +m[3] && d.getUTCMonth() === +m[2] - 1; };
@@ -36,7 +36,7 @@ const personBody = z.object({
   name: z.string().trim().min(1).max(50),
   loginId: z.string().trim().regex(ID_RE).optional(),
   birthDate: birthIn,
-  role: z.enum(ROLES).default('교직원'),
+  role: z.enum(ROLES).default(ROLE.STAFF),
   duty: dutyIn.nullable().optional(),
 });
 const patchBody = z.object({
@@ -65,7 +65,7 @@ export function rosterRouter(pool) {
       await db.query(
         `SELECT m.id, m.org_id, m.user_id, m.role, m.status AS m_status, u.login_id, m.name
            FROM membership m LEFT JOIN app_user u ON u.id = m.user_id AND u.deleted_at IS NULL
-          WHERE m.id = $1 AND m.org_id = $2 AND m.deleted_at IS NULL AND m.role <> '시스템관리자' AND (m.user_id IS NULL OR u.id IS NOT NULL)`,
+          WHERE m.id = $1 AND m.org_id = $2 AND m.deleted_at IS NULL AND m.role <> '${ROLE.SYSADMIN}' AND (m.user_id IS NULL OR u.id IS NOT NULL)`,
         [req.params.mid, req.orgId],
       )
     ).rows[0];
@@ -84,12 +84,12 @@ export function rosterRouter(pool) {
         `SELECT m.id, m.name, u.login_id AS "loginId", m.role, m.duty, m.status AS "listStatus",
                 to_char(m.birth_date, 'YYYY-MM-DD') AS "birthDate", (m.user_id IS NOT NULL) AS "hasAccount",
                 CASE WHEN m.user_id IS NULL THEN $2::text
-                     WHEN u.status = '잠김' OR (u.locked_until IS NOT NULL AND u.locked_until > now()) THEN '잠김'
-                     WHEN u.last_login_at IS NULL THEN '첫 로그인 전' ELSE '사용 중' END AS "state",
-                COALESCE(u.status = '잠김', FALSE) AS "manualLock", u.last_login_at AS "lastLogin",
+                     WHEN u.status = '${USER_STATUS.LOCKED}' OR (u.locked_until IS NOT NULL AND u.locked_until > now()) THEN '${USER_STATUS.LOCKED}'
+                     WHEN u.last_login_at IS NULL THEN '첫 로그인 전' ELSE '사용 중' END AS "state", -- 문구-예외: 저장 값(화면이 읽는 상태 값)
+                COALESCE(u.status = '${USER_STATUS.LOCKED}', FALSE) AS "manualLock", u.last_login_at AS "lastLogin",
                 (m.user_id IS NOT NULL AND m.is_concurrent) AS "isConcurrent", to_char(m.concurrent_until, 'YYYY-MM-DD') AS "concurrentUntil"
            FROM membership m LEFT JOIN app_user u ON u.id = m.user_id AND u.deleted_at IS NULL
-          WHERE m.org_id = $1 AND m.deleted_at IS NULL AND m.role <> '시스템관리자' AND (m.user_id IS NULL OR u.id IS NOT NULL)
+          WHERE m.org_id = $1 AND m.deleted_at IS NULL AND m.role <> '${ROLE.SYSADMIN}' AND (m.user_id IS NULL OR u.id IS NOT NULL)
           ORDER BY array_position($3::text[], m.status), m.name, m.id`,
         [req.orgId, t('roster.state.none'), STATUS_ORDER],
       );
@@ -123,7 +123,7 @@ export function rosterRouter(pool) {
   // 겸임 데려오기 — 다른 기관 사람을 ID 로 찾아 이 기관 소속으로 더한다(계정·비밀번호는 그대로). 감사 로그에 남는다.
   r.post('/concurrent', async (req, res, next) => {
     try {
-      const p = z.object({ loginId: z.string().trim().regex(ID_RE), role: z.enum(ROLES).default('교직원') }).safeParse(req.body);
+      const p = z.object({ loginId: z.string().trim().regex(ID_RE), role: z.enum(ROLES).default(ROLE.STAFF) }).safeParse(req.body);
       if (!p.success) return fail(res, 400, 'common.err.bad_input');
       const u = (await pool.query(`SELECT login_id, name FROM app_user WHERE lower(login_id) = lower($1) AND deleted_at IS NULL`, [p.data.loginId])).rows[0];
       const none = () => fail(res, 404, 'roster.err.cannot_bring'); // 없음·이미 소속·실패를 한 응답으로(ID 존재 여부를 드러내지 않는다)
@@ -847,7 +847,7 @@ export function rosterRouter(pool) {
       ws.getRow(1).font = { bold: true };
       ws.columns.forEach((c, i) => (c.width = [14, 16, 14, 14, 10][i]));
       res.set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-      res.set('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent('명단 양식.xlsx')}`);
+      res.set('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(t('roster.legacy_sheet.file'))}`);
       res.send(Buffer.from(await wb.xlsx.writeBuffer()));
     } catch (e) {
       next(e);
@@ -886,7 +886,7 @@ export function rosterRouter(pool) {
         rows: all.slice(1, MAX_ROWS + 1),
         truncated: all.length > MAX_ROWS + 1,
         ...(limitWarnings(await loadConfig(pool, req.orgId), { rosterRows: all.length - 1 }).length ? { warnings: limitWarnings(await loadConfig(pool, req.orgId), { rosterRows: all.length - 1 }) } : {}),
-        mapping: { name: guess(['이름', '성명']), loginId: guess(['ID', 'id', '아이디']), role: guess(['역할']), duty: guess(['담임', '전담']), classroom: guess(['반']) },
+        mapping: { name: guess([t('roster.legacy_sheet.h_name'), t('roster.legacy_sheet.read_name_alt')]), loginId: guess([t('roster.legacy_sheet.h_id'), t('roster.legacy_sheet.read_id_lower'), t('roster.legacy_sheet.read_id_alt')]), role: guess([t('roster.legacy_sheet.h_role')]), duty: guess([t('roster.legacy_sheet.read_duty_a'), t('roster.legacy_sheet.read_duty_b')]), classroom: guess([t('roster.legacy_sheet.h_class')]) },
       });
     } catch (e) {
       next(e);
@@ -905,7 +905,7 @@ export function rosterRouter(pool) {
       // 목록 밖 담당 구분(오타) — 수위가 재확인이면 한 번 되묻고(아무것도 만들지 않음) confirm 으로 다시 오면 만든다. 끔이면 말없이.
       const dutyLevel = (await getRuleLevels(pool, req.orgId)).duty_unknown;
       const odd = p.data.rows.map((raw, i) => ({ line: i + 1, name: (raw.name || '').trim(), duty: dutyFromText(cfg, (raw.duty || '').trim()) })).filter((x) => x.duty && !dutyKnown(cfg, x.duty));
-      if (odd.length && dutyLevel === '재확인' && !p.data.confirm) {
+      if (odd.length && dutyLevel === '재확인' && !p.data.confirm) { // 문구-예외: 저장 값
         return res.status(409).json({ needConfirm: true, odd: odd.map((x) => ({ ...x, msg: dutyWarnings(cfg, x.duty)[0].msg })), duties: cfg.duties });
       }
       // argon2 해시가 줄당 ~80ms 라 1000줄 77초 — 8줄씩 묶어 동시에 만든다(결과는 줄 순서 그대로). 같은 ID 가 한 묶음에 겹치면 어느 줄이 이길지는 정해지지 않고 한 줄만 만들어진다.
@@ -914,7 +914,7 @@ export function rosterRouter(pool) {
         const line = i + 1;
         const name = (raw.name || '').trim();
         const loginId = (raw.loginId || '').trim() || name;
-        const role = (raw.role || '').trim() || '교직원';
+        const role = (raw.role || '').trim() || ROLE.STAFF;
         const dutyText = (raw.duty || '').trim();
         // 담임·전담/비교과는 옛 말 그대로 읽고, 그 밖의 글은 기관 목록에서 찾는다. 목록에 없어도 거부하지 않고 줄에 경고를 붙인다.
         const duty = dutyFromText(cfg, dutyText);
@@ -923,7 +923,7 @@ export function rosterRouter(pool) {
           return { line, name, loginId, ok: false, error: bad };
         }
         let a = await createAccount(pool, { orgId: req.orgId, name, loginId, role, duty });
-        const dw = dutyLevel === '끔' ? [] : dutyWarnings(cfg, duty);
+        const dw = dutyLevel === '끔' ? [] : dutyWarnings(cfg, duty); // 문구-예외: 저장 값
         if (a.error) return { line, name, loginId, ok: false, error: a.error };
         // 선택 열 「반」: 있는 반이면 그 반 담임으로 붙인다. 없는 반이면 사람은 받고 못 찾았다고만 알린다.
         const room = (raw.classroom || '').trim();

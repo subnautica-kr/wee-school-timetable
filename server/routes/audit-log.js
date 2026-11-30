@@ -1,6 +1,7 @@
 import express from 'express';
 import { z } from 'zod';
 import { requireOrgAction } from '../guard.js';
+import { t } from '../../shared/text/index.js';
 
 // 감사 로그 조회(audit.view). 기관 관리자는 자기 기관 것만, 시스템 관리자는 기관을 골라서.
 // 최근순 · 커서(before = 마지막으로 받은 id) · 거르기(기간·사람·동작). 비밀 같은 키는 상세에서 뺀다.
