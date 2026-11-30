@@ -6,23 +6,43 @@ import { dropPartial, genKey, loadPartial, savePartial } from '../gen/store.js';
 import { combinedOf } from '../gen/overlap.js';
 import { overHours, periodsMax, periodsOn } from '../../../shared/periods.js';
 import { DEFAULTS, useOrgConfig } from '../orgConfig.js';
-import Term from '../Term.jsx';
 import { featureOn } from '../features.js';
 import { genNoteTexts } from './genNotes.js';
 import { teacherNames } from '../grid/secondTeacher.js';
 import { markedName, vacantText } from '../grid/vacant.js';
 import { hasTeacher } from '../../../shared/cellTeachers.js';
 import { buildSheets, SHEET_DEFAULTS } from '../../../shared/sheetCalc.js';
-import { t } from '../T.jsx';
+import T, { t } from '../T.jsx';
 import { useConfirm } from '../Confirm.jsx';
 import { cascadeOpts, useDelete } from '../DeleteDialog.jsx';
 
 const K = 8; // 후보 수 기본값(화면 입력칸이 덮고 localStorage 에 기억)
 const PER_MS = 3000; // 후보 하나당 시간 기본값(ms)
 // 안내문 — 권장 17 규칙이 아직 없다는 것을 먼저 말한다
-export const SOFT_TAB_SENTENCE = '가중은 「생성 설정」 탭에서 바꿉니다.';
-export const NOTICE = '필수(겹침 · 시수 · 급식 · 불가 시간)를 먼저 맞추고, 만든 후보 중 권장 규칙(공강 · 연속수업 등) 점수가 낮은 것을 위로 올립니다. 가중은 「생성 설정」 탭에서 바꿉니다. 마음에 안 드는 칸은 수정 모드에서 옮기세요.';
-const LEVEL_COLOR = { 경고: 'red', 알림: 'yellow', 재확인: 'orange', 끔: 'green' };
+export const SOFT_TAB_SENTENCE = t('generate.gen_intro.soft_tab');
+export const NOTICE = t('generate.gen_intro.notice');
+// 저장 값(화면 글자 아님) — 규칙 수위(levels)·시간표 상태(status). 비교는 이 상수로만.
+const LEVEL_COLOR = { '경고': 'red', '알림': 'yellow', '재확인': 'orange', '끔': 'green' }; // 문구-예외: 저장 값
+const LEVEL_RECHECK = '재확인'; // 문구-예외: 저장 값
+const STATUS = Object.freeze({ DRAFT: '시안', CONFIRMED: '확정' }); // 문구-예외: 저장 값
+// 변수 든 문구 — 변수 이름이 한글이라 한 줄씩 따로 둔다
+const numV = (n) => ({ 수: n }); // 문구-예외: 문구 변수 이름
+const countV = (n) => ({ 개수: n }); // 문구-예외: 문구 변수 이름
+const nameV = (name) => ({ 이름: name }); // 문구-예외: 문구 변수 이름
+const savedText = (r) => `${t('generate.gen_save.saved', nameV(r.name))}${r.violations?.length ? ` · ${t('generate.gen_save.saved_alerts', countV(r.violations.length))}` : ''}`;
+const noLunchText = (gs) => t('generate.gen_warn.no_lunch', { 학년: gs.map((g) => t('generate.gen_warn.grade', { 학년: g })).join('·') }); // 문구-예외: 문구 변수 이름
+const overText = (over) => t('generate.gen_warn.over_line', { 목록: over.map((o) => t('generate.gen_warn.over_item', { 학년: o.grade, 반: o.class_no, 시수: o.hours, 교시: o.cap })).join(' · ') }); // 문구-예외: 문구 변수 이름
+const startText = (opt) => t('generate.gen_run.start', { 개수: opt.k, 초: opt.k * opt.sec }); // 문구-예외: 문구 변수 이름
+const pausedText = (s) => t('generate.gen_run.paused_line', { 시각: new Date(s.at).toLocaleString('ko-KR'), 한것: s.done, 전체: s.k }); // 문구-예외: 문구 변수 이름
+const rankText = (rank, n) => t('generate.gen_cand.rank', { 순위: rank + 1, 전체: n }); // 문구-예외: 문구 변수 이름
+const elapsedText = (res) => t('generate.gen_cand.elapsed', { 초: (res.ms / 1000).toFixed(1), 시각: new Date(res.at).toLocaleString('ko-KR') }); // 문구-예외: 문구 변수 이름
+const movedText = (vs) => t('generate.drafts_move.done_with', { 목록: vs.map((v) => v.detail || v.label).join(' · ') }); // 문구-예외: 문구 변수 이름
+const dayOf = (v) => String(v).slice(0, 10);
+const draftFrom = (x) => (x.starts_on ? ` · ${t('generate.drafts.item_from', { 날짜: dayOf(x.starts_on) })}` : ''); // 문구-예외: 문구 변수 이름
+const draftLabel = (x) => t('generate.drafts.item', { 이름: x.name, 상태: x.status, 시작: draftFrom(x) }); // 문구-예외: 문구 변수 이름
+const confirmAsk = (tt, date) => t('generate.drafts_confirm.confirm_ask', { 이름: tt.name, 날짜: date }); // 문구-예외: 문구 변수 이름
+const deleteLead = (tt) => `${t('generate.drafts_edit.delete_lead', { 상태: tt.status })}${tt.status === STATUS.CONFIRMED ? ` ${t('generate.drafts_edit.delete_lead_confirmed')}` : ''}`; // 문구-예외: 문구 변수 이름
+const classOption = (c) => t('generate.mode.class_option', { 학년: c.grade, 반: c.class_no }); // 문구-예외: 문구 변수 이름
 const BG = { green: 'var(--mantine-color-green-1)', yellow: 'var(--mantine-color-yellow-1)', red: 'var(--mantine-color-red-1)', orange: 'var(--mantine-color-orange-1)' };
 
 // 자동 생성 · 시안 관리 · 수정 모드(관리자만)
@@ -105,10 +125,10 @@ function Generator({ P, input, onSaved, onGoVacant }) {
   const cand = res?.candidates?.[rank];
   const save = async () => {
     try {
-      const t = await api('POST', `${P}/timetables/generated`, { name: name.trim(), cells: cand.cells, gen_info: { rank, hard: cand.hard, rr: cand.rr, soft: cand.soft, unplaced: cand.unplaced } });
+      const r = await api('POST', `${P}/timetables/generated`, { name: name.trim(), cells: cand.cells, gen_info: { rank, hard: cand.hard, rr: cand.rr, soft: cand.soft, unplaced: cand.unplaced } });
       setName('');
-      setMsg({ color: t.violations?.length ? 'yellow' : 'green', text: `「${t.name}」 시안으로 저장했습니다${t.violations?.length ? ` · 알림 ${t.violations.length}건` : ''}` });
-      onSaved(t);
+      setMsg({ color: r.violations?.length ? 'yellow' : 'green', text: savedText(r) });
+      onSaved(r);
     } catch (e) { setMsg({ color: 'red', text: e.message }); }
   };
 
@@ -116,12 +136,12 @@ function Generator({ P, input, onSaved, onGoVacant }) {
   const noLunch = [...new Set(input.classrooms.map((c) => c.grade))].sort((x, y) => x - y).filter((g) => !(input.periods?.grades?.[g]?.lunchAfter > 0)); // 알림만, 막지 않는다
   return (
     <Stack>
-      <Alert color="blue" title={<>명단과 <Term k="시수표">시수표</Term>를 다 넣었으면 <Term k="시안">시안</Term>을 만듭니다</>}>{softOn ? NOTICE : NOTICE.replace(SOFT_TAB_SENTENCE, '4단계(생성 설정)를 켜면 가중을 바꿀 수 있습니다.')}</Alert>
-      {slow() && <Text size="sm" c="dimmed">PC 에서 하시면 빠릅니다. 폰에서도 그대로 됩니다.</Text>}
+      <Alert color="blue" title={<T k="generate.gen_intro.title" />}>{softOn ? NOTICE : NOTICE.replace(SOFT_TAB_SENTENCE, t('generate.gen_intro.soft_off'))}</Alert>
+      {slow() && <Text size="sm" c="dimmed">{t('generate.gen_intro.slow_pc')}</Text>}
       <Group align="end">
-        <NumberInput label="후보 수" min={1} max={40} w={90} value={opt.k} onChange={(v) => setOpt({ k: Number(v) })} />
-        <NumberInput label="후보당 초" min={0.5} max={60} step={0.5} decimalScale={1} w={100} value={opt.sec} onChange={(v) => setOpt({ sec: Number(v) })} />
-        <Switch label="전담 식사 빈 칸 필수" description="전담 선생님이 점심때 쉴 칸을 꼭 비워 둡니다. 끄면 그 칸에도 수업이 들어갈 수 있습니다." checked={opt.mealGap} onChange={(e) => setOpt({ mealGap: e.currentTarget.checked })} />
+        <NumberInput label={t('generate.gen_opt.k_label')} min={1} max={40} w={90} value={opt.k} onChange={(v) => setOpt({ k: Number(v) })} />
+        <NumberInput label={t('generate.gen_opt.sec_label')} min={0.5} max={60} step={0.5} decimalScale={1} w={100} value={opt.sec} onChange={(v) => setOpt({ sec: Number(v) })} />
+        <Switch label={t('generate.gen_opt.meal_label')} description={t('generate.gen_opt.meal_desc')} checked={opt.mealGap} onChange={(e) => setOpt({ mealGap: e.currentTarget.checked })} />
       </Group>
       {input.vacant?.count > 0 && (
         <Group gap="xs" data-testid="vacant-line">
@@ -129,37 +149,37 @@ function Generator({ P, input, onSaved, onGoVacant }) {
           {onGoVacant && <Button size="compact-xs" variant="light" onClick={onGoVacant}>{t('generate.vacant.go')}</Button>}
         </Group>
       )}
-      {noLunch.length > 0 && <Text size="sm" c="yellow.8">{noLunch.map((g) => `${g}학년`).join('·')}은 점심 자리가 비어 점심 규칙을 건너뜁니다. 「학교」 화면 학년별 교시·점심에서 「점심은 몇 교시 뒤」를 넣으면 적용됩니다.</Text>}
-      {over.length > 0 && <Text size="sm" c="yellow.8" data-testid="over-hours">{over.map((o) => `${o.grade}-${o.class_no} 시수 ${o.hours} > 한 주 교시 ${o.cap}`).join(' · ')} — 다 못 놓을 수 있습니다. 시수표나 「학교」 화면 교시 수(요일마다 다르게)를 확인하세요.</Text>}
-      {!opt.mealGap && <Text size="sm" c="yellow.8">식사 빈 칸을 필수에서 뺐습니다. 대신 권장 점수의 「교사 점심시간 확보」가 세어 줍니다.</Text>}
+      {noLunch.length > 0 && <Text size="sm" c="yellow.8">{noLunchText(noLunch)}</Text>}
+      {over.length > 0 && <Text size="sm" c="yellow.8" data-testid="over-hours">{overText(over)}</Text>}
+      {!opt.mealGap && <Text size="sm" c="yellow.8">{t('generate.gen_opt.meal_off')}</Text>}
       <Group align="end">
-        <Button onClick={() => start(false)} loading={!!run} disabled={!input.classrooms.length}>자동 생성 (후보 {opt.k}개 · 최대 {opt.k * opt.sec}초)</Button>
-        {res && <Button variant="default" disabled={!!run || rank + 1 >= res.candidates.length} onClick={() => setRank(rank + 1)}>다음 시안</Button>}
+        <Button onClick={() => start(false)} loading={!!run} disabled={!input.classrooms.length}>{startText(opt)}</Button>
+        {res && <Button variant="default" disabled={!!run || rank + 1 >= res.candidates.length} onClick={() => setRank(rank + 1)}>{t('generate.gen_run.next')}</Button>}
       </Group>
       {saved && !run && (
-        <Alert color="yellow" title="중단된 생성이 있습니다">
-          <Text size="sm">{new Date(saved.at).toLocaleString('ko-KR')} · 후보 {saved.done}/{saved.k}개까지 만들었습니다.</Text>
-          <Group mt="xs"><Button size="xs" onClick={() => start(true)}>이어서 하기</Button><Button size="xs" variant="default" onClick={() => { setSaved(null); dropPartial(pkey); }}>버리기</Button></Group>
+        <Alert color="yellow" title={t('generate.gen_run.paused_title')}>
+          <Text size="sm">{pausedText(saved)}</Text>
+          <Group mt="xs"><Button size="xs" onClick={() => start(true)}>{t('generate.gen_run.resume')}</Button><Button size="xs" variant="default" onClick={() => { setSaved(null); dropPartial(pkey); }}>{t('generate.gen_run.discard')}</Button></Group>
         </Alert>
       )}
-      {!input.classrooms.length && <Text size="sm" c="dimmed">「학교 기본」에서 반을 먼저 만드세요.</Text>}
+      {!input.classrooms.length && <Text size="sm" c="dimmed">{t('generate.gen_warn.no_class')}</Text>}
       {run && <Progress value={(run.done / run.k) * 100} animated />}
       {msg && <Alert color={msg.color} withCloseButton onClose={() => setMsg(null)}>{msg.text}</Alert>}
       {cand && (
         <Stack gap="xs">
           <Group>
-            <Badge size="lg">{rank + 1}순위 / {res.candidates.length}</Badge>
-            <Badge size="lg" color={cand.hard ? 'red' : 'green'}>못 놓은 시수 {cand.hard}</Badge>
-            <Badge size="lg" color={cand.rr ? 'yellow' : 'green'}>진도 맞춤 어긋남 {cand.rr}</Badge>
-            <Badge size="lg" color="gray">권장 점수 {cand.soft} (낮을수록 좋음)</Badge>
-            <Text size="xs" c="dimmed">{(res.ms / 1000).toFixed(1)}초 · {new Date(res.at).toLocaleString('ko-KR')}</Text>
+            <Badge size="lg">{rankText(rank, res.candidates.length)}</Badge>
+            <Badge size="lg" color={cand.hard ? 'red' : 'green'}>{t('generate.gen_cand.hard', numV(cand.hard))}</Badge>
+            <Badge size="lg" color={cand.rr ? 'yellow' : 'green'}>{t('generate.gen_cand.rr', numV(cand.rr))}</Badge>
+            <Badge size="lg" color="gray">{t('generate.gen_cand.soft', numV(cand.soft))}</Badge>
+            <Text size="xs" c="dimmed">{elapsedText(res)}</Text>
           </Group>
-          {cand.unplaced?.length > 0 && <Text size="sm" c="red">못 놓은 수업 {cand.unplaced.length}개 — 저장한 뒤 수정 모드에서 손으로 넣으세요.</Text>}
-          {genNoteTexts(cand).map((t) => <Text key={t} size="sm" c="yellow.8">{t}</Text>)}
-          {res.skipped > 0 && <Text size="sm" c="yellow.8">시수표에서 덜 채운 줄 {res.skipped}개는 빼고 만들었습니다.</Text>}
+          {cand.unplaced?.length > 0 && <Text size="sm" c="red">{t('generate.gen_cand.unplaced', countV(cand.unplaced.length))}</Text>}
+          {genNoteTexts(cand).map((s) => <Text key={s} size="sm" c="yellow.8">{s}</Text>)}
+          {res.skipped > 0 && <Text size="sm" c="yellow.8">{t('generate.gen_cand.skipped', countV(res.skipped))}</Text>}
           <Group align="end">
-            <TextInput label="시안 이름" placeholder="예: 2학기 자동 1" value={name} onChange={(e) => setName(e.currentTarget.value)} />
-            <Button disabled={!name.trim()} onClick={save}>이 시안 저장</Button>
+            <TextInput label={t('generate.gen_save.name_label')} placeholder={t('generate.gen_save.name_ph')} value={name} onChange={(e) => setName(e.currentTarget.value)} />
+            <Button disabled={!name.trim()} onClick={save}>{t('generate.gen_save.save')}</Button>
           </Group>
           <ResultView input={input} cells={cand.cells} />
         </Stack>
@@ -183,9 +203,9 @@ function Drafts({ P, input, list, tid, setTid, reload }) {
 
   // 수정 모드: 같은 반 안 두 칸 맞바꾸기(맞바꾸기 한 번 호출)
   const swap = act(async (from, to) => {
-    if (tt.status === '확정' && levelOf('edit_confirmed') === '재확인' && !(await ask('확정된 시간표입니다. 그래도 옮길까요?', { yes: '옮기기' }))) return;
+    if (tt.status === STATUS.CONFIRMED && levelOf('edit_confirmed') === LEVEL_RECHECK && !(await ask(t('generate.drafts_move.ask'), { yes: t('generate.drafts_move.yes') }))) return;
     const r = await api('POST', `${P}/timetables/${tid}/cells/swap`, { from: { classroom_id: from.classroom_id, weekday: from.weekday, period: from.period }, to: { classroom_id: to.classroom_id, weekday: to.weekday, period: to.period } });
-    setMsg(r.violations?.length ? { color: r.violations.some((v) => v.color === 'red') ? 'red' : 'yellow', text: `옮겼습니다. ${r.violations.map((v) => v.detail || v.label).join(' · ')}` } : { color: 'green', text: '옮겼습니다.' });
+    setMsg(r.violations?.length ? { color: r.violations.some((v) => v.color === 'red') ? 'red' : 'yellow', text: movedText(r.violations) } : { color: 'green', text: t('generate.drafts_move.done') });
     await load();
   });
 
@@ -194,29 +214,29 @@ function Drafts({ P, input, list, tid, setTid, reload }) {
     <Stack mt="lg">
       {confirmBox}{delBox}
       <Group align="end">
-        <Select label="저장한 시간표 (수정 모드)" placeholder="고르세요" data={list.map((t) => ({ value: String(t.id), label: `${t.name} (${t.status}${t.starts_on ? ` · ${String(t.starts_on).slice(0, 10)}부터` : ''})` }))} value={tid ? String(tid) : null} onChange={(v) => setTid(v ? Number(v) : null)} />
+        <Select label={t('generate.drafts.pick_label')} placeholder={t('generate.drafts.pick_ph')} data={list.map((x) => ({ value: String(x.id), label: draftLabel(x) }))} value={tid ? String(tid) : null} onChange={(v) => setTid(v ? Number(v) : null)} />
       </Group>
       {msg && <Alert color={msg.color} withCloseButton onClose={() => setMsg(null)}>{msg.text}</Alert>}
       {tt && (
         <>
           <Group align="end">
-            {tt.status === '시안' ? (
+            {tt.status === STATUS.DRAFT ? (
               <>
-                <TextInput type="date" label="적용 시작일" value={date} onChange={(e) => setDate(e.currentTarget.value)} />
+                <TextInput type="date" label={t('generate.drafts_confirm.start_label')} value={date} onChange={(e) => setDate(e.currentTarget.value)} />
                 <Button color="green" disabled={!date} onClick={act(async () => {
-                  if (!(await ask(`「${tt.name}」을 ${date}부터 확정합니다. 확정하면 교직원 화면에 뜹니다.`, { yes: '확정' }))) return;
+                  if (!(await ask(confirmAsk(tt, date), { yes: t('generate.drafts_confirm.confirm') }))) return;
                   const r = await api('POST', `${P}/timetables/${tid}/confirm`, { starts_on: date });
-                  setMsg({ color: r.notes?.length ? 'yellow' : 'green', text: `확정했습니다.${r.notes?.length ? ` ${r.notes.map((n) => n.detail).join(' · ')}` : ''}` });
+                  setMsg({ color: r.notes?.length ? 'yellow' : 'green', text: `${t('generate.drafts_confirm.confirmed')}${r.notes?.length ? ` ${r.notes.map((n) => n.detail).join(' · ')}` : ''}` });
                   reload(); load();
-                })}>확정</Button>
+                })}>{t('generate.drafts_confirm.confirm')}</Button>
               </>
             ) : (
-              <Button variant="default" onClick={act(async () => { if (!(await ask('확정을 풀고 시안으로 돌릴까요?', { yes: '확정 풀기' }))) return; await api('POST', `${P}/timetables/${tid}/unconfirm`); reload(); load(); })}>확정 풀기</Button>
+              <Button variant="default" onClick={act(async () => { if (!(await ask(t('generate.drafts_edit.unconfirm_ask'), { yes: t('generate.drafts_edit.unconfirm') }))) return; await api('POST', `${P}/timetables/${tid}/unconfirm`); reload(); load(); })}>{t('generate.drafts_edit.unconfirm')}</Button>
             )}
-            <TextInput label="복제 이름" placeholder={`${tt.name} 사본`} value={copyName} onChange={(e) => setCopyName(e.currentTarget.value)} />
-            <Button variant="default" onClick={act(async () => { const t = await api('POST', `${P}/timetables/${tid}/copy`, { name: copyName.trim() || `${tt.name} 사본` }); setCopyName(''); reload(); setTid(t.id); })}>복제</Button>
+            <TextInput label={t('generate.drafts_edit.copy_label')} placeholder={t('generate.drafts_edit.copy_default', nameV(tt.name))} value={copyName} onChange={(e) => setCopyName(e.currentTarget.value)} />
+            <Button variant="default" onClick={act(async () => { const r = await api('POST', `${P}/timetables/${tid}/copy`, { name: copyName.trim() || t('generate.drafts_edit.copy_default', nameV(tt.name)) }); setCopyName(''); reload(); setTid(r.id); })}>{t('generate.drafts_edit.copy')}</Button>
             <Button color="red" variant="light" onClick={() => del(cascadeOpts(P, 'timetable', tid, tt.name, `${P}/timetables/${tid}`, {
-              lead: `이 시간표(${tt.status})를 지웁니다.${tt.status === '확정' ? ' 확정된 시간표라 교직원 화면에서도 사라집니다.' : ''}`, onDone: () => { setTid(null); reload(); } }))}>지우기</Button>
+              lead: deleteLead(tt), onDone: () => { setTid(null); reload(); } }))}>{t('generate.drafts_edit.delete')}</Button>
           </Group>
           <ModeGrid input={input} cells={d.cells} levels={d.levels} onSwap={swap} />
         </>
@@ -310,12 +330,12 @@ export function ModeGrid({ input, cells, levels = input.levels || {}, onSwap }) 
   return (
     <Stack gap="xs">
       <Group>
-        <Select label="반" data={input.classrooms.map((c) => ({ value: String(c.id), label: `${c.grade}학년 ${c.class_no}반` }))} value={String(cls.id)} onChange={(v) => { setClassId(Number(v)); setSrc(null); }} allowDeselect={false} w={150} />
-        {onSwap && <Text size="sm" c="dimmed">{src ? '옮길 칸을 누르세요(초록이 안전합니다)' : '칸을 끌어 옮기거나, 눌러 고른 뒤 옮길 칸을 누르세요'}</Text>}
+        <Select label={t('generate.mode.class_label')} data={input.classrooms.map((c) => ({ value: String(c.id), label: classOption(c) }))} value={String(cls.id)} onChange={(v) => { setClassId(Number(v)); setSrc(null); }} allowDeselect={false} w={150} />
+        {onSwap && <Text size="sm" c="dimmed">{src ? t('generate.mode.hint_target') : t('generate.mode.hint_start')}</Text>}
       </Group>
       <div className="grid-scroll">
         <Table withTableBorder withColumnBorders className="tt-grid">
-          <Table.Thead><Table.Tr><Table.Th w={50}>교시</Table.Th>{DAYS.map((x) => <Table.Th key={x} ta="center">{x}</Table.Th>)}</Table.Tr></Table.Thead>
+          <Table.Thead><Table.Tr><Table.Th w={50}>{t('generate.mode.period')}</Table.Th>{DAYS.map((x) => <Table.Th key={x} ta="center">{x}</Table.Th>)}</Table.Tr></Table.Thead>
           <Table.Tbody>
             {Array.from({ length: pcount }, (_, i) => i + 1).map((p) => (
               <Table.Tr key={p}>
@@ -338,10 +358,10 @@ export function ModeGrid({ input, cells, levels = input.levels || {}, onSwap }) 
                         <>
                           <Text size="sm" fw={600}>{subj(c.subject_id) || '·'}</Text>
                           <Text size="xs" c="dimmed">{teacherNames(c, input.teachers, input.inactive_teachers, t('grid.vacant.mark')).join(' · ')}{c.special_room_id ? ` @${nm(input.rooms, c.special_room_id)?.name || ''}` : ''}</Text>
-                          {bad && <Text size="xs" c="red" fw={700}>{bad.some((b) => b.rule === 'teacher_overlap') ? '교사 겹침' : '특별실 겹침'}</Text>}
-                          {p > classInfo[cls.id].PW[w] && <Text size="xs" c="orange" fw={700}>교시 수 밖</Text>}
+                          {bad && <Text size="xs" c="red" fw={700}>{bad.some((b) => b.rule === 'teacher_overlap') ? t('generate.mode_cell.teacher_overlap') : t('generate.mode_cell.room_overlap')}</Text>}
+                          {p > classInfo[cls.id].PW[w] && <Text size="xs" c="orange" fw={700}>{t('generate.mode_cell.outside')}</Text>}
                         </>
-                      ) : <Text size="xs" c="dimmed">{p > classInfo[cls.id].PW[w] ? '수업 없음' : ' '}</Text>}
+                      ) : <Text size="xs" c="dimmed">{p > classInfo[cls.id].PW[w] ? t('generate.mode_cell.no_class') : ' '}</Text>}
                     </Table.Td>
                   );
                 })}
