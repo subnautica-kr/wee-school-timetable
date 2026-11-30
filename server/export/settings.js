@@ -3,8 +3,8 @@ export const EXPORT_DEFAULTS = {
   changcheColor: '#1c4fd8', // 창체 글자색(파랑)
   specialistColor: '#d92d2d', // 전담 글자색(빨강)
   shadeColor: '#dcdcdc', // 과학실 칸 음영
-  changcheNames: ['창의적체험활동', '창체'], // 창체로 볼 교과 이름·줄임말
-  shadeRoomKeywords: ['과학'], // 이 낱말이 든 특별실 칸에 음영
+  changcheNames: ['창의적체험활동', '창체'], // 창체로 볼 교과 이름·줄임말 // 문구-예외: 저장 값
+  shadeRoomKeywords: ['과학'], // 이 낱말이 든 특별실 칸에 음영 // 문구-예외: 저장 값
   lunchMinutes: 40, // 급식 한 교대 길이(분)
 };
 

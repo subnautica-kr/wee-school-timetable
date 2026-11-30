@@ -1,4 +1,6 @@
 import ExcelJS from 'exceljs';
+import { t } from '../../shared/text/index.js';
+const FONT = '맑은 고딕'; // 문구-예외: 글꼴 이름(서식 값)
 
 const argb = (h) => `FF${h.slice(1).toUpperCase()}`;
 
@@ -8,7 +10,7 @@ export async function makeXlsx(sheets, st, docTitle) {
   wb.title = docTitle;
   const used = new Set();
   for (const sh of sheets.length ? sheets : [{ title: docTitle, header: [], rows: [] }]) {
-    let name = sh.title.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31) || '시트';
+    let name = sh.title.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31) || t('output.file.sheet_fallback');
     while (used.has(name)) name = `${name.slice(0, 28)}_${used.size}`;
     used.add(name);
     const ws = wb.addWorksheet(name, { pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
@@ -21,7 +23,7 @@ export async function makeXlsx(sheets, st, docTitle) {
       cell.border = border;
       cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
       const col = c.kind === 'changche' ? st.changcheColor : c.kind === 'specialist' ? st.specialistColor : null;
-      cell.font = { name: '맑은 고딕', size: 10, bold: !!head, ...(col && !head ? { color: { argb: argb(col) } } : {}) };
+      cell.font = { name: FONT, size: 10, bold: !!head, ...(col && !head ? { color: { argb: argb(col) } } : {}) };
       if (head) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEEEEEE' } };
       else if (c.shade) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: argb(st.shadeColor) } };
     };
