@@ -103,9 +103,9 @@ test('8번(T-1202): 점심 자리(lunchAfter)만 넣어도 생성 재료 L 이 �
 
 test('8번(T-1202): 학교 화면에 점심 자리 칸 · 접힌 교시 시각 · 생성 화면 알림이 있다', () => {
   const sp = src('web/src/school/SchoolPage.jsx');
-  assert.match(sp, /점심은 몇 교시 뒤/);
+  assert.match(src('shared/text/school.js'), /점심은 몇 교시 뒤/);
   assert.match(sp, /setG\(g, \{ lunchAfter: v \}\)/);
-  assert.match(sp, /교시 시각 넣기/);
+  assert.match(src('shared/text/school.js'), /교시 시각 넣기/);
   assert.match(src('shared/text/generate.js'), /점심 자리가 비어 점심 규칙을 건너뜁니다/);
   assert.match(src('server/routes/school.js'), /lunchAfter: z\.number\(\)\.int\(\)\.min\(0\)/);
 });
