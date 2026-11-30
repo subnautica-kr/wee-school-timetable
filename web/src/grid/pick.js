@@ -45,3 +45,12 @@ export function problemClassIds(classrooms, { unplaced, over, violations } = {})
   for (const v of violations || []) for (const c of v.classroom_ids || []) ids.add(String(c));
   return (classrooms || []).map((c) => String(c.id)).filter((id) => ids.has(id));
 }
+// 시안 저장 뒤 「격자에서 고치기」 대상(T-1354) — 저장 응답의 violations 는 칸 겹침만 싣고, 못 놓은 수업은 칸이 없어
+// 안 실린다. 그래서 저장 직전 생성 결과의 못 놓은 수업만 있어도 시안 id 와 문제 반을 내야 단추가 선다.
+export function saveFix(classrooms, saved, { unplaced, over } = {}) {
+  const classIds = problemClassIds(classrooms, { unplaced, over, violations: saved?.violations });
+  const warn = (saved?.violations?.length || 0) > 0 || (unplaced?.length || 0) > 0;
+  return { tid: warn || classIds.length ? saved?.id ?? null : null, classIds, warn };
+}
+// 저장 시안 패널의 「격자에서 고치기」 — 그 시안에 남은 생성 정보(gen-info 의 못 놓은 수업)와 위반에서 첫 반
+export const draftFixClass = (classrooms, genInfo, violations) => problemClassIds(classrooms, { unplaced: genInfo?.unplaced, violations })[0] ?? null;
