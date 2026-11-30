@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseRoute, routeHash, pickTab } from '../web/src/tabRoute.js';
 import { readFileSync } from 'node:fs';
-import { nthClash, clashSpots, loadPick, savePick } from '../web/src/grid/pick.js';
+import { nthClash, clashSpots, loadPick, savePick, problemClassIds } from '../web/src/grid/pick.js';
 
 test('해시 ↔ 탭 경로: 탭 · 하위 탭 · 그 아래 탭, 한글은 인코딩', () => {
   assert.deepEqual(parseRoute(''), []);
@@ -84,4 +84,11 @@ test('겹침 배지(T-1349): 교사 겹침 하나는 두 반 칸을 차례로 �
 test('겹침 배지(T-1349): 격자는 배지 수를 clashSpots 로 센다', () => {
   const src = readFileSync(new URL('../web/src/grid/Grid.jsx', import.meta.url), 'utf8');
   assert.match(src, /clashSpots\(d\.violations\)\.length/);
+});
+
+test('문제 반(T-1352): 못 놓은 수업·시수 초과·위반이 가리키는 반을 반 순서대로, 없으면 빈 목록', () => {
+  const cls = [{ id: 1 }, { id: 2 }, { id: 3 }];
+  assert.deepEqual(problemClassIds(cls, { unplaced: [{ classroom_id: 3 }], over: [{ classroom_id: 1 }], violations: [{ classroom_ids: [3, 2] }] }), ['1', '2', '3']);
+  assert.deepEqual(problemClassIds(cls, {}), []);
+  assert.deepEqual(problemClassIds(cls, { unplaced: [{ classroom_id: 9 }] }), []);
 });
