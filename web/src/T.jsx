@@ -1,8 +1,8 @@
 import { Fragment } from 'react';
-import { t } from '../../shared/text/index.js';
+import { t, 값이름 as valueName } from '../../shared/text/index.js'; // 문구-예외: 함수 이름
 import Term from './Term.jsx';
 
-export { t };
+export { t, valueName }; // valueName('표.칸', 저장 값) → 화면 낱말. 모르는 값은 값 그대로(시험 중엔 던진다)
 
 // 문구 하나를 그린다 — <T k="roster.link.title" v={{ 이름: m.name }} />
 // 문구 안 꾸밈: [[낱말]] → 낱말 풀이(<Term>) · **굵게** → <b> · 줄 바꿈(\n) → <br />. 글자만 필요하면 t() 를 쓴다.

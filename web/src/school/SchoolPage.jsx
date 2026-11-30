@@ -19,8 +19,9 @@ import SpecialRooms, { warnTexts } from './SpecialRooms.jsx';
 import SchoolSetup from './SchoolSetup.jsx';
 import SetupLink from './SetupLink.jsx';
 import { useRoute } from '../tabRoute.js';
-import { t } from '../../../shared/text/index.js';
+import { t, 값이름 as valueName } from '../../../shared/text/index.js'; // 문구-예외: 함수 이름
 import { ROLE } from '../../../shared/codes.js';
+const termStatus = (tm) => valueName('term.status', tm.status);
 
 const DUTY = { HOME: '담임', SPEC: '전담' }; // 문구-예외: 서버가 주고받는 담당 구분 값
 const PIN = { TEACHER: '교사', CLASS: '반', ROOM: '특별실', FIX: '고정', BAN: '금지' }; // 문구-예외: 서버가 주고받는 고정·금지 값
@@ -190,11 +191,11 @@ function Semester({ P, admin, term, classes, onDone }) {
           <Text component="div" size="sm" c="dimmed" data-testid="import-blocked">{t('school.semester.import_blocked', { 개수: classes.length })}{' '}<ClearTermButton P={P} level="classes" label={t('school.semester.clear_button')} variant="light" onDone={onDone} /></Text>
         )}
         <Select placeholder={t('school.semester.view_ph')} clearable w={200} onChange={view}
-          data={(terms || []).filter((tm) => tm.id !== term?.id).map((tm) => ({ value: String(tm.id), label: t('school.semester.term_label', { 년: tm.year, 학기: tm.semester, 상태: tm.status }) }))} />
+          data={(terms || []).filter((tm) => tm.id !== term?.id).map((tm) => ({ value: String(tm.id), label: t('school.semester.term_label', { 년: tm.year, 학기: tm.semester, 상태: termStatus(tm) }) }))} />
       </Group>
       {ov && (
         <Alert color="gray" title={t('school.semester.ov_title', { 년: ov.term.year, 학기: ov.term.semester })}>
-          <Text size="sm">{t('school.semester.ov_text', { 반목록: ov.classrooms.map((c) => `${c.grade}-${c.class_no}`).join(' · ') || t('school.semester.ov_none'), 개수: ov.loadCount, 시간표: ov.timetables.map((tt) => `${tt.name}(${tt.status})`).join(', ') || t('school.semester.ov_none') })}</Text>
+          <Text size="sm">{t('school.semester.ov_text', { 반목록: ov.classrooms.map((c) => `${c.grade}-${c.class_no}`).join(' · ') || t('school.semester.ov_none'), 개수: ov.loadCount, 시간표: ov.timetables.map((tt) => `${tt.name}(${valueName('timetable.status', tt.status)})`).join(', ') || t('school.semester.ov_none') })}</Text>
         </Alert>
       )}
     </Stack>
@@ -524,7 +525,7 @@ function Pins({ P, admin, kind }) {
       <Err e={err || error} />
       {(pins || []).map((p) => (
         <Group key={p.id}>
-          <Badge color={p.kind === PIN.FIX ? 'blue' : 'gray'}>{p.kind}</Badge>
+          <Badge color={p.kind === PIN.FIX ? 'blue' : 'gray'}>{valueName('pin.kind', p.kind)}</Badge>
           <Text size="sm">{label(p.target_id)} · {DAYS[p.weekday - 1]} {t('school.period_ui.row_label', { 교시: p.period })}{p.subject_id ? ` · ${(subjects || []).find((x) => x.id === p.subject_id)?.name ?? ''}` : (kind === PIN.CLASS && p.kind === PIN.FIX ? t('school.pin.no_subject') : '')}</Text>
           {admin && <Button size="xs" variant="subtle" color="red" onClick={async () => { if (!(await ask(delAsk(p), { yes: t('school.pin.delete_yes') }))) return; api('DELETE', `${P}/pins/${p.id}`).then(reload).catch((e) => setError(e.message)); }}>{t('school.page_common.delete')}</Button>}
         </Group>
@@ -534,7 +535,7 @@ function Pins({ P, admin, kind }) {
           <Select placeholder={kind} data={targets} value={f.t ?? null} onChange={(v) => setF({ ...f, t: v })} w={130} />
           <Select data={DAYS.map((d, i) => ({ value: String(i + 1), label: d }))} value={f.weekday} onChange={(v) => setF({ ...f, weekday: v })} w={80} />
           <NumberInput min={1} description={t('school.pin.org_limit', { 값: org.limits.periods })} value={f.period} onChange={(v) => setF({ ...f, period: v })} w={80} suffix={t('school.basics.suffix_period')} />
-          <Select data={[PIN.FIX, PIN.BAN]} value={f.kind} onChange={(v) => setF({ ...f, kind: v })} w={90} />
+          <Select data={[PIN.FIX, PIN.BAN].map((k) => ({ value: k, label: valueName('pin.kind', k) }))} value={f.kind} onChange={(v) => setF({ ...f, kind: v })} w={90} />
           {kind === PIN.CLASS && f.kind === PIN.FIX && <Select placeholder={t('school.pin.subject_ph')} description={t('school.pin.subject_hint')} clearable data={(subjects || []).map((x) => ({ value: String(x.id), label: x.name }))} value={f.s ?? null} onChange={(v) => setF({ ...f, s: v })} w={130} />}
           <Button disabled={!f.t} onClick={add}>{t('school.pin.add_button')}</Button>
         </Group>

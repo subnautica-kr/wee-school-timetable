@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Badge, Button, ColorInput, Group, NumberInput, Select, Stack, Table, Tabs, Text, TextInput } from '@mantine/core';
 import { api } from '../api.js';
 import { useOrgConfig } from '../orgConfig.js';
-import { t } from '../T.jsx';
+import { t, valueName } from '../T.jsx';
 import { OUT_TAB_FEATURE, visibleTabs } from '../features.js';
 import SetupLink from '../school/SetupLink.jsx';
 
@@ -27,7 +27,8 @@ export default function Output({ P, admin, onGoSetup }) {
   );
 }
 
-const targetName = (x) => t('output.screen_down.target_line', { 이름: x.name, 상태: x.status }); // 문구-예외: 문구 변수 이름
+const statusOf = (x) => valueName('timetable.status', x.status);
+const targetName = (x) => t('output.screen_down.target_line', { 이름: x.name, 상태: statusOf(x) }); // 문구-예외: 문구 변수 이름
 const ymd = (v) => String(v).slice(0, 10);
 const targetFrom = (x) => t('output.screen_down.target_from', { 날짜: ymd(x.starts_on) }); // 문구-예외: 문구 변수 이름
 const barText = (s) => t('output.screen_lunch.bar', { 교대: s.shift, 학년: s.grades.join('·') }); // 문구-예외: 문구 변수 이름

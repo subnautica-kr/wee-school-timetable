@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, Button, Group, NumberInput, Switch, SegmentedControl, SimpleGrid, Stack, TagsInput, Text, TextInput, Title } from '@mantine/core';
 import { api } from '../api.js';
-import { t } from '../T.jsx';
+import { t, valueName } from '../T.jsx';
 import { DEFAULTS, configPath, mergeConfig } from '../orgConfig.js';
 import DangerZone from './DangerZone.jsx';
 import { TransferAutoSwitch } from '../admin/Transfers.jsx';
@@ -66,7 +66,7 @@ export default function OrgConfig({ P }) {
       <Text fw={600}>{t('settings.org_roles.title')}</Text>
       <Text size="xs" c="dimmed">{t('settings.org_roles.hint')}</Text>
       <SimpleGrid cols={{ base: 1, xs: 3 }}>
-        {ROLE_KEYS.map((r) => <TextInput key={r} label={r} value={c.roleLabels[r] || ''} onChange={(e) => set('roleLabels', { ...c.roleLabels, [r]: e.currentTarget.value })} />)}
+        {ROLE_KEYS.map((r) => <TextInput key={r} label={valueName('role.name', r)} value={c.roleLabels[r] || ''} onChange={(e) => set('roleLabels', { ...c.roleLabels, [r]: e.currentTarget.value })} />)}
       </SimpleGrid>
       <TextInput label={t('roster.contact.label')} description={t('roster.contact.setting_hint')} value={c.contact || ''} maxLength={100} onChange={(e) => set('contact', e.currentTarget.value)} w={360} />
       <TransferAutoSwitch P={P} value={c.transferAutoApprove} />

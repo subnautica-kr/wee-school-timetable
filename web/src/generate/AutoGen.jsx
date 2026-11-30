@@ -12,7 +12,7 @@ import { teacherNames } from '../grid/secondTeacher.js';
 import { markedName, vacantText } from '../grid/vacant.js';
 import { hasTeacher } from '../../../shared/cellTeachers.js';
 import { buildSheets, SHEET_DEFAULTS } from '../../../shared/sheetCalc.js';
-import T, { t } from '../T.jsx';
+import T, { t, valueName } from '../T.jsx';
 import { useConfirm } from '../Confirm.jsx';
 import { loadPick, savePick } from '../grid/pick.js';
 import { writeRoute } from '../tabRoute.js';
@@ -41,9 +41,10 @@ const elapsedText = (res) => t('generate.gen_cand.elapsed', { 초: (res.ms / 100
 const movedText = (vs) => t('generate.drafts_move.done_with', { 목록: vs.map((v) => v.detail || v.label).join(' · ') }); // 문구-예외: 문구 변수 이름
 const dayOf = (v) => String(v).slice(0, 10);
 const draftFrom = (x) => (x.starts_on ? ` · ${t('generate.drafts.item_from', { 날짜: dayOf(x.starts_on) })}` : ''); // 문구-예외: 문구 변수 이름
-const draftLabel = (x) => t('generate.drafts.item', { 이름: x.name, 상태: x.status, 시작: draftFrom(x) }); // 문구-예외: 문구 변수 이름
+const statusOf = (x) => valueName('timetable.status', x.status);
+const draftLabel = (x) => t('generate.drafts.item', { 이름: x.name, 상태: statusOf(x), 시작: draftFrom(x) }); // 문구-예외: 문구 변수 이름
 const confirmAsk = (tt, date) => t('generate.drafts_confirm.confirm_ask', { 이름: tt.name, 날짜: date }); // 문구-예외: 문구 변수 이름
-const deleteLead = (tt) => `${t('generate.drafts_edit.delete_lead', { 상태: tt.status })}${tt.status === STATUS.CONFIRMED ? ` ${t('generate.drafts_edit.delete_lead_confirmed')}` : ''}`; // 문구-예외: 문구 변수 이름
+const deleteLead = (tt) => `${t('generate.drafts_edit.delete_lead', { 상태: statusOf(tt) })}${tt.status === STATUS.CONFIRMED ? ` ${t('generate.drafts_edit.delete_lead_confirmed')}` : ''}`; // 문구-예외: 문구 변수 이름
 const classOption = (c) => t('generate.mode.class_option', { 학년: c.grade, 반: c.class_no }); // 문구-예외: 문구 변수 이름
 const BG = { green: 'var(--mantine-color-green-1)', yellow: 'var(--mantine-color-yellow-1)', red: 'var(--mantine-color-red-1)', orange: 'var(--mantine-color-orange-1)' };
 

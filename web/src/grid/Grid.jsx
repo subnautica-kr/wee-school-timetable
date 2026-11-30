@@ -7,7 +7,7 @@ import { cascadeOpts, useDelete } from '../DeleteDialog.jsx';
 import { todayStr } from '../today.js';
 import { featureOn } from '../features.js';
 import { EmptyHint, Finger } from './Guide.jsx';
-import T, { t } from '../T.jsx';
+import T, { t, valueName } from '../T.jsx';
 import { quickPeriods, hasSchoolClasses } from './quickDefaults.js';
 import { ClearTermButton } from '../settings/DangerZone.jsx';
 import { emptyCount, confirmText } from '../../../shared/ttConfirm.js';
@@ -23,8 +23,8 @@ const GRADES = [1, 2, 3, 4, 5, 6];
 const CONFIRMED = '확정'; // 문구-예외: 저장 값
 const RECHECK = '재확인'; // 문구-예외: 저장 값
 const vGrade = (g) => ({ 학년: g }); // 문구-예외: 문구 변수 이름
-const vTimetable = (x) => ({ 이름: x.name, 상태: x.status }); // 문구-예외: 문구 변수 이름
-const vStatus = (s) => ({ 상태: s }); // 문구-예외: 문구 변수 이름
+const vTimetable = (x) => ({ 이름: x.name, 상태: valueName('timetable.status', x.status) }); // 문구-예외: 문구 변수 이름
+const vStatus = (s) => ({ 상태: valueName('timetable.status', s) }); // 문구-예외: 문구 변수 이름
 const vClass = (c) => ({ 학년: c.grade, 반: c.class_no }); // 문구-예외: 문구 변수 이름
 const vCount = (n) => ({ 수: n }); // 문구-예외: 문구 변수 이름
 const vDate = (d) => ({ 날짜: d }); // 문구-예외: 문구 변수 이름
