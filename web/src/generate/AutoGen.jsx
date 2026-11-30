@@ -14,7 +14,7 @@ import { hasTeacher } from '../../../shared/cellTeachers.js';
 import { buildSheets, SHEET_DEFAULTS } from '../../../shared/sheetCalc.js';
 import T, { t, valueName } from '../T.jsx';
 import { useConfirm } from '../Confirm.jsx';
-import { loadPick, savePick, problemClassIds, findById } from '../grid/pick.js';
+import { loadPick, savePick, findById, saveFix, draftFixClass } from '../grid/pick.js';
 import { writeRoute } from '../tabRoute.js';
 import { cascadeOpts, useDelete } from '../DeleteDialog.jsx';
 
@@ -133,12 +133,21 @@ function Generator({ P, input, onSaved, onGoVacant }) {
     try {
       const r = await api('POST', `${P}/timetables/generated`, { name: name.trim(), cells: cand.cells, gen_info: { rank, hard: cand.hard, rr: cand.rr, soft: cand.soft, unplaced: cand.unplaced } });
       setName('');
-      setMsg({ color: r.violations?.length ? 'yellow' : 'green', text: savedText(r), tid: r.violations?.length ? r.id : null, classIds: problemClassIds(input.classrooms, { unplaced: cand.unplaced, over, violations: r.violations }) });
+      const fx = saveFix(input.classrooms, r, { unplaced: cand.unplaced, over });
+      setMsg({ color: fx.warn ? 'yellow' : 'green', text: savedText(r), tid: fx.tid, classIds: fx.classIds, at: res.at, rank }); // 못 놓은 수업만 있어도 단추(T-1354)
       onSaved(r);
     } catch (e) { setMsg({ color: 'red', text: e.message }); }
   };
 
   const over = overHours(input.classrooms, input.lines, input.periods, input.weekdays || 5); // 시수 합 > 요일별 교시 합 — 알림만, 막지 않는다(T-1205)
+  // 「격자에서 고치기」·반별 「이 반 고치기」 — 이 시안을 방금 저장했으면 못 놓은 수업 경고 바로 아래, 아니면 저장 알림 안에 둔다(T-1354)
+  const fixAtUnplaced = msg?.tid != null && cand?.unplaced?.length > 0 && msg.at === res?.at && msg.rank === rank;
+  const fixButtons = (m) => (
+    <Group gap={6} mt={6} data-testid="fix-class-list">
+      <Button size="compact-sm" variant="light" data-testid="go-grid-alert" onClick={() => goGrid(m.tid, m.classIds?.[0])}>{t('generate.drafts_edit.go_grid')}</Button>
+      {(m.classIds || []).map((id) => { const k = findById(input.classrooms, id); return k && <Button key={id} size="compact-xs" variant="default" data-testid="fix-class" onClick={() => goGrid(m.tid, id)}>{t('generate.gen_save.fix_class', { 학년: k.grade, 반: k.class_no })}</Button>; })}
+    </Group>
+  );
   const noLunch = [...new Set(input.classrooms.map((c) => c.grade))].sort((x, y) => x - y).filter((g) => !(input.periods?.grades?.[g]?.lunchAfter > 0)); // 알림만, 막지 않는다
   return (
     <Stack>
@@ -170,7 +179,7 @@ function Generator({ P, input, onSaved, onGoVacant }) {
       )}
       {!input.classrooms.length && <Text size="sm" c="dimmed">{t('generate.gen_warn.no_class')}</Text>}
       {run && <Progress value={(run.done / run.k) * 100} animated />}
-      {msg && <Alert color={msg.color} withCloseButton onClose={() => setMsg(null)}>{msg.text}{msg.tid != null && <Button ml="sm" size="compact-sm" variant="light" data-testid="go-grid-alert" onClick={() => goGrid(msg.tid, msg.classIds?.[0])}>{t('generate.drafts_edit.go_grid')}</Button>}{msg.tid != null && msg.classIds?.length > 0 && <Group gap={6} mt={6} data-testid="fix-class-list">{msg.classIds.map((id) => { const k = findById(input.classrooms, id); return k && <Button key={id} size="compact-xs" variant="default" data-testid="fix-class" onClick={() => goGrid(msg.tid, id)}>{t('generate.gen_save.fix_class', { 학년: k.grade, 반: k.class_no })}</Button>; })}</Group>}</Alert>}
+      {msg && <Alert color={msg.color} withCloseButton onClose={() => setMsg(null)}>{msg.text}{msg.tid != null && !fixAtUnplaced && fixButtons(msg)}</Alert>}
       {cand && (
         <Stack gap="xs">
           <Group>
@@ -182,6 +191,7 @@ function Generator({ P, input, onSaved, onGoVacant }) {
             <Text size="xs" c="dimmed">{elapsedText(res)}</Text>
           </Group>
           {cand.unplaced?.length > 0 && <Text size="sm" c="red">{t('generate.gen_cand.unplaced', countV(cand.unplaced.length))}</Text>}
+          {fixAtUnplaced && fixButtons(msg)}
           {genNoteTexts(cand).map((s) => <Text key={s} size="sm" c="yellow.8">{s}</Text>)}
           {res.skipped > 0 && <Text size="sm" c="yellow.8">{t('generate.gen_cand.skipped', countV(res.skipped))}</Text>}
           <Group align="end">
@@ -200,10 +210,12 @@ function Drafts({ P, input, list, tid, setTid, reload }) {
   const [date, setDate] = useState('');
   const [copyName, setCopyName] = useState('');
   const [msg, setMsg] = useState(null);
+  const [info, setInfo] = useState(null); // 그 시안의 생성 정보(못 놓은 수업) — 패널 「격자에서 고치기」의 첫 반(T-1354)
   const [ask, confirmBox] = useConfirm();
   const [del, delBox] = useDelete();
   const load = useCallback(() => (tid ? api('GET', `${P}/timetables/${tid}`).then(setD).catch((e) => setMsg({ color: 'red', text: e.message })) : setD(null)), [P, tid]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { setInfo(null); if (tid) api('GET', `${P}/timetables/${tid}/gen-info`).then(setInfo).catch(() => setInfo(null)); }, [P, tid]);
   const act = (fn) => async (...a) => { setMsg(null); try { await fn(...a); } catch (e) { setMsg({ color: 'red', text: e.message }); } };
   const tt = d?.timetable;
   const levelOf = (rule) => d?.levels?.[rule];
@@ -246,7 +258,7 @@ function Drafts({ P, input, list, tid, setTid, reload }) {
               lead: deleteLead(tt), onDone: () => { setTid(null); reload(); } }))}>{t('generate.drafts_edit.delete')}</Button>
           </Group>
           <Group gap="sm">
-            <Button variant="light" data-testid="go-grid" onClick={() => goGrid(tid, problemClassIds(input.classrooms, { violations: d.violations })[0])}>{t('generate.drafts_edit.go_grid')}</Button>
+            <Button variant="light" data-testid="go-grid" onClick={() => goGrid(tid, draftFixClass(input.classrooms, info, d.violations))}>{t('generate.drafts_edit.go_grid')}</Button>
             <Text size="sm" c="dimmed">{t('generate.drafts_edit.no_undo')}</Text>
           </Group>
           <ModeGrid input={input} cells={d.cells} levels={d.levels} onSwap={swap} />

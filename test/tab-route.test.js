@@ -3,7 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseRoute, routeHash, pickTab } from '../web/src/tabRoute.js';
 import { readFileSync } from 'node:fs';
-import { nthClash, clashSpots, loadPick, savePick, problemClassIds } from '../web/src/grid/pick.js';
+import { nthClash, clashSpots, loadPick, savePick, problemClassIds, saveFix, draftFixClass } from '../web/src/grid/pick.js';
+import { generate } from '../web/src/gen/core.js';
+import { overHours } from '../shared/periods.js';
 
 test('해시 ↔ 탭 경로: 탭 · 하위 탭 · 그 아래 탭, 한글은 인코딩', () => {
   assert.deepEqual(parseRoute(''), []);
@@ -91,4 +93,33 @@ test('문제 반(T-1352): 못 놓은 수업·시수 초과·위반이 가리키�
   assert.deepEqual(problemClassIds(cls, { unplaced: [{ classroom_id: 3 }], over: [{ classroom_id: 1 }], violations: [{ classroom_ids: [3, 2] }] }), ['1', '2', '3']);
   assert.deepEqual(problemClassIds(cls, {}), []);
   assert.deepEqual(problemClassIds(cls, { unplaced: [{ classroom_id: 9 }] }), []);
+});
+
+// T-1354: 실제 흐름 — 시수가 넘치는 반(1-1 국어 30)으로 생성 → 1등 시안을 저장 응답 모양(서버는 칸 겹침만 violations 로 준다)과
+// 저장한 gen_info(JSON 왕복)로 돌린다. 못 놓은 수업은 칸이 없어 violations 에 안 실려도 단추·첫 반이 그 반이어야 한다.
+const line1354 = (c, m, s, h) => ({ classroom_id: c, membership_id: m, subject_id: s, special_room_id: null, weekly_hours: h, sync_progress: false });
+const in1354 = { classrooms: [{ id: 31, grade: 3, class_no: 1 }, { id: 11, grade: 1, class_no: 1 }], periods: { grades: { 1: { periods: 5, lunchAfter: 0 }, 3: { periods: 5, lunchAfter: 0 } } }, lines: [line1354(31, 21, 2, 20), line1354(11, 22, 1, 30)] };
+test('저장 뒤 고치기(T-1354): 못 놓은 수업이 있는 생성 결과를 저장하면 위반이 비어도 시안 id 와 그 반이 나온다', () => {
+  const cand = generate(in1354, { k: 1, perMs: 300 }).candidates[0];
+  assert.ok(cand.unplaced.length > 0, 'unplaced ' + cand.unplaced.length);
+  const over = overHours(in1354.classrooms, in1354.lines, in1354.periods, 5);
+  const saved = { id: 77, name: 'draft', status: 'draft', violations: [] }; // POST /timetables/generated 응답 모양
+  const fx = saveFix(in1354.classrooms, saved, { unplaced: cand.unplaced, over });
+  assert.equal(fx.tid, 77);
+  assert.equal(fx.warn, true);
+  assert.deepEqual(fx.classIds, ['11']); // 3-1(첫 반)이 아니라 1-1
+  // 패널: 저장된 gen_info 를 읽어 첫 반을 고른다
+  const genInfo = JSON.parse(JSON.stringify({ rank: 0, hard: cand.hard, rr: cand.rr, soft: cand.soft, unplaced: cand.unplaced }));
+  assert.equal(draftFixClass(in1354.classrooms, genInfo, []), '11');
+  assert.equal(draftFixClass(in1354.classrooms, null, []), null);
+  // 문제가 없으면 단추 없음
+  assert.deepEqual(saveFix(in1354.classrooms, saved, {}), { tid: null, classIds: [], warn: false });
+});
+test('저장 뒤 고치기(T-1354): 화면이 저장 경로와 패널에서 그 함수를 쓴다', () => {
+  const src = readFileSync(new URL('../web/src/generate/AutoGen.jsx', import.meta.url), 'utf8');
+  assert.ok(src.includes('saveFix(input.classrooms, r, { unplaced: cand.unplaced, over })'));
+  assert.ok(src.includes('tid: fx.tid'));
+  assert.ok(src.includes('/gen-info'));
+  assert.ok(src.includes('draftFixClass(input.classrooms, info, d.violations)'));
+  assert.ok(src.includes('{fixAtUnplaced && fixButtons(msg)}'));
 });
