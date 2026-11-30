@@ -3,6 +3,7 @@ import { Alert, Badge, Button, Group, MultiSelect, NumberInput, Select, Stack, S
 import { api } from '../api.js';
 import { buildTimes, rowsOf } from './periodTimes.js';
 import { numOfText } from './numberText.js';
+import { onEnterDown } from './enterNext.js';
 import { periodsMax } from '../../../shared/periods.js';
 
 // 학교 기본 · 전담·비교과 · 시수표 · 고정·금지 · 규칙 수위 거부 없이 저장하고 알림만 띄운다.
@@ -19,6 +20,8 @@ import SpecialRooms, { warnTexts } from './SpecialRooms.jsx';
 import SchoolSetup from './SchoolSetup.jsx';
 import SetupLink from './SetupLink.jsx';
 import { useRoute } from '../tabRoute.js';
+import { loadsOfClass } from '../grid/unplaced.js';
+import LoadsFilter from './LoadsFilter.jsx';
 import { t, 값이름 as valueName } from '../../../shared/text/index.js'; // 문구-예외: 함수 이름
 import { ROLE } from '../../../shared/codes.js';
 const termStatus = (tm) => valueName('term.status', tm.status);
@@ -381,7 +384,7 @@ function VacantBox({ P, admin, people, focus, onChanged }) {
   );
 }
 
-function Loads({ P, admin, focus }) {
+function Loads({ P, admin, focus, classId, onAllClasses }) {
   const org = useOrgConfig(P);
   const [d, reload, err] = useLoad(`${P}/loads`);
   const [people] = useLoad(`${P}/specialists`);
@@ -438,8 +441,9 @@ function Loads({ P, admin, focus }) {
       {notes.map((m, i) => <Alert key={i} color="yellow">{m}</Alert>)}
       {(d?.alerts || []).map((a, i) => <MissingBox key={i} a={a} />)}
       {admin && <LoadUpload P={P} onDone={reload} />}
+      <LoadsFilter classes={classes} classId={classId} onAll={onAllClasses} />
       <Table.ScrollContainer minWidth={0} type="native"><Table className="card-table"><Table.Tbody>
-        {(d?.lines || []).map((l) => (
+        {loadsOfClass(d?.lines, (classes || []).some((c) => String(c.id) === String(classId)) ? classId : null).map((l) => (
           <Table.Tr key={l.id} bg={l.incomplete ? 'yellow.0' : undefined}>
             {admin ? (
               <>
@@ -457,14 +461,14 @@ function Loads({ P, admin, focus }) {
               {admin ? (
                 <Group gap="xs" wrap="nowrap">
                   <Select aria-label={t('school.loads.second')} placeholder={t('school.loads.second_ph')} clearable searchable data={opt(people, { v: (x) => x.membership_id, l: (x) => x.name }).filter((o) => o.value !== String(l.membership_id))} value={l.second_membership_id ? String(l.second_membership_id) : null} onChange={(v) => patch(l, v ? { second_membership_id: Number(v) } : { second_membership_id: null, second_hours: null })} w={130} />
-                  {l.second_membership_id && <NumberInput aria-label={t('school.loads.second_hours')} placeholder={t('school.loads.all')} min={0} allowDecimal={false} key={`${l.id}:h2:${l.second_hours}`} defaultValue={l.second_hours ?? ''} onBlur={(e) => { const v = numOfText(e.currentTarget.value); if (v !== (l.second_hours ?? null)) patch(l, { second_hours: v }); }} w={90} suffix={t('school.loads.hours')} />}
+                  {l.second_membership_id && <NumberInput aria-label={t('school.loads.second_hours')} onKeyDown={onEnterDown} placeholder={t('school.loads.all')} min={0} allowDecimal={false} key={`${l.id}:h2:${l.second_hours}`} defaultValue={l.second_hours ?? ''} onBlur={(e) => { const v = numOfText(e.currentTarget.value); if (v !== (l.second_hours ?? null)) patch(l, { second_hours: v }); }} w={90} suffix={t('school.loads.hours')} />}
                 </Group>
               ) : (l.second_membership_id ? <>{t('school.loads.second_show', { 이름: secondName(l) })}{l.second_hours != null ? t('school.loads.second_show_hours', { 시수: l.second_hours }) : t('school.loads.second_show_all')}</> : null)}
             </Table.Td>
             <Table.Td>
               {admin ? (
                 <Group gap="xs" wrap="nowrap">
-                  <NumberInput aria-label={t('school.loads.hours')} min={0} allowDecimal={false} key={`${l.id}:${l.weekly_hours}`} defaultValue={l.weekly_hours} onBlur={(e) => { const v = numOfText(e.currentTarget.value); if (v !== null && v !== l.weekly_hours) patch(l, { weekly_hours: v }); }} w={70} suffix={t('school.loads.hours')} />
+                  <NumberInput aria-label={t('school.loads.hours')} onKeyDown={onEnterDown} min={0} allowDecimal={false} key={`${l.id}:${l.weekly_hours}`} defaultValue={l.weekly_hours} onBlur={(e) => { const v = numOfText(e.currentTarget.value); if (v !== null && v !== l.weekly_hours) patch(l, { weekly_hours: v }); }} w={70} suffix={t('school.loads.hours')} />
                   <Switch size="xs" label={t('school.loads.block')} checked={l.block === 2} onChange={(e) => patch(l, { block: e.currentTarget.checked ? 2 : 1 })} />
                   {l.sync_progress && <Text size="xs" c="dimmed">{t('school.loads.sync')}</Text>}
                 </Group>
@@ -474,7 +478,7 @@ function Loads({ P, admin, focus }) {
               {admin ? (
                 <Group gap="xs" wrap="nowrap">
                   <Select aria-label={t('school.room.load_room_label')} placeholder={t('school.room.load_room_ph')} clearable searchable data={roomData} value={roomVal(l)} onChange={(v) => patch(l, roomBody(v))} w={150} />
-                  {roomVal(l) && <NumberInput aria-label={t('school.room.load_hours_label')} placeholder={t('school.room.load_hours_ph')} min={0} allowDecimal={false} key={`${l.id}:rh:${l.room_hours}`} defaultValue={l.room_hours ?? ''} onBlur={(e) => { const v = numOfText(e.currentTarget.value); if (v !== (l.room_hours ?? null)) patch(l, { room_hours: v }); }} w={110} suffix={t('school.room.load_hours_suffix')} />}
+                  {roomVal(l) && <NumberInput aria-label={t('school.room.load_hours_label')} onKeyDown={onEnterDown} placeholder={t('school.room.load_hours_ph')} min={0} allowDecimal={false} key={`${l.id}:rh:${l.room_hours}`} defaultValue={l.room_hours ?? ''} onBlur={(e) => { const v = numOfText(e.currentTarget.value); if (v !== (l.room_hours ?? null)) patch(l, { room_hours: v }); }} w={110} suffix={t('school.room.load_hours_suffix')} />}
                 </Group>
               ) : roomShow(l)}
             </Table.Td>
@@ -603,7 +607,7 @@ export default function SchoolPage({ user, goTab, focus, setupGo }) {
       {admin && <Tabs.Panel value="setup" pt="md"><SchoolSetup P={P} goOld={goOld} go={go} /></Tabs.Panel>}
       {has('basic') && <Tabs.Panel value="basic" pt="md"><Basics P={P} admin={admin} /></Tabs.Panel>}
       {has('spec') && <Tabs.Panel value="spec" pt="md"><Specialists P={P} admin={admin} /></Tabs.Panel>}
-      {has('loads') && <Tabs.Panel value="loads" pt="md"><TabIntro tab="loads" user={user} features={features} /><Text size="sm" c="dimmed" mb="sm"><Term k={t('school.tabs.loads')}>{t('school.tabs.loads')}</Term>{t('school.tabs.loads_intro')}</Text><SetupLink step="loads" onGo={goSetup} /><Loads P={P} admin={admin} focus={focus} /></Tabs.Panel>}
+      {has('loads') && <Tabs.Panel value="loads" pt="md"><TabIntro tab="loads" user={user} features={features} /><Text size="sm" c="dimmed" mb="sm"><Term k={t('school.tabs.loads')}>{t('school.tabs.loads')}</Term>{t('school.tabs.loads_intro')}</Text><SetupLink step="loads" onGo={goSetup} /><Loads P={P} admin={admin} focus={focus} classId={route[0] === 'school' && route[1] === 'loads' ? route[2] : null} onAllClasses={() => setTab('loads')} /></Tabs.Panel>}
       {has('pins') && <Tabs.Panel value="pins" pt="md">
         <TabIntro tab="pins" user={user} features={features} />
         <SetupLink step="pins" onGo={goSetup} />
