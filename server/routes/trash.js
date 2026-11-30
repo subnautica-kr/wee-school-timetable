@@ -48,7 +48,7 @@ export function trashRouter(pool) {
 
   // 학기 비우기(T-1212): 단계 timetable(시간표·칸) / hours(+시수표·고정) / classes(+반)
   const level = z.enum(CLEAR_LEVELS);
-  const fail = (res, e) => (e.expose ? res.status(e.status).json({ error: e.message }) : null);
+  const failTx = (res, e) => (e.expose ? res.status(e.status).json({ error: e.message }) : null);
 
   r.get('/terms/:termId/clear-preview', manage, async (req, res, next) => {
     try {
@@ -72,7 +72,7 @@ export function trashRouter(pool) {
       if (!out) return notFound(res);
       await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'term.clear', table: 'term', rowId: tid.data, after: { name: out.label, level: out.level, batch: out.batchId } });
       res.json({ ok: true, ...out });
-    } catch (e) { fail(res, e) ?? next(e); }
+    } catch (e) { failTx(res, e) ?? next(e); }
   });
 
   // 방금 연 학기 되돌리기: GET = 가능한지(ok·reason) · POST = 실행(안 되면 409 + 이유)
@@ -85,7 +85,7 @@ export function trashRouter(pool) {
       const out = await inTx(pool, (c) => undoNewSemester(c, req.orgId, req.session.userId));
       await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'term.undo_new_semester', table: 'term', rowId: out.current.id, before: out.current, after: { reopened: out.reopened, batch: out.removed.batchId } });
       res.json({ ok: true, removed: out.current, reopened: out.reopened, batchId: out.removed.batchId });
-    } catch (e) { fail(res, e) ?? next(e); }
+    } catch (e) { failTx(res, e) ?? next(e); }
   });
 
   return r;
