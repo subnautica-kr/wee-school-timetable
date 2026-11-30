@@ -10,7 +10,7 @@ import { audit } from '../audit.js';
 import { removeWithCascade } from '../cascade.js';
 import { expandMaster, inactiveMembers, vacantOf } from './loads.js';
 import { fail } from '../fail.js';
-import { draftSql } from '../draftScope.js';
+import { draftParams } from '../draftScope.js';
 import { t } from '../../shared/text/index.js';
 import { TIMETABLE_STATUS, PIN_TARGET, PIN_KIND, LEVEL, ROLE, MEMBER_STATUS } from '../../shared/codes.js';
 
@@ -77,7 +77,7 @@ export function generateRouter(pool) {
   const getTt = async (req) => {
     const tid = id.safeParse(req.params.tid);
     if (!tid.success) return null;
-    return (await pool.query(`SELECT id, term_id, name, status, starts_on FROM timetable WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL${draftSql(req)}`, [tid.data, req.orgId])).rows[0] ?? null;
+    return (await pool.query(`SELECT id, term_id, name, status, starts_on FROM timetable WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL AND ($3::boolean OR status = $4)`, [tid.data, req.orgId, ...draftParams(req)])).rows[0] ?? null;
   };
   const myMembership = async (req) => (await pool.query(`SELECT id FROM membership WHERE org_id = $1 AND user_id = $2 AND deleted_at IS NULL`, [req.orgId, req.session.userId])).rows[0];
   // 칸들이 가리키는 id 가 전부 이 기관 것인가(하나라도 남의 것이면 404)

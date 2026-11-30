@@ -31,7 +31,7 @@ test(tx('admin.backup.button'), { skip: !HAS_DB }, async (t) => {
   await t.test('② 교직원·보기만·다른 학교 관리자·시스템관리자는 접근 불가', async () => {
     for (const who of ['staffA', 'viewA', 'sys']) assert.equal((await (await f.as(who)).call('GET', o)).status, 404, who);
     assert.equal((await (await f.as('adminB')).call('GET', o)).status, 404);
-    assert.equal((await f.client().call('GET', o)).status, 404);
+    assert.equal((await f.client().call('GET', o)).status, 401);
   });
 
   await t.test('③ 다른 학교 줄이 섞이지 않는다', async () => {
