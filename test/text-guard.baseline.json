@@ -8,7 +8,6 @@
     "server/routes/loads.js": 2,
     "server/routes/org.js": 2,
     "server/routes/pins.js": 8,
-    "server/routes/roster.js": 1,
     "server/routes/school.js": 8,
     "server/routes/soft-weights.js": 5,
     "server/routes/substitute.js": 17,
