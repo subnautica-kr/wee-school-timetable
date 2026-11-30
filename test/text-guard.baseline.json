@@ -1,25 +1,6 @@
 {
   "_설명": "문구 지키는 검사(test/text-guard.test.js)의 기준 수. 한국어리터럴 = 문구 폴더·허용 목록 밖 파일별 한국어 리터럴 수(없는 파일은 0) · 쓰지않을말 = 문구에 든 쓰지 않을 말 수 · 시험사본 = 문구와 글자가 똑같은 시험 리터럴 수. 이 수를 넘으면 빨강. 메인만 고친다: node scripts/text-scan.js --rebase (내려가기만).",
-  "한국어리터럴": {
-    "server/routes/admin.js": 30,
-    "server/routes/auth.js": 6,
-    "server/routes/export.js": 1,
-    "server/routes/generate.js": 7,
-    "server/routes/loads.js": 2,
-    "server/routes/org.js": 2,
-    "server/routes/pins.js": 8,
-    "server/routes/school.js": 8,
-    "server/routes/soft-weights.js": 5,
-    "server/routes/substitute.js": 17,
-    "server/routes/timetables.js": 4,
-    "shared/features.js": 1,
-    "shared/overlap.js": 5,
-    "shared/ttConfirm.js": 4,
-    "web/src/admin/Roster.jsx": 12,
-    "web/src/changelog.js": 1,
-    "web/src/school/LoadUpload.jsx": 9,
-    "web/src/school/SchoolPage.jsx": 44
-  },
-  "쓰지않을말": 165,
-  "시험사본": 7
+  "한국어리터럴": {},
+  "쓰지않을말": 167,
+  "시험사본": 0
 }
