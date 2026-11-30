@@ -10,6 +10,7 @@ import { audit } from '../audit.js';
 import { generateRouter } from './generate.js';
 import { inactiveMembers } from './loads.js';
 import { fail } from '../fail.js';
+import { draftSql } from '../draftScope.js';
 import { t } from '../../shared/text/index.js';
 import { TIMETABLE_STATUS, MEMBER_STATUS, ROLE } from '../../shared/codes.js';
 
@@ -70,7 +71,7 @@ export function timetablesRouter(pool) {
   const getTt = async (req) => {
     const tid = id.safeParse(req.params.tid);
     if (!tid.success) return null;
-    return (await pool.query(`SELECT id, term_id, name, status FROM timetable WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [tid.data, req.orgId])).rows[0] ?? null;
+    return (await pool.query(`SELECT id, term_id, name, status FROM timetable WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL${draftSql(req)}`, [tid.data, req.orgId])).rows[0] ?? null;
   };
   const cellsOf = async (orgId, ttId) =>
     (await pool.query(`SELECT ${CELL_COLS} FROM cell WHERE org_id = $1 AND timetable_id = $2 AND deleted_at IS NULL`, [orgId, ttId])).rows;
@@ -96,7 +97,7 @@ export function timetablesRouter(pool) {
 
   r.get('/timetables', view, async (req, res, next) => {
     try {
-      const { rows } = await pool.query(`SELECT id, name, status, starts_on, created_at FROM timetable WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL ORDER BY id DESC`, [req.orgId, await scopeTermId(pool, req)]);
+      const { rows } = await pool.query(`SELECT id, name, status, starts_on, created_at FROM timetable WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL${draftSql(req)} ORDER BY id DESC`, [req.orgId, await scopeTermId(pool, req)]);
       res.json(rows);
     } catch (e) { next(e); }
   });

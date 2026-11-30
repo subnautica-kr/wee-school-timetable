@@ -8,6 +8,7 @@ import { periodsMax } from '../../shared/periods.js';
 import { t } from '../../shared/text/index.js';
 import { CEIL, dutyWarnings, limitWarnings, loadConfig, semesterOf, withWarnings } from '../orgConfig.js';
 import { fail } from '../fail.js';
+import { draftSql } from '../draftScope.js';
 import { TERM_STATUS, ROOM_PURPOSE, MEMBER_STATUS, DUTY_HOMEROOM, ROLE, DEFAULT_DRAFT_NAME } from '../../shared/codes.js';
 
 // 학교 기본: 학기 · 반 · 학년별 교시·점심 · 기본 교과 14 · 특별실 · 전담·비교과
@@ -111,7 +112,7 @@ export function schoolRouter(pool) {
     res.json({
       term: t,
       classrooms: await q(`SELECT id, grade, class_no FROM classroom WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL ORDER BY grade, class_no`),
-      timetables: await q(`SELECT id, name, status FROM timetable WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL ORDER BY id`),
+      timetables: await q(`SELECT id, name, status FROM timetable WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL${draftSql(req)} ORDER BY id`),
       loadCount: (await q(`SELECT count(*)::int AS n FROM teaching_load WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL`))[0].n,
     });
   }));

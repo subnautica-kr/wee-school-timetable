@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import { clearAllPartial } from './gen/store.js';
 import { Alert, Anchor, Button, Center, Checkbox, Container, Paper, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
-import { api } from './api.js';
+import { api, clearPending, onSessionEnded, readPending } from './api.js';
 import AdminScreens from './admin/Screens.jsx';
 import { t } from './T.jsx';
 import { CodeGate, SignupForm } from './signup/Signup.jsx';
 import PendingScreen from './signup/Pending.jsx';
 import CodeDialog from './signup/CodeDialog.jsx';
 
-function Login({ onDone, onSignup }) {
+function Login({ onDone, onSignup, ended }) {
   const [choose, setChoose] = useState(null); // 소속이 여럿이면 로그인 뒤 고른다
   const [loginId, setLoginId] = useState('');
   const [password, setPassword] = useState('');
@@ -51,6 +51,7 @@ function Login({ onDone, onSignup }) {
               <TextInput label="ID" value={loginId} onChange={(e) => setLoginId(e.currentTarget.value)} autoComplete="username" required />
               <PasswordInput label={t('common.login.password')} value={password} onChange={(e) => setPassword(e.currentTarget.value)} autoComplete="current-password" description={t('signup.login.pw_help')} required />
               <Checkbox label={t('common.login.remember')} checked={remember} onChange={(e) => setRemember(e.currentTarget.checked)} />
+              {ended && !error && <Alert color="yellow">{t('common.api.session_ended')}</Alert>}
               {error && <Alert color="red">{error}</Alert>}
               <Button type="submit" loading={busy}>{t('common.login.submit')}</Button>
               <Text size="sm" ta="center">{t('signup.form.to_login_first')} <Anchor component="button" type="button" onClick={onSignup}>{t('signup.form.to_signup')}</Anchor></Text>
@@ -63,8 +64,28 @@ function Login({ onDone, onSignup }) {
   );
 }
 
+// 끊기기 전에 저장하다 못 한 입력이 있으면 로그인한 뒤 다시 저장할지 묻는다
+function PendingWrite() {
+  const [p, setP] = useState(readPending);
+  const [msg, setMsg] = useState(null);
+  if (!p && !msg) return null;
+  const drop = () => { clearPending(); setP(null); setMsg(null); };
+  async function retry() {
+    try { await api(p.method, p.path, p.body); clearPending(); setP(null); setMsg(t('common.api.pending_done')); } catch { setMsg(t('common.api.pending_fail')); }
+  }
+  if (!p) return <Alert color="blue" mb="md" withCloseButton onClose={drop}>{msg}</Alert>;
+  return (
+    <Alert color="yellow" mb="md">
+      <Text size="sm">{t('common.api.pending_title')}</Text>
+      {msg && <Text size="sm" c="red">{msg}</Text>}
+      <Button size="compact-sm" mt="xs" mr="xs" onClick={retry}>{t('common.api.pending_retry')}</Button>
+      <Button size="compact-sm" mt="xs" variant="default" onClick={drop}>{t('common.api.pending_drop')}</Button>
+    </Alert>
+  );
+}
+
 function Home({ user, onLogout, onUser }) {
-  return <AdminScreens user={user} onLogout={onLogout} onUser={onUser} />;
+  return <><PendingWrite /><AdminScreens user={user} onLogout={onLogout} onUser={onUser} /></>;
 }
 
 // 주소의 ?code= — 초대 코드 링크로 들어왔는지
@@ -77,6 +98,7 @@ export default function App() {
   const [noOrg, setNoOrg] = useState(null);
   const [code, setCode] = useState(codeFromUrl); // 로그인 뒤 바로 쓸 코드(쓰고 나면 비운다)
   const [view, setView] = useState(() => (codeFromUrl() ? 'gate' : 'login')); // gate · login · signup
+  const [ended, setEnded] = useState(false); // 쓰는 중에 세션이 끊겨 로그인 화면으로 돌아온 것
 
   // 세션 응답을 화면 상태로 — 학교 없는 세션이면 noOrg 가 붙어 온다
   function apply(r) {
@@ -88,6 +110,7 @@ export default function App() {
   useEffect(() => {
     api('GET', '/auth/session').then(apply).catch(() => setUser(null));
   }, []);
+  useEffect(() => onSessionEnded(() => { setEnded(true); setView('login'); setUser(null); }), []); // 세션 끊김 → 로그인으로
 
   async function logout() {
     await api('POST', '/auth/logout');
@@ -99,7 +122,7 @@ export default function App() {
   if (!user) {
     if (view === 'gate') return <CodeGate code={code} onLogin={() => setView('login')} onSignup={() => setView('signup')} />;
     if (view === 'signup') return <SignupForm code={code} onBack={() => setView('login')} onSession={(r) => { if (r.result !== 'recheck' && r.result !== 'move') setCode(''); apply(r); }} />;
-    return <Login onDone={apply} onSignup={() => setView('signup')} />;
+    return <Login onDone={(r) => { setEnded(false); apply(r); }} onSignup={() => setView('signup')} ended={ended} />;
   }
   const codeRun = code ? <CodeDialog initialCode={code} auto onClose={() => setCode('')} onSession={reload} /> : null; // 로그인 뒤 그 코드가 바로 쓰인다
   if (user.orgId == null && noOrg) return <><PendingScreen user={user} onLogout={logout} onSession={reload} />{codeRun}</>;

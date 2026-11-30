@@ -8,6 +8,7 @@ import { findOverlapsFor } from '../violations.js';
 import { audit } from '../audit.js';
 import { inTx } from '../cascade.js';
 import { fail } from '../fail.js';
+import { draftSql } from '../draftScope.js';
 import { t } from '../../shared/text/index.js';
 import { undoExcel } from '../export/import.js';
 import { applyGrid, loadGrid, makeGridWorkbook, planGrid } from '../export/gridExcel.js';
@@ -26,7 +27,7 @@ export function gridExcelRouter(pool) {
   const getTt = async (req) => {
     const p = tidOk.safeParse(req.params.tid);
     if (!p.success) return null;
-    return (await pool.query(`SELECT id, name, status FROM timetable WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [p.data, req.orgId])).rows[0] ?? null;
+    return (await pool.query(`SELECT id, name, status FROM timetable WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL${draftSql(req)}`, [p.data, req.orgId])).rows[0] ?? null;
   };
   const notFound = (res) => fail(res, 404, 'grid.excel_err.no_timetable');
   const excelErr = (res, next, e) => (e.status && e.expose ? res.status(e.status).json({ error: e.message, code: e.code }) : next(e));

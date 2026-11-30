@@ -3,6 +3,22 @@ import { t } from '../../shared/text/index.js';
 // 서버와 말하는 한 곳. CSRF 토큰은 메모리에만 둔다.
 let csrf = '';
 
+// 세션이 끊긴 응답(401, 또는 403 세션·CSRF 사유)인지 — 로그인·비번 화면 자신의 실패는 세션 끊김이 아니다
+export const isSessionEnded = (path, status, json) => !path.startsWith('/auth/') && (status === 401 || (status === 403 && json?.session === 'csrf') || json?.session === 'ended');
+
+// 쓰던 입력을 잃지 않게: 저장하다 끊긴 요청(JSON 본문)을 세션스토리지에 두었다가 로그인한 뒤 다시 저장하자고 묻는다
+export const PENDING_KEY = 'tt-pending-write';
+let onEnded = null;
+export const onSessionEnded = (fn) => { onEnded = fn; return () => { if (onEnded === fn) onEnded = null; }; };
+export const readPending = () => { try { return JSON.parse(sessionStorage.getItem(PENDING_KEY) || 'null'); } catch { return null; } };
+export const clearPending = () => { try { sessionStorage.removeItem(PENDING_KEY); } catch { /* 없어도 된다 */ } };
+function endSession(method, path, body) {
+  if (method !== 'GET' && body && !(body instanceof Blob)) {
+    try { sessionStorage.setItem(PENDING_KEY, JSON.stringify({ method, path, body })); } catch { /* 못 남겨도 로그인으로는 보낸다 */ }
+  }
+  onEnded?.();
+}
+
 export async function api(method, path, body) {
   const res = await fetch(`/api${path}`, {
     method,
@@ -13,6 +29,7 @@ export async function api(method, path, body) {
   const json = await res.json().catch(() => ({}));
   if (json.csrf) csrf = json.csrf;
   // 서버의 오류 본문을 버리지 않는다: message 는 사람이 읽을 문장, body 는 통째(재확인 사유 목록 등)
+  if (!res.ok && isSessionEnded(path, res.status, json)) endSession(method, path, body);
   if (!res.ok) throw Object.assign(new Error(json.error || json.message || t('common.api.fail')), { status: res.status, body: json });
   return json;
 }

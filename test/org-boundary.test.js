@@ -201,8 +201,9 @@ test('기관 경계: 다른 기관 ID 로 조회하면 404', { skip: !HAS_DB && 
     assert.equal(r.status, 401);
   });
 
-  await t.test('로그인 안 한 요청은 404/401', async () => {
+  await t.test('로그인 안 한 요청은 401(세션 끊김) — 화면이 로그인으로 보낸다(T-1342)', async () => {
     const r = await client().call('GET', `/api/orgs/${orgB}/classrooms`);
-    assert.equal(r.status, 404);
+    assert.equal(r.status, 401);
+    assert.equal(r.json.session, 'ended');
   });
 });

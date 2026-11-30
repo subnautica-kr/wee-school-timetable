@@ -58,7 +58,8 @@ function OrderHint({ features }) {
 const IntroCtx = createContext(null); // 첫 방문 안내 카드에 필요한 {user, features}
 function Panel({ v, hint, children }) {
   const ctx = useContext(IntroCtx);
-  return <Tabs.Panel value={v}>{hint && <Text size="sm" c="dimmed" mb="sm" className="no-print">{hint}</Text>}{ctx && <MenuIntro menu={v} user={ctx.user} features={ctx.features} />}{children}</Tabs.Panel>;
+  // 기능 소개 카드는 기능을 켜고 끄는 관리자에게만 — 교직원 첫 화면은 내 시간표가 맨 위(T-1342)
+  return <Tabs.Panel value={v}>{hint && <Text size="sm" c="dimmed" mb="sm" className="no-print">{hint}</Text>}{ctx?.admin && <MenuIntro menu={v} user={ctx.user} features={ctx.features} />}{children}</Tabs.Panel>;
 }
 
 // 기관 화면 탭 — 폰도 위쪽 탭 한 줄을 그대로 두고 가로로 밀어 넘긴다. 메뉴를 보여 주는 곳은 이 한 줄뿐(「내 정보」 안 나머지 메뉴 카드는 같은 메뉴를 두 번 보여 줘서 뺐다, T-1215)
@@ -99,18 +100,29 @@ function OrgTabs({ user, admin, P, phone, tabProps, onUser, onLogout, features, 
   const [seen, setSeen] = useState(readSeenVersion);
   const isNew = hasNewVersion(seen, __APP_VERSION__);
   const markSeen = () => { writeSeenVersion(__APP_VERSION__); setSeen(__APP_VERSION__); };
-  useEffect(() => { // 지금 탭이 가로 스크롤 밖에 있으면 보이게
+  const [more, setMore] = useState(null); // 위 탭 줄이 넘칠 때 어느 쪽에 더 있나: null · right · left · both
+  useEffect(() => { // 지금 탭이 가로 스크롤 밖에 있으면 보이게(가운데로 — 이웃 탭이 비쳐 더 있다는 걸 안다)
     if (!phone) return;
-    listRef.current?.querySelector('[data-active]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    const el = listRef.current;
+    el?.querySelector('[data-active]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+    if (!el) return undefined;
+    const measure = () => {
+      const l = el.scrollLeft > 4; const r = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+      setMore(l && r ? 'both' : r ? 'right' : l ? 'left' : null);
+    };
+    measure();
+    el.addEventListener('scroll', measure, { passive: true });
+    window.addEventListener('resize', measure);
+    return () => { el.removeEventListener('scroll', measure); window.removeEventListener('resize', measure); };
   }, [phone, tab, loaded]);
   if (!loaded) return null; // 설정을 받기 전엔 메뉴를 그리지 않는다(꺼진 탭이 잠깐 보였다 사라지는 깜빡임)
   const bar = items;
   return (
-    <IntroCtx.Provider value={{ user, features }}>
+    <IntroCtx.Provider value={{ user, features, admin }}>
     {admin && <OrderHint features={features} />}
     {tip && <Alert className="no-print" color="blue" mb="sm" withCloseButton onClose={() => setTip(null)}>{tip}</Alert>}
     <Tabs value={tab} onChange={setTab} keepMounted={false} {...tabProps}>
-      <Tabs.List ref={listRef} mb="md" mr={phone ? 0 : 'md'} className={phone ? 'app-tabs-scroll' : undefined}>
+      <Tabs.List ref={listRef} mb="md" mr={phone ? 0 : 'md'} className={phone ? 'app-tabs-scroll' : undefined} data-more={phone ? more ?? undefined : undefined}>
         {bar.map((i) => <Tabs.Tab key={i.v} value={i.v}>{phone && i.phoneLabel ? i.phoneLabel : i.label}{i.v === 'me' && isNew && <span data-testid="new-dot" aria-label={t('admin.screens.new_feature')} style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: 'var(--mantine-color-red-6)', marginLeft: 6 }} />}</Tabs.Tab>)}
       </Tabs.List>
       {on('roster') && <Panel v="roster" hint={H.roster}><Roster orgId={user.orgId} onGoSetup={admin ? goSetup : undefined} /></Panel>}

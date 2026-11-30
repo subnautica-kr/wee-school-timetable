@@ -11,6 +11,10 @@
   .tt-grid td { min-width: 0; }
   .app-tabs-scroll { overflow-x: auto; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; scrollbar-width: none; margin: 0 0 var(--mantine-spacing-md); }
   .app-tabs-scroll::-webkit-scrollbar { display: none; }
+  /* 옆에 더 있는 쪽 끝을 흐리게 — 넘겨 볼 수 있다는 표시(T-1342) */
+  .app-tabs-scroll[data-more="right"] { -webkit-mask-image: linear-gradient(to right, #000 82%, transparent); mask-image: linear-gradient(to right, #000 82%, transparent); }
+  .app-tabs-scroll[data-more="left"] { -webkit-mask-image: linear-gradient(to left, #000 82%, transparent); mask-image: linear-gradient(to left, #000 82%, transparent); }
+  .app-tabs-scroll[data-more="both"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 14%, #000 82%, transparent); mask-image: linear-gradient(to right, transparent, #000 14%, #000 82%, transparent); }
   .app-tabs-scroll .mantine-Tabs-tab { flex: 0 0 auto; white-space: nowrap; }
   /* 좁은 폭: 표 한 줄을 카드로 접는다 */
   .card-table, .card-table tbody { display: block; width: 100%; }
