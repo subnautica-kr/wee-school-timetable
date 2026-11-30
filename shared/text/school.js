@@ -24,6 +24,7 @@ export default {
     "capacity_ph": "정원 없음",
     "capacity_prefix": "정원 ",
     "capacity_show": "정원 {정원}",
+    "capacity_big": "정원은 반 수예요 — {수}반이 맞나요?",
     "capacity_hint": "정원은 한 번에 들어갈 수 있는 반 수예요. 비우면 정원 없음(한 반)으로 봐요.",
     "delete_lead": "이 특별실을 없애요. 시수표·시간표 칸에서는 특별실만 비고, 오늘부터의 예약은 함께 사라져요.",
     "delete_button": "지우기",

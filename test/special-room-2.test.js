@@ -6,6 +6,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { HAS_DB, setup } from './sec-helpers.js';
+import { todayKST } from '../server/applied.js';
+const futureMonday = (extra = 0) => { const d = new Date(`${todayKST()}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 7 + ((8 - d.getUTCDay()) % 7) + extra); return d.toISOString().slice(0, 10); }; // 오늘 이후 다음 주 월요일(+extra 일) — 지난 날짜 예약은 막힌다
 import { roomWarnings } from '../server/routes/loads.js';
 
 const skip = !HAS_DB && 'DB 없음 — 건너뜀';
@@ -96,7 +98,7 @@ test('특별실 정원·묶음·시수표 줄·세기·예약 한 바퀴', { ski
   await a.call('PATCH', `${o}/special-rooms/${r2.id}`, { capacity: 3 });
 
   // 예약 — 정원 3 방은 한 반이 수업 중이어도 비는 방, 정원 1 방은 한 건이면 닫힘
-  const day = '2026-11-23';
+  const day = futureMonday(7);
   const book = await a.call('POST', `${o}/bookings`, { special_room_id: r1.id, on_date: day, period: 3 });
   assert.equal(book.status, 201, JSON.stringify(book.json));
   const free = (await a.call('GET', `${o}/rooms/free?on_date=${day}&period=3`)).json;

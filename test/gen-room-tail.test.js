@@ -19,13 +19,12 @@ test('정원 2 방에 두 반이 든 시안은 겹침 0 · 정원 3 반이면 ro
   const r = generate(mk(2, [{ id: 10, name: '과학실', capacity: 2 }]), { k: 1, perMs: 300 }).candidates[0];
   assert.equal(r.unplaced.length, 0);
   assert.equal(r.cells.filter((c) => c.special_room_id === 10).length, 2);
-  const ctx = { roomCap: { 10: 2 }, studentOf: {}, capCount: 'classes' };
+  const ctx = { roomCap: { 10: 2 } };
   assert.deepEqual(findOverlaps(r.cells, ctx), []);
-  assert.deepEqual(findOverlaps(r.cells, { ...ctx, capCount: 'students' }), []);
   const three = [1, 2, 3].map((c) => ({ classroom_id: c, weekday: 1, period: 1, special_room_id: 10, membership_id: 100 + c }));
   assert.deepEqual(findOverlaps(three, ctx).map((x) => x.rule).sort(), ['room_capacity', 'room_overlap']);
-  assert.deepEqual(findOverlaps(three, { roomCap: {}, studentOf: {} }).map((x) => x.rule), ['room_overlap']); // 정원 없음 = 1
-  assert.deepEqual(findOverlaps(three.slice(0, 2), { roomCap: { 10: 0 }, studentOf: {} }).map((x) => x.rule), ['room_overlap']); // 정원 0 = 1
+  assert.deepEqual(findOverlaps(three, { roomCap: {} }).map((x) => x.rule), ['room_overlap']); // 정원 없음 = 1
+  assert.deepEqual(findOverlaps(three.slice(0, 2), { roomCap: { 10: 0 } }).map((x) => x.rule), ['room_overlap']); // 정원 0 = 1
 });
 
 test('연강이라 방 사용 시수보다 더 붙이면 room_block_whole 문구가 걸린다', () => {

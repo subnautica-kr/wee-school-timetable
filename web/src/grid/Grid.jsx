@@ -239,7 +239,7 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
   const hasCells = d.cells.length > 0;
   const redCount = d.violations.filter((v) => v.color === 'red').length;
   const gradeOf = Object.fromEntries(d.classrooms.map((k) => [k.id, k.grade]));
-  const pv = drag && over ? movePreview(d.cells, { classroom_id: cls.id, ...drag }, { classroom_id: cls.id, ...over }, { periods: d.periods, gradeOf, roomCap: Object.fromEntries(d.rooms.filter((r) => r.capacity != null).map((r) => [r.id, r.capacity])), studentOf: Object.fromEntries(d.classrooms.filter((k) => k.student_count != null).map((k) => [k.id, k.student_count])), capCount: cfg.roomCapacity?.count }) : null;
+  const pv = drag && over ? movePreview(d.cells, { classroom_id: cls.id, ...drag }, { classroom_id: cls.id, ...over }, { periods: d.periods, gradeOf, roomCap: Object.fromEntries(d.rooms.filter((r) => r.capacity != null).map((r) => [r.id, r.capacity])) }) : null;
   const drop = async (w, p) => {
     const from = drag; setDrag(null); setOver(null);
     if (!admin || !from || (from.weekday === w && from.period === p)) return;

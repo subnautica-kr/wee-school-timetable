@@ -31,7 +31,6 @@ const configIn = z.object({
     teacherDayMode: z.enum(Object.values(DAY_MODE)), earlyTiers: z.array(z.number().int().min(1).max(3)).max(3), lunchAfter: z.number().int().min(1).max(12),
   }).partial(),
   contact: z.string().trim().max(100),
-  roomCapacity: z.object({ count: z.enum(['students', 'classes']) }).partial(),
   secondTeacher: z.object({ inSubstitute: z.boolean(), inSoftScore: z.boolean() }).partial().strict(),
   features: z.object(Object.fromEntries(FEATURE_KEYS.map((k) => [k, z.boolean()]))).partial().strict(), // 모르는 스위치 키는 400
 }).partial();
@@ -72,7 +71,7 @@ export function orgRouter(pool) {
   r.put('/org/config', requireOrgAction('timetable.edit'), guard(async (req, res) => {
     const p = configIn.safeParse(req.body);
     if (!p.success) return fail(res, 400, 'common.err.bad_input');
-    // 보낸 키만 덮는다(features·roomCapacity 가 딴 칸 저장에 안 날아간다). features 는 키 단위로도 병합.
+    // 보낸 키만 덮는다(features 가 딴 칸 저장에 안 날아간다). features 는 키 단위로도 병합.
     await pool.query(
       `UPDATE org SET config = (config || $2::jsonb) || CASE WHEN $3::jsonb IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('features', COALESCE(config->'features', '{}'::jsonb) || $3::jsonb) END WHERE id = $1`,
       [req.orgId, JSON.stringify(p.data), p.data.features ? JSON.stringify(p.data.features) : null],

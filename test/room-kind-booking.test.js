@@ -3,6 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { HAS_DB, setup } from './sec-helpers.js';
+import { todayKST } from '../server/applied.js';
+const futureMonday = (extra = 0) => { const d = new Date(`${todayKST()}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 7 + ((8 - d.getUTCDay()) % 7) + extra); return d.toISOString().slice(0, 10); }; // 오늘 이후 다음 주 월요일(+extra 일) — 지난 날짜 예약은 막힌다
 import { generate, roomKind } from '../web/src/gen/core.js';
 import { movePreview } from '../shared/ttDrag.js';
 
@@ -29,7 +31,7 @@ test('2·3. 겸임 실패 응답이 같고 · 예약 겹침은 409+목록, force
 
   const a = await f.as('adminA');
   const P = `/api/orgs/${f.orgA}`;
-  const body = { special_room_id: Number(f.A.room), on_date: '2026-11-16', period: 3 };
+  const body = { special_room_id: Number(f.A.room), on_date: futureMonday(), period: 3 };
   assert.equal((await a.call('POST', `${P}/bookings`, body)).status, 201);
   const s = await f.as('staffA');
   const again = await s.call('POST', `${P}/bookings`, body);
@@ -49,6 +51,6 @@ test('5. 미리보기에 특별실 정원 초과가 경고로 더해진다', () 
   const c = (classroom_id, period) => ({ classroom_id, weekday: 1, period, subject_id: 1, membership_id: null, special_room_id: 5 });
   const cells = [c(1, 1), c(2, 2)];
   const mv = (ctx) => movePreview(cells, { classroom_id: 1, weekday: 1, period: 1 }, { classroom_id: 1, weekday: 1, period: 2 }, ctx);
-  assert.ok(mv({ roomCap: { 5: 30 }, studentOf: { 1: 20, 2: 20 } }).overlaps.some((d) => d.includes('정원')));
-  assert.ok(!mv({ roomCap: { 5: 50 }, studentOf: { 1: 20, 2: 20 } }).overlaps.some((d) => d.includes('정원')));
+  assert.ok(mv({ roomCap: { 5: 1 } }).overlaps.some((d) => d.includes('정원')));
+  assert.ok(!mv({ roomCap: { 5: 2 } }).overlaps.some((d) => d.includes('정원')));
 });

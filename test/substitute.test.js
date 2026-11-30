@@ -5,6 +5,8 @@ import { rankCandidates, fairness } from '../server/candidates.js';
 import crypto from 'node:crypto';
 import { seal, unseal } from '../server/seal.js';
 import { cleanupOrgs } from './sec-helpers.js';
+import { todayKST } from '../server/applied.js';
+const futureMonday = (extra = 0) => { const d = new Date(`${todayKST()}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 7 + ((8 - d.getUTCDay()) % 7) + extra); return d.toISOString().slice(0, 10); }; // 오늘 이후 다음 주 월요일(+extra 일) — 지난 날짜 예약은 막힌다
 
 const HAS_DB = !!(process.env.DATABASE_URL || process.env.DATABASE_URL_FILE);
 
@@ -125,6 +127,7 @@ test('경로: 동시 맡기 20건 중 1건만 성공 · 후보 등급 · 형평�
   await cell(c12, 1, 2, abs.m); // 월 2교시 1-2 담임 수업
   await cell(c12, 1, 3, free.m);
   const MON = '2026-11-16';
+  const FUT = futureMonday();
   const app = createApp(pool, { testMode: true, cookieSecure: false, loginLimit: 1000, apiLimit: 10000 });
   const server = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -213,28 +216,28 @@ test('경로: 동시 맡기 20건 중 1건만 성공 · 후보 등급 · 형평�
   await t.test('예약: 겹쳐도 저장 · 경고 수위 · 잠금 · 빈 교실 · 남의 기관은 404', async () => {
     const u1 = await client(org, crowd[1].login);
     const u2 = await client(org, crowd[2].login);
-    const b1 = await u1('POST', `${P}/bookings`, { special_room_id: Number(room), on_date: MON, period: 4 });
+    const b1 = await u1('POST', `${P}/bookings`, { special_room_id: Number(room), on_date: FUT, period: 4 });
     assert.equal(b1.status, 201);
     assert.equal(b1.json.warnings.length, 0);
-    const r409 = await u2('POST', `${P}/bookings`, { special_room_id: Number(room), on_date: MON, period: 4 });
+    const r409 = await u2('POST', `${P}/bookings`, { special_room_id: Number(room), on_date: FUT, period: 4 });
     assert.equal(r409.status, 409); // 겹치면 서버가 되묻는다(겹친 목록과 함께)
     assert.ok(r409.json.overlaps.length > 0);
-    const b2 = await u2('POST', `${P}/bookings`, { special_room_id: Number(room), on_date: MON, period: 4, force: true });
+    const b2 = await u2('POST', `${P}/bookings`, { special_room_id: Number(room), on_date: FUT, period: 4, force: true });
     assert.equal(b2.status, 201);
     assert.ok(b2.json.warnings.some((w) => w.rule === 'room_overlap' && w.level === '경고'));
     assert.equal((await pool.query(`SELECT count(*)::int AS n FROM booking WHERE org_id = $1`, [org])).rows[0].n, 2);
-    assert.equal((await u1('POST', `${P}/bookings`, { special_room_id: Number(room), on_date: MON, period: 4 })).status, 409);
-    const b3 = await u1('POST', `${P}/bookings`, { special_room_id: Number(room), on_date: MON, period: 2, classroom_id: Number(c11), force: true });
+    assert.equal((await u1('POST', `${P}/bookings`, { special_room_id: Number(room), on_date: FUT, period: 4 })).status, 409);
+    const b3 = await u1('POST', `${P}/bookings`, { special_room_id: Number(room), on_date: FUT, period: 2, classroom_id: Number(c11), force: true });
     assert.ok(b3.json.warnings.some((w) => w.detail.includes('수업')));
     assert.ok(b3.json.warnings.some((w) => w.rule === 'room_capacity'));
     assert.equal((await u1('POST', `${P}/room-locks`, { special_room_id: Number(room), weekday: 1, period: 5 })).status, 404);
     assert.equal((await A('POST', `${P}/room-locks`, { special_room_id: Number(room), weekday: 1, period: 5, note: '과학 고정' })).status, 201);
-    const b4 = await u1('POST', `${P}/bookings`, { special_room_id: Number(room), on_date: MON, period: 5, force: true });
+    const b4 = await u1('POST', `${P}/bookings`, { special_room_id: Number(room), on_date: FUT, period: 5, force: true });
     assert.equal(b4.status, 201);
     assert.ok(b4.json.warnings.some((w) => w.detail.includes('잠근')));
-    const fr = (await u1('GET', `${P}/rooms/free?on_date=${MON}&period=6`)).json;
+    const fr = (await u1('GET', `${P}/rooms/free?on_date=${FUT}&period=6`)).json;
     assert.equal(fr[0].free, true);
-    const fr4 = (await u1('GET', `${P}/rooms/free?on_date=${MON}&period=4`)).json;
+    const fr4 = (await u1('GET', `${P}/rooms/free?on_date=${FUT}&period=4`)).json;
     assert.equal(fr4[0].free, false);
     assert.equal((await u2('DELETE', `${P}/bookings/${b1.json.id}`)).status, 404);
     assert.equal((await A('DELETE', `${P}/bookings/${b1.json.id}`)).status, 200);

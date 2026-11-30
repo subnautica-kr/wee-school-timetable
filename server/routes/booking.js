@@ -4,8 +4,8 @@ import { requireOrgAction } from '../guard.js';
 import { can } from '../permissions.js';
 import { audit } from '../audit.js';
 import { applyLevels, getRuleLevels } from '../rules.js';
-import { appliedTimetable } from '../applied.js';
-import { CEIL, limitWarnings, loadConfig, withWarnings } from '../orgConfig.js';
+import { appliedTimetable, todayKST } from '../applied.js';
+import { CEIL, limitWarnings, loadConfig, periodsOf, withWarnings } from '../orgConfig.js';
 import { fail } from '../fail.js';
 import { t } from '../../shared/text/index.js';
 
@@ -50,11 +50,9 @@ export function bookingRouter(pool) {
     if (full) for (const l of u.lessons) found.push({ rule: 'room_overlap', detail: t('operations.book_found.lesson', { 학년: l.grade, 반: l.class_no }) });
     for (const l of u.locks) found.push({ rule: 'room_overlap', detail: t(l.note ? 'operations.book_found.lock_note' : 'operations.book_found.lock', { 메모: l.note }) });
     if (full) for (const o of others) found.push({ rule: 'room_overlap', detail: t('operations.book_found.other', { 이름: o.name }) });
-    if (b.classroom_id) {
-      const cap = (await pool.query(
-        `SELECT c.student_count, s.capacity FROM classroom c, special_room s WHERE c.id = $1 AND s.id = $2 AND c.org_id = $3 AND s.org_id = $3`, [b.classroom_id, b.special_room_id, orgId])).rows[0];
-      if (cap && cap.student_count != null && cap.capacity != null && cap.student_count > cap.capacity) found.push({ rule: 'room_capacity', detail: t('operations.book_found.capacity', { 학생: cap.student_count, 정원: cap.capacity }) });
-    }
+    // 정원이 적힌 방: 수업 + 다른 예약 + 이 예약의 반 수가 정원을 넘으면 정원 초과(정원 = 한 번에 들어가는 반 수)
+    const used = u.lessons.length + others.length + 1;
+    if (capRow?.capacity > 0 && used > capRow.capacity) found.push({ rule: 'room_capacity', detail: t('operations.book_found.capacity', { 반: used, 정원: capRow.capacity }) });
     return applyLevels(levels, found);
   }
 
@@ -85,6 +83,10 @@ export function bookingRouter(pool) {
       if (!m) return notFound(res);
       if (!(await pool.query(`SELECT 1 FROM special_room WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [d.special_room_id, req.orgId])).rows[0]) return notFound(res);
       if (d.classroom_id && !(await pool.query(`SELECT 1 FROM classroom WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [d.classroom_id, req.orgId])).rows[0]) return notFound(res);
+      if (d.on_date < todayKST()) return fail(res, 400, 'operations.err.book_past');
+      const orgRow = (await pool.query(`SELECT period_config FROM org WHERE id = $1`, [req.orgId])).rows[0];
+      const maxPeriod = periodsOf(orgRow?.period_config ?? {}, null, (await loadConfig(pool, req.orgId)).limits.periods);
+      if (d.period > maxPeriod) return fail(res, 400, 'operations.err.book_period', { 교시: maxPeriod });
       const levels = await getRuleLevels(pool, req.orgId);
       if (!force) { // 겹치면 막지 않고 재확인 — 화면이 같은 「그래도 예약」을 띄우고 force 로 다시 보낸다
         const hit = (await warningsFor(req.orgId, d, levels)).filter((w) => w.rule === 'room_overlap');

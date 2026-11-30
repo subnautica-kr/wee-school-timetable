@@ -64,11 +64,10 @@ test('경로: features 저장·유지·거부 · 새 기관 1단계', { skip: !H
     assert.equal((await call('PUT', P, { features: { gen: 'yes' } })).status, 400);
   });
 
-  await t.test('roomCapacity 저장되고 다른 키 저장에 안 날아간다', async () => {
-    assert.equal((await call('PUT', P, { roomCapacity: { count: 'classes' } })).status, 200);
+  await t.test('다른 키 저장에 features 가 안 날아간다', async () => {
+    assert.equal((await call('PUT', P, { features: { gen: true } })).status, 200);
     await call('PUT', P, { weekdays: ['월', '화'] });
-    assert.equal((await call('GET', P)).json.roomCapacity.count, 'classes');
-    assert.equal((await call('PUT', P, { roomCapacity: { count: 'x' } })).status, 400);
+    assert.equal((await call('GET', P)).json.features.gen, true);
   });
 
   await t.test('새 기관은 1단계 묶음(시스템관리자가 만든 기관의 저장값)', async () => {
