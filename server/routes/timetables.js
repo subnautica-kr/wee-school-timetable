@@ -11,6 +11,7 @@ import { generateRouter } from './generate.js';
 import { inactiveMembers } from './loads.js';
 import { fail } from '../fail.js';
 import { t } from '../../shared/text/index.js';
+import { TIMETABLE_STATUS, MEMBER_STATUS, ROLE } from '../../shared/codes.js';
 
 // 시간표(시안) 만들기 · 칸 저장 · 내 시간표. 겹침은 거부하지 않고 목록으로 저장한다.
 const id = z.coerce.number().int().positive();
@@ -89,7 +90,7 @@ export function timetablesRouter(pool) {
     const raw = await findOverlapsFor(pool, orgId, await cellsOf(orgId, tt.id));
     await pool.query(`UPDATE timetable SET violations = $3 WHERE id = $1 AND org_id = $2`, [tt.id, orgId, JSON.stringify(raw)]);
     const levels = await getRuleLevels(pool, orgId);
-    const extra = tt.status === '확정' ? [{ rule: 'edit_confirmed', detail: t('operations.sub_warn.edit_confirmed') }] : [];
+    const extra = tt.status === TIMETABLE_STATUS.CONFIRMED ? [{ rule: 'edit_confirmed', detail: t('operations.sub_warn.edit_confirmed') }] : [];
     return { levels, violations: applyLevels(levels, [...raw, ...extra]) };
   }
 
@@ -146,7 +147,7 @@ export function timetablesRouter(pool) {
         cells: await cellsOf(o, tt.id),
         classrooms: await q(`SELECT id, grade, class_no, student_count FROM classroom WHERE org_id = $1 AND term_id = ${Number(tt.term_id)} AND deleted_at IS NULL ORDER BY grade, class_no`),
         subjects: await q(`SELECT id, name, short_name FROM subject WHERE org_id = $1 AND deleted_at IS NULL ORDER BY is_default DESC, id`),
-        teachers: await q(`SELECT m.id, m.name FROM membership m WHERE m.org_id = $1 AND m.deleted_at IS NULL AND m.status = '사용' AND m.role <> '시스템관리자' ORDER BY m.name`),
+        teachers: await q(`SELECT m.id, m.name FROM membership m WHERE m.org_id = $1 AND m.deleted_at IS NULL AND m.status = '${MEMBER_STATUS.ACTIVE}' AND m.role <> '${ROLE.SYSADMIN}' ORDER BY m.name`),
         inactive_teachers: await inactiveMembers(pool, o), // 재직 아닌 소속(이름·상태) — 담당 비었음 표시용
         rooms: await q(`SELECT id, name, capacity FROM special_room WHERE org_id = $1 AND deleted_at IS NULL ORDER BY id`),
         periods: (await q(`SELECT period_config FROM org WHERE id = $1`))[0]?.period_config ?? {},
@@ -168,7 +169,7 @@ export function timetablesRouter(pool) {
         if (d[k] && !(await pool.query(REFS[k], [d[k], req.orgId])).rows[0]) return notFound(res);
       }
       await saveCell(pool, req.orgId, tt.id, d);
-      if (tt.status === '확정') await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'timetable.edit_confirmed', table: 'timetable', rowId: tt.id, after: { name: tt.name, classroom_id: d.classroom_id, weekday: d.weekday, period: d.period } });
+      if (tt.status === TIMETABLE_STATUS.CONFIRMED) await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'timetable.edit_confirmed', table: 'timetable', rowId: tt.id, after: { name: tt.name, classroom_id: d.classroom_id, weekday: d.weekday, period: d.period } });
       const w = limitWarnings(await loadConfig(pool, req.orgId), { periods: d.period });
       res.json(withWarnings({ ok: true, ...(await recheck(req.orgId, tt)) }, w));
     } catch (e) {
@@ -208,7 +209,7 @@ export function timetablesRouter(pool) {
       } finally {
         db.release();
       }
-      if (tt.status === '확정') await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'timetable.edit_confirmed', table: 'timetable', rowId: tt.id, after: { name: tt.name, swap: true } });
+      if (tt.status === TIMETABLE_STATUS.CONFIRMED) await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'timetable.edit_confirmed', table: 'timetable', rowId: tt.id, after: { name: tt.name, swap: true } });
       const w = limitWarnings(await loadConfig(pool, req.orgId), { periods: Math.max(from.period, to.period) });
       res.json(withWarnings({ ok: true, ...(await recheck(req.orgId, tt)) }, w));
     } catch (e) {

@@ -10,6 +10,7 @@ import { CEIL, limitWarnings, loadConfig, withWarnings } from '../orgConfig.js';
 import { appliedTimetable } from '../applied.js';
 import { fail } from '../fail.js';
 import { t } from '../../shared/text/index.js';
+import { SUBSTITUTE_STATUS, MEMBER_STATUS, ROLE, PIN_TARGET, PIN_KIND } from '../../shared/codes.js';
 
 // 보결: 올리기 · 후보(A~D·제외 사유) · 맡기(먼저 누른 한 명) · 형평성 · 관리자 강제 지정·해제.
 // 후보 밖 사람이 맡아도 거부하지 않고 경고 목록으로 돌려준다(업무 규칙은 알림·경고).
@@ -57,7 +58,7 @@ export function substituteRouter(pool, opts = {}) {
     return (await pool.query(`${SEL} WHERE s.id = $1 AND s.org_id = $2 AND s.deleted_at IS NULL`, [sid.data, req.orgId])).rows[0] ?? null;
   };
   const refOk = async (sql, id, orgId) => !id || !!(await pool.query(sql, [id, orgId])).rows[0];
-  const MEM = `SELECT 1 FROM membership WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL AND status = '사용'`;
+  const MEM = `SELECT 1 FROM membership WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL AND status = '${MEMBER_STATUS.ACTIVE}'`;
 
   // 그 날 적용되는 확정 시간표
   async function activeTimetable(orgId, date) {
@@ -72,14 +73,14 @@ export function substituteRouter(pool, opts = {}) {
     const members = (await pool.query(
       `SELECT m.id, m.name, m.duty, (SELECT json_build_object('id', c.id, 'grade', c.grade) FROM classroom c WHERE c.homeroom_membership_id = m.id AND c.deleted_at IS NULL LIMIT 1) AS homeroom
        FROM membership m
-       WHERE m.org_id = $1 AND m.deleted_at IS NULL AND m.status = '사용' AND m.role IN ('기관관리자','교직원')`, [orgId])).rows.map((m) => ({ ...m, id: N(m.id) }));
+       WHERE m.org_id = $1 AND m.deleted_at IS NULL AND m.status = '${MEMBER_STATUS.ACTIVE}' AND m.role IN ('${ROLE.ORG_ADMIN}','${ROLE.STAFF}')`, [orgId])).rows.map((m) => ({ ...m, id: N(m.id) }));
     const periodConfig = (await pool.query(`SELECT period_config FROM org WHERE id = $1`, [orgId])).rows[0]?.period_config ?? {};
     const day = (await pool.query(
       `SELECT absent_membership_id AS a, period, all_day, taken_membership_id AS t, status FROM substitute
-       WHERE org_id = $1 AND on_date = $2::date AND deleted_at IS NULL AND status <> '취소'`, [orgId, s.on_date])).rows;
+       WHERE org_id = $1 AND on_date = $2::date AND deleted_at IS NULL AND status <> '${SUBSTITUTE_STATUS.CANCELLED}'`, [orgId, s.on_date])).rows;
     const absentIds = new Set(day.filter((d) => d.all_day || d.period === s.period).map((d) => N(d.a)));
-    const takenIds = new Set(day.filter((d) => d.status === '맡음' && d.period === s.period && d.t).map((d) => N(d.t)));
-    const pins = (await pool.query(`SELECT target_id, weekday, period FROM pin WHERE org_id = $1 AND target_kind = '교사' AND kind = '금지' AND deleted_at IS NULL`, [orgId])).rows.map((p) => ({ ...p, target_id: Number(p.target_id) }));
+    const takenIds = new Set(day.filter((d) => d.status === SUBSTITUTE_STATUS.TAKEN && d.period === s.period && d.t).map((d) => N(d.t)));
+    const pins = (await pool.query(`SELECT target_id, weekday, period FROM pin WHERE org_id = $1 AND target_kind = '${PIN_TARGET.TEACHER}' AND kind = '${PIN_KIND.BAN}' AND deleted_at IS NULL`, [orgId])).rows.map((p) => ({ ...p, target_id: Number(p.target_id) }));
     return {
       tt: !!tt,
       ...rankCandidates({ config: await loadConfig(pool, orgId), weekday, period: s.period, periodConfig, cells, members, absentIds, pins, takenIds, exclude: new Set([N(s.absent_membership_id)]) }),
@@ -90,14 +91,14 @@ export function substituteRouter(pool, opts = {}) {
   async function termTakeCounts(orgId) {
     const t = await currentTerm(pool, orgId);
     const rows = (await pool.query(
-      `SELECT taken_membership_id AS id, count(*)::int AS n FROM substitute WHERE org_id = $1 AND term_id = $2 AND status = '맡음' AND deleted_at IS NULL AND taken_membership_id IS NOT NULL GROUP BY 1`, [orgId, t.id])).rows;
+      `SELECT taken_membership_id AS id, count(*)::int AS n FROM substitute WHERE org_id = $1 AND term_id = $2 AND status = '${SUBSTITUTE_STATUS.TAKEN}' AND deleted_at IS NULL AND taken_membership_id IS NOT NULL GROUP BY 1`, [orgId, t.id])).rows;
     return new Map(rows.map((x) => [Number(x.id), x.n]));
   }
 
   // 목록 — 기간으로 거른다
   r.get('/substitutes', own, async (req, res, next) => {
     try {
-      const q = z.object({ from: DATE.optional(), to: DATE.optional(), status: z.enum(['열림', '맡음', '취소']).optional() }).safeParse(req.query);
+      const q = z.object({ from: DATE.optional(), to: DATE.optional(), status: z.enum(Object.values(SUBSTITUTE_STATUS)).optional() }).safeParse(req.query);
       if (!q.success) return bad(res);
       const m = await me(req);
       const { rows } = await pool.query(
@@ -113,10 +114,10 @@ export function substituteRouter(pool, opts = {}) {
       const t = await currentTerm(pool, req.orgId);
       const members = (await pool.query(
         `SELECT m.id, m.name FROM membership m
-         WHERE m.org_id = $1 AND m.deleted_at IS NULL AND m.status = '사용' AND m.role IN ('기관관리자','교직원') AND m.duty IS NOT NULL`, [req.orgId])).rows;
+         WHERE m.org_id = $1 AND m.deleted_at IS NULL AND m.status = '${MEMBER_STATUS.ACTIVE}' AND m.role IN ('${ROLE.ORG_ADMIN}','${ROLE.STAFF}') AND m.duty IS NOT NULL`, [req.orgId])).rows;
       const takes = (await pool.query(
         `SELECT taken_membership_id AS membership_id, taken_outside_name AS outside_name, to_char(on_date,'YYYY-MM-DD') AS on_date FROM substitute
-         WHERE org_id = $1 AND term_id = $2 AND status = '맡음' AND deleted_at IS NULL`, [req.orgId, t.id])).rows.map((x) => ({ ...x, membership_id: x.membership_id && Number(x.membership_id) }));
+         WHERE org_id = $1 AND term_id = $2 AND status = '${SUBSTITUTE_STATUS.TAKEN}' AND deleted_at IS NULL`, [req.orgId, t.id])).rows.map((x) => ({ ...x, membership_id: x.membership_id && Number(x.membership_id) }));
       res.json({ term_id: t.id, rows: fairness(members.map((x) => ({ ...x, id: Number(x.id) })), takes) });
     } catch (e) { next(e); }
   });
@@ -191,10 +192,10 @@ export function substituteRouter(pool, opts = {}) {
         if (!c.tt) warnings.push({ code: 'no_timetable', detail: t('operations.sub_warn.no_timetable') });
       }
       const up = await pool.query(
-        `UPDATE substitute SET status = '맡음', taken_membership_id = $3, taken_outside_name = $4, grade_ab = $5
+        `UPDATE substitute SET status = '${SUBSTITUTE_STATUS.TAKEN}', taken_membership_id = $3, taken_outside_name = $4, grade_ab = $5
          WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL AND status = ANY($6)
          RETURNING id`,
-        [s.id, req.orgId, membershipId ?? null, outsideName ?? null, grade, allowReassign ? ['열림', '맡음'] : ['열림']]);
+        [s.id, req.orgId, membershipId ?? null, outsideName ?? null, grade, allowReassign ? [SUBSTITUTE_STATUS.OPEN, SUBSTITUTE_STATUS.TAKEN] : [SUBSTITUTE_STATUS.OPEN]]);
       if (!up.rowCount) return fail(res, 409, 'operations.err.sub_taken');
       await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: allowReassign ? 'substitute.assign' : 'substitute.take', table: 'substitute', rowId: s.id, before: { status: s.status, taken: s.taken_membership_id ?? s.taken_outside_name }, after: { taken: membershipId ?? outsideName, grade } });
       res.json({ ok: true, grade, warnings });
@@ -225,7 +226,7 @@ export function substituteRouter(pool, opts = {}) {
       const m = await me(req);
       if (!isAdmin(req) && !(m && s.taken_membership_id === m.id)) return notFound(res);
       const up = await pool.query(
-        `UPDATE substitute SET status = '열림', taken_membership_id = NULL, taken_outside_name = NULL, grade_ab = NULL WHERE id = $1 AND org_id = $2 AND status = '맡음' AND deleted_at IS NULL`, [s.id, req.orgId]);
+        `UPDATE substitute SET status = '${SUBSTITUTE_STATUS.OPEN}', taken_membership_id = NULL, taken_outside_name = NULL, grade_ab = NULL WHERE id = $1 AND org_id = $2 AND status = '${SUBSTITUTE_STATUS.TAKEN}' AND deleted_at IS NULL`, [s.id, req.orgId]);
       if (!up.rowCount) return fail(res, 409, 'operations.err.sub_not_taken');
       await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'substitute.release', table: 'substitute', rowId: s.id });
       res.json({ ok: true });
@@ -239,7 +240,7 @@ export function substituteRouter(pool, opts = {}) {
       if (!s) return notFound(res);
       const m = await me(req);
       if (!isAdmin(req) && !(m && Number(s.absent_membership_id) === Number(m.id))) return notFound(res);
-      await pool.query(`UPDATE substitute SET status = '취소' WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [s.id, req.orgId]);
+      await pool.query(`UPDATE substitute SET status = '${SUBSTITUTE_STATUS.CANCELLED}' WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [s.id, req.orgId]);
       await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'substitute.cancel', table: 'substitute', rowId: s.id });
       res.json({ ok: true });
     } catch (e) { next(e); }

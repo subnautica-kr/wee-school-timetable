@@ -39,19 +39,21 @@ export function scanSource(src, isJsx) {
       // JSX 본문의 영어 아포스트로피(don't)는 글자로 본다
       if (c === "'" && /[A-Za-z]/.test(src[i - 1] || '') && /[A-Za-z]/.test(src[i + 1] || '')) { run += c; i++; continue; }
       flushRun();
-      const q = c, startLine = line, pos = i; i++; let s = '', hasExpr = false;
+      const q = c, startLine = line, pos = i; i++; let s = '', st = '', hasExpr = false; const inner = [];
       while (i < n && src[i] !== q) {
         if (src[i] === '\\') { s += src[i] + src[i + 1]; if (src[i + 1] === '\n') line++; i += 2; continue; }
         if (q === '`' && src[i] === '$' && src[i + 1] === '{') {
-          hasExpr = true; let d = 1; let e = '${'; i += 2;
+          hasExpr = true; let d = 1; let e = '${'; i += 2; const exprLine = line, exprAt = i;
           while (i < n && d > 0) { if (src[i] === '{') d++; else if (src[i] === '}') d--; if (src[i] === '\n') line++; e += src[i]; i++; }
-          s += e; continue;
+          s += e; inner.push({ code: e.slice(2, -1), line: exprLine, at: exprAt }); continue;
         }
         if (src[i] === '\n') { line++; if (q !== '`') break; }
-        s += src[i]; i++;
+        s += src[i]; st += src[i]; i++;
       }
       i++;
-      if (H.test(s)) res.push({ line: startLine, s: s.replace(/\\n/g, '\n').replace(/\n/g, '\\n'), kind: hasExpr ? 'tpl' : 'str', pos });
+      // 변수 이름이 한글인 t('키', { 이름: x }) 처럼 ${ } 안에만 한글이 있으면 글자가 아니다(T-1319a) — 안쪽 따옴표 글만 따로 센다
+      if (hasExpr && !H.test(st)) { for (const it of inner) for (const r of scanSource(it.code, false)) res.push({ ...r, line: it.line + r.line - 1, pos: it.at + r.pos }); }
+      else if (H.test(s)) res.push({ line: startLine, s: s.replace(/\\n/g, '\n').replace(/\n/g, '\\n'), kind: hasExpr ? 'tpl' : 'str', pos });
       continue;
     }
     if (isJsx) {

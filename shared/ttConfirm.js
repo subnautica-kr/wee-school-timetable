@@ -1,4 +1,5 @@
 import { periodsOn } from './periods.js';
+import { t } from './text/index.js';
 
 // 확정 전 재확인 문구 — 막지 않고 개수만 알린다. 빈칸 = 반별 (요일마다 그날 교시 수의 합) - 그 안에 채운 칸.
 // weekdays: 요일 수(기본 5) 또는 기관 설정 weekdays 배열
@@ -16,8 +17,8 @@ export function emptyCount(classrooms, periods, cells, weekdays = 5) {
 }
 export function confirmText(name, date, violations, empty, outside = 0) {
   const bits = [];
-  if (violations) bits.push(`겹침·알림 ${violations}곳`);
-  if (empty) bits.push(`빈칸 ${empty}칸`);
-  if (outside) bits.push(`교시 수 밖에 있는 칸 ${outside}칸`);
-  return `「${name}」을 ${date}부터 확정합니다.${bits.length ? ` ${bits.join(' · ')}이 남아 있습니다. 그래도 확정할까요?` : ' 확정하면 교직원 화면에 뜹니다.'}`;
+  if (violations) bits.push(t('generate.confirm.violations', { 곳: violations }));
+  if (empty) bits.push(t('generate.confirm.empty', { 칸: empty }));
+  if (outside) bits.push(t('generate.confirm.outside', { 칸: outside }));
+  return t('generate.confirm.text', { 이름: name, 날짜: date, 끝말: bits.length ? ' ' + t('generate.confirm.left', { 목록: bits.join(' · ') }) : ' ' + t('generate.confirm.clean') });
 }

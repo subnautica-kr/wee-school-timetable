@@ -12,7 +12,7 @@ import { inTx, removeWithCascade } from '../cascade.js';
 import { EXCEL_SPECS, rosterSpec, applyPlans, makeWorkbook, markErrors, planSheet, readWorkbook, undoExcel } from '../export/import.js';
 import { fail } from '../fail.js';
 import { t, 값이름 } from '../../shared/text/index.js';
-import { MEMBER_STATUS, MEMBER_STATUS_LOGIN, ROLE, USER_STATUS, DORMANT_REASON, TRANSFER_STATUS, UNLINKED_REASON, INVITE_KIND } from '../../shared/codes.js';
+import { MEMBER_STATUS, MEMBER_STATUS_LOGIN, ROLE, USER_STATUS, DORMANT_REASON, TRANSFER_STATUS, UNLINKED_REASON, INVITE_KIND, LOGIN_STATE } from '../../shared/codes.js';
 import { linkAccount, unlinkAccount, withTx, hasPrimaryLine } from '../link.js';
 import { homeOrgOf, requestTransfer } from './transfer.js';
 import { notify } from '../notify.js';
@@ -31,8 +31,6 @@ const isDate = (s) => { const m = DATE_RE.exec(s); const d = m && new Date(Date.
 const birthIn = z.string().trim().refine(isDate).nullable().optional();
 const STATUSES = Object.values(MEMBER_STATUS); // 재직(사용)·휴직·전출·퇴직(숨김) — 저장 값
 const STATUS_ORDER = [MEMBER_STATUS.ACTIVE, MEMBER_STATUS.LEAVE, MEMBER_STATUS.TRANSFERRED, MEMBER_STATUS.RETIRED];
-const STATE_FIRST_LOGIN = '첫 로그인 전'; // 문구-예외: 저장 값(화면이 읽는 명단 상태 값)
-const STATE_IN_USE = '사용 중'; // 문구-예외: 저장 값(화면이 읽는 명단 상태 값)
 // 줄 넣기 — loginId 가 없으면 계정 없는 줄(새 길) · 있으면 「계정 만들어 주기」(옛 길: 계정 + 임시 비밀번호)
 const personBody = z.object({
   name: z.string().trim().min(1).max(50),
@@ -93,7 +91,7 @@ export function rosterRouter(pool) {
            FROM membership m LEFT JOIN app_user u ON u.id = m.user_id AND u.deleted_at IS NULL
           WHERE m.org_id = $1 AND m.deleted_at IS NULL AND m.role <> $4 AND (m.user_id IS NULL OR u.id IS NOT NULL)
           ORDER BY array_position($3::text[], m.status), m.name, m.id`,
-        [req.orgId, t('roster.state.none'), STATUS_ORDER, ROLE.SYSADMIN, USER_STATUS.LOCKED, STATE_FIRST_LOGIN, STATE_IN_USE],
+        [req.orgId, t('roster.state.none'), STATUS_ORDER, ROLE.SYSADMIN, USER_STATUS.LOCKED, LOGIN_STATE.FIRST_LOGIN, LOGIN_STATE.IN_USE],
       );
       res.json(rows);
     } catch (e) {

@@ -10,6 +10,7 @@ import { adminAccounts } from '../adminAccounts.js';
 import { isLastAdmin, forced } from '../lastAdmin.js';
 import { t } from '../../shared/text/index.js';
 import { fail } from '../fail.js';
+import { ROLE, ORG_STATUS, ORG_KIND, MEMBER_STATUS, SCHOOL_KIND, DELETED_LOGIN_MARK } from '../../shared/codes.js';
 
 // 시스템 관리자(상위 기관) — 기관 관리 넷뿐: 기관 등록 · 기관 상태 · 첫 관리자 만들기 · 관리자 비밀번호 초기화.
 // 기관 안 데이터(시간표·보결·근태·명단)는 못 본다. 명단·시간표 경로는 하나도 없고,
@@ -19,11 +20,11 @@ const orgBody = z.object({
   name: z.string().trim().min(1).max(100),
   ilgoaName: z.string().trim().max(100).optional().nullable(),
   orgCode: z.string().trim().max(50).optional().nullable(),
-  kind: z.enum(['초', '중']),
+  kind: z.enum(Object.values(SCHOOL_KIND)),
 });
 const firstAdminBody = z.object({ name: z.string().trim().min(1).max(50), loginId: z.string().trim().regex(ID_RE) });
 
-const concurrentBody = z.object({ loginId: z.string().trim().regex(ID_RE), role: z.enum(['기관관리자', '교직원', '보기만']) });
+const concurrentBody = z.object({ loginId: z.string().trim().regex(ID_RE), role: z.enum([ROLE.ORG_ADMIN, ROLE.STAFF, ROLE.VIEWER]) });
 
 // 기관 삭제가 표시 삭제(deleted_at)하는 기관 자료 표 — 감사 기록(audit_log)·지운 묶음은 일부러 뺀다. 이 목록은 코드 상수다.
 const ORG_DATA = ['cell', 'timetable', 'pin', 'teaching_load', 'substitute', 'booking', 'room_lock', 'attendance_allowed', 'attendance', 'month_close', 'classroom', 'term', 'subject', 'special_room_group', 'special_room'];
@@ -36,7 +37,7 @@ const SOLE_USERS = `SELECT m.user_id FROM membership m WHERE m.org_id = $1 AND m
 async function dropUsers(c, ids) {
   if (!ids.length) return;
   await c.query(`UPDATE membership SET deleted_at = now() WHERE user_id = ANY($1::bigint[]) AND deleted_at IS NULL`, [ids]);
-  await c.query(`UPDATE app_user SET deleted_at = now(), login_id = login_id || '~삭제' || id WHERE id = ANY($1::bigint[]) AND deleted_at IS NULL`, [ids]);
+  await c.query(`UPDATE app_user SET deleted_at = now(), login_id = login_id || '${DELETED_LOGIN_MARK}' || id WHERE id = ANY($1::bigint[]) AND deleted_at IS NULL`, [ids]);
   for (const id of ids) await killSessions(c, id);
 }
 
@@ -63,10 +64,10 @@ export function adminRouter(pool) {
     try {
       const { rows } = await pool.query(
         `SELECT o.id, o.name, o.ilgoa_name AS "ilgoaName", o.org_code AS "orgCode", o.kind, o.status,
-                (SELECT count(*) FROM membership m WHERE m.org_id = o.id AND m.role = '기관관리자' AND m.deleted_at IS NULL)::int AS admins,
+                (SELECT count(*) FROM membership m WHERE m.org_id = o.id AND m.role = '${ROLE.ORG_ADMIN}' AND m.deleted_at IS NULL)::int AS admins,
                 (SELECT count(*) FROM membership m WHERE m.org_id = o.id AND m.deleted_at IS NULL)::int AS users,
                 (SELECT max(u.last_login_at) FROM membership m JOIN app_user u ON u.id = m.user_id WHERE m.org_id = o.id AND m.deleted_at IS NULL) AS "lastActive"
-           FROM org o WHERE o.deleted_at IS NULL ORDER BY (o.kind = '상위 기관') DESC, o.id`,
+           FROM org o WHERE o.deleted_at IS NULL ORDER BY (o.kind = '${ORG_KIND.TOP}') DESC, o.id`,
       );
       res.json(rows);
     } catch (e) {
@@ -94,12 +95,12 @@ export function adminRouter(pool) {
   r.patch('/orgs/:id', async (req, res, next) => {
     try {
       const id = idParam.safeParse(req.params.id);
-      const p = orgBody.partial().extend({ status: z.enum(['사용', '중지']).optional() }).safeParse(req.body);
+      const p = orgBody.partial().extend({ status: z.enum(Object.values(ORG_STATUS)).optional() }).safeParse(req.body);
       if (!id.success || !p.success) return fail(res, 400, 'admin.err.bad_input');
       const org = (await pool.query(`SELECT id, kind, status FROM org WHERE id = $1 AND deleted_at IS NULL`, [id.data])).rows[0];
       if (!org) return nf(res);
       const d = p.data;
-      if (org.kind === '상위 기관' && (d.status === '중지' || d.kind)) return fail(res, 400, 'admin.err.top_org_fixed');
+      if (org.kind === ORG_KIND.TOP && (d.status === ORG_STATUS.STOPPED || d.kind)) return fail(res, 400, 'admin.err.top_org_fixed');
       if (d.name) {
         const dup = await pool.query(`SELECT 1 FROM org WHERE name = $1 AND id <> $2 AND deleted_at IS NULL`, [d.name, id.data]);
         if (dup.rows[0]) return fail(res, 409, 'admin.err.org_dup');
@@ -110,7 +111,7 @@ export function adminRouter(pool) {
           WHERE id = $1`,
         [id.data, d.name ?? null, 'ilgoaName' in d, d.ilgoaName || null, 'orgCode' in d, d.orgCode || null, d.kind ?? null, d.status ?? null],
       );
-      if (d.status === '중지') await killOrgSessions(pool, id.data);
+      if (d.status === ORG_STATUS.STOPPED) await killOrgSessions(pool, id.data);
       await audit(pool, { ...who(req), action: 'org.update', table: 'org', rowId: id.data, before: { status: org.status }, after: d });
       res.json({ ok: true });
     } catch (e) {
@@ -126,7 +127,7 @@ export function adminRouter(pool) {
       const { rows } = await pool.query(
         `SELECT u.id AS "userId", m.name, u.login_id AS "loginId", u.status, u.must_change_password AS "mustChange"
            FROM membership m LEFT JOIN app_user u ON u.id = m.user_id AND u.deleted_at IS NULL
-          WHERE m.org_id = $1 AND m.role = '기관관리자' AND m.deleted_at IS NULL AND (m.user_id IS NULL OR u.id IS NOT NULL) ORDER BY u.id NULLS LAST, m.id`,
+          WHERE m.org_id = $1 AND m.role = '${ROLE.ORG_ADMIN}' AND m.deleted_at IS NULL AND (m.user_id IS NULL OR u.id IS NOT NULL) ORDER BY u.id NULLS LAST, m.id`,
         [id.data],
       );
       res.json(rows);
@@ -142,8 +143,8 @@ export function adminRouter(pool) {
       const p = firstAdminBody.safeParse(req.body);
       if (!id.success || !p.success) return fail(res, 400, 'admin.err.bad_input_id');
       const org = (await pool.query(`SELECT id, kind FROM org WHERE id = $1 AND deleted_at IS NULL`, [id.data])).rows[0];
-      if (!org || org.kind === '상위 기관') return nf(res);
-      const a = await createAccount(pool, { orgId: id.data, name: p.data.name, loginId: p.data.loginId, role: '기관관리자', existing: 'add' });
+      if (!org || org.kind === ORG_KIND.TOP) return nf(res);
+      const a = await createAccount(pool, { orgId: id.data, name: p.data.name, loginId: p.data.loginId, role: ROLE.ORG_ADMIN, existing: 'add' });
       if (a.error) return res.status(409).json({ error: a.error });
       await audit(pool, { ...who(req), action: 'org.first-admin', table: 'membership', rowId: a.membershipId, after: { orgId: id.data, loginId: p.data.loginId } });
       res.status(201).json({ userId: a.userId, loginId: p.data.loginId, temp: a.temp, existing: a.temp === null });
@@ -160,7 +161,7 @@ export function adminRouter(pool) {
       const p = concurrentBody.safeParse(req.body);
       if (!id.success || !p.success) return fail(res, 400, 'admin.err.bad_input');
       const org = (await pool.query(`SELECT id, kind FROM org WHERE id = $1 AND deleted_at IS NULL`, [id.data])).rows[0];
-      if (!org || org.kind === '상위 기관') return nf(res);
+      if (!org || org.kind === ORG_KIND.TOP) return nf(res);
       const u = (await pool.query(`SELECT id, login_id FROM app_user WHERE lower(login_id) = lower($1) AND deleted_at IS NULL`, [p.data.loginId])).rows[0];
       if (!u) return fail(res, 404, 'admin.err.no_account');
       const a = await createAccount(pool, { orgId: id.data, name: '', loginId: u.login_id, role: p.data.role, existing: 'add' });
@@ -179,9 +180,9 @@ export function adminRouter(pool) {
       const uid = idParam.safeParse(req.body?.userId);
       if (!id.success || !uid.success) return fail(res, 400, 'admin.err.bad_input');
       // 겸임 계정도 푼다(시스템 관리자 비상문). 시스템 관리자 계정 자체는 제외 — 감사 기록에 겸임 여부를 남긴다.
-      const m = (await pool.query(`SELECT 1 FROM membership WHERE org_id = $1 AND user_id = $2 AND role <> '시스템관리자' AND deleted_at IS NULL`, [id.data, uid.data])).rows[0];
+      const m = (await pool.query(`SELECT 1 FROM membership WHERE org_id = $1 AND user_id = $2 AND role <> '${ROLE.SYSADMIN}' AND deleted_at IS NULL`, [id.data, uid.data])).rows[0];
       if (!m) return nf(res);
-      if ((await pool.query(`SELECT 1 FROM membership WHERE user_id = $1 AND role = '시스템관리자' AND deleted_at IS NULL LIMIT 1`, [uid.data])).rows[0]) return nf(res);
+      if ((await pool.query(`SELECT 1 FROM membership WHERE user_id = $1 AND role = '${ROLE.SYSADMIN}' AND deleted_at IS NULL LIMIT 1`, [uid.data])).rows[0]) return nf(res);
       const shared = !!(await pool.query(`SELECT 1 FROM membership WHERE user_id = $1 AND org_id <> $2 AND deleted_at IS NULL LIMIT 1`, [uid.data, id.data])).rows[0];
       const temp = await resetPassword(pool, uid.data);
       await killSessions(pool, uid.data);
@@ -205,14 +206,14 @@ export function adminRouter(pool) {
     try {
       const id = idParam.safeParse(req.params.id);
       const org = id.success && (await pool.query(`SELECT id, name, kind, status FROM org WHERE id = $1 AND deleted_at IS NULL`, [id.data])).rows[0];
-      if (!org || org.kind === '상위 기관') return nf(res);
+      if (!org || org.kind === ORG_KIND.TOP) return nf(res);
       const cnt = async (table) => (await pool.query(`SELECT count(*)::int AS n FROM ${table} WHERE org_id = $1 AND deleted_at IS NULL`, [org.id])).rows[0].n;
       const sole = (await pool.query(SOLE_USERS, [org.id])).rows.length;
       const members = await cnt('membership');
       res.json({
         target: { id: Number(org.id), name: org.name, status: org.status }, confirmText: org.name,
-        canDelete: org.status === '중지',
-        warnings: org.status === '중지' ? [] : [t('admin.err.suspend_first')],
+        canDelete: org.status === ORG_STATUS.STOPPED,
+        warnings: org.status === ORG_STATUS.STOPPED ? [] : [t('admin.err.suspend_first')],
         counts: { accounts: sole, concurrentKept: members - sole, classrooms: await cnt('classroom'), terms: await cnt('term'), timetables: await cnt('timetable'), subjects: await cnt('subject'), specialRooms: await cnt('special_room') },
       });
     } catch (e) { failTx(res, next, e); }
@@ -226,8 +227,8 @@ export function adminRouter(pool) {
       if (!id.success || !p.success) return fail(res, 400, 'admin.err.bad_input');
       const out = await inTx(pool, async (c) => {
         const org = (await c.query(`SELECT id, name, kind, status FROM org WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, [id.data])).rows[0];
-        if (!org || org.kind === '상위 기관') return null;
-        if (org.status !== '중지') throw httpError(409, t('admin.err.active_org'));
+        if (!org || org.kind === ORG_KIND.TOP) return null;
+        if (org.status !== ORG_STATUS.STOPPED) throw httpError(409, t('admin.err.active_org'));
         if (p.data.confirm !== org.name) throw httpError(400, t('admin.cascade_err.confirm_mismatch', { 이름: org.name }));
         const sole = (await c.query(SOLE_USERS, [org.id])).rows.map((x) => x.user_id);
         await dropUsers(c, sole);
@@ -253,9 +254,9 @@ export function adminRouter(pool) {
         const u = (await c.query(`SELECT id, login_id FROM app_user WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, [uid.data])).rows[0];
         if (!u) return null;
         if (Number(u.id) === Number(req.session.userId)) throw httpError(409, t('admin.err.delete_self'));
-        const isSys = (await c.query(`SELECT 1 FROM membership WHERE user_id = $1 AND role = '시스템관리자' AND deleted_at IS NULL LIMIT 1`, [u.id])).rows[0];
-        if (isSys && !(await c.query(`SELECT 1 FROM membership WHERE user_id <> $1 AND role = '시스템관리자' AND status = '사용' AND deleted_at IS NULL LIMIT 1`, [u.id])).rows[0]) throw httpError(409, t('admin.err.delete_last_sys'));
-        const mine = (await c.query(`SELECT o.id, o.name FROM membership m JOIN org o ON o.id = m.org_id AND o.deleted_at IS NULL WHERE m.user_id = $1 AND m.role = '기관관리자' AND m.deleted_at IS NULL`, [u.id])).rows;
+        const isSys = (await c.query(`SELECT 1 FROM membership WHERE user_id = $1 AND role = '${ROLE.SYSADMIN}' AND deleted_at IS NULL LIMIT 1`, [u.id])).rows[0];
+        if (isSys && !(await c.query(`SELECT 1 FROM membership WHERE user_id <> $1 AND role = '${ROLE.SYSADMIN}' AND status = '${MEMBER_STATUS.ACTIVE}' AND deleted_at IS NULL LIMIT 1`, [u.id])).rows[0]) throw httpError(409, t('admin.err.delete_last_sys'));
+        const mine = (await c.query(`SELECT o.id, o.name FROM membership m JOIN org o ON o.id = m.org_id AND o.deleted_at IS NULL WHERE m.user_id = $1 AND m.role = '${ROLE.ORG_ADMIN}' AND m.deleted_at IS NULL`, [u.id])).rows;
         if (!forced(req)) for (const o of mine) if (await isLastAdmin(c, o.id, { userId: u.id })) throw lastWarn(o.name);
         if (p.data.confirm !== u.login_id) throw httpError(400, t('admin.err.confirm_login', { 아이디: u.login_id }));
         await dropUsers(c, [u.id]);
@@ -274,12 +275,12 @@ export function adminRouter(pool) {
       const uid = idParam.safeParse(req.params.uid);
       if (!id.success || !uid.success) return nf(res);
       const ok = await inTx(pool, async (c) => {
-        const m = (await c.query(`SELECT m.id, o.name AS org_name FROM membership m JOIN org o ON o.id = m.org_id AND o.deleted_at IS NULL WHERE m.org_id = $1 AND m.user_id = $2 AND m.role = '기관관리자' AND m.deleted_at IS NULL FOR UPDATE OF m`, [id.data, uid.data])).rows[0];
+        const m = (await c.query(`SELECT m.id, o.name AS org_name FROM membership m JOIN org o ON o.id = m.org_id AND o.deleted_at IS NULL WHERE m.org_id = $1 AND m.user_id = $2 AND m.role = '${ROLE.ORG_ADMIN}' AND m.deleted_at IS NULL FOR UPDATE OF m`, [id.data, uid.data])).rows[0];
         if (!m) return false;
         if (!forced(req) && (await isLastAdmin(c, id.data, { userId: uid.data }))) throw lastWarn(m.org_name);
-        await c.query(`UPDATE membership SET role = '교직원' WHERE id = $1`, [m.id]);
+        await c.query(`UPDATE membership SET role = '${ROLE.STAFF}' WHERE id = $1`, [m.id]);
         await killSessions(c, uid.data);
-        await audit(c, { ...who(req), action: 'admin.demote', table: 'membership', rowId: m.id, before: { role: '기관관리자' }, after: { orgId: id.data, role: '교직원' } });
+        await audit(c, { ...who(req), action: 'admin.demote', table: 'membership', rowId: m.id, before: { role: ROLE.ORG_ADMIN }, after: { orgId: id.data, role: ROLE.STAFF } });
         return true;
       });
       if (!ok) return nf(res);
