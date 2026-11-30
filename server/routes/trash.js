@@ -2,12 +2,13 @@ import express from 'express';
 import { z } from 'zod';
 import { requireOrgAction } from '../guard.js';
 import { audit } from '../audit.js';
+import { fail } from '../fail.js';
 import { CLEAR_LEVELS, KINDS, clearTerm, inTx, preview, previewClear, restoreBatch, undoNewSemester, undoNewSemesterCheck } from '../cascade.js';
 
 // 지우기 뼈대 공통 경로(T-1211): 지우기 전 영향 세기 · 휴지통(지운 묶음) 목록 · 묶음 되살리기.
 // 개별 대상 지우기는 각 경로(반·교과·특별실·시간표 DELETE)가 removeWithCascade 로 한다.
 const id = z.coerce.number().int().positive();
-const notFound = (res) => res.status(404).json({ error: '없습니다' });
+const notFound = (res) => fail(res, 404, 'common.err.not_found');
 
 export function trashRouter(pool) {
   const r = express.Router({ mergeParams: true });
@@ -66,7 +67,7 @@ export function trashRouter(pool) {
       if (!tid.success) return notFound(res);
       // 본문이 틀려도 남의 기관·없는 학기는 먼저 404(존재를 흘리지 않는다)
       if (!(await pool.query(`SELECT 1 FROM term WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [tid.data, req.orgId])).rows[0]) return notFound(res);
-      if (!p.success) return res.status(400).json({ error: '단계와 확인 글자(학기 이름)를 보내 주세요' });
+      if (!p.success) return fail(res, 400, 'admin.err.clear_input');
       const out = await inTx(pool, (c) => clearTerm(c, req.orgId, tid.data, p.data.level, p.data.confirm.trim(), req.session.userId));
       if (!out) return notFound(res);
       await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'term.clear', table: 'term', rowId: tid.data, after: { name: out.label, level: out.level, batch: out.batchId } });

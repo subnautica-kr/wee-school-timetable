@@ -1,7 +1,8 @@
 // 반에 담임 붙이기(T-1203) — 보결 후보 사유 · 명단 「반」 열(있음/없음/못 찾음) · 두 반 담임 · 교사 빈 줄 채우기
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
+import ExcelJS from 'exceljs';
+import { t as tx } from '../shared/text/index.js';
 import { rankCandidates } from '../server/candidates.js';
 import { smallSchool, seedPeople, seedStructure } from './fixtures/schools.js';
 import { setupSchoolEnv, HAS_DB } from './fixtures/school-env.js';
@@ -62,8 +63,14 @@ test('명단 엑셀 「반」 열: 있는 반은 담임으로 · 없는 반은 �
   assert.equal(r.json.results[2].classroom, undefined);
 });
 
-test('명단 양식: 내려받기 양식에 「반」 열이 더해졌다(읽기는 열이 없어도 된다)', () => {
-  const src = fs.readFileSync(new URL('../server/routes/roster.js', import.meta.url), 'utf8');
-  assert.match(src, /addRow\(\['이름', 'ID', '역할', '담임\/전담', '반'\]\)/);
-  assert.match(src, /classroom: guess\(\['반'\]\)/);
+test('명단 양식: 내려받은 양식 머리를 그대로 올리면 반 열까지 읽힌다(머리 문구와 읽기 후보가 같은 키)', { skip: !HAS_DB && 'DB 없음 — 건너뜀' }, async (t) => {
+  const { call, P } = await setupSchoolEnv(t, 'hr');
+  const K = ['h_name', 'h_id', 'h_role', 'h_duty', 'h_class'];
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet(tx('roster.legacy_sheet.sheet'));
+  ws.addRow(K.map((k) => tx('roster.legacy_sheet.' + k)));
+  ws.addRow(['홍길동', 'hong', '교직원', '담임', '3-1']);
+  const pv = await call('POST', P + '/roster/import/preview', Buffer.from(await wb.xlsx.writeBuffer()));
+  assert.equal(pv.status, 200);
+  assert.deepEqual(pv.json.mapping, { name: 0, loginId: 1, role: 2, duty: 3, classroom: 4 });
 });

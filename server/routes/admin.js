@@ -9,6 +9,7 @@ import { inTx, httpError } from '../cascade.js';
 import { adminAccounts } from '../adminAccounts.js';
 import { isLastAdmin, forced } from '../lastAdmin.js';
 import { t } from '../../shared/text/index.js';
+import { fail } from '../fail.js';
 
 // 시스템 관리자(상위 기관) — 기관 관리 넷뿐: 기관 등록 · 기관 상태 · 첫 관리자 만들기 · 관리자 비밀번호 초기화.
 // 기관 안 데이터(시간표·보결·근태·명단)는 못 본다. 명단·시간표 경로는 하나도 없고,
@@ -43,7 +44,7 @@ export function adminRouter(pool) {
   const r = express.Router();
   r.use(requireSystemAction('org.manage'));
   const who = (req) => ({ userId: req.session.userId, orgId: req.session.orgId });
-  const nf = (res) => res.status(404).json({ error: '없습니다' });
+  const nf = (res) => fail(res, 404, 'admin.err.not_found');
   const acc = adminAccounts(pool); // T-1326 총괄관리자 계정 화면
 
   // 감사 로그 — 기관을 골라서(audit-log.js 와 같은 조회)
@@ -77,10 +78,10 @@ export function adminRouter(pool) {
   r.post('/orgs', async (req, res, next) => {
     try {
       const p = orgBody.safeParse(req.body);
-      if (!p.success) return res.status(400).json({ error: '입력을 확인해 주세요' });
+      if (!p.success) return fail(res, 400, 'admin.err.bad_input');
       const d = p.data;
       const dup = await pool.query(`SELECT 1 FROM org WHERE name = $1 AND deleted_at IS NULL`, [d.name]);
-      if (dup.rows[0]) return res.status(409).json({ error: '같은 이름의 기관이 이미 있습니다' });
+      if (dup.rows[0]) return fail(res, 409, 'admin.err.org_dup');
       const { rows } = await pool.query(`INSERT INTO org (name, ilgoa_name, org_code, kind, config) VALUES ($1,$2,$3,$4,$5) RETURNING id, name, kind, status`, [d.name, d.ilgoaName || null, d.orgCode || null, d.kind, JSON.stringify({ features: NEW_ORG_FEATURES })]);
       await audit(pool, { ...who(req), action: 'org.create', table: 'org', rowId: rows[0].id, after: rows[0] });
       res.status(201).json(rows[0]);
@@ -94,14 +95,14 @@ export function adminRouter(pool) {
     try {
       const id = idParam.safeParse(req.params.id);
       const p = orgBody.partial().extend({ status: z.enum(['사용', '중지']).optional() }).safeParse(req.body);
-      if (!id.success || !p.success) return res.status(400).json({ error: '입력을 확인해 주세요' });
+      if (!id.success || !p.success) return fail(res, 400, 'admin.err.bad_input');
       const org = (await pool.query(`SELECT id, kind, status FROM org WHERE id = $1 AND deleted_at IS NULL`, [id.data])).rows[0];
       if (!org) return nf(res);
       const d = p.data;
-      if (org.kind === '상위 기관' && (d.status === '중지' || d.kind)) return res.status(400).json({ error: '상위 기관 자신은 멈추거나 종류를 바꿀 수 없습니다' });
+      if (org.kind === '상위 기관' && (d.status === '중지' || d.kind)) return fail(res, 400, 'admin.err.top_org_fixed');
       if (d.name) {
         const dup = await pool.query(`SELECT 1 FROM org WHERE name = $1 AND id <> $2 AND deleted_at IS NULL`, [d.name, id.data]);
-        if (dup.rows[0]) return res.status(409).json({ error: '같은 이름의 기관이 이미 있습니다' });
+        if (dup.rows[0]) return fail(res, 409, 'admin.err.org_dup');
       }
       await pool.query(
         `UPDATE org SET name = COALESCE($2, name), ilgoa_name = CASE WHEN $3::boolean THEN $4 ELSE ilgoa_name END,
@@ -139,7 +140,7 @@ export function adminRouter(pool) {
     try {
       const id = idParam.safeParse(req.params.id);
       const p = firstAdminBody.safeParse(req.body);
-      if (!id.success || !p.success) return res.status(400).json({ error: '입력을 확인해 주세요(ID 에는 공백·따옴표·슬래시를 쓸 수 없습니다)' });
+      if (!id.success || !p.success) return fail(res, 400, 'admin.err.bad_input_id');
       const org = (await pool.query(`SELECT id, kind FROM org WHERE id = $1 AND deleted_at IS NULL`, [id.data])).rows[0];
       if (!org || org.kind === '상위 기관') return nf(res);
       const a = await createAccount(pool, { orgId: id.data, name: p.data.name, loginId: p.data.loginId, role: '기관관리자', existing: 'add' });
@@ -157,11 +158,11 @@ export function adminRouter(pool) {
     try {
       const id = idParam.safeParse(req.params.id);
       const p = concurrentBody.safeParse(req.body);
-      if (!id.success || !p.success) return res.status(400).json({ error: '입력을 확인해 주세요' });
+      if (!id.success || !p.success) return fail(res, 400, 'admin.err.bad_input');
       const org = (await pool.query(`SELECT id, kind FROM org WHERE id = $1 AND deleted_at IS NULL`, [id.data])).rows[0];
       if (!org || org.kind === '상위 기관') return nf(res);
       const u = (await pool.query(`SELECT id, login_id FROM app_user WHERE lower(login_id) = lower($1) AND deleted_at IS NULL`, [p.data.loginId])).rows[0];
-      if (!u) return res.status(404).json({ error: '그 ID 의 계정이 없습니다' });
+      if (!u) return fail(res, 404, 'admin.err.no_account');
       const a = await createAccount(pool, { orgId: id.data, name: '', loginId: u.login_id, role: p.data.role, existing: 'add' });
       if (a.error) return res.status(409).json({ error: a.error });
       await audit(pool, { ...who(req), action: 'org.concurrent-add', table: 'membership', rowId: a.membershipId, after: { orgId: id.data, loginId: u.login_id, role: p.data.role } });
@@ -176,7 +177,7 @@ export function adminRouter(pool) {
     try {
       const id = idParam.safeParse(req.params.id);
       const uid = idParam.safeParse(req.body?.userId);
-      if (!id.success || !uid.success) return res.status(400).json({ error: '입력을 확인해 주세요' });
+      if (!id.success || !uid.success) return fail(res, 400, 'admin.err.bad_input');
       // 겸임 계정도 푼다(시스템 관리자 비상문). 시스템 관리자 계정 자체는 제외 — 감사 기록에 겸임 여부를 남긴다.
       const m = (await pool.query(`SELECT 1 FROM membership WHERE org_id = $1 AND user_id = $2 AND role <> '시스템관리자' AND deleted_at IS NULL`, [id.data, uid.data])).rows[0];
       if (!m) return nf(res);
@@ -192,7 +193,7 @@ export function adminRouter(pool) {
   });
 
   // ── 지우기(T-1213) ──
-  const fail = (res, next, e) => (e.expose ? res.status(e.status).json({ error: e.message, ...e.extra }) : next(e)); // httpError 의 한국어 이유를 그대로 낸다
+  const failTx = (res, next, e) => (e.expose ? res.status(e.status).json({ error: e.message, ...e.extra }) : next(e)); // httpError 의 한국어 이유를 그대로 낸다
   // 마지막 기관 관리자 경고(409 needConfirm · force 로 진행) — 계정 번호로 가리키는 길
   const lastWarn = (orgName) => {
     const text = t('admin.err.last_admin_warn', { 학교: orgName });
@@ -211,10 +212,10 @@ export function adminRouter(pool) {
       res.json({
         target: { id: Number(org.id), name: org.name, status: org.status }, confirmText: org.name,
         canDelete: org.status === '중지',
-        warnings: org.status === '중지' ? [] : ['먼저 중지하세요'],
+        warnings: org.status === '중지' ? [] : [t('admin.err.suspend_first')],
         counts: { accounts: sole, concurrentKept: members - sole, classrooms: await cnt('classroom'), terms: await cnt('term'), timetables: await cnt('timetable'), subjects: await cnt('subject'), specialRooms: await cnt('special_room') },
       });
-    } catch (e) { fail(res, next, e); }
+    } catch (e) { failTx(res, next, e); }
   });
 
   // 기관 삭제 — 중지된 기관만 · 확인 글자 = 기관 이름. 표시 삭제(deleted_at)라 감사 기록은 그대로 남고 기관 줄도 남는다.
@@ -222,12 +223,12 @@ export function adminRouter(pool) {
     try {
       const id = idParam.safeParse(req.params.id);
       const p = confirmBody.safeParse(req.body);
-      if (!id.success || !p.success) return res.status(400).json({ error: '입력을 확인해 주세요' });
+      if (!id.success || !p.success) return fail(res, 400, 'admin.err.bad_input');
       const out = await inTx(pool, async (c) => {
         const org = (await c.query(`SELECT id, name, kind, status FROM org WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, [id.data])).rows[0];
         if (!org || org.kind === '상위 기관') return null;
-        if (org.status !== '중지') throw httpError(409, '활성 기관은 지울 수 없습니다. 먼저 중지하세요');
-        if (p.data.confirm !== org.name) throw httpError(400, `확인 글자가 다릅니다. 「${org.name}」을 그대로 입력해 주세요`);
+        if (org.status !== '중지') throw httpError(409, t('admin.err.active_org'));
+        if (p.data.confirm !== org.name) throw httpError(400, t('admin.cascade_err.confirm_mismatch', { 이름: org.name }));
         const sole = (await c.query(SOLE_USERS, [org.id])).rows.map((x) => x.user_id);
         await dropUsers(c, sole);
         await c.query(`UPDATE membership SET deleted_at = now() WHERE org_id = $1 AND deleted_at IS NULL`, [org.id]); // 겸임 계정은 소속만
@@ -239,7 +240,7 @@ export function adminRouter(pool) {
       });
       if (!out) return nf(res);
       res.json({ ok: true, ...out });
-    } catch (e) { fail(res, next, e); }
+    } catch (e) { failTx(res, next, e); }
   });
 
   // 계정 삭제 — 확인 글자 = 로그인 ID. 자기 자신·마지막 시스템 관리자·어느 기관의 마지막 관리자는 409 needConfirm(force 로 진행).
@@ -247,23 +248,23 @@ export function adminRouter(pool) {
     try {
       const uid = idParam.safeParse(req.params.uid);
       const p = confirmBody.safeParse(req.body);
-      if (!uid.success || !p.success) return res.status(400).json({ error: '입력을 확인해 주세요' });
+      if (!uid.success || !p.success) return fail(res, 400, 'admin.err.bad_input');
       const out = await inTx(pool, async (c) => {
         const u = (await c.query(`SELECT id, login_id FROM app_user WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, [uid.data])).rows[0];
         if (!u) return null;
-        if (Number(u.id) === Number(req.session.userId)) throw httpError(409, '자기 자신은 지울 수 없습니다');
+        if (Number(u.id) === Number(req.session.userId)) throw httpError(409, t('admin.err.delete_self'));
         const isSys = (await c.query(`SELECT 1 FROM membership WHERE user_id = $1 AND role = '시스템관리자' AND deleted_at IS NULL LIMIT 1`, [u.id])).rows[0];
-        if (isSys && !(await c.query(`SELECT 1 FROM membership WHERE user_id <> $1 AND role = '시스템관리자' AND status = '사용' AND deleted_at IS NULL LIMIT 1`, [u.id])).rows[0]) throw httpError(409, '마지막 시스템 관리자는 지울 수 없습니다');
+        if (isSys && !(await c.query(`SELECT 1 FROM membership WHERE user_id <> $1 AND role = '시스템관리자' AND status = '사용' AND deleted_at IS NULL LIMIT 1`, [u.id])).rows[0]) throw httpError(409, t('admin.err.delete_last_sys'));
         const mine = (await c.query(`SELECT o.id, o.name FROM membership m JOIN org o ON o.id = m.org_id AND o.deleted_at IS NULL WHERE m.user_id = $1 AND m.role = '기관관리자' AND m.deleted_at IS NULL`, [u.id])).rows;
         if (!forced(req)) for (const o of mine) if (await isLastAdmin(c, o.id, { userId: u.id })) throw lastWarn(o.name);
-        if (p.data.confirm !== u.login_id) throw httpError(400, `확인 글자가 다릅니다. 아이디 「${u.login_id}」를 그대로 입력해 주세요`);
+        if (p.data.confirm !== u.login_id) throw httpError(400, t('admin.err.confirm_login', { 아이디: u.login_id }));
         await dropUsers(c, [u.id]);
         await audit(c, { ...who(req), action: 'admin.delete-user', table: 'app_user', rowId: u.id, before: { loginId: u.login_id } });
         return { loginId: u.login_id };
       });
       if (!out) return nf(res);
       res.json({ ok: true, ...out });
-    } catch (e) { fail(res, next, e); }
+    } catch (e) { failTx(res, next, e); }
   });
 
   // 기관 관리자 떼기 — 계정·소속은 남기고 역할만 교직원으로. 마지막 관리자면 409 needConfirm(force 로 진행).
@@ -283,7 +284,7 @@ export function adminRouter(pool) {
       });
       if (!ok) return nf(res);
       res.json({ ok: true });
-    } catch (e) { fail(res, next, e); }
+    } catch (e) { failTx(res, next, e); }
   });
   // 총괄관리자 계정 화면(T-1326) — 소속 없는 계정 · 기관 관리자 없는 학교 · 가입 감시와 캡차 스위치 · 계정 잠금 · 연락처
   r.get('/accounts/unlinked', acc.unlinked);
