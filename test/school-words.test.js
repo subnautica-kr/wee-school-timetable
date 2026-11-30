@@ -124,3 +124,31 @@ test('경로: 우리 학교 낱말 저장·불러오기 · 고를 수 없는 말
   assert.notEqual((await stf('PUT', P, { words: { 교과: '과목' } })).status, 200, '바꾸기는 관리자만');
   assert.deepEqual((await adm('GET', P)).json.words, { 교과: '교과' });
 });
+
+test('우리 학교 낱말: 파일을 먼저 읽은 뒤 낱말을 바꿔도 문구 표가 따라간다(liveText)', async (tt) => {
+  tt.after(() => setSchoolWords({}));
+  const { RULE_TEXT } = await import('../web/src/rules/ruleText.js');
+  const { PARAM_SPEC } = await import('../web/src/rules/extra.js');
+  const { orderLine } = await import('../shared/feature-guide.js');
+  const { PITCH } = await import('../shared/feature-pitch.js');
+  const { GLOSSARY } = await import('../shared/text/index.js');
+  const snap = () => JSON.stringify([RULE_TEXT, PARAM_SPEC, PITCH, GLOSSARY, orderLine(new Proxy({}, { get: () => true }))]);
+
+  setSchoolWords({});
+  const base = snap();
+  assert.ok(RULE_TEXT.subjAdjacent[0].includes('교과'), RULE_TEXT.subjAdjacent[0]);
+  assert.ok('보결' in GLOSSARY && !('대강' in GLOSSARY));
+
+  setSchoolWords({ 교과: '과목', 보결: '대강', 특별실: '특별교실' });
+  assert.ok(RULE_TEXT.subjAdjacent[0].includes('과목'), RULE_TEXT.subjAdjacent[0]);
+  assert.ok(!RULE_TEXT.subjAdjacent[0].includes('교과'));
+  assert.ok('대강' in GLOSSARY && !('보결' in GLOSSARY), '풀이 표제어가 고른 낱말');
+  assert.ok(!GLOSSARY['시수'].includes('{낱말'), '풀이 자리 표시가 채워진다');
+  assert.ok(GLOSSARY['시수'].includes('과목'), GLOSSARY['시수']);
+  const changed = snap();
+  assert.notEqual(changed, base);
+  assert.ok(!changed.includes('{낱말'));
+
+  setSchoolWords({});
+  assert.equal(snap(), base, '기본값으로 되돌리면 원래대로');
+});
