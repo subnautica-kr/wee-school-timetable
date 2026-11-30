@@ -67,9 +67,28 @@ export const wordOk = (base, v) => wordChoices(base).includes(v);
 // 받은 값에서 아는 칸·고를 수 있는 말만 남긴다
 export const cleanWords = (w) => Object.fromEntries(Object.entries(w && typeof w === 'object' ? w : {}).filter(([k, v]) => wordOk(k, v)));
 let schoolWords = {};
+let wordsVer = 0; // 고른 낱말이 바뀐 횟수 — liveText 가 다시 만들지 가른다
 // 화면이 학교 설정을 받으면 부른다(서버는 부르지 않아 늘 기본 낱말)
-export function setSchoolWords(w) { schoolWords = cleanWords(w); }
+export function setSchoolWords(w) { schoolWords = cleanWords(w); wordsVer += 1; }
 export const schoolWord = (base) => schoolWords[base] ?? base;
+// 지금 고른 낱말(워커처럼 따로 도는 곳에 넘길 때)
+export const currentWords = () => ({ ...schoolWords });
+
+// 파일 읽을 때 만드는 문구 표(이름표 묶음 등)를 「고른 낱말」에 따라가게 한다(T-1361).
+// make() 가 만든 객체·배열처럼 읽히고, 낱말이 바뀐 뒤 처음 읽을 때 make() 를 다시 부른다. 쓰는 쪽은 그대로 RULE_TEXT[k]·Object.entries(…)·.map(…).
+export function liveText(make) {
+  let ver = -1;
+  let cur;
+  const now = () => { if (ver !== wordsVer) { cur = make(); ver = wordsVer; } return cur; };
+  const arr = Array.isArray(now());
+  return new Proxy(arr ? [] : {}, {
+    get: (_, k) => { const v = now(); const x = Reflect.get(v, k); return arr && typeof x === 'function' ? x.bind(v) : x; },
+    has: (_, k) => k in now(),
+    ownKeys: () => Reflect.ownKeys(now()),
+    getOwnPropertyDescriptor: (_, k) => { const d = Reflect.getOwnPropertyDescriptor(now(), k); return d && (arr && k === 'length' ? d : { ...d, configurable: true }); },
+    set: () => false,
+  });
+}
 // 고른 말 → 기본 낱말(낱말 풀이를 찾을 때). 모르는 말은 그대로.
 export const wordBase = (word) => WORD_SLOTS.find((b) => wordOk(b, word)) ?? word;
 // 글 안의 {낱말:…} 만 채운다(다른 변수는 그대로)
@@ -140,9 +159,10 @@ export function makeT(areas, strict = STRICT) {
 export const t = makeT(AREAS);
 
 // 낱말 풀이 — { 낱말: 풀이 }. 풀이가 있는 낱말만. 화면의 <Term> 과 도움말 용어표가 읽는다.
-export const GLOSSARY = Object.fromEntries(
-  Object.entries(glossary).filter(([k, v]) => !k.startsWith('_') && v && typeof v.풀이 === 'string' && v.풀이).map(([k, v]) => [k, v.풀이]),
-);
+// 다섯 낱말은 학교가 고른 말로 적힌다(표제어 보결 → 대강 · 풀이 안 {낱말:…} 도 채움).
+export const GLOSSARY = liveText(() => Object.fromEntries(
+  Object.entries(glossary).filter(([k, v]) => !k.startsWith('_') && v && typeof v.풀이 === 'string' && v.풀이).map(([k, v]) => [schoolWord(k), fillWords(v.풀이)]),
+));
 
 // 저장 값 → 화면 낱말. 예: 값이름('membership.status', '사용') → labels.js 의 membership.status.사용
 export function makeValueName(table, strict = STRICT) {

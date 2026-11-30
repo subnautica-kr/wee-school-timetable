@@ -3,7 +3,7 @@
 // 칸: line 한 줄 · terms/concept 개념 · forSchools 이런 학교 · pain 손으로 하면 · relief 켜면 · scene 장면 · skipIf 꺼 둬도 되는 학교 · tryIt 처음 해 볼 동작
 // 장면 속 학교·사람은 전부 지어낸 것이다. 화면에는 PITCH_NOTE 를 같이 보여 준다.
 // 글은 shared/text/guide.js 의 「pitch_<키>」 묶음에 있다 — 여기는 읽어 모으기만 한다(T-1318c).
-import { t } from './text/index.js';
+import { t, liveText } from './text/index.js';
 
 export const PITCH_NOTE = t('guide.pitch_common.note');
 
@@ -17,4 +17,4 @@ function pitchOf(key) {
   for (const [f, k] of Object.entries(FIELDS).slice(1)) p[f] = t(`${g}.${k}`);
   return p;
 }
-export const PITCH = Object.fromEntries(PITCH_KEYS.map((k) => [k, pitchOf(k)]));
+export const PITCH = liveText(() => Object.fromEntries(PITCH_KEYS.map((k) => [k, pitchOf(k)])));

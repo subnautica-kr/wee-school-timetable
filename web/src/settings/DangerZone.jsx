@@ -3,12 +3,13 @@ import { Alert, Button, Group, Paper, Radio, Stack, Text, Title } from '@mantine
 import { api } from '../api.js';
 import { useDelete } from '../DeleteDialog.jsx';
 import { t } from '../T.jsx';
+import { liveText } from '../../../shared/text/index.js';
 
-const LEVELS = [
+const LEVELS = liveText(() => [
   ['timetable', t('settings.danger_levels.timetable_name'), t('settings.danger_levels.timetable_desc')],
   ['hours', t('settings.danger_levels.hours_name'), t('settings.danger_levels.hours_desc')],
   ['classes', t('settings.danger_levels.classes_name'), t('settings.danger_levels.classes_desc')],
-];
+]);
 const termName = (term) => (term ? t('settings.danger_clear.term_name', { 연: term.year, 학기: term.semester }) : ''); // 문구-예외: 문구 변수 이름
 const clearTitle = (name, level) => t('settings.danger_clear.title', { 이름: name, 단계: LEVELS.find((l) => l[0] === level)[1] }); // 문구-예외: 문구 변수 이름
 const clearLead = (name) => t('settings.danger_clear.lead', { 이름: name }); // 문구-예외: 문구 변수 이름

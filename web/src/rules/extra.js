@@ -1,17 +1,17 @@
 // 순수: 생성 설정의 「세부값」(params·options·avoid) ↔ 저장 형식. 서버 soft-weights.js 의 zod 와 같은 범위다.
 // 저장은 기관 설정 통째 교체라 가중(bands…)과 같은 PUT 에 같이 실어야 안 지워진다.
-import { t } from '../../../shared/text/index.js';
+import { t, liveText } from '../../../shared/text/index.js';
 
-export const PARAM_SPEC = {
+export const PARAM_SPEC = liveText(() => ({
   maxConsec: { label: t('rules.param.max_consec_label'), def: 6, min: 1, max: 12, hint: t('rules.param.max_consec_hint') },
   dailySubjectCap: { label: t('rules.param.daily_subject_cap_label'), def: 6, min: 1, max: 12, hint: t('rules.param.daily_subject_cap_hint') },
   amTolerance: { label: t('rules.param.am_tolerance_label'), def: 3, min: 0, max: 40, hint: t('rules.param.am_tolerance_hint') },
   maxPerDay: { label: t('rules.param.max_per_day_label'), def: 6, min: 1, max: 12, hint: t('rules.param.max_per_day_hint') },
-};
-export const OPTION_SPEC = {
+}));
+export const OPTION_SPEC = liveText(() => ({
   roomClassSplit: { label: t('rules.option.room_class_split_label'), hint: t('rules.option.room_class_split_hint') },
   oneSubjectDay: { label: t('rules.option.one_subject_day_label'), hint: t('rules.option.one_subject_day_hint') },
-};
+}));
 export const avoidKey = (a) => `${a.weekday}-${a.period}`;
 export const avoidParse = (s) => { const [weekday, period] = s.split('-').map(Number); return { weekday, period }; };
 

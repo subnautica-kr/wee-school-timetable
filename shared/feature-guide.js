@@ -1,6 +1,6 @@
 // 첫 방문 안내 · 순서 안내 · 따라 하기 대본 — 순수 데이터와 함수. 화면은 web/src/grid/Guide.jsx.
 import { FEATURES, MENU_FEATURES, featureOn } from './features.js';
-import { t } from './text/index.js';
+import { t, liveText } from './text/index.js';
 
 // 사람·기관 단위 localStorage 키. 같은 브라우저를 여럿이 써도 각자 한 번씩 본다.
 const NS = 'tt-intro';
@@ -26,7 +26,7 @@ export function pitchKeyFor(menu, features, pitch) {
 const anyOn = (features, keys) => !keys.length || keys.some((k) => featureOn(features, k));
 
 // 「처음이면 이 순서로」 — 켜진 것만. keys 가 비면 늘 있음. 순서는 학교 자료 넣기 7단계(학교 기본 → 특별실 → 명단 → 시수표 → … → 자동 생성)와 같다.
-const ORDER = [
+const ORDER = liveText(() => [
   { keys: MENU_FEATURES.school, t: t('guide.order.s1') },
   { keys: ['rooms'], t: t('guide.order.s2') },
   { keys: ['setup'], t: t('guide.order.s3') },
@@ -34,16 +34,16 @@ const ORDER = [
   { keys: ['gen'], t: t('guide.order.s5') },
   { keys: [], t: t('guide.order.s6') },
   { keys: ['output', 'import'], t: t('guide.order.s7') },
-];
+]);
 export const orderLine = (features) => ORDER.filter((o) => anyOn(features, o.keys)).map((o) => o.t).join(' → ');
 
 // 환영 창 목록 — 켜진 것만
-const WELCOME = [
+const WELCOME = liveText(() => [
   { keys: ['setup'], t: t('guide.welcome.s1') },
   { keys: ['setup'], t: t('guide.welcome.s2') },
   { keys: ['loads'], t: t('guide.welcome.s3') },
   { keys: [], t: t('guide.welcome.s4') },
-];
+]);
 export const welcomeSteps = (features) => WELCOME.filter((o) => anyOn(features, o.keys)).map((o) => o.t);
 
 // 따라 하기 대본 — 단계마다 할 일 2~4줄. 켜는 키는 features.js 의 그 단계 스위치.

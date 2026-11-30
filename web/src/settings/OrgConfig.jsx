@@ -7,12 +7,12 @@ import DangerZone from './DangerZone.jsx';
 import { TransferAutoSwitch } from '../admin/Transfers.jsx';
 import { SUB_GRADES } from '../../../shared/sub-grades.js';
 import { ROLE } from '../../../shared/codes.js';
-import { WORD_SLOTS, wordChoices, setSchoolWords } from '../../../shared/text/index.js';
+import { WORD_SLOTS, wordChoices, setSchoolWords, liveText } from '../../../shared/text/index.js';
 
-const LIMIT_LABELS = {
+const LIMIT_LABELS = liveText(() => ({
   periods: t('settings.org_limits.periods'), grades: t('settings.org_limits.grades'), classNo: t('settings.org_limits.class_no'), students: t('settings.org_limits.students'), capacity: t('settings.org_limits.capacity'),
   loadPerWeek: t('settings.org_limits.load_per_week'), block: t('settings.org_limits.block'), cells: t('settings.org_limits.cells'), rosterRows: t('settings.org_limits.roster_rows'),
-};
+}));
 const ROLE_KEYS = [ROLE.ORG_ADMIN, ROLE.STAFF, ROLE.VIEWER];
 const LEVEL = [{ value: 'warn', label: t('settings.org_level.warn') }, { value: 'exclude', label: t('settings.org_level.exclude') }];
 
