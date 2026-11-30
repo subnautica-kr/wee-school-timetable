@@ -66,7 +66,7 @@ test('화면 약속: 확인창은 모달 · 탭 이름표에 낱말 풀이 없�
   assert.ok(!/<Tabs\.Tab[^>]*><Term/.test(sp));
   for (const tab of ['loads', 'pins', 'rules']) assert.ok(sp.includes(`<TabIntro tab="${tab}"`));
   assert.ok(src('web/src/operations/Rooms.jsx').includes('rooms-empty'));
-  const ag = src('web/src/generate/AutoGen.jsx');
+  const ag = src('shared/text/generate.js');
   assert.ok(ag.includes('4단계(생성 설정)를 켜면 가중을 바꿀 수 있습니다.'));
   assert.ok(ag.includes('전담 선생님이 점심때 쉴 칸'));
 });
