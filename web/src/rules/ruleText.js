@@ -1,10 +1,11 @@
 import { t } from '../../../shared/text/index.js';
 
-// 권장 규칙 17개의 학교 사람 말 이름 + 한 줄 풀이(화면 표시용 — 저장 키·soft.js 라벨은 그대로). 글은 shared/text/rules.js 의 rule_name·rule_desc.
+// 권장 규칙 18개의 학교 사람 말 이름 + 한 줄 풀이(화면 표시용 — 저장 키·soft.js 라벨은 그대로). 글은 shared/text/rules.js 의 rule_name·rule_desc.
 export const RULE_TEXT = {
   lunchBreak: [t('rules.rule_name.lunch_break'), t('rules.rule_desc.lunch_break')],
   roomClassSplit: [t('rules.rule_name.room_class_split'), t('rules.rule_desc.room_class_split')],
   oneSubjectDay: [t('rules.rule_name.one_subject_day'), t('rules.rule_desc.one_subject_day')],
+  classGap: [t('rules.rule_name.class_gap'), t('rules.rule_desc.class_gap')],
   consecutive: [t('rules.rule_name.consecutive'), t('rules.rule_desc.consecutive')],
   compactDay: [t('rules.rule_name.compact_day'), t('rules.rule_desc.compact_day')],
   prefConsec: [t('rules.rule_name.pref_consec'), t('rules.rule_desc.pref_consec')],

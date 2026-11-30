@@ -1,7 +1,8 @@
-// 생성기 ↔ 권장 17(soft.js) 이음 — 생성 재료(input)를 soft.js 의 state 꼴로 바꿔 점수를 낸다. 낮을수록 좋다.
+// 생성기 ↔ 권장 18(soft.js) 이음 — 생성 재료(input)를 soft.js 의 state 꼴로 바꿔 점수를 낸다. 낮을수록 좋다.
 // input 에서 읽는 것: classrooms · periods · tiers({membership_id: 1|2|3}) · weights(기관 저장값) · levels · small(소규모교) · lines
 // 회피 칸·선택 규칙·숫자 값은 input.avoid/options/params 가 먼저, 없으면 기관 저장값(weights.avoid/options/params), 그것도 없으면 아래 기본.
 import { combinedOf } from './overlap.js';
+import { PIN_TARGET, PIN_FIXED } from './core.js';
 import { resolveWeights, softScore as softTotal, SOFT_RULES, DAY_MODE } from './soft.js';
 
 // 숫자 값의 허용 범위 — 밖이면 soft.js 기본값으로 둔다
@@ -52,6 +53,8 @@ export function makeSoftScore(input) {
   const options = resolveOptions(input?.options ?? input?.weights?.options);
   const secondInSoft = input?.secondInSoft === true;
   const params = resolveParams(input?.params ?? input?.weights?.params, input?.lines);
+  // 반 금지 칸(교과 고정이 아닌 반 칸) — classGap 이 빈 교시로 안 센다(생성기 classBlock 과 같은 기준)
+  const classOff = (input?.pins || []).filter((p) => p.target_kind === PIN_TARGET.CLASS && !(p.kind === PIN_FIXED && p.subject_id)).map((p) => `${p.target_id}|${p.weekday}|${p.period}`);
   // 복식 묶음: 같은 묶음 반들의 같은 교사·교과·요일·교시 칸은 한 수업 — 교사 기준 규칙에선 한 번만 센다(dup 표시)
   const groupOf = new Map();
   combinedOf(input?.small).forEach((g, i) => g.forEach((id) => groupOf.set(String(id), i)));
@@ -80,6 +83,7 @@ export function makeSoftScore(input) {
         return mk(c.membership_id, c.special_room_id ?? null);
       }),
       secondCells,
+      classOff,
       avoid,
       options,
       params,

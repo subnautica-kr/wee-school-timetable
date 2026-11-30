@@ -1,4 +1,4 @@
-// 권장 규칙 17 — 순수 함수만(웹 워커에서 import 가능 · DOM·fetch 없음).
+// 권장 규칙 18 — 순수 함수만(웹 워커에서 import 가능 · DOM·fetch 없음).
 // 규칙은 점수가 아니라 「위반 목록」을 낸다. 점수는 묶음(거의필수 100 · 중요 20 · 선호 3) × 교사 티어 배수.
 // 가중 숫자는 사용자에게 안 보이고 우선순위(묶음)로만 받는다. 기관 설정 JSON(org.soft_weights)이 DEFAULT_WEIGHTS 를 덮는다.
 //
@@ -8,6 +8,7 @@
 //   cells:      [{classroom_id, weekday, period, subject_id, teacher_id, room_id}]
 //   lunchAfter: {grade: n}                        n 교시 뒤가 점심(기본 4)
 //   avoid:      {teacher_id: [{weekday, period}]}  회피 칸
+//   classOff:   ['반|요일|교시']                  반 금지 칸(classGap 이 빈 교시로 안 센다)
 //   options:    {roomClassSplit, oneSubjectDay: bool}  기본 끔인 둘
 //   params:     {earlyTiers=[1,2], maxConsec=6, dailySubjectCap=6, amTolerance=3, teacherDayMode='분산'|'몰기', roundSubjects:[subject_id]}
 
@@ -33,6 +34,7 @@ export const SOFT_RULES = {
   lunchBreak: { label: t('rules.engine_label.lunch_break'), band: BAND.MUST },
   roomClassSplit: { label: t('rules.engine_label.room_class_split'), band: BAND.MUST, optional: true },
   oneSubjectDay: { label: t('rules.engine_label.one_subject_day'), band: BAND.MUST, optional: true },
+  classGap: { label: t('rules.engine_label.class_gap'), band: BAND.MUST },
   consecutive: { label: t('rules.engine_label.consecutive'), band: BAND.IMPORTANT },
   compactDay: { label: t('rules.engine_label.compact_day'), band: BAND.IMPORTANT },
   prefConsec: { label: t('rules.engine_label.pref_consec'), band: BAND.IMPORTANT },
@@ -87,7 +89,7 @@ function runs(periods) {
   return out;
 }
 
-// ── 규칙 17개 — 각자 위반 배열 [{teacher_id?, classroom_id?, weekday?, n?}] (n = 같은 위반 몇 번 · 기본 1) ──
+// ── 규칙 18개 — 각자 위반 배열 [{teacher_id?, classroom_id?, weekday?, n?}] (n = 같은 위반 몇 번 · 기본 1) ──
 export const rules = {
   // 교사가 자기 학년 점심 앞뒤 교시를 연달아 가르침(식사 칸이 없음)
   lunchBreak(state) {
@@ -117,6 +119,19 @@ export const rules = {
     for (const td of teacherDays(state)) {
       const n = new Set(td.cells.map((c) => `${g.get(c.classroom_id)}|${c.subject_id}`)).size;
       if (n > 1) out.push({ teacher_id: td.teacher_id, weekday: td.weekday, n: n - 1 });
+    }
+    return out;
+  },
+  // 반의 마지막 수업 앞에 빈 교시(금지 칸 제외) — 빈 교시 수만큼(T-1340b)
+  classGap(state) {
+    const off = new Set(state.classOff || []);
+    const out = [];
+    for (const [, list] of groupBy(cellsOf(state), (c) => `${c.classroom_id}|${c.weekday}`)) {
+      const ps = new Set(list.map((c) => c.period));
+      const { classroom_id, weekday } = list[0];
+      let n = 0;
+      for (let p = 1; p < Math.max(...ps); p++) if (!ps.has(p) && !off.has(`${classroom_id}|${weekday}|${p}`)) n++;
+      if (n) out.push({ classroom_id, weekday, n });
     }
     return out;
   },

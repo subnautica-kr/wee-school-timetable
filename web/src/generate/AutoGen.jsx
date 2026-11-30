@@ -114,7 +114,7 @@ function Generator({ P, input, onSaved, onGoVacant }) {
       if (m.type === 'error') { setRun(null); setMsg({ color: 'red', text: m.message }); }
       if (m.type === 'done') {
         const out = { at: new Date().toISOString(), skipped: m.skipped, ms: m.ms, candidates: [...prev, ...m.candidates].sort((a, b) => a.hard - b.hard || a.rr - b.rr || a.soft - b.soft).map((c, rank) => ({ ...c, rank }))
-          .map((c) => ({ rank: c.rank, hard: c.hard, rr: c.rr, soft: c.soft, cells: c.cells, unplaced: c.unplaced, warnings: c.warnings })) };
+          .map((c) => ({ rank: c.rank, hard: c.hard, rr: c.rr, gaps: c.gaps, soft: c.soft, cells: c.cells, unplaced: c.unplaced, warnings: c.warnings })) };
         setRes(out); setRank(0); setRun(null); setSaved(null); dropPartial(pkey);
         try { localStorage.setItem(storeKey(P, input.term?.id), JSON.stringify(out)); } catch { /* 저장 공간이 모자라면 이번 화면에만 둔다 */ }
         w.terminate();
@@ -171,6 +171,7 @@ function Generator({ P, input, onSaved, onGoVacant }) {
             <Badge size="lg">{rankText(rank, res.candidates.length)}</Badge>
             <Badge size="lg" color={cand.hard ? 'red' : 'green'}>{t('generate.gen_cand.hard', numV(cand.hard))}</Badge>
             <Badge size="lg" color={cand.rr ? 'yellow' : 'green'}>{t('generate.gen_cand.rr', numV(cand.rr))}</Badge>
+            {cand.gaps > 0 && <Badge size="lg" color="yellow" data-testid="gap-badge">{t('generate.gen_cand.gaps', numV(cand.gaps))}</Badge>}
             <Badge size="lg" color="gray">{t('generate.gen_cand.soft', numV(cand.soft))}</Badge>
             <Text size="xs" c="dimmed">{elapsedText(res)}</Text>
           </Group>
