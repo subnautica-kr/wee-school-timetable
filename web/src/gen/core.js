@@ -7,6 +7,7 @@ import { findOverlaps } from './overlap.js';
 import { periodsOn } from '../../../shared/periods.js';
 import { teachersOf } from '../../../shared/cellTeachers.js';
 import { t } from '../../../shared/text/index.js';
+import { PIN_KIND, ROOM_PURPOSE } from '../../../shared/codes.js';
 
 export const HARD_RULES = [
   t('generate.hard_rule.class_once'),
@@ -25,8 +26,8 @@ export const HARD_RULES = [
 
 // 저장 값(화면 글자 아님) — 고정·금지 칸(pins)의 대상 종류·칸 종류 · 특별실 쓰임. 비교는 이 상수로만.
 export const PIN_TARGET = Object.freeze({ CLASS: '반', TEACHER: '교사', ROOM: '특별실' }); // 문구-예외: 저장 값
-export const PIN_FIXED = '고정'; // 문구-예외: 저장 값
-const ROOM_RESERVE = '예약용'; // 문구-예외: 저장 값
+export const PIN_FIXED = PIN_KIND.FIXED;
+const ROOM_RESERVE = ROOM_PURPOSE.BOOKING;
 
 export const DAYS = 5; // 기본 요일 수(기관 설정 weekdays 가 input.days 로 덮는다)
 const W = 16; // 하루 칸 폭(교시·시각 ≤ 13)

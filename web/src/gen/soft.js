@@ -13,11 +13,12 @@
 //   params:     {earlyTiers=[1,2], maxConsec=6, dailySubjectCap=6, amTolerance=3, teacherDayMode='분산'|'몰기', roundSubjects:[subject_id]}
 
 import { t } from '../../../shared/text/index.js';
+import { LEVEL } from '../../../shared/codes.js';
 
 // 저장 값(화면 글자 아님) — 기관 설정(org.soft_weights)의 묶음 이름·교사 요일 배치 방식 · 규칙 수위 「끔」. 비교는 이 상수로만, 화면 낱말은 rules.band·rules.day_mode.
 export const BAND = Object.freeze({ MUST: '거의필수', IMPORTANT: '중요', PREFER: '선호' }); // 문구-예외: 저장 값
 export const DAY_MODE = Object.freeze({ SPREAD: '분산', PACK: '몰기' }); // 문구-예외: 저장 값
-const LEVEL_OFF = '끔'; // 문구-예외: 저장 값
+const LEVEL_OFF = LEVEL.OFF;
 
 export const BANDS = [BAND.MUST, BAND.IMPORTANT, BAND.PREFER];
 

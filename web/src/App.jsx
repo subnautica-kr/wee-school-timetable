@@ -48,7 +48,7 @@ function Login({ onDone, onSignup, ended }) {
               </Stack>
             ) : (
             <Stack>
-              <TextInput label="ID" value={loginId} onChange={(e) => setLoginId(e.currentTarget.value)} autoComplete="username" required />
+              <TextInput label={t('common.login.id')}value={loginId} onChange={(e) => setLoginId(e.currentTarget.value)} autoComplete="username" required />
               <PasswordInput label={t('common.login.password')} value={password} onChange={(e) => setPassword(e.currentTarget.value)} autoComplete="current-password" description={t('signup.login.pw_help')} required />
               <Checkbox label={t('common.login.remember')} checked={remember} onChange={(e) => setRemember(e.currentTarget.checked)} />
               {ended && !error && <Alert color="yellow">{t('common.api.session_ended')}</Alert>}

@@ -14,7 +14,12 @@ export function parsePick(raw) {
 }
 // 겹침(빨강) 위반 중 칸이 있는 것의 n 번째(넘치면 처음으로 돌아옴) — 배지를 누를 때마다 다음 칸으로 간다
 export function nthClash(violations, n = 0) {
-  const spots = (violations || []).filter((v) => v.color === 'red' && v.weekday != null && v.period != null);
+  const seen = new Set(); // 같은 칸(요일·교시·첫 반)을 가리키는 위반이 둘이면 한 곳으로 센다 — 안 그러면 두 번째 눌러도 같은 칸
+  const spots = (violations || []).filter((v) => v.color === 'red' && v.weekday != null && v.period != null).filter((v) => {
+    const k = `${v.weekday}:${v.period}:${v.classroom_ids?.[0] ?? ''}`;
+    if (seen.has(k)) return false;
+    seen.add(k); return true;
+  });
   if (!spots.length) return null;
   const v = spots[((n % spots.length) + spots.length) % spots.length];
   return { weekday: Number(v.weekday), period: Number(v.period), classId: v.classroom_ids?.length ? String(v.classroom_ids[0]) : null };

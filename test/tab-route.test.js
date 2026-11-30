@@ -51,3 +51,14 @@ test('기억한 시안: 저장한 시안 id 를 문자열로 되살리고 반은
   savePick({ ...loadPick(store), tid: '43' }, store);
   assert.deepEqual(loadPick(store), { tid: '43', classId: '7' });
 });
+
+test('겹침 배지: 같은 칸을 가리키는 위반 둘은 한 곳으로 세어 두 번째 눌러도 다른 칸으로 간다', () => {
+  const vs = [
+    { color: 'red', weekday: 2, period: 3, classroom_ids: [5] },
+    { color: 'red', weekday: 2, period: 3, classroom_ids: [5, 6] },
+    { color: 'red', weekday: 4, period: 1, classroom_ids: [5] },
+  ];
+  assert.deepEqual(nthClash(vs, 0), { weekday: 2, period: 3, classId: '5' });
+  assert.deepEqual(nthClash(vs, 1), { weekday: 4, period: 1, classId: '5' });
+  assert.deepEqual(nthClash(vs, 2), { weekday: 2, period: 3, classId: '5' });
+});

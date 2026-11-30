@@ -170,8 +170,19 @@ export function attendanceRouter(pool) {
       allowed_subject: p.data.allowed_subject === undefined ? row.allowed_subject : p.data.allowed_subject,
       memo_enc: p.data.memo === undefined ? row.memo_enc : seal(p.data.memo),
     };
+    // 날짜를 이미 다른 줄이 있는 날로 옮기면 POST 와 같게 — 기존 값과 함께 409, 덮으려면 overwrite: true
+    let clash = null;
+    if (next.on_date !== row.on_date) {
+      const dup = await pool.query(`SELECT ${COLS} FROM attendance a WHERE a.org_id = $1 AND a.membership_id = $2 AND a.on_date = $3::date AND a.id <> $4 AND a.deleted_at IS NULL`, [req.orgId, row.membership_id, next.on_date, row.id]);
+      clash = dup.rows[0] ?? null;
+      if (clash && !p.data.overwrite) return fail(res, 409, 'attendance.err.same_day', undefined, { existing: outRow(clash) });
+    }
     const vios = await check(req, res, row.membership_id, next.allowed_subject, [row.on_date, next.on_date], p.data.confirm, { on_date: next.on_date, hours: next.hours, excludeId: row.id });
     if (!vios) return;
+    if (clash) {
+      await pool.query(`UPDATE attendance SET deleted_at = now() WHERE id = $1 AND org_id = $2`, [clash.id, req.orgId]); // 덮인 줄은 지우지 않고 표시만
+      await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'attendance.delete', table: 'attendance', rowId: clash.id });
+    }
     const { rows } = await pool.query(
       `UPDATE attendance SET on_date = $3, hours = $4, allowed_subject = $5, memo_enc = $6 WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL
        RETURNING id, membership_id, to_char(on_date,'YYYY-MM-DD') AS on_date, hours::float8 AS hours, allowed_subject, memo_enc`,

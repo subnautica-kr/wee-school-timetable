@@ -9,7 +9,7 @@ import { readTable } from '../export/import.js';
 import { t } from '../../shared/text/index.js';
 import { teachersOf } from '../../shared/cellTeachers.js';
 import { MEMBER_STATUS, ROLE } from '../../shared/codes.js';
-import { fail } from '../fail.js';
+import { fail, inputFailer } from '../fail.js';
 
 // 시수표. 거부하지 않는다 — 덜 채운 줄(교사·교과·시수가 빈 줄)도 그대로 보관하고 목록으로 알린다.
 // 반 칸이 비면(classroom_id NULL) 「전체 마스터」: 모든 반에 적용된다.
@@ -17,6 +17,12 @@ const id = z.coerce.number().int().positive();
 // bigint 는 문자열로 오므로 숫자로 바꿔 받는다
 const ref = z.union([z.null(), z.coerce.number().int().positive()]).optional();
 const notFound = (res) => fail(res, 404, 'common.err.not_found');
+// 칸 이름 → 문구 키(shared/text/common.js 의 field). 줄 안의 칸(rows.hours)은 마지막 토막으로 찾는다.
+const LABELS = {
+  membership_id: 'common.field.teacher', second_membership_id: 'common.field.teacher2', second_hours: 'common.field.second_hours', subject_id: 'common.field.subject', classroom_id: 'common.field.classroom', classroom_ids: 'common.field.classroom',
+  special_room_id: 'common.field.special_room', room_group_id: 'common.field.room_group', room_hours: 'common.field.room_hours', weekly_hours: 'common.field.weekly_hours', hours: 'common.field.weekly_hours', block: 'common.field.block',
+};
+const bad = inputFailer(LABELS);
 const body = z.object({
   membership_id: ref,
   second_membership_id: ref, // 둘째 교사(선택 · 명단의 누구나)
@@ -189,7 +195,7 @@ export function loadsRouter(pool) {
   r.post('/loads/apply', edit, async (req, res, next) => {
     try {
       const p = applyBody.safeParse(req.body);
-      if (!p.success) return fail(res, 400, 'common.err.bad_input');
+      if (!p.success) return bad(res, p.error);
       const t = await currentTerm(pool, req.orgId);
       const okCls = new Set((await pool.query(`SELECT id FROM classroom WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL`, [req.orgId, t.id])).rows.map((x) => Number(x.id)));
       let created = 0; let updated = 0; let skipped = 0;
@@ -221,7 +227,7 @@ export function loadsRouter(pool) {
   r.post('/loads', edit, async (req, res, next) => {
     try {
       const p = body.safeParse(req.body);
-      if (!p.success) return fail(res, 400, 'common.err.bad_input');
+      if (!p.success) return bad(res, p.error);
       if (!(await check(req, p.data))) return notFound(res);
       const t = await currentTerm(pool, req.orgId);
       const d = p.data;
@@ -238,7 +244,7 @@ export function loadsRouter(pool) {
       const lid = id.safeParse(req.params.id);
       const p = body.safeParse(req.body);
       if (!lid.success) return notFound(res);
-      if (!p.success) return fail(res, 400, 'common.err.bad_input'); // 본문이 틀린 것은 「없다」가 아니라 입력 오류(POST 와 같게)
+      if (!p.success) return bad(res, p.error); // 본문이 틀린 것은 「없다」가 아니라 입력 오류(POST 와 같게)
       if (!(await check(req, p.data))) return notFound(res);
       const sets = [];
       const vals = [lid.data, req.orgId];

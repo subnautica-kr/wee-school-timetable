@@ -7,7 +7,7 @@ import { inTx, removeWithCascade } from '../cascade.js';
 import { periodsMax } from '../../shared/periods.js';
 import { t } from '../../shared/text/index.js';
 import { CEIL, dutyWarnings, limitWarnings, loadConfig, semesterOf, withWarnings } from '../orgConfig.js';
-import { fail } from '../fail.js';
+import { fail, inputFailer } from '../fail.js';
 import { draftParams } from '../draftScope.js';
 import { TERM_STATUS, ROOM_PURPOSE, MEMBER_STATUS, DUTY_HOMEROOM, ROLE, DEFAULT_DRAFT_NAME } from '../../shared/codes.js';
 
@@ -23,7 +23,13 @@ export function loadSubjectPreset() {
 }
 
 const notFound = (res) => fail(res, 404, 'common.err.not_found');
-const bad = (res) => fail(res, 400, 'common.err.bad_input');
+// 칸 이름 → 문구 키(shared/text/common.js 의 field). 줄 안의 칸은 마지막 토막으로 찾는다.
+const LABELS = {
+  grade: 'common.field.grade', class_no: 'common.field.class_no', student_count: 'common.field.student_count', classes: 'common.field.classes',
+  periods: 'common.field.periods', lunch: 'common.field.lunch', lunchAfter: 'common.field.lunch_after', times: 'common.field.times', start: 'common.field.period_start', end: 'common.field.period_end',
+  name: 'common.field.name', short_name: 'common.field.name', purpose: 'common.field.purpose', capacity: 'common.field.capacity', count: 'common.field.classes', room_ids: 'common.field.special_room', homeroom_membership_id: 'common.field.teacher',
+};
+const bad = inputFailer(LABELS);
 const dup = (res) => fail(res, 409, 'common.err.duplicate');
 const guard = (fn) => async (req, res, next) => {
   try { await fn(req, res); } catch (e) { e.code === '23505' ? dup(res) : e.expose ? res.status(e.status).json({ error: e.message }) : next(e); }
@@ -174,7 +180,7 @@ export function schoolRouter(pool) {
       classes: z.record(gk, z.number().int().min(0).max(CEIL.classNo)).optional(),
       periods: z.record(gk, z.number().int().min(1).max(CEIL.periods)).optional(),
     }).safeParse(req.body);
-    if (!p.success) return bad(res);
+    if (!p.success) return bad(res, p.error);
     const boxed = !!p.data.classes; // 상자 값을 보냈나 — 안 보냈으면 학교 기본의 반·교시로 빈 시안만 만든다(T-1305)
     if (boxed && !Object.values(p.data.classes).some((n) => n > 0)) return bad(res);
     const t = await currentTerm(pool, req.orgId);
@@ -211,7 +217,7 @@ export function schoolRouter(pool) {
   }));
   r.put('/school/periods', manage, guard(async (req, res) => {
     const p = periodConfig.safeParse(req.body);
-    if (!p.success) return bad(res);
+    if (!p.success) return bad(res, p.error);
     await pool.query(`UPDATE org SET period_config = $2 WHERE id = $1`, [req.orgId, JSON.stringify(p.data)]);
     const cfg = await loadConfig(pool, req.orgId);
     const gs = Object.keys(p.data.grades);
@@ -222,7 +228,7 @@ export function schoolRouter(pool) {
   // ── 반 ──
   r.post('/classrooms', manage, guard(async (req, res) => {
     const p = classroomIn.safeParse(req.body);
-    if (!p.success) return bad(res);
+    if (!p.success) return bad(res, p.error);
     const t = await currentTerm(pool, req.orgId);
     const { rows } = await pool.query(
       `INSERT INTO classroom (org_id, term_id, grade, class_no, student_count) VALUES ($1,$2,$3,$4,$5) RETURNING id, term_id, grade, class_no, student_count`,
@@ -234,7 +240,7 @@ export function schoolRouter(pool) {
   // 한 학년 반을 한꺼번에: {grade, count}  (이미 있는 반은 건너뜀)
   r.post('/classrooms/bulk', manage, guard(async (req, res) => {
     const p = z.object({ grade: z.number().int().min(1).max(CEIL.grades), count: z.number().int().min(1).max(CEIL.classNo) }).safeParse(req.body);
-    if (!p.success) return bad(res);
+    if (!p.success) return bad(res, p.error);
     const t = await currentTerm(pool, req.orgId);
     for (let n = 1; n <= p.data.count; n++) {
       await pool.query(`INSERT INTO classroom (org_id, term_id, grade, class_no) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING`, [req.orgId, t.id, p.data.grade, n]);
@@ -248,7 +254,8 @@ export function schoolRouter(pool) {
   r.patch('/classrooms/:id', manage, guard(async (req, res) => {
     const cid = id.safeParse(req.params.id);
     const p = z.object({ student_count: z.number().int().min(0).max(CEIL.students).nullable().optional(), homeroom_membership_id: z.union([z.null(), z.coerce.number().int().positive()]).optional() }).safeParse(req.body);
-    if (!cid.success || !p.success) return notFound(res);
+    if (!cid.success) return notFound(res);
+    if (!p.success) return bad(res, p.error);
     if (p.data.homeroom_membership_id) {
       const m = await pool.query(`SELECT 1 FROM membership WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [p.data.homeroom_membership_id, req.orgId]);
       if (!m.rows[0]) return notFound(res);
@@ -308,7 +315,7 @@ export function schoolRouter(pool) {
   }));
   r.post('/subjects', manage, guard(async (req, res) => {
     const p = subjectIn.safeParse(req.body);
-    if (!p.success) return bad(res);
+    if (!p.success) return bad(res, p.error);
     await ensureDefaultSubjects(pool, req.orgId);
     const { rows } = await pool.query(`INSERT INTO subject (org_id, name, short_name, color) VALUES ($1,$2,$3,$4) RETURNING id, name, short_name, color, is_default`, [req.orgId, p.data.name, p.data.short_name ?? null, p.data.color ?? null]);
     res.status(201).json(rows[0]);
@@ -337,14 +344,15 @@ export function schoolRouter(pool) {
   }));
   r.post('/special-rooms', manage, guard(async (req, res) => {
     const p = roomIn.safeParse(req.body);
-    if (!p.success) return bad(res);
+    if (!p.success) return bad(res, p.error);
     const { rows } = await pool.query(`INSERT INTO special_room (org_id, name, purpose, capacity) VALUES ($1,$2,$3,$4) RETURNING id, name, purpose, capacity`, [req.orgId, p.data.name, p.data.purpose ?? ROOM_PURPOSE.CLASS, p.data.capacity ?? null]);
     res.status(201).json(withWarnings(rows[0], [...limitWarnings(await loadConfig(pool, req.orgId), { capacity: p.data.capacity ?? 0 }), ...bigCapWarning(p.data.capacity)]));
   }));
   r.patch('/special-rooms/:id', manage, guard(async (req, res) => {
     const rid = id.safeParse(req.params.id);
     const p = roomIn.partial().safeParse(req.body);
-    if (!rid.success || !p.success) return notFound(res);
+    if (!rid.success) return notFound(res);
+    if (!p.success) return bad(res, p.error);
     const { rows } = await pool.query(
       `UPDATE special_room SET name = COALESCE($3, name), purpose = COALESCE($4, purpose), capacity = CASE WHEN $6::boolean THEN $5 ELSE capacity END WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL RETURNING id, name, purpose, capacity`,
       [rid.data, req.orgId, p.data.name ?? null, p.data.purpose ?? null, p.data.capacity ?? null, 'capacity' in p.data], // 정원 null 을 보내면 비운다(= 1반으로 셈)
@@ -370,7 +378,7 @@ export function schoolRouter(pool) {
   }));
   r.post('/special-room-groups', manage, guard(async (req, res) => {
     const p = groupIn.safeParse(req.body);
-    if (!p.success) return bad(res);
+    if (!p.success) return bad(res, p.error);
     const got = await liveRooms(req.orgId, p.data.room_ids);
     const ins = await pool.query(`INSERT INTO special_room_group (org_id, name, room_ids) VALUES ($1,$2,$3) RETURNING id`, [req.orgId, p.data.name, got]);
     const { rows } = await pool.query(gq(`{GSEL} WHERE g.id = $1`), [ins.rows[0].id]);
@@ -381,7 +389,7 @@ export function schoolRouter(pool) {
     const gid = id.safeParse(req.params.id);
     const p = groupIn.partial().safeParse(req.body);
     if (!gid.success) return notFound(res);
-    if (!p.success) return bad(res);
+    if (!p.success) return bad(res, p.error);
     const got = p.data.room_ids ? await liveRooms(req.orgId, p.data.room_ids) : null;
     const up = await pool.query(
       `UPDATE special_room_group SET name = COALESCE($3, name), room_ids = COALESCE($4::bigint[], room_ids) WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL RETURNING id`,

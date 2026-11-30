@@ -130,7 +130,7 @@ function Generator({ P, input, onSaved, onGoVacant }) {
     try {
       const r = await api('POST', `${P}/timetables/generated`, { name: name.trim(), cells: cand.cells, gen_info: { rank, hard: cand.hard, rr: cand.rr, soft: cand.soft, unplaced: cand.unplaced } });
       setName('');
-      setMsg({ color: r.violations?.length ? 'yellow' : 'green', text: savedText(r) });
+      setMsg({ color: r.violations?.length ? 'yellow' : 'green', text: savedText(r), tid: r.violations?.length ? r.id : null });
       onSaved(r);
     } catch (e) { setMsg({ color: 'red', text: e.message }); }
   };
@@ -167,7 +167,7 @@ function Generator({ P, input, onSaved, onGoVacant }) {
       )}
       {!input.classrooms.length && <Text size="sm" c="dimmed">{t('generate.gen_warn.no_class')}</Text>}
       {run && <Progress value={(run.done / run.k) * 100} animated />}
-      {msg && <Alert color={msg.color} withCloseButton onClose={() => setMsg(null)}>{msg.text}</Alert>}
+      {msg && <Alert color={msg.color} withCloseButton onClose={() => setMsg(null)}>{msg.text}{msg.tid != null && <Button ml="sm" size="compact-sm" variant="light" data-testid="go-grid-alert" onClick={() => { savePick({ ...loadPick(), tid: String(msg.tid) }); writeRoute(['grid']); }}>{t('generate.drafts_edit.go_grid')}</Button>}</Alert>}
       {cand && (
         <Stack gap="xs">
           <Group>

@@ -297,6 +297,8 @@ export function substituteRouter(pool, opts = {}) {
         `UPDATE substitute SET status = '${SUBSTITUTE_STATUS.OPEN}', taken_membership_id = NULL, taken_outside_name = NULL, grade_ab = NULL WHERE id = $1 AND org_id = $2 AND status = '${SUBSTITUTE_STATUS.TAKEN}' AND deleted_at IS NULL`, [s.id, req.orgId]);
       if (!up.rowCount) return fail(res, 409, 'operations.err.sub_not_taken');
       await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'substitute.release', table: 'substitute', rowId: s.id });
+      // 결강을 올린 분에게 알린다(본인이 푼 것이면 안 알림)
+      if (!(m && Number(m.id) === Number(s.absent_membership_id))) await sendTo(req, s.absent_membership_id, NOTIFY_KIND.SUB_RELEASED, 'notify.sub.released', { 날짜: s.on_date, 교시: s.period, 반: roomOf(s) });
       res.json({ ok: true });
     } catch (e) { next(e); }
   });
