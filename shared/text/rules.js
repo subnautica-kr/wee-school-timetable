@@ -6,7 +6,7 @@ export default {
   },
   "rule_name": {
     "_자리": "자동 생성 설정 › 권장 규칙 가중 표 › 규칙마다 학교 사람 말 이름",
-    "lunch_break": "교사 점심시간 확보",
+    "lunch_break": "선생님 점심시간 확보",
     "room_class_split": "하루 한 장소",
     "one_subject_day": "하루 한 학년·과목",
     "class_gap": "반 가운데 빈 교시 없애기",
@@ -48,7 +48,7 @@ export default {
   },
   "engine_label": {
     "_자리": "자동 생성 설정 › 권장 규칙 가중 표 › 학교 사람 말 이름이 없을 때 대신 쓰는 생성기 쪽 이름",
-    "lunch_break": "교사 점심시간 확보",
+    "lunch_break": "선생님 점심시간 확보",
     "room_class_split": "하루 한 장소",
     "one_subject_day": "하루 한 학년·과목",
     "class_gap": "학급 빈 교시(앞 채우기)",
@@ -63,9 +63,9 @@ export default {
     "avoidance": "회피 선호",
     "am_balance": "오전·오후 균형",
     "same_day_same_period": "요일별 동일 교시",
-    "teacher_day_compact": "교사 요일 배치",
+    "teacher_day_compact": "선생님 요일 배치",
     "block_pref": "쪼갠 연강 붙여두기",
-    "priority_early": "상위 교사 이른 시각 우선"
+    "priority_early": "상위 선생님 이른 시각 우선"
   },
   "band": {
     "_자리": "자동 생성 설정 › 권장 규칙 가중 표 › 규칙마다 우선순위 묶음 고르개(저장 값은 gen/soft.js 의 BAND)",
@@ -86,33 +86,33 @@ export default {
   "param": {
     "_자리": "자동 생성 설정 › 권장 규칙 세부값 카드 › 숫자 칸 이름과 풀이",
     "max_consec_label": "연속수업 한도(교시)",
-    "max_consec_hint": "교사가 쉬지 않고 이어서 가르치는 교시 수가 이를 넘으면 감점",
+    "max_consec_hint": "선생님이 쉬지 않고 이어서 가르치는 교시 수가 이를 넘으면 감점",
     "daily_subject_cap_label": "반 하루 과목 수 상한",
     "daily_subject_cap_hint": "한 반이 하루에 듣는 서로 다른 과목 수가 이를 넘으면 감점",
     "am_tolerance_label": "오전·오후 쏠림 허용",
     "am_tolerance_hint": "오전과 오후 수업 수 차이가 이만큼까지는 감점하지 않음",
-    "max_per_day_label": "교사 하루 수업 상한",
-    "max_per_day_hint": "「교사 요일 배치」에서 하루에 이보다 많이 몰리면 감점"
+    "max_per_day_label": "선생님 하루 수업 상한",
+    "max_per_day_hint": "「선생님 요일 배치」에서 하루에 이보다 많이 몰리면 감점"
   },
   "option": {
     "_자리": "자동 생성 설정 › 권장 규칙 세부값 카드 › 기본 꺼짐인 선택 규칙 켜기 스위치",
     "room_class_split_label": "하루 한 장소",
     "room_class_split_hint": "한 반이 하루에 한 특별실에서만 수업하도록 맞춘다(기본 꺼짐)",
     "one_subject_day_label": "하루 한 학년·과목",
-    "one_subject_day_hint": "교사가 하루에 한 학년·한 과목만 가르치도록 맞춘다(기본 꺼짐)"
+    "one_subject_day_hint": "선생님이 하루에 한 학년·한 과목만 가르치도록 맞춘다(기본 꺼짐)"
   },
   "detail": {
     "_자리": "자동 생성 설정 › 권장 규칙 세부값 카드 › 늘",
     "title": "권장 규칙 세부값",
     "lead": "비워 두면 기본값을 씁니다. 저장하면 다음 자동 생성부터 적용됩니다.",
     "default_ph": "기본 {값}",
-    "day_mode_label": "교사 요일 배치",
+    "day_mode_label": "선생님 요일 배치",
     "day_mode_desc": "분산은 하루 수업을 고르게, 몰기는 며칠에 몰아서 배치",
     "day_mode_ph": "기본 분산",
     "round_label": "진도 돌려 놓기 교과(라운드로빈)",
     "round_desc": "비우면 시수표에서 「진도 맞춤」을 켠 교과를 씁니다",
-    "avoid_title": "교사 회피 칸",
-    "avoid_lead": "그 교사를 넣지 않았으면 하는 요일·교시입니다. 못 피하면 감점만 하고 넣을 수는 있습니다.",
+    "avoid_title": "선생님 회피 칸",
+    "avoid_lead": "그 선생님을 넣지 않았으면 하는 요일·교시입니다. 못 피하면 감점만 하고 넣을 수는 있습니다.",
     "avoid_cell": "{요일}{교시}교시",
     "avoid_none": "없음",
     "save": "세부값 저장"
@@ -137,9 +137,9 @@ export default {
     "enabled": "소규모교 설정 사용",
     "homeroom_subjects": "담임이 메우는 교과",
     "homeroom_fill": "담임 교과 빈 칸을 담임으로 채움",
-    "homeroom_fill_desc": "위 「담임이 메우는 교과」 줄에 교사가 비어 있으면 그 반 담임을 넣습니다. 끄면 빈 채로 둡니다.",
+    "homeroom_fill_desc": "위 「담임이 메우는 교과」 줄에 선생님이 비어 있으면 그 반 담임을 넣습니다. 끄면 빈 채로 둡니다.",
     "combined_mode": "복식 묶기",
-    "combined_mode_desc": "아래 묶음 반들의 같은 교과·같은 교사 수업을 한 시간에 같이 놓습니다(한 수업으로 셉니다). 끄면 반마다 따로 놓습니다.",
+    "combined_mode_desc": "아래 묶음 반들의 같은 교과·같은 선생님 수업을 한 시간에 같이 놓습니다(한 수업으로 셉니다). 끄면 반마다 따로 놓습니다.",
     "groups_title": "복식(합친) 학급 묶음",
     "name": "이름",
     "classes": "묶을 반(2~6)",
@@ -152,11 +152,11 @@ export default {
   },
   "check_rule": {
     "_자리": "시간표·명단·근태 화면 › 규칙 수위 표·저장 뒤 알림 줄 › 규칙 이름을 보일 때",
-    "load_missing_teacher": "시수표에 빠진 교사",
+    "load_missing_teacher": "시수표에 빠진 선생님",
     "load_short": "시수 부족",
     "room_capacity": "특별실 정원 초과",
     "attendance_subject": "근태 허용 교과 밖",
-    "teacher_overlap": "교사 겹침",
+    "teacher_overlap": "선생님 겹침",
     "room_overlap": "특별실 겹침",
     "lunch_conflict": "급식 시각 충돌",
     "pin_conflict": "고정·금지 충돌",
@@ -170,8 +170,8 @@ export default {
   "violation": {
     "_자리": "시간표 화면 › 저장 뒤 알림 줄 › 위반 내용을 적을 때",
     "weekday_out": "요일 {요일} — 기관 요일({요일수}일) 밖 칸 {수}개",
-    "other_org": "교사 겹침 — 다른 기관 수업과 ({요일}요일 {교시}교시)",
-    "other_org_second": "교사 겹침(둘째 교사) — 다른 기관 수업과 ({요일}요일 {교시}교시)"
+    "other_org": "선생님 겹침 — 다른 기관 수업과 ({요일}요일 {교시}교시)",
+    "other_org_second": "선생님 겹침(둘째 선생님) — 다른 기관 수업과 ({요일}요일 {교시}교시)"
   },
   "sub_reason": {
     "_자리": "보결 화면 › 보결 후보 목록 › 후보에서 빼거나 경고를 달 때",
