@@ -1,10 +1,12 @@
 // 자동 생성 중간 결과 저장 — 브라우저 IndexedDB 를 얇게 직접 쓴다. 키 만들기·직렬화는 순수 함수(node 시험 가능).
+import { t } from '../../../shared/text/index.js';
+
 const DB = 'gen-partial';
 const ST = 'partial';
 
 // 기관·학기·시간표 id 로 갈라 다른 기관 것이 섞이지 않게. 아직 저장 전인 생성 중 시안은 tid 가 없어 'new'
 export const genKey = (orgId, termId, tid = 'new') => {
-  if (orgId == null || termId == null) throw new Error('기관·학기가 필요합니다');
+  if (orgId == null || termId == null) throw new Error(t('generate.partial.need_org_term'));
   return `org${orgId}:term${termId}:tt${tid}`;
 };
 export const packPartial = (key, { done, k, candidates }) => JSON.stringify({ v: 1, key, at: new Date().toISOString(), done, k, candidates });

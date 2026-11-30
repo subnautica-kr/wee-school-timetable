@@ -11,7 +11,14 @@
 //   options:    {roomClassSplit, oneSubjectDay: bool}  기본 끔인 둘
 //   params:     {earlyTiers=[1,2], maxConsec=6, dailySubjectCap=6, amTolerance=3, teacherDayMode='분산'|'몰기', roundSubjects:[subject_id]}
 
-export const BANDS = ['거의필수', '중요', '선호'];
+import { t } from '../../../shared/text/index.js';
+
+// 저장 값(화면 글자 아님) — 기관 설정(org.soft_weights)의 묶음 이름·교사 요일 배치 방식 · 규칙 수위 「끔」. 비교는 이 상수로만, 화면 낱말은 rules.band·rules.day_mode.
+export const BAND = Object.freeze({ MUST: '거의필수', IMPORTANT: '중요', PREFER: '선호' }); // 문구-예외: 저장 값
+export const DAY_MODE = Object.freeze({ SPREAD: '분산', PACK: '몰기' }); // 문구-예외: 저장 값
+const LEVEL_OFF = '끔'; // 문구-예외: 저장 값
+
+export const BANDS = [BAND.MUST, BAND.IMPORTANT, BAND.PREFER];
 
 export const DEFAULT_WEIGHTS = {
   bands: { 거의필수: 100, 중요: 20, 선호: 3 },
@@ -23,23 +30,23 @@ export const DEFAULT_WEIGHTS = {
 };
 
 export const SOFT_RULES = {
-  lunchBreak: { label: '교사 점심시간 확보', band: '거의필수' },
-  roomClassSplit: { label: '하루 한 장소', band: '거의필수', optional: true },
-  oneSubjectDay: { label: '하루 한 학년·과목', band: '거의필수', optional: true },
-  consecutive: { label: '연속수업 제한', band: '중요' },
-  compactDay: { label: '일과 압축(공강 없애기)', band: '중요' },
-  prefConsec: { label: '연속수업 선호(토막 줄이기)', band: '중요' },
-  roundSync: { label: '차시 순환(라운드로빈)', band: '중요' },
-  classDailyCap: { label: '1일 과목 수 상한', band: '중요' },
-  cycleSpread: { label: '차시 요일분산(하루 1회)', band: '중요' },
-  subjAdjacent: { label: '같은 과목 붙이기', band: '중요' },
-  gradeBlock: { label: '학년 묶기', band: '중요' },
-  avoidance: { label: '회피 선호', band: '선호' },
-  amBalance: { label: '오전·오후 균형', band: '선호' },
-  sameDaySamePeriod: { label: '요일별 동일 교시', band: '선호' },
-  teacherDayCompact: { label: '교사 요일 배치', band: '선호' },
-  blockPref: { label: '쪼갠 연강 붙여두기', band: '선호' },
-  priorityEarly: { label: '상위 교사 이른 시각 우선', band: '선호' },
+  lunchBreak: { label: t('rules.engine_label.lunch_break'), band: BAND.MUST },
+  roomClassSplit: { label: t('rules.engine_label.room_class_split'), band: BAND.MUST, optional: true },
+  oneSubjectDay: { label: t('rules.engine_label.one_subject_day'), band: BAND.MUST, optional: true },
+  consecutive: { label: t('rules.engine_label.consecutive'), band: BAND.IMPORTANT },
+  compactDay: { label: t('rules.engine_label.compact_day'), band: BAND.IMPORTANT },
+  prefConsec: { label: t('rules.engine_label.pref_consec'), band: BAND.IMPORTANT },
+  roundSync: { label: t('rules.engine_label.round_sync'), band: BAND.IMPORTANT },
+  classDailyCap: { label: t('rules.engine_label.class_daily_cap'), band: BAND.IMPORTANT },
+  cycleSpread: { label: t('rules.engine_label.cycle_spread'), band: BAND.IMPORTANT },
+  subjAdjacent: { label: t('rules.engine_label.subj_adjacent'), band: BAND.IMPORTANT },
+  gradeBlock: { label: t('rules.engine_label.grade_block'), band: BAND.IMPORTANT },
+  avoidance: { label: t('rules.engine_label.avoidance'), band: BAND.PREFER },
+  amBalance: { label: t('rules.engine_label.am_balance'), band: BAND.PREFER },
+  sameDaySamePeriod: { label: t('rules.engine_label.same_day_same_period'), band: BAND.PREFER },
+  teacherDayCompact: { label: t('rules.engine_label.teacher_day_compact'), band: BAND.PREFER },
+  blockPref: { label: t('rules.engine_label.block_pref'), band: BAND.PREFER },
+  priorityEarly: { label: t('rules.engine_label.priority_early'), band: BAND.PREFER },
 };
 
 // ── 도우미 ──
@@ -236,13 +243,13 @@ export const rules = {
   },
   // 교사 요일 배치 — '몰기': 가능한 최소 요일 수보다 더 쓴 날 / '분산': 한 날에 몰린 만큼
   teacherDayCompact(state) {
-    const mode = P(state, 'teacherDayMode', '분산');
+    const mode = P(state, 'teacherDayMode', DAY_MODE.SPREAD);
     const out = [];
     for (const [t, list] of groupBy(taughtCells(state), (c) => c.teacher_id)) {
       const perDay = [...groupBy(list, (c) => c.weekday).values()].map((x) => x.length);
       const days = perDay.length;
       const per = P(state, 'maxPerDay', 6);
-      if (mode === '몰기') {
+      if (mode === DAY_MODE.PACK) {
         const extra = days - Math.ceil(list.length / per);
         if (extra > 0) out.push({ teacher_id: t, n: extra });
       } else {
@@ -296,7 +303,7 @@ export function resolveWeights(stored) {
 // 규칙 하나의 점수. levels[code] === '끔' 이면 0. 켜고 끄는 선택 규칙(roomClassSplit·oneSubjectDay)은 options 가 켜야 센다.
 export function ruleScore(code, state, levels = {}, weights = DEFAULT_WEIGHTS) {
   const meta = SOFT_RULES[code];
-  if (!meta || levels?.[code] === '끔') return { count: 0, score: 0, violations: [] };
+  if (!meta || levels?.[code] === LEVEL_OFF) return { count: 0, score: 0, violations: [] };
   if (meta.optional && !state.options?.[code]) return { count: 0, score: 0, violations: [] };
   const w = resolveWeights(weights);
   const band = w.ruleBand[code] || meta.band;

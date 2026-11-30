@@ -6,21 +6,27 @@
 import { findOverlaps } from './overlap.js';
 import { periodsOn } from '../../../shared/periods.js';
 import { teachersOf } from '../../../shared/cellTeachers.js';
+import { t } from '../../../shared/text/index.js';
 
 export const HARD_RULES = [
-  '한 반 한 시각 한 과목',
-  '한 교사 한 시각 한 반(시각 칸)',
-  '한 특별실 한 시각 한 반(시각 칸)',
-  '주당 시수 채우기',
-  '학년 교시 범위 안',
-  '급식 칸 비우기',
-  '전담 교사 식사용 빈 칸 하루 하나 이상',
-  '교사 불가 시간(교시 기준)',
-  '특별실 불가 시간(시각 칸 기준)',
-  '반 고정·금지 칸에 다른 수업 안 넣기',
-  '연강은 같은 날 붙여서 · 점심을 넘지 않게',
-  '진도 맞춤(라운드로빈) — 순위로 센다',
+  t('generate.hard_rule.class_once'),
+  t('generate.hard_rule.teacher_once'),
+  t('generate.hard_rule.room_once'),
+  t('generate.hard_rule.weekly_hours'),
+  t('generate.hard_rule.grade_periods'),
+  t('generate.hard_rule.lunch_empty'),
+  t('generate.hard_rule.teacher_meal'),
+  t('generate.hard_rule.teacher_unavail'),
+  t('generate.hard_rule.room_unavail'),
+  t('generate.hard_rule.class_pin'),
+  t('generate.hard_rule.block_same_day'),
+  t('generate.hard_rule.round_robin'),
 ];
+
+// 저장 값(화면 글자 아님) — 고정·금지 칸(pins)의 대상 종류·칸 종류 · 특별실 쓰임. 비교는 이 상수로만.
+const PIN_TARGET = Object.freeze({ CLASS: '반', TEACHER: '교사', ROOM: '특별실' }); // 문구-예외: 저장 값
+const PIN_FIXED = '고정'; // 문구-예외: 저장 값
+const ROOM_RESERVE = '예약용'; // 문구-예외: 저장 값
 
 export const DAYS = 5; // 기본 요일 수(기관 설정 weekdays 가 input.days 로 덮는다)
 const W = 16; // 하루 칸 폭(교시·시각 ≤ 13)
@@ -110,7 +116,7 @@ export function prepare(input) {
   for (const r of input.rooms || []) {
     orig.set(String(r.id), r.id);
     const kind = r.kind ?? roomKind(r.name);
-    if (!kind || r.purpose === '예약용') continue;
+    if (!kind || r.purpose === ROOM_RESERVE) continue;
     (byKind.get(kind) ?? byKind.set(kind, []).get(kind)).push(r.id);
   }
   for (const ids of byKind.values()) if (ids.length > 1) for (const id of ids) poolOf.set(String(id), ids);
@@ -206,15 +212,15 @@ export function prepare(input) {
   for (const pin of input.pins || []) {
     const d = pin.weekday - 1;
     if (d < 0 || d >= DAYS || pin.period < 1 || pin.period >= W) continue;
-    if (pin.target_kind === '반') {
+    if (pin.target_kind === PIN_TARGET.CLASS) {
       const ci = clsIdx.get(String(pin.target_id));
       if (ci == null) continue;
-      if (pin.kind === '고정' && pin.subject_id) fixedReq.push({ c: ci, d, p: pin.period, s: pin.subject_id });
+      if (pin.kind === PIN_FIXED && pin.subject_id) fixedReq.push({ c: ci, d, p: pin.period, s: pin.subject_id });
       else classBlock[(ci * DAYS + d) * W + pin.period] = 1;
-    } else if (pin.target_kind === '교사') {
+    } else if (pin.target_kind === PIN_TARGET.TEACHER) {
       const ti = tIdx.get(String(pin.target_id));
       if (ti != null) teachBlockP[(ti * DAYS + d) * W + pin.period] = 1;
-    } else if (pin.target_kind === '특별실') {
+    } else if (pin.target_kind === PIN_TARGET.ROOM) {
       const n = capOf.get(String(pin.target_id)) ?? 1; // 정원만큼 편 자리 모두 막는다
       for (let i = 0; i < n; i++) {
         const ri = rIdx.get(i ? `${pin.target_id}#${i}` : String(pin.target_id));
