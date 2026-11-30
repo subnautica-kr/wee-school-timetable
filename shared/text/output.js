@@ -5,7 +5,7 @@ export default {
     "down": "내려받기",
     "lunch": "급식 벽시계",
     "cmp": "반 비교",
-    "homeroom": "담임 교과 올리기"
+    "homeroom": "담임 {낱말:교과} 올리기"
   },
   "screen_down": {
     "_자리": "출력 화면 › 내려받기 탭 › 시간표를 고르고 받을 때",
@@ -24,8 +24,8 @@ export default {
   "screen_setting": {
     "_자리": "출력 화면 › 출력 설정 칸 › 관리자가 색·낱말을 고칠 때",
     "heading": "출력 설정",
-    "changche_words": "창체로 볼 교과 이름(쉼표)",
-    "shade_words": "음영 칠할 특별실 낱말(쉼표)",
+    "changche_words": "창체로 볼 {낱말:교과} 이름(쉼표)",
+    "shade_words": "음영 칠할 {낱말:특별실} 낱말(쉼표)",
     "changche": "창체",
     "specialist": "전담",
     "shade": "음영",
@@ -53,7 +53,7 @@ export default {
     "_자리": "출력 화면 › 담임 과목 올리기 탭 › 취합 파일을 올릴 때",
     "applied": "{줄}줄을 시수표에 넣었어요",
     "skipped": " ({줄}줄 건너뜀)",
-    "lead": "엑셀(.xlsx)이나 한글(.hwpx) 표를 올리면 학년·반·교과·시수를 읽어 미리 보여 줘요. 아직 아무것도 저장하지 않아요.",
+    "lead": "엑셀(.xlsx)이나 한글(.hwpx) 표를 올리면 학년·반·{낱말:교과}·시수를 읽어 미리 보여 줘요. 아직 아무것도 저장하지 않아요.",
     "pick": "파일 고르기",
     "template": "엑셀 양식 내려받기",
     "read": "읽음 {수}",
@@ -61,7 +61,7 @@ export default {
     "th_line": "줄",
     "th_grade": "학년",
     "th_class": "반",
-    "th_subject": "교과",
+    "th_subject": "{낱말:교과}",
     "th_hours": "시수",
     "th_note": "비고",
     "apply": "읽은 {수}줄을 시수표에 넣기",
@@ -69,19 +69,19 @@ export default {
   },
   "sheet": {
     "_자리": "출력 파일 › 특별실별 시트 › 엑셀·PDF·한글 만들 때",
-    "room_title": "{이름} 특별실"
+    "room_title": "{이름} {낱말:특별실}"
   },
   "view": {
     "_자리": "내려받기 › 묶음 고르개 › 파일 묶는 방식 고를 때",
-    "room": "특별실별"
+    "room": "{낱말:특별실}별"
   },
   "import_head": {
     "_자리": "담임 과목 취합본 › 양식 엑셀 머리 줄 › 양식 내려받을 때(올리면 낱말로 다시 읽는다)",
     "grade": "학년",
     "cls": "반",
-    "subject": "교과",
+    "subject": "{낱말:교과}",
     "hours": "주당 시수",
-    "sheet": "담임 교과",
+    "sheet": "담임 {낱말:교과}",
     "ex_subject": "체육"
   },
   "import_err": {
@@ -89,13 +89,13 @@ export default {
     "not_hwpx": "hwpx 가 아니에요",
     "not_table": "엑셀(.xlsx)이나 한글(.hwpx) 파일이 아니에요",
     "no_class": "반을 찾지 못함",
-    "no_subject": "교과를 찾지 못함",
+    "no_subject": "{낱말:교과}(을/를) 찾지 못함",
     "no_hours": "시수를 읽지 못함"
   },
   "load_head": {
     "_자리": "시수표 올리기 › 양식 엑셀 머리 줄·보기 줄 › 양식 내려받을 때(올리면 낱말로 다시 읽는다)",
     "teacher": "선생님(이름 또는 아이디)",
-    "subject": "교과",
+    "subject": "{낱말:교과}",
     "grade": "학년",
     "cls": "반(비우면 그 학년 전체)",
     "hours": "주당 시수",
@@ -124,8 +124,8 @@ export default {
     "second_same": "둘째 선생님이 첫째 선생님과 같음",
     "hours2_bad": "함께 시수를 읽지 못함",
     "hours2_over": "함께 시수가 주당 시수보다 큼",
-    "subject_none": "교과를 찾지 못함",
-    "subject_empty": "교과 칸이 비어 있음",
+    "subject_none": "{낱말:교과}(을/를) 찾지 못함",
+    "subject_empty": "{낱말:교과} 칸이 비어 있음",
     "hours_bad": "시수를 읽지 못함",
     "hours_ceil": "시수가 한도 {한도}를 넘음",
     "grade_bad": "학년을 읽지 못함",
@@ -148,7 +148,7 @@ export default {
     "_자리": "출력 파일 › 범례 줄 › 엑셀·PDF·한글 만들 때",
     "changche": "창체({이름})",
     "specialist": "전담",
-    "shade": "{낱말} 특별실 칸"
+    "shade": "{낱말} {낱말:특별실} 칸"
   },
   "file": {
     "_자리": "출력 파일 › 문서 제목·시트 이름 › 엑셀·PDF·한글 만들 때",

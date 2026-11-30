@@ -7,6 +7,7 @@ import DangerZone from './DangerZone.jsx';
 import { TransferAutoSwitch } from '../admin/Transfers.jsx';
 import { SUB_GRADES } from '../../../shared/sub-grades.js';
 import { ROLE } from '../../../shared/codes.js';
+import { WORD_SLOTS, wordChoices, setSchoolWords } from '../../../shared/text/index.js';
 
 const LIMIT_LABELS = {
   periods: t('settings.org_limits.periods'), grades: t('settings.org_limits.grades'), classNo: t('settings.org_limits.class_no'), students: t('settings.org_limits.students'), capacity: t('settings.org_limits.capacity'),
@@ -30,6 +31,7 @@ export default function OrgConfig({ P }) {
       const { features: _f, transferAutoApprove: _t, ...rest } = c; // 전출 자동 승인은 켜고 끄는 즉시 따로 저장한다 · 스위치는 「기능 고르기」 혼자 저장한다(통째로 보내 덮지 않게)
       const r = await api('PUT', configPath(P), rest);
       setC(mergeConfig(r.config || r));
+      setSchoolWords((r.config || r)?.words); // 고른 낱말이 화면 글에 바로 들어간다
       setWarn(Array.isArray(r.warnings) ? r.warnings : []);
       setMsg({ color: 'green', text: t('settings.org_page.saved') });
     } catch (e) { setMsg({ color: 'red', text: e.message }); }
@@ -67,6 +69,14 @@ export default function OrgConfig({ P }) {
       <Text size="xs" c="dimmed">{t('settings.org_roles.hint')}</Text>
       <SimpleGrid cols={{ base: 1, xs: 3 }}>
         {ROLE_KEYS.map((r) => <TextInput key={r} label={valueName('role.name', r)} value={c.roleLabels[r] || ''} onChange={(e) => set('roleLabels', { ...c.roleLabels, [r]: e.currentTarget.value })} />)}
+      </SimpleGrid>
+      <Text fw={600}>{t('settings.org_words.title')}</Text>
+      <Text size="xs" c="dimmed">{t('settings.org_words.lead')}</Text>
+      <SimpleGrid cols={{ base: 1, xs: 2, sm: 3 }}>
+        {WORD_SLOTS.map((b) => (
+          <div key={b}><Text size="sm">{t('settings.org_words.slot', { 기본: b })}</Text>
+            <SegmentedControl data={wordChoices(b)} value={c.words?.[b] || b} onChange={(v) => set('words', { ...c.words, [b]: v })} /></div>
+        ))}
       </SimpleGrid>
       <TextInput label={t('roster.contact.label')} description={t('roster.contact.setting_hint')} value={c.contact || ''} maxLength={100} onChange={(e) => set('contact', e.currentTarget.value)} w={360} />
       <TransferAutoSwitch P={P} value={c.transferAutoApprove} />

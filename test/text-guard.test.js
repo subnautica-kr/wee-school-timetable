@@ -216,7 +216,10 @@ test('text-guard: 화면 문구에 과목·학급·교사(교사 티어·복식 
     if (tbl.startsWith('_')) continue;
     for (const [col, map] of Object.entries(cols)) {
       if (col.startsWith('_')) continue;
-      for (const [val, name] of Object.entries(map)) if (OLD.test(clean(name))) bad.push(`labels ${tbl}.${col}.${val}: ${name}`);
+      for (const [val, name] of Object.entries(map)) {
+        if (tbl === 'school_word' && col === '교과' && val === '과목' && name === '과목') continue; // T-1359 우리 학교 낱말 — 학교가 고르는 말 한 칸만(문구 원문엔 {낱말:교과} 만 쓴다)
+        if (OLD.test(clean(name))) bad.push(`labels ${tbl}.${col}.${val}: ${name}`);
+      }
     }
   }
   assert.deepEqual(bad, [], '화면 낱말은 교과·반·선생님으로 쓴다(교사 티어·복식 학급만 예외)');

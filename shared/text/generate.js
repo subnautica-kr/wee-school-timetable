@@ -9,30 +9,30 @@ export default {
     "_자리": "결과 보기 › 보기·대상 고르개 › 자동 생성이 끝난 뒤",
     "view_label": "보기",
     "view_teacher": "선생님별",
-    "view_room": "특별실별",
+    "view_room": "{낱말:특별실}별",
     "view_class": "반별",
     "pick_teacher": "선생님",
-    "pick_room": "특별실",
+    "pick_room": "{낱말:특별실}",
     "pick_class": "반",
     "empty_teacher": "수업이 있는 선생님이 없어요.",
-    "empty_room": "특별실을 쓰는 수업이 없어요."
+    "empty_room": "{낱말:특별실}(을/를) 쓰는 수업이 없어요."
   },
   "note": {
     "_자리": "결과 보기 › 후보 알림 줄 › 생성이 끝난 뒤",
     "second_block": "둘째 선생님을 연강 묶음째로 붙였어요(함께 시수보다 많을 수 있어요)",
-    "room_block_whole": "연강이라 특별실 쓰는 시수보다 {더}시간 더 특별실을 붙였어요."
+    "room_block_whole": "연강이라 {낱말:특별실} 쓰는 시수보다 {더}시간 더 {낱말:특별실}(을/를) 붙였어요."
   },
   "hard_rule": {
     "_자리": "시간표 만들기 › 필수 규칙 12 이름(gen/core.js HARD_RULES) › 생성기가 지키는 규칙 목록",
-    "class_once": "한 반 한 시각 한 교과",
+    "class_once": "한 반 한 시각 한 {낱말:교과}",
     "teacher_once": "한 선생님 한 시각 한 반(시각 칸)",
-    "room_once": "한 특별실 한 시각 한 반(시각 칸)",
+    "room_once": "한 {낱말:특별실} 한 시각 한 반(시각 칸)",
     "weekly_hours": "주당 시수 채우기",
     "grade_periods": "학년 교시 범위 안",
     "lunch_empty": "급식 칸 비우기",
     "teacher_meal": "전담 선생님 식사용 빈 칸 하루 하나 이상",
     "teacher_unavail": "선생님 불가 시간(교시 기준)",
-    "room_unavail": "특별실 불가 시간(시각 칸 기준)",
+    "room_unavail": "{낱말:특별실} 불가 시간(시각 칸 기준)",
     "class_pin": "반 고정·금지 칸에 다른 수업 안 넣기",
     "block_same_day": "연강은 같은 날 붙여서 · 점심을 넘지 않게",
     "round_robin": "진도 맞춤(라운드로빈) — 순위로 센다"
@@ -144,7 +144,7 @@ export default {
   "mode_cell": {
     "_자리": "시간표 만들기 › 수정 모드 격자 칸 › 겹침이 있거나 교시 수 밖이거나 빈 칸일 때",
     "teacher_overlap": "선생님 겹침",
-    "room_overlap": "특별실 겹침",
+    "room_overlap": "{낱말:특별실} 겹침",
     "outside": "교시 수 밖",
     "no_class": "수업 없음"
   },
@@ -159,11 +159,11 @@ export default {
   "overlap": {
     "_자리": "시간표 칸 검사 › 겹침·정원 초과 줄 › 시간표를 짜거나 고칠 때(서버·화면 공용)",
     "label_teacher": "선생님",
-    "label_room": "특별실",
+    "label_room": "{낱말:특별실}",
     "detail": "{종류} 겹침{둘째} ({요일}요일 {교시}교시{시각}){혼합}",
     "second_mark": "(둘째 선생님)",
     "mixed_note": "— 교시 시각이 없어 교시 번호로 비교함",
-    "room_cap": "특별실 정원 초과 — {수} > 정원 {정원} ({요일}요일 {교시}교시)",
+    "room_cap": "{낱말:특별실} 정원 초과 — {수} > 정원 {정원} ({요일}요일 {교시}교시)",
     "cap_classes": "{수}개 반"
   },
   "confirm": {

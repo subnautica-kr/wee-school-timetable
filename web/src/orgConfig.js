@@ -2,7 +2,7 @@
 // 서버가 아직 없거나 실패(404 포함)해도 DEFAULTS 로 화면이 돈다.
 import { useEffect, useState } from 'react';
 import { api } from './api.js';
-import { 값이름 as valueName } from '../../shared/text/index.js'; // 문구-예외: 함수 이름
+import { 값이름 as valueName, setSchoolWords } from '../../shared/text/index.js'; // 문구-예외: 함수 이름
 
 export const DEFAULTS = {
   weekdays: ['월', '화', '수', '목', '금'], // 문구-예외: 저장 값
@@ -13,6 +13,7 @@ export const DEFAULTS = {
   roleLabels: {},
   attendanceMonthlyCap: null,
   secondTeacher: { inSubstitute: true, inSoftScore: false },
+  words: {}, // 우리 학교 낱말(T-1359)
 };
 
 // 받은 값을 기본값 위에 얹는다(모르는 모양은 기본값으로 둔다)
@@ -29,6 +30,7 @@ export function mergeConfig(src) {
     duties: list(s.duties, DEFAULTS.duties),
     secondTeacher: { ...DEFAULTS.secondTeacher, ...(s.secondTeacher || {}) },
     roleLabels: s.roleLabels && typeof s.roleLabels === 'object' ? s.roleLabels : {},
+    words: s.words && typeof s.words === 'object' && !Array.isArray(s.words) ? s.words : {},
   };
 }
 
@@ -38,9 +40,9 @@ export const configPath = (P) => `${P}/org/config`;
 export function useOrgConfig(P) {
   const [cfg, setCfg] = useState({ ...DEFAULTS, loaded: false }); // loaded: 서버 답(또는 실패)을 받았나 — 메뉴 깜빡임 막기용
   useEffect(() => {
-    if (!P) return undefined; // 기관 밖(시스템관리자 등)이면 받지 않는다
+    if (!P) { setSchoolWords({}); return undefined; } // 기관 밖(시스템관리자 등)이면 받지 않는다
     let live = true;
-    api('GET', configPath(P)).then((r) => { if (live) setCfg({ ...mergeConfig(r), loaded: true }); }).catch(() => { if (live) setCfg({ ...DEFAULTS, loaded: true }); });
+    api('GET', configPath(P)).then((r) => { if (live) { setSchoolWords(r?.words); setCfg({ ...mergeConfig(r), loaded: true }); } }).catch(() => { if (live) setCfg({ ...DEFAULTS, loaded: true }); });
     return () => { live = false; };
   }, [P]);
   return cfg;
