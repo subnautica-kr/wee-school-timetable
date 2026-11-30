@@ -19,6 +19,7 @@ export default {
   },
   "table": {
     "_자리": "근태 화면 › 적은 줄 표 › 이 달 줄을 볼 때",
+    "th_person": "사람",
     "th_subject": "교과",
     "th_memo": "메모",
     "delete": "지우기"

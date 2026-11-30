@@ -43,7 +43,7 @@ export function monthSummary(rows) {
   return [...m.values()];
 }
 
-const outRow = (r) => ({ id: r.id, membership_id: r.membership_id, on_date: r.on_date, hours: r.hours, allowed_subject: r.allowed_subject, memo: unseal(r.memo_enc) });
+const outRow = (r) => ({ id: r.id, membership_id: r.membership_id, ...(r.name != null ? { name: r.name } : {}), on_date: r.on_date, hours: r.hours, allowed_subject: r.allowed_subject, memo: unseal(r.memo_enc) });
 
 export function attendanceRouter(pool) {
   const r = express.Router({ mergeParams: true });
@@ -106,7 +106,8 @@ export function attendanceRouter(pool) {
     const me = await myMembership(req);
     const all = isManager(req);
     const { rows } = await pool.query(
-      `SELECT ${COLS} FROM attendance a WHERE a.org_id = $1 AND a.deleted_at IS NULL AND to_char(a.on_date,'YYYY-MM') = $2 AND ($3::boolean OR a.membership_id = $4) ORDER BY a.on_date, a.id`,
+      // 관리자 목록엔 남의 줄도 섞이니 줄마다 누구 줄인지(name) 싣는다 — 안 그러면 남의 같은 날 줄이 내 중복처럼 보인다(T-1349)
+      `SELECT ${COLS}, m.name FROM attendance a LEFT JOIN membership m ON m.id = a.membership_id WHERE a.org_id = $1 AND a.deleted_at IS NULL AND to_char(a.on_date,'YYYY-MM') = $2 AND ($3::boolean OR a.membership_id = $4) ORDER BY a.on_date, a.id`,
       [req.orgId, p.data, all, me],
     );
     res.json({ ym: p.data, closed: (await closedMonths(req.orgId, [p.data])).has(p.data), rows: rows.map(outRow) });

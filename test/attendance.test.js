@@ -15,6 +15,13 @@ test('월 근무시간 집계: 사람별 합 · 일수(0시간은 일수에 안 
   assert.equal(s.length, 2);
 });
 
+test('T-1349 근태 화면: 남의 줄이 섞이면 줄마다 사람 칸(r.name)을 보인다', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../web/src/attendance/Attendance.jsx', import.meta.url), 'utf8');
+  assert.match(src, /showWho && <Table\.Td>\{r\.name\}<\/Table\.Td>/);
+  assert.match(src, /showWho && <Table\.Th>\{t\('attendance\.table\.th_person'\)\}/);
+});
+
 test('메모 암호화: 왕복 · 평문이 안 보임 · 깨진 값은 null', () => {
   const b = seal('비밀 메모');
   assert.ok(!b.includes('비밀'));
@@ -148,6 +155,21 @@ test('경로: 허용 교과 알림 · 마감 뒤 재확인 · 메모는 DB 에 �
     assert.ok(mine.json.rows.every((x) => x.membership_id === String(stf.m) || x.membership_id === stf.m));
     const other = await S.call('POST', `${P}/attendance`, { membership_id: adm.m, on_date: '2026-11-05', hours: 1, confirm: true });
     assert.equal(other.status, 404);
+  });
+
+  await t.test('T-1349 화면 몸통 그대로: 남의 줄이 있는 날은 내 줄로 저장 · 내 같은 날은 409 · 관리자 목록 줄마다 누구 줄인지(name)', async () => {
+    // Attendance.jsx 저장 단추가 보내는 몸통(membership_id 없음 · 빈 칸은 null)
+    const screen = (on_date, hours) => ({ on_date, hours, allowed_subject: null, memo: null });
+    assert.equal((await S.call('POST', `${P}/attendance`, screen('2026-12-15', 3))).status, 201);
+    const mine = await A.call('POST', `${P}/attendance`, screen('2026-12-15', 4));
+    assert.equal(mine.status, 201); // 다른 사람 줄이라 같은 날이 아니다
+    const again = await A.call('POST', `${P}/attendance`, screen('2026-12-15', 4));
+    assert.equal(again.status, 409); // 내 같은 날은 확인 창
+    assert.equal(again.json.existing.hours, 4);
+    const rows = (await A.call('GET', `${P}/attendance?ym=2026-12`)).json.rows.filter((x) => x.on_date === '2026-12-15');
+    assert.equal(rows.length, 2);
+    assert.ok(rows.every((x) => typeof x.name === 'string' && x.name), '관리자 목록 줄마다 이름');
+    assert.notEqual(rows[0].name, rows[1].name);
   });
 
   await t.test('가중·소규모교: 관리자만 저장 · 형식 틀리면 400', async () => {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Badge, Button, Group, NumberInput, Stack, Table, Text, TextInput, Modal } from '@mantine/core';
-import { api } from '../api.js';
+import { api, onDataChanged } from '../api.js';
 import ErrorList from '../ErrorList.jsx';
 import { ATTENDANCE_MAX_HOURS } from '../../../shared/limits.js';
 
@@ -29,6 +29,7 @@ export default function Attendance({ P, admin }) {
     } catch (e) { setErr(e); }
   }, [P, ym]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => onDataChanged(load), [load]); // 로그인 풀림 뒤 「다시 저장」이 끝나면 목록을 다시 불러온다(T-1349)
 
   // 저장·삭제 공통: 409 needConfirm 이면 묻고, 확인하면 confirm 을 붙여 다시 보낸다
   // 같은 날 줄이 이미 있으면 409(기존 값 함께) — 묻고, 확인하면 overwrite 를 붙여 다시 보낸다
@@ -49,6 +50,8 @@ export default function Attendance({ P, admin }) {
       } else { setAsk(null); setErr(e); }
     }
   };
+
+  const showWho = admin || new Set(data.rows.map((r) => String(r.membership_id))).size > 1; // 남의 줄이 섞이면 사람 칸
 
   return (
     <Stack>
@@ -72,10 +75,11 @@ export default function Attendance({ P, admin }) {
       </Group>
 
       <Table>
-        <Table.Thead><Table.Tr><Table.Th>{t('attendance.form.date')}</Table.Th><Table.Th>{t('attendance.form.hours')}</Table.Th><Table.Th>{t('attendance.table.th_subject')}</Table.Th><Table.Th>{t('attendance.table.th_memo')}</Table.Th><Table.Th /></Table.Tr></Table.Thead>
+        <Table.Thead><Table.Tr>{showWho && <Table.Th>{t('attendance.table.th_person')}</Table.Th>}<Table.Th>{t('attendance.form.date')}</Table.Th><Table.Th>{t('attendance.form.hours')}</Table.Th><Table.Th>{t('attendance.table.th_subject')}</Table.Th><Table.Th>{t('attendance.table.th_memo')}</Table.Th><Table.Th /></Table.Tr></Table.Thead>
         <Table.Tbody>
           {data.rows.map((r) => (
             <Table.Tr key={r.id}>
+              {showWho && <Table.Td>{r.name}</Table.Td>}{/* 관리자 목록엔 남의 줄도 있다 — 누구 줄인지 없으면 남의 같은 날 줄이 중복처럼 보인다(T-1349) */}
               <Table.Td>{r.on_date}</Table.Td><Table.Td>{r.hours}</Table.Td><Table.Td>{r.allowed_subject}</Table.Td><Table.Td>{r.memo}</Table.Td>
               <Table.Td><Button size="xs" variant="subtle" color="red" onClick={() => send('DELETE', `${P}/attendance/${r.id}`, {})}>{t('attendance.table.delete')}</Button></Table.Td>
             </Table.Tr>

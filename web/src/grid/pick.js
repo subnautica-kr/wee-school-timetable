@@ -12,17 +12,28 @@ export function parsePick(raw) {
     return { tid: o?.tid != null ? String(o.tid) : null, classId: o?.classId != null ? String(o.classId) : null };
   } catch { return { tid: null, classId: null }; }
 }
-// 겹침(빨강) 위반 중 칸이 있는 것의 n 번째(넘치면 처음으로 돌아옴) — 배지를 누를 때마다 다음 칸으로 간다
+// 겹침(빨강) 위반이 걸린 칸 목록 — 위반 하나가 반 여럿을 가리키면(교사 겹침 = 두 반) 반마다 한 칸으로 펼치고,
+// 같은 칸(반·요일·교시)은 한 번만 센다. 배지의 「n곳」도 이 길이다(T-1349: 첫 반만 보면 늘 같은 칸에 머물렀다).
+export function clashSpots(violations) {
+  const seen = new Set();
+  const out = [];
+  for (const v of violations || []) {
+    if (v.color !== 'red' || v.weekday == null || v.period == null) continue;
+    const ids = v.classroom_ids?.length ? v.classroom_ids.map(String) : [null];
+    for (const classId of ids) {
+      const k = `${classId ?? ''}:${v.weekday}:${v.period}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push({ weekday: Number(v.weekday), period: Number(v.period), classId });
+    }
+  }
+  return out;
+}
+// 그 n 번째(넘치면 처음으로 돌아옴) — 배지를 누를 때마다 다음 칸(다른 반이면 그 반 격자)으로 간다
 export function nthClash(violations, n = 0) {
-  const seen = new Set(); // 같은 칸(요일·교시·첫 반)을 가리키는 위반이 둘이면 한 곳으로 센다 — 안 그러면 두 번째 눌러도 같은 칸
-  const spots = (violations || []).filter((v) => v.color === 'red' && v.weekday != null && v.period != null).filter((v) => {
-    const k = `${v.weekday}:${v.period}:${v.classroom_ids?.[0] ?? ''}`;
-    if (seen.has(k)) return false;
-    seen.add(k); return true;
-  });
+  const spots = clashSpots(violations);
   if (!spots.length) return null;
-  const v = spots[((n % spots.length) + spots.length) % spots.length];
-  return { weekday: Number(v.weekday), period: Number(v.period), classId: v.classroom_ids?.length ? String(v.classroom_ids[0]) : null };
+  return spots[((n % spots.length) + spots.length) % spots.length];
 }
 export const loadPick = (store = globalThis.localStorage) => { try { return parsePick(store?.getItem(KEY)); } catch { return parsePick(null); } };
 export const savePick = (p, store = globalThis.localStorage) => { try { store?.setItem(KEY, JSON.stringify(p)); } catch { /* 저장 못 해도 화면은 동작 */ } };
