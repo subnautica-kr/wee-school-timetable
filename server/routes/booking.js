@@ -6,12 +6,14 @@ import { audit } from '../audit.js';
 import { applyLevels, getRuleLevels } from '../rules.js';
 import { appliedTimetable } from '../applied.js';
 import { CEIL, limitWarnings, loadConfig, withWarnings } from '../orgConfig.js';
+import { fail } from '../fail.js';
+import { t } from '../../shared/text/index.js';
 
 // 특별실 예약 · 고정 칸 잠금 · 빈 교실 찾기. 겹쳐도 거부하지 않고 저장한다 — 경고 목록만 수위대로 붙인다.
 const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const idz = z.coerce.number().int().positive();
-const notFound = (res) => res.status(404).json({ error: '없습니다' });
-const bad = (res) => res.status(400).json({ error: '입력을 확인해 주세요' });
+const notFound = (res) => fail(res, 404, 'common.err.not_found');
+const bad = (res) => fail(res, 400, 'common.err.bad_input');
 const weekdayOf = (d) => ((new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7) + 1;
 
 export function bookingRouter(pool) {
@@ -45,13 +47,13 @@ export function bookingRouter(pool) {
     const slots = capRow?.capacity > 0 ? capRow.capacity : 1;
     const others = u.books.filter((x) => String(x.id) !== String(b.id));
     const full = u.lessons.length + others.length >= slots;
-    if (full) for (const l of u.lessons) found.push({ rule: 'room_overlap', detail: `그 시각에 ${l.grade}-${l.class_no} 수업이 잡혀 있습니다` });
-    for (const l of u.locks) found.push({ rule: 'room_overlap', detail: `관리자가 잠근 고정 칸입니다${l.note ? ` (${l.note})` : ''}` });
-    if (full) for (const o of others) found.push({ rule: 'room_overlap', detail: `${o.name} 님이 같은 시각에 예약했습니다` });
+    if (full) for (const l of u.lessons) found.push({ rule: 'room_overlap', detail: t('operations.book_found.lesson', { 학년: l.grade, 반: l.class_no }) });
+    for (const l of u.locks) found.push({ rule: 'room_overlap', detail: t(l.note ? 'operations.book_found.lock_note' : 'operations.book_found.lock', { 메모: l.note }) });
+    if (full) for (const o of others) found.push({ rule: 'room_overlap', detail: t('operations.book_found.other', { 이름: o.name }) });
     if (b.classroom_id) {
       const cap = (await pool.query(
         `SELECT c.student_count, s.capacity FROM classroom c, special_room s WHERE c.id = $1 AND s.id = $2 AND c.org_id = $3 AND s.org_id = $3`, [b.classroom_id, b.special_room_id, orgId])).rows[0];
-      if (cap && cap.student_count != null && cap.capacity != null && cap.student_count > cap.capacity) found.push({ rule: 'room_capacity', detail: `학생 ${cap.student_count}명 > 정원 ${cap.capacity}명` });
+      if (cap && cap.student_count != null && cap.capacity != null && cap.student_count > cap.capacity) found.push({ rule: 'room_capacity', detail: t('operations.book_found.capacity', { 학생: cap.student_count, 정원: cap.capacity }) });
     }
     return applyLevels(levels, found);
   }
@@ -86,7 +88,7 @@ export function bookingRouter(pool) {
       const levels = await getRuleLevels(pool, req.orgId);
       if (!force) { // 겹치면 막지 않고 재확인 — 화면이 같은 「그래도 예약」을 띄우고 force 로 다시 보낸다
         const hit = (await warningsFor(req.orgId, d, levels)).filter((w) => w.rule === 'room_overlap');
-        if (hit.length) return res.status(409).json({ error: '겹칩니다 — 그래도 예약할지 확인해 주세요', needConfirm: true, overlaps: hit.map((w) => w.detail) });
+        if (hit.length) return fail(res, 409, 'operations.err.book_overlap', undefined, { needConfirm: true, overlaps: hit.map((w) => w.detail) });
       }
       const ins = await pool.query(
         `INSERT INTO booking (org_id, special_room_id, on_date, period, membership_id, classroom_id) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
@@ -95,7 +97,7 @@ export function bookingRouter(pool) {
       await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'booking.create', table: 'booking', rowId: ins.rows[0].id, after: d });
       res.status(201).json({ id: ins.rows[0].id, warnings: [...warnings, ...limitWarnings(await loadConfig(pool, req.orgId), { periods: d.period })] });
     } catch (e) {
-      if (e.code === '23505') return res.status(409).json({ error: '이미 같은 것이 있습니다' });
+      if (e.code === '23505') return fail(res, 409, 'common.err.duplicate');
       next(e);
     }
   });
@@ -134,7 +136,7 @@ export function bookingRouter(pool) {
       await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'room_lock.create', table: 'room_lock', rowId: ins.rows[0].id, after: d });
       res.status(201).json(withWarnings({ id: ins.rows[0].id }, limitWarnings(await loadConfig(pool, req.orgId), { periods: d.period })));
     } catch (e) {
-      if (e.code === '23505') return res.status(409).json({ error: '이미 같은 것이 있습니다' });
+      if (e.code === '23505') return fail(res, 409, 'common.err.duplicate');
       next(e);
     }
   });
@@ -158,9 +160,9 @@ export function bookingRouter(pool) {
       const u = await usage(req.orgId, q.data.on_date, q.data.period);
       res.json(rooms.map((rm) => {
         const why = [
-          ...u.lessons.filter((l) => String(l.room) === String(rm.id)).map((l) => `${l.grade}-${l.class_no} 수업`),
-          ...u.locks.filter((l) => String(l.room) === String(rm.id)).map((l) => `고정 칸 잠금${l.note ? ` (${l.note})` : ''}`),
-          ...u.books.filter((b) => String(b.room) === String(rm.id)).map((b) => `${b.name} 예약`),
+          ...u.lessons.filter((l) => String(l.room) === String(rm.id)).map((l) => t('operations.book_why.lesson', { 학년: l.grade, 반: l.class_no })),
+          ...u.locks.filter((l) => String(l.room) === String(rm.id)).map((l) => t(l.note ? 'operations.book_why.lock_note' : 'operations.book_why.lock', { 메모: l.note })),
+          ...u.books.filter((b) => String(b.room) === String(rm.id)).map((b) => t('operations.book_why.booked', { 이름: b.name })),
         ];
         // 정원이 남으면(쓰는 반 수 < 정원) 수업·예약이 있어도 빈 방 — 잠금은 늘 닫힘
         const slots = rm.capacity > 0 ? rm.capacity : 1;

@@ -4,6 +4,7 @@ import { requireOrgAction } from '../guard.js';
 import { loadConfig } from '../orgConfig.js';
 import { scopeTermId } from './school.js';
 import { FEATURE_KEYS } from '../../shared/features.js';
+import { fail } from '../fail.js';
 
 // 기관 안 경로의 본보기. 새 경로는 이 꼴을 따른다:
 //  1) requireOrgAction(동작) 으로 「세션 기관 = URL 기관 · 역할 허용」을 거른다(틀리면 404)
@@ -52,12 +53,12 @@ export function orgRouter(pool) {
   r.get('/classrooms/:id', requireOrgAction('timetable.view'), async (req, res, next) => {
     try {
       const id = idParam.safeParse(req.params.id);
-      if (!id.success) return res.status(404).json({ error: '없습니다' });
+      if (!id.success) return fail(res, 404, 'common.err.not_found');
       const { rows } = await pool.query(
         `SELECT id, term_id, grade, class_no, student_count FROM classroom WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`,
         [id.data, req.orgId],
       );
-      if (!rows[0]) return res.status(404).json({ error: '없습니다' });
+      if (!rows[0]) return fail(res, 404, 'common.err.not_found');
       res.json(rows[0]);
     } catch (e) {
       next(e);
@@ -69,7 +70,7 @@ export function orgRouter(pool) {
   r.get('/org/config', requireOrgAction('timetable.view'), guard(async (req, res) => res.json(await loadConfig(pool, req.orgId))));
   r.put('/org/config', requireOrgAction('timetable.edit'), guard(async (req, res) => {
     const p = configIn.safeParse(req.body);
-    if (!p.success) return res.status(400).json({ error: '입력을 확인해 주세요' });
+    if (!p.success) return fail(res, 400, 'common.err.bad_input');
     // 보낸 키만 덮는다(features·roomCapacity 가 딴 칸 저장에 안 날아간다). features 는 키 단위로도 병합.
     await pool.query(
       `UPDATE org SET config = (config || $2::jsonb) || CASE WHEN $3::jsonb IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('features', COALESCE(config->'features', '{}'::jsonb) || $3::jsonb) END WHERE id = $1`,

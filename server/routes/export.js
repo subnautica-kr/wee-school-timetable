@@ -10,10 +10,11 @@ import { makePdf } from '../export/pdf.js';
 import { makeXlsx } from '../export/xlsx.js';
 import { makeHwpx } from '../export/hwpx.js';
 import { makeTemplate, parseRows, readTable } from '../export/import.js';
+import { fail } from '../fail.js';
 
 // 출력 · 급식 벽시계 · 반 비교 · 담임 과목 취합본 올리기. 기관 경계는 다른 경로와 같다(세션 기관·역할·404).
 const id = z.coerce.number().int().positive();
-const notFound = (res) => res.status(404).json({ error: '없습니다' });
+const notFound = (res) => fail(res, 404, 'common.err.not_found');
 const FORMATS = {
   pdf: { make: makePdf, type: 'application/pdf' },
   xlsx: { make: makeXlsx, type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
@@ -50,7 +51,7 @@ export function exportRouter(pool) {
   r.get('/export/settings', view, guard(async (req, res) => res.json(await loadSettings(pool, req.orgId))));
   r.put('/export/settings', edit, guard(async (req, res) => {
     const p = settingsIn.safeParse(req.body);
-    if (!p.success) return res.status(400).json({ error: '입력을 확인해 주세요' });
+    if (!p.success) return fail(res, 400, 'common.err.bad_input');
     await pool.query(`UPDATE org SET export_settings = $2 WHERE id = $1`, [req.orgId, JSON.stringify(p.data)]);
     res.json(mergeSettings(p.data));
   }));
@@ -65,7 +66,7 @@ export function exportRouter(pool) {
     const st = await loadSettings(pool, req.orgId);
     const v = ['teacher', 'room'].includes(req.query.view) ? req.query.view : 'class';
     const one = req.query.id ? id.safeParse(req.query.id) : null;
-    if (one && !one.success) return res.status(400).json({ error: '입력을 확인해 주세요' });
+    if (one && !one.success) return fail(res, 400, 'common.err.bad_input');
     const title = sheetsTitle(d);
     const buf = await f.make(buildSheets(d, st, { view: v, id: one?.data ?? null }), st, title, (await loadConfig(pool, req.orgId)).duties);
     res.set('Content-Type', f.type);
@@ -100,10 +101,10 @@ export function exportRouter(pool) {
   }));
   const raw = express.raw({ type: 'application/octet-stream', limit: '5mb' });
   r.post('/homeroom-subjects/preview', edit, raw, guard(async (req, res) => {
-    if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: '파일을 확인해 주세요' });
+    if (!Buffer.isBuffer(req.body) || !req.body.length) return fail(res, 400, 'common.err.bad_file');
     let table;
     try { table = await readTable(req.body); } catch (e) {
-      return res.status(e.status === 400 ? 400 : 400).json({ error: e.status === 400 ? e.message : '파일을 읽지 못했습니다. 한글에서 hwpx·엑셀로 다른 이름 저장 해 주세요' });
+      return e.status === 400 ? res.status(400).json({ error: e.message }) : fail(res, 400, 'common.err.file_unreadable');
     }
     const t = await currentTerm(pool, req.orgId);
     const classrooms = (await pool.query(`SELECT id, grade, class_no FROM classroom WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL`, [req.orgId, t.id])).rows;
@@ -114,7 +115,7 @@ export function exportRouter(pool) {
   // 미리보기에서 읽힌 줄만 시수표에 넣는다(담임 = 반의 담임). 못 읽은 줄은 건너뛰고 개수를 알린다.
   r.post('/homeroom-subjects/apply', edit, guard(async (req, res) => {
     const p = z.object({ rows: z.array(z.object({ classroom_id: id, subject_id: id, hours: z.number().int().min(1).max(CEIL.loadPerWeek) })).max(500) }).safeParse(req.body);
-    if (!p.success) return res.status(400).json({ error: '입력을 확인해 주세요' });
+    if (!p.success) return fail(res, 400, 'common.err.bad_input');
     const t = await currentTerm(pool, req.orgId);
     let done = 0; let skipped = 0;
     for (const x of p.data.rows) {

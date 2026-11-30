@@ -8,10 +8,11 @@ import { passwordProblem } from '../passwords.js';
 import { audit, killSessions } from '../audit.js';
 import { ARGON } from '../accounts.js';
 import { MEMBER_STATUS_LOGIN } from '../../shared/codes.js';
+import { fail } from '../fail.js';
 
 const MAX_FAILS = 10;
 const LOCK_MINUTES = 15;
-const SAME_FAIL = 'ID 또는 비밀번호가 맞지 않습니다'; // ID 없음 / 비밀번호 틀림을 같은 말로
+const SAME_FAIL = 'common.err.login_failed'; // ID 없음 / 비밀번호 틀림을 같은 말로
 
 const loginBody = z.object({
   orgId: z.coerce.number().int().positive().optional(), // 없으면 아이디·비번 먼저 — 소속이 여럿이면 로그인 뒤 고른다
@@ -85,7 +86,7 @@ export function authRouter(pool, opts = {}) {
   r.post('/login', loginLimit, async (req, res, next) => {
     try {
       const p = loginBody.safeParse(req.body);
-      if (!p.success) return res.status(400).json({ error: '입력을 확인해 주세요' });
+      if (!p.success) return fail(res, 400, 'common.err.bad_input');
       const { orgId, loginId, password, remember } = p.data;
 
       // 로그인 분기 넷(설계 「가입 화면」 절): ① 계정 없음 → 가짜 검증 뒤 401 ② 잠김 → 401
@@ -97,7 +98,7 @@ export function authRouter(pool, opts = {}) {
       )).rows[0];
       if (!u) {
         await argon2.verify(await dummyHash(), password).catch(() => {});
-        return res.status(401).json({ error: SAME_FAIL });
+        return fail(res, 401, SAME_FAIL);
       }
       // 로그인 되는 줄 = 재직·휴직 · 기관이 사용 중(옛 숨김 줄만 가진 계정은 0 으로 센다)
       const { rows: cands } = await pool.query(
@@ -110,7 +111,7 @@ export function authRouter(pool, opts = {}) {
       const picked = orgId ? cands.find((x) => Number(x.org_id) === Number(orgId)) : null;
       const locked = u.status === '잠김' || (u.locked_until && new Date(u.locked_until) > new Date());
       const ok = await argon2.verify(u.password_hash, password).catch(() => false);
-      if (locked || (orgId && !picked)) return res.status(401).json({ error: SAME_FAIL });
+      if (locked || (orgId && !picked)) return fail(res, 401, SAME_FAIL);
       if (!ok) {
         await pool.query(
           `UPDATE app_user SET failed_count = failed_count + 1,
@@ -118,7 +119,7 @@ export function authRouter(pool, opts = {}) {
             WHERE id = $1`,
           [u.id, MAX_FAILS, LOCK_MINUTES],
         );
-        return res.status(401).json({ error: SAME_FAIL });
+        return fail(res, 401, SAME_FAIL);
       }
       await pool.query(`UPDATE app_user SET failed_count = 0, locked_until = NULL, last_login_at = now() WHERE id = $1`, [u.id]);
 
@@ -149,9 +150,9 @@ export function authRouter(pool, opts = {}) {
     try {
       const pend = req.session.pending;
       const p = z.object({ orgId: z.coerce.number().int().positive() }).safeParse(req.body);
-      if (!pend || !p.success) return res.status(400).json({ error: '입력을 확인해 주세요' });
+      if (!pend || !p.success) return fail(res, 400, 'common.err.bad_input');
       const o = pend.orgs.find((x) => x.orgId === p.data.orgId);
-      if (!o) return res.status(404).json({ error: '없습니다' });
+      if (!o) return fail(res, 404, 'common.err.not_found');
       await startSession(req, pend, o.orgId, o.role);
       res.json(sessionBody(req));
     } catch (e) {
@@ -177,13 +178,13 @@ export function authRouter(pool, opts = {}) {
   r.post('/switch-org', requireLogin, async (req, res, next) => {
     try {
       const p = z.object({ orgId: z.coerce.number().int().positive() }).safeParse(req.body);
-      if (!p.success) return res.status(400).json({ error: '입력을 확인해 주세요' });
+      if (!p.success) return fail(res, 400, 'common.err.bad_input');
       const { rows } = await pool.query(
         `SELECT m.role FROM membership m JOIN org o ON o.id = m.org_id AND o.deleted_at IS NULL AND o.status = '사용'
           WHERE m.user_id = $1 AND m.org_id = $2 AND m.deleted_at IS NULL AND m.status = ANY($3::text[])`,
         [req.session.userId, p.data.orgId, MEMBER_STATUS_LOGIN],
       );
-      if (!rows[0]) return res.status(404).json({ error: '없습니다' });
+      if (!rows[0]) return fail(res, 404, 'common.err.not_found');
       const keep = { userId: req.session.userId, name: req.session.name, mustChange: req.session.mustChange, maxAge: req.session.cookie.maxAge };
       await new Promise((resolve, reject) => req.session.regenerate((e) => (e ? reject(e) : resolve())));
       req.session.csrf = crypto.randomBytes(24).toString('hex');
@@ -210,13 +211,13 @@ export function authRouter(pool, opts = {}) {
   r.post('/password', pwLimit, requireLogin, async (req, res, next) => {
     try {
       const p = z.object({ current: z.string().min(1).max(200), next: z.string().max(200) }).safeParse(req.body);
-      if (!p.success) return res.status(400).json({ error: '입력을 확인해 주세요' });
+      if (!p.success) return fail(res, 400, 'common.err.bad_input');
       const { rows } = await pool.query(`SELECT login_id, password_hash FROM app_user WHERE id = $1 AND deleted_at IS NULL AND status = '사용'`, [req.session.userId]);
       const u = rows[0];
       if (!u || !(await argon2.verify(u.password_hash, p.data.current).catch(() => false))) {
-        return res.status(400).json({ error: '현재 비밀번호가 맞지 않습니다' });
+        return fail(res, 400, 'common.err.pw_current_wrong');
       }
-      if (p.data.next === p.data.current) return res.status(400).json({ error: '현재와 다른 비밀번호로 정해 주세요' });
+      if (p.data.next === p.data.current) return fail(res, 400, 'common.err.pw_same');
       const problem = passwordProblem(p.data.next, u.login_id);
       if (problem) return res.status(400).json({ error: problem });
       await pool.query(`UPDATE app_user SET password_hash = $2, must_change_password = FALSE, failed_count = 0, locked_until = NULL WHERE id = $1`, [req.session.userId, await argon2.hash(p.data.next, ARGON)]);
