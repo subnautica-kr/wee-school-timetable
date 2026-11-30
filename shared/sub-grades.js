@@ -1,7 +1,5 @@
 // 보결 후보 등급 A~D 의 사람 말 이름 — 뜻은 server/candidates.js 의 판정과 같아야 한다(시험이 지킨다).
-export const SUB_GRADES = {
-  A: { name: '담임(반이 전담 수업 중)', hint: '우리 반이 지금 전담 수업이라 몸이 비는 담임' },
-  B: { name: '담임(하교한 뒤)', hint: '우리 반이 이미 하교한 시간의 담임' },
-  C: { name: '전담(그 시간 비는 분)', hint: '다른 시간엔 수업이 있고 이 시간만 비는 전담·비교과' },
-  D: { name: '수업 없는 분·그 밖', hint: '시간표에 수업이 하나도 없는 전담·비교과, 그리고 강사·보조 선생님(경고 표시)' },
-};
+// 글은 shared/text/audit.js 의 「grade」 묶음에 있다(T-1318c).
+import { t } from './text/index.js';
+
+export const SUB_GRADES = Object.fromEntries(['A', 'B', 'C', 'D'].map((g) => [g, { name: t(`audit.grade.${g.toLowerCase()}_name`), hint: t(`audit.grade.${g.toLowerCase()}_hint`) }]));
