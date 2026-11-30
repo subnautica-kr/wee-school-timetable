@@ -1,6 +1,7 @@
 // 첫 방문 키 · 켜진 것만 나열 · 따라 하기 대본 · 완료 체크 — 순수 함수
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { t as tx } from '../shared/text/index.js';
 import { featuresUpTo, featureDiff, FEATURES } from '../shared/features.js';
 import { PITCH } from '../shared/feature-pitch.js';
 import { seenKey, seenPrefix, clearSeen, pitchKeyFor, orderLine, welcomeSteps, WALKTHROUGH, stageTarget, parseDone, toggleDone } from '../shared/feature-guide.js';
@@ -27,7 +28,7 @@ test('메뉴 → 소개 글: 격자는 intro · 켜진 첫 스위치 · 내 정�
 });
 test('순서 안내는 켜진 것만', () => {
   assert.equal(orderLine({}), '명단 → 학교 기본(시수표까지) → 자동 생성 → 시안 저장 → 확정 → 출력');
-  assert.equal(orderLine(featuresUpTo(0)), '시안 저장 → 확정');
+  assert.equal(orderLine(featuresUpTo(0)), tx('guide.order.s4'));
   assert.ok(!orderLine(featuresUpTo(2)).includes('자동 생성'));
   assert.equal(welcomeSteps(featuresUpTo(0)).length, 1);
   assert.equal(welcomeSteps(featuresUpTo(1)).length, 3);
