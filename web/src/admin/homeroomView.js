@@ -14,7 +14,7 @@ export function homeroomView(rows, classes) {
   }
   const byMember = {};
   for (const [id, ls] of mine) byMember[id] = ls.join('·');
-  const noClass = (rows || []).filter((m) => m.duty === '담임' && !GONE.includes(m.listStatus) && !mine.has(Number(m.id))).map((m) => m.name);
+  const noClass = (rows || []).filter((m) => m.duty === '담임' && !GONE.includes(m.listStatus) && !mine.has(Number(m.id))).map((m) => m.name); // 문구-예외: 저장 값(담당 구분)
   return { byMember, noClass, noTeacher };
 }
 

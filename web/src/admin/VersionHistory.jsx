@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Box, Code, Stack, Text, UnstyledButton } from '@mantine/core';
 import changelogRaw from '../../../CHANGELOG.md?raw';
+import { t } from '../../../shared/text/index.js';
 import { parseChangelog, splitInline } from '../changelog.js';
 
 const VERSIONS = parseChangelog(changelogRaw);
@@ -40,7 +41,7 @@ export default function VersionHistory({ isNew, onSeen }) {
   return (
     <Stack mt="xl" gap={0} maw={420} data-testid="version-history">
       <UnstyledButton onClick={() => { if (!open) onSeen(); setOpen(!open); }} aria-expanded={open} style={{ minHeight: 44, width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Text size="sm" fw={600}>업데이트 내역{isNew && <Text span size="xs" c="red" ml={8}>새 기능이 있어요</Text>}</Text>
+        <Text size="sm" fw={600}>{t('admin.version.title')}{isNew && <Text span size="xs" c="red" ml={8}>{t('admin.version.new_badge')}</Text>}</Text>
         <Text size="sm" c="dimmed">v{__APP_VERSION__} {open ? '▾' : '▸'}</Text>
       </UnstyledButton>
       {open && VERSIONS.map((v, i) => <Entry key={v.version} v={v} first={i === 0} />)}
