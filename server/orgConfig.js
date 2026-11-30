@@ -20,6 +20,7 @@ export const DEFAULTS = {
   // 한 칸에 교사 둘(둘째 교사)을 학교가 어떻게 다룰지. inSubstitute: 둘째 교사로만 든 칸도 그 교사 결강(하루 결강)에 넣나 · inSoftScore: 자동 생성의 권장 점수(연강·하루 수업 수 등)가 둘째 교사 칸도 세나
   secondTeacher: { inSubstitute: true, inSoftScore: false },
   transferAutoApprove: false, // 전출 요청 자동 승인 — 보내는 학교(지금 소속 학교)의 설정. 켜면 다른 학교의 전출 요청을 묻지 않고 승인(기본 끔)
+  words: {}, // 우리 학교 낱말(T-1359) — { 기본 낱말: 고른 말 }. 비면 기본 낱말 · 고를 수 있는 말은 shared/text/labels.js school_word
   contact: '', // 기관 관리자 연락처 글(T-1330) — 비면 승인 대기·연결 해제 화면에서 그 줄이 안 보인다
 };
 

@@ -57,16 +57,34 @@ export function josa(word, pair) {
   return j ? p[0] : p[1];
 }
 
-// 문구 안의 변수 이름 목록(같은 이름은 한 번)
+// 우리 학교 낱말(T-1359) — 학교마다 부르는 말이 갈리는 낱말. 문구엔 {낱말:기본}(조사) 로 적고, 그릴 때 학교가 고른 말로 채운다.
+// 고를 수 있는 말은 labels.js 의 school_word(칸 이름 = 기본 낱말 · 첫 값이 기본). 학교 값은 기관 설정 words 에 { 기본: 고른 말 } 로 둔다.
+const WORD = '낱말:';
+const WORD_TABLE = Object.fromEntries(Object.entries(labels.school_word).filter(([k]) => !k.startsWith('_')).map(([k, v]) => [k, Object.keys(v)]));
+export const WORD_SLOTS = Object.keys(WORD_TABLE);
+export const wordChoices = (base) => WORD_TABLE[base] ?? [];
+export const wordOk = (base, v) => wordChoices(base).includes(v);
+// 받은 값에서 아는 칸·고를 수 있는 말만 남긴다
+export const cleanWords = (w) => Object.fromEntries(Object.entries(w && typeof w === 'object' ? w : {}).filter(([k, v]) => wordOk(k, v)));
+let schoolWords = {};
+// 화면이 학교 설정을 받으면 부른다(서버는 부르지 않아 늘 기본 낱말)
+export function setSchoolWords(w) { schoolWords = cleanWords(w); }
+export const schoolWord = (base) => schoolWords[base] ?? base;
+// 고른 말 → 기본 낱말(낱말 풀이를 찾을 때). 모르는 말은 그대로.
+export const wordBase = (word) => WORD_SLOTS.find((b) => wordOk(b, word)) ?? word;
+// 글 안의 {낱말:…} 만 채운다(다른 변수는 그대로)
+export const fillWords = (s) => String(s).replace(VAR, (whole, name, pair) => (name.startsWith(WORD) ? fill(whole, {}) : whole));
+
+// 문구 안의 변수 이름 목록(같은 이름은 한 번 · {낱말:…} 은 넘길 변수가 아니라 빠진다)
 export function varsOf(s) {
   const out = new Set();
-  for (const m of String(s).matchAll(VAR)) out.add(m[1]);
+  for (const m of String(s).matchAll(VAR)) if (!m[1].startsWith(WORD)) out.add(m[1]);
   return [...out];
 }
 
-// [[낱말]] 목록
+// [[낱말]] 목록({낱말:보결} 꼴은 기본 낱말로)
 export function termsOf(s) {
-  return [...String(s).matchAll(/\[\[([^\]]+)\]\]/g)].map((m) => m[1]);
+  return [...String(s).matchAll(/\[\[([^\]]+)\]\]/g)].map((m) => m[1].replace(/^\{낱말:([^{}]+)\}$/, '$1'));
 }
 
 export const stripMarks = (s) => String(s).replace(/\[\[([^\]]+)\]\]/g, '$1').replace(/\*\*([^*]+)\*\*/g, '$1');
@@ -84,6 +102,15 @@ export function makeLookup(areas) {
 // 변수 채우기(꾸밈은 그대로 둔다 — <T> 가 그린다)
 export function fill(raw, vars = {}, key = '', strict = STRICT) {
   return raw.replace(VAR, (whole, name, pair) => {
+    if (name.startsWith(WORD)) {
+      const base = name.slice(WORD.length);
+      if (!(base in WORD_TABLE)) {
+        if (strict) throw new Error(`school word unknown: ${key} {${name}}`);
+        return whole;
+      }
+      const w = schoolWord(base);
+      return pair ? w + josa(w, pair.slice(1, -1)) : w;
+    }
     if (!(name in vars) || vars[name] == null) {
       if (strict) throw new Error(`text var missing: ${key} {${name}}`);
       return whole;
@@ -122,7 +149,7 @@ export function makeValueName(table, strict = STRICT) {
   return (field, value) => {
     const [tbl, col] = String(field).split('.');
     const v = table[tbl]?.[col]?.[value];
-    if (typeof v === 'string') return v;
+    if (typeof v === 'string') return fillWords(v);
     if (strict) throw new Error(`label missing: ${field} = ${value}`);
     return value == null ? '' : String(value);
   };

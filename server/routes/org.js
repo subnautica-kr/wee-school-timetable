@@ -6,6 +6,7 @@ import { scopeTermId } from './school.js';
 import { FEATURE_KEYS } from '../../shared/features.js';
 import { fail } from '../fail.js';
 import { DAY_MODE } from '../../shared/codes.js';
+import { wordOk } from '../../shared/text/index.js';
 
 // 기관 안 경로의 본보기. 새 경로는 이 꼴을 따른다:
 //  1) requireOrgAction(동작) 으로 「세션 기관 = URL 기관 · 역할 허용」을 거른다(틀리면 404)
@@ -31,6 +32,7 @@ const configIn = z.object({
     teacherDayMode: z.enum(Object.values(DAY_MODE)), earlyTiers: z.array(z.number().int().min(1).max(3)).max(3), lunchAfter: z.number().int().min(1).max(12),
   }).partial(),
   contact: z.string().trim().max(100),
+  words: z.record(z.string().max(10), z.string().max(10)).refine((w) => Object.entries(w).every(([k, v]) => wordOk(k, v))), // 모르는 칸·고를 수 없는 말은 400
   secondTeacher: z.object({ inSubstitute: z.boolean(), inSoftScore: z.boolean() }).partial().strict(),
   features: z.object(Object.fromEntries(FEATURE_KEYS.map((k) => [k, z.boolean()]))).partial().strict(), // 모르는 스위치 키는 400
 }).partial();
