@@ -47,15 +47,9 @@
     "shared/ttConfirm.js": 4,
     "web/src/admin/Roster.jsx": 12,
     "web/src/changelog.js": 1,
-    "web/src/export/Output.jsx": 50,
-    "web/src/operations/Rooms.jsx": 31,
-    "web/src/operations/Substitute.jsx": 55,
     "web/src/school/LoadUpload.jsx": 9,
-    "web/src/school/SchoolPage.jsx": 44,
-    "web/src/settings/DangerZone.jsx": 26,
-    "web/src/settings/FeatureBoard.jsx": 30,
-    "web/src/settings/OrgConfig.jsx": 41
+    "web/src/school/SchoolPage.jsx": 44
   },
-  "쓰지않을말": 108,
+  "쓰지않을말": 113,
   "시험사본": 3
 }
