@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { requireOrgAction } from '../guard.js';
 import { audit } from '../audit.js';
 import { fail } from '../fail.js';
+import { BAND, DAY_MODE } from '../../shared/codes.js';
 
 // 권장 규칙 17의 가중(기관 설정 JSON) · 교사 티어 · 소규모교 설정.
 // 기본값은 web/src/gen/soft.js 의 DEFAULT_WEIGHTS 다 — 서버 이미지엔 web/src 가 없어 여기엔 「바꾼 것만」 저장한다(비면 기본값).
@@ -13,7 +14,7 @@ const w = z.number().min(0).max(100000);
 const idP = z.coerce.number().int().positive();
 const weights = z.object({
   bands: z.record(z.string().max(20), w).optional(),
-  ruleBand: z.record(z.string().max(40), z.enum(['거의필수', '중요', '선호'])).optional(),
+  ruleBand: z.record(z.string().max(40), z.enum(Object.values(BAND))).optional(),
   tierMult: z.record(z.enum(['1', '2', '3']), w).optional(),
   avoidanceTierMult: z.record(z.enum(['1', '2', '3']), w).optional(),
   // 권장 규칙 재료: 숫자 값 · 선택 규칙 켜기 · 교사 회피 칸 — 생성기 soft-adapter.js 가 읽는다
@@ -22,7 +23,7 @@ const weights = z.object({
     dailySubjectCap: z.number().int().min(1).max(12).optional(),
     amTolerance: z.number().int().min(0).max(40).optional(),
     maxPerDay: z.number().int().min(1).max(12).optional(),
-    teacherDayMode: z.enum(['분산', '몰기']).optional(),
+    teacherDayMode: z.enum(Object.values(DAY_MODE)).optional(),
     roundSubjects: z.array(idP).max(40).optional(),
   }).strict().optional(),
   options: z.object({ roomClassSplit: z.boolean().optional(), oneSubjectDay: z.boolean().optional() }).strict().optional(),

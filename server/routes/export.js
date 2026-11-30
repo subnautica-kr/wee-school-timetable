@@ -11,6 +11,7 @@ import { makeXlsx } from '../export/xlsx.js';
 import { makeHwpx } from '../export/hwpx.js';
 import { makeTemplate, parseRows, readTable } from '../export/import.js';
 import { fail } from '../fail.js';
+import { TIMETABLE_STATUS } from '../../shared/codes.js';
 
 // 출력 · 급식 벽시계 · 반 비교 · 담임 과목 취합본 올리기. 기관 경계는 다른 경로와 같다(세션 기관·역할·404).
 const id = z.coerce.number().int().positive();
@@ -43,7 +44,7 @@ export function exportRouter(pool) {
   r.get('/export/targets', view, guard(async (req, res) => {
     const { rows } = await pool.query(
       `SELECT id, name, status, starts_on FROM timetable WHERE org_id = $1 AND deleted_at IS NULL
-        ORDER BY (status = '확정') DESC, starts_on DESC NULLS LAST, id DESC`, [req.orgId]);
+        ORDER BY (status = '${TIMETABLE_STATUS.CONFIRMED}') DESC, starts_on DESC NULLS LAST, id DESC`, [req.orgId]);
     res.json(rows);
   }));
 

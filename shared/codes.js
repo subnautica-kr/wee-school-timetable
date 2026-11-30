@@ -26,3 +26,26 @@ export const DORMANT_REASON = freeze({ RETIRED: 'retired', REMOVED: 'removed', L
 export const BOARD_KIND = freeze({ BUG: 'bug', USABILITY: 'usability', FEATURE: 'feature', QUESTION: 'question' });
 export const BOARD_VISIBILITY = freeze({ ORG_ADMINS: 'org_admins', SYSADMIN: 'sysadmin', ORG_AND_SYSADMIN: 'org_and_sysadmin', PUBLIC: 'public' });
 export const BOARD_STAGE = freeze({ RECEIVED: 'received', REVIEWING: 'reviewing', WORKING: 'working', DONE: 'done', HOLD: 'hold' });
+
+// ── T-1319a 서버·공용 쪽에 남아 있던 저장 값(DB 에 들어가는 상태·종류 값) ──────────
+// 로그인 상태 — 명단 화면이 읽는 값(roster.js 가 갖고 있던 것을 옮김)
+export const LOGIN_STATE = freeze({ FIRST_LOGIN: '첫 로그인 전', IN_USE: '사용 중' });
+export const ORG_KIND = freeze({ TOP: '상위 기관' });
+export const SCHOOL_KIND = freeze({ ELEMENTARY: '초', MIDDLE: '중' });
+export const TERM_STATUS = freeze({ ACTIVE: '진행', ARCHIVED: '보관' });
+export const TIMETABLE_STATUS = freeze({ CONFIRMED: '확정', DRAFT: '시안' });
+export const SUBSTITUTE_STATUS = freeze({ OPEN: '열림', TAKEN: '맡음', CANCELLED: '취소' });
+export const ROOM_PURPOSE = freeze({ CLASS: '수업용', BOOKING: '예약용' });
+export const DUTY_HOMEROOM = '담임';
+export const DEFAULT_DRAFT_NAME = '시안 1'; // 새 학기 첫 시간표 이름(저장 값)
+export const DELETED_LOGIN_MARK = '~삭제'; // 지운 계정의 로그인 아이디 뒤에 붙는 표
+// 칸 고정·금지(pin)
+export const PIN_TARGET = freeze({ CLASS: '반', TEACHER: '교사', ROOM: '특별실' });
+export const PIN_KIND = freeze({ FIXED: '고정', BAN: '금지' });
+export const PIN_FIXED = PIN_KIND.FIXED;
+// 생성기 규칙 무게(soft) — web/src/gen/soft.js 가 같은 값을 따로 갖고 있다(웹 판 T-1319b 가 이 파일로 옮긴다)
+export const BAND = freeze({ MUST: '거의필수', IMPORTANT: '중요', PREFER: '선호' });
+export const DAY_MODE = freeze({ SPREAD: '분산', PACK: '몰기' });
+// 규칙 수준(level) — server/rules.js 의 LV 와 같은 값
+export const LEVEL = freeze({ NOTE: '알림', WARN: '경고', RECHECK: '재확인', OFF: '끔' });
+export const LEVEL_OFF = LEVEL.OFF;

@@ -8,6 +8,7 @@ import { periodsMax } from '../../shared/periods.js';
 import { t } from '../../shared/text/index.js';
 import { CEIL, dutyWarnings, limitWarnings, loadConfig, semesterOf, withWarnings } from '../orgConfig.js';
 import { fail } from '../fail.js';
+import { TERM_STATUS, ROOM_PURPOSE, MEMBER_STATUS, DUTY_HOMEROOM, ROLE, DEFAULT_DRAFT_NAME } from '../../shared/codes.js';
 
 // 학교 기본: 학기 · 반 · 학년별 교시·점심 · 기본 교과 14 · 특별실 · 전담·비교과
 const id = z.coerce.number().int().positive();
@@ -38,7 +39,7 @@ const removeRoute = (pool, kind) => guard(async (req, res) => {
 
 // 지금 학기(없으면 만든다). 기관 경계: 항상 org_id 로만.
 export async function currentTerm(pool, orgId) {
-  const { rows } = await pool.query(`SELECT id, year, semester FROM term WHERE org_id = $1 AND status = '진행' AND deleted_at IS NULL ORDER BY year DESC, semester DESC LIMIT 1`, [orgId]);
+  const { rows } = await pool.query(`SELECT id, year, semester FROM term WHERE org_id = $1 AND status = '${TERM_STATUS.ACTIVE}' AND deleted_at IS NULL ORDER BY year DESC, semester DESC LIMIT 1`, [orgId]);
   if (rows[0]) return rows[0];
   const now = new Date();
   const year = now.getFullYear();
@@ -87,7 +88,7 @@ const periodConfig = z.object({
 });
 const classroomIn = z.object({ grade: z.number().int().min(1).max(CEIL.grades), class_no: z.number().int().min(1).max(CEIL.classNo), student_count: z.number().int().min(0).max(CEIL.students).nullable().optional() });
 const subjectIn = z.object({ name: z.string().trim().min(1).max(40), short_name: z.string().trim().max(10).nullable().optional(), color: z.string().max(20).nullable().optional() });
-const roomIn = z.object({ name: z.string().trim().min(1).max(40), purpose: z.enum(['수업용', '예약용']).optional(), capacity: z.number().int().min(0).max(CEIL.capacity).nullable().optional() });
+const roomIn = z.object({ name: z.string().trim().min(1).max(40), purpose: z.enum([ROOM_PURPOSE.CLASS, ROOM_PURPOSE.BOOKING]).optional(), capacity: z.number().int().min(0).max(CEIL.capacity).nullable().optional() });
 
 export function schoolRouter(pool) {
   const r = express.Router({ mergeParams: true });
@@ -128,7 +129,7 @@ export function schoolRouter(pool) {
     let made;
     try {
       await c.query('BEGIN');
-      await c.query(`UPDATE term SET status = '보관' WHERE org_id = $1 AND status = '진행' AND deleted_at IS NULL`, [req.orgId]);
+      await c.query(`UPDATE term SET status = '${TERM_STATUS.ARCHIVED}' WHERE org_id = $1 AND status = '${TERM_STATUS.ACTIVE}' AND deleted_at IS NULL`, [req.orgId]);
       made = (await c.query(`INSERT INTO term (org_id, year, semester) VALUES ($1,$2,$3) RETURNING id, year, semester, status`, [req.orgId, next.year, next.semester])).rows[0];
       await c.query('COMMIT');
     } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
@@ -139,7 +140,7 @@ export function schoolRouter(pool) {
   // 지난 학기 반·시수표 가져오기(선택) — 지금 학기에 반이 하나도 없을 때만. 가장 최근 보관 학기에서 복사한다.
   r.post('/terms/import-previous', manage, guard(async (req, res) => {
     const cur = await currentTerm(pool, req.orgId);
-    const prev = (await pool.query(`SELECT id FROM term WHERE org_id = $1 AND id <> $2 AND status = '보관' AND deleted_at IS NULL ORDER BY year DESC, semester DESC LIMIT 1`, [req.orgId, cur.id])).rows[0];
+    const prev = (await pool.query(`SELECT id FROM term WHERE org_id = $1 AND id <> $2 AND status = '${TERM_STATUS.ARCHIVED}' AND deleted_at IS NULL ORDER BY year DESC, semester DESC LIMIT 1`, [req.orgId, cur.id])).rows[0];
     if (!prev) return fail(res, 404, 'school.err.no_prev_term');
     const c = await pool.connect();
     try {
@@ -193,7 +194,7 @@ export function schoolRouter(pool) {
       const me = (await c.query(`SELECT id FROM membership WHERE org_id = $1 AND user_id = $2 AND deleted_at IS NULL`, [req.orgId, req.session.userId])).rows[0];
       // 시안이 이미 있으면 새로 만들지 않고 그것을 쓴다
       tt = (await c.query(`SELECT id, name, status FROM timetable WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL ORDER BY id LIMIT 1`, [req.orgId, t.id])).rows[0]
-        ?? (await c.query(`INSERT INTO timetable (org_id, term_id, name, created_by) VALUES ($1,$2,$3,$4) RETURNING id, name, status`, [req.orgId, t.id, '시안 1', me?.id ?? null])).rows[0];
+        ?? (await c.query(`INSERT INTO timetable (org_id, term_id, name, created_by) VALUES ($1,$2,$3,$4) RETURNING id, name, status`, [req.orgId, t.id, DEFAULT_DRAFT_NAME, me?.id ?? null])).rows[0];
       await c.query('COMMIT');
     } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
     await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'school.quick_start', table: 'timetable', rowId: tt.id, after: { classes: p.data.classes, periods: pc.grades } });
@@ -334,7 +335,7 @@ export function schoolRouter(pool) {
   r.post('/special-rooms', manage, guard(async (req, res) => {
     const p = roomIn.safeParse(req.body);
     if (!p.success) return bad(res);
-    const { rows } = await pool.query(`INSERT INTO special_room (org_id, name, purpose, capacity) VALUES ($1,$2,$3,$4) RETURNING id, name, purpose, capacity`, [req.orgId, p.data.name, p.data.purpose ?? '수업용', p.data.capacity ?? null]);
+    const { rows } = await pool.query(`INSERT INTO special_room (org_id, name, purpose, capacity) VALUES ($1,$2,$3,$4) RETURNING id, name, purpose, capacity`, [req.orgId, p.data.name, p.data.purpose ?? ROOM_PURPOSE.CLASS, p.data.capacity ?? null]);
     res.status(201).json(withWarnings(rows[0], limitWarnings(await loadConfig(pool, req.orgId), { capacity: p.data.capacity ?? 0 })));
   }));
   r.patch('/special-rooms/:id', manage, guard(async (req, res) => {
@@ -406,7 +407,7 @@ export function schoolRouter(pool) {
   r.get('/specialists', view, guard(async (req, res) => {
     const { rows } = await pool.query(
       `SELECT m.id AS membership_id, m.name, m.duty FROM membership m
-       WHERE m.org_id = $1 AND m.deleted_at IS NULL AND m.status = '사용' AND m.role IN ('기관관리자','교직원') ORDER BY (m.duty IS NOT NULL AND m.duty <> '담임') DESC, m.name`,
+       WHERE m.org_id = $1 AND m.deleted_at IS NULL AND m.status = '${MEMBER_STATUS.ACTIVE}' AND m.role IN ('${ROLE.ORG_ADMIN}','${ROLE.STAFF}') ORDER BY (m.duty IS NOT NULL AND m.duty <> '${DUTY_HOMEROOM}') DESC, m.name`,
       [req.orgId],
     );
     res.json(rows);

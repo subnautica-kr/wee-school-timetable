@@ -7,7 +7,7 @@ import { requireLogin } from '../guard.js';
 import { passwordProblem } from '../passwords.js';
 import { audit, killSessions } from '../audit.js';
 import { ARGON } from '../accounts.js';
-import { MEMBER_STATUS_LOGIN } from '../../shared/codes.js';
+import { MEMBER_STATUS_LOGIN, ORG_STATUS, USER_STATUS, ORG_KIND } from '../../shared/codes.js';
 import { fail } from '../fail.js';
 
 const MAX_FAILS = 10;
@@ -62,7 +62,7 @@ export function authRouter(pool, opts = {}) {
   // 로그인 화면의 기관 고르기 목록 — 이름만(사용 중인 기관)
   r.get('/orgs', async (req, res, next) => {
     try {
-      const { rows } = await pool.query(`SELECT id, name FROM org WHERE status = '사용' AND deleted_at IS NULL ORDER BY (kind = '상위 기관'), name`);
+      const { rows } = await pool.query(`SELECT id, name FROM org WHERE status = '${ORG_STATUS.USE}' AND deleted_at IS NULL ORDER BY (kind = '${ORG_KIND.TOP}'), name`);
       res.json(rows);
     } catch (e) {
       next(e);
@@ -103,13 +103,13 @@ export function authRouter(pool, opts = {}) {
       // 로그인 되는 줄 = 재직·휴직 · 기관이 사용 중(옛 숨김 줄만 가진 계정은 0 으로 센다)
       const { rows: cands } = await pool.query(
         `SELECT m.role, m.org_id, o.name AS org_name
-           FROM membership m JOIN org o ON o.id = m.org_id AND o.deleted_at IS NULL AND o.status = '사용'
+           FROM membership m JOIN org o ON o.id = m.org_id AND o.deleted_at IS NULL AND o.status = '${ORG_STATUS.USE}'
           WHERE m.user_id = $1 AND m.deleted_at IS NULL AND m.status = ANY($2::text[])
-          ORDER BY (o.kind = '상위 기관'), o.name`,
+          ORDER BY (o.kind = '${ORG_KIND.TOP}'), o.name`,
         [u.id, MEMBER_STATUS_LOGIN],
       );
       const picked = orgId ? cands.find((x) => Number(x.org_id) === Number(orgId)) : null;
-      const locked = u.status === '잠김' || (u.locked_until && new Date(u.locked_until) > new Date());
+      const locked = u.status === USER_STATUS.LOCKED || (u.locked_until && new Date(u.locked_until) > new Date());
       const ok = await argon2.verify(u.password_hash, password).catch(() => false);
       if (locked || (orgId && !picked)) return fail(res, 401, SAME_FAIL);
       if (!ok) {
@@ -164,8 +164,8 @@ export function authRouter(pool, opts = {}) {
   r.get('/memberships', requireLogin, async (req, res, next) => {
     try {
       const { rows } = await pool.query(
-        `SELECT o.id AS "orgId", o.name, m.role FROM membership m JOIN org o ON o.id = m.org_id AND o.deleted_at IS NULL AND o.status = '사용'
-          WHERE m.user_id = $1 AND m.deleted_at IS NULL AND m.status = ANY($2::text[]) ORDER BY (o.kind = '상위 기관'), o.name`,
+        `SELECT o.id AS "orgId", o.name, m.role FROM membership m JOIN org o ON o.id = m.org_id AND o.deleted_at IS NULL AND o.status = '${ORG_STATUS.USE}'
+          WHERE m.user_id = $1 AND m.deleted_at IS NULL AND m.status = ANY($2::text[]) ORDER BY (o.kind = '${ORG_KIND.TOP}'), o.name`,
         [req.session.userId, MEMBER_STATUS_LOGIN],
       );
       res.json({ current: req.session.orgId, items: rows.map((x) => ({ ...x, orgId: Number(x.orgId) })) });
@@ -180,7 +180,7 @@ export function authRouter(pool, opts = {}) {
       const p = z.object({ orgId: z.coerce.number().int().positive() }).safeParse(req.body);
       if (!p.success) return fail(res, 400, 'common.err.bad_input');
       const { rows } = await pool.query(
-        `SELECT m.role FROM membership m JOIN org o ON o.id = m.org_id AND o.deleted_at IS NULL AND o.status = '사용'
+        `SELECT m.role FROM membership m JOIN org o ON o.id = m.org_id AND o.deleted_at IS NULL AND o.status = '${ORG_STATUS.USE}'
           WHERE m.user_id = $1 AND m.org_id = $2 AND m.deleted_at IS NULL AND m.status = ANY($3::text[])`,
         [req.session.userId, p.data.orgId, MEMBER_STATUS_LOGIN],
       );
@@ -212,7 +212,7 @@ export function authRouter(pool, opts = {}) {
     try {
       const p = z.object({ current: z.string().min(1).max(200), next: z.string().max(200) }).safeParse(req.body);
       if (!p.success) return fail(res, 400, 'common.err.bad_input');
-      const { rows } = await pool.query(`SELECT login_id, password_hash FROM app_user WHERE id = $1 AND deleted_at IS NULL AND status = '사용'`, [req.session.userId]);
+      const { rows } = await pool.query(`SELECT login_id, password_hash FROM app_user WHERE id = $1 AND deleted_at IS NULL AND status = '${USER_STATUS.USE}'`, [req.session.userId]);
       const u = rows[0];
       if (!u || !(await argon2.verify(u.password_hash, p.data.current).catch(() => false))) {
         return fail(res, 400, 'common.err.pw_current_wrong');

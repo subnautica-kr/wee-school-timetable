@@ -11,6 +11,7 @@ import { removeWithCascade } from '../cascade.js';
 import { expandMaster, inactiveMembers, vacantOf } from './loads.js';
 import { fail } from '../fail.js';
 import { t } from '../../shared/text/index.js';
+import { TIMETABLE_STATUS, PIN_TARGET, PIN_KIND, LEVEL, ROLE, MEMBER_STATUS } from '../../shared/codes.js';
 
 // 자동 생성 짝 — 생성 자체는 브라우저 웹 워커가 한다. 서버는 재료 내주기 · 시안 저장 · 복제 · 삭제 · 확정만.
 // 규칙 위반은 거부하지 않고 목록으로 저장한다. 거부는 권한·기관 경계·형식뿐.
@@ -62,7 +63,7 @@ export async function externalBlockPins(pool, orgId, periods, date) {
         }
       }
       if (!ps.size && !(t && grades.some((g) => periodTime(periods, g, 1)))) ps.add(r.period);
-      for (const p of ps) out.set(`${l.mine}:${r.weekday}:${p}`, { target_kind: '교사', target_id: Number(l.mine), weekday: r.weekday, period: p, kind: '금지', subject_id: null, external: true });
+      for (const p of ps) out.set(`${l.mine}:${r.weekday}:${p}`, { target_kind: PIN_TARGET.TEACHER, target_id: Number(l.mine), weekday: r.weekday, period: p, kind: PIN_KIND.BAN, subject_id: null, external: true });
     }
   }
   return [...out.values()];
@@ -147,7 +148,7 @@ export function generateRouter(pool) {
         pins: [...await q(`SELECT target_kind, target_id, weekday, period, kind, subject_id FROM pin WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL`, [o, t.id]), ...await externalBlockPins(pool, o, periodCfg, req.query.date)],
         periods: periodCfg,
         subjects: await q(`SELECT id, name, short_name FROM subject WHERE org_id = $1 AND deleted_at IS NULL ORDER BY is_default DESC, id`),
-        teachers: await q(`SELECT m.id, m.name FROM membership m WHERE m.org_id = $1 AND m.deleted_at IS NULL AND m.status = '사용' AND m.role <> '시스템관리자' ORDER BY m.name`),
+        teachers: await q(`SELECT m.id, m.name FROM membership m WHERE m.org_id = $1 AND m.deleted_at IS NULL AND m.status = '${MEMBER_STATUS.ACTIVE}' AND m.role <> '${ROLE.SYSADMIN}' ORDER BY m.name`),
         inactive_teachers: await inactiveMembers(pool, o), // 재직 아닌 소속(이름·상태)
         vacant: { count: (await vacantOf(pool, o, t.id)).count }, // 생성 전 점검: 담당이 빈 수업 n건
         rooms: await q(`SELECT id, name, purpose, capacity FROM special_room WHERE org_id = $1 AND deleted_at IS NULL ORDER BY id`),
@@ -207,15 +208,15 @@ export function generateRouter(pool) {
       const p = z.object({ starts_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).safeParse(req.body);
       if (!p.success) return bad(res);
       const { rows } = await pool.query(
-        `UPDATE timetable SET status = '확정', starts_on = $3, confirmed_at = now() WHERE id = $1 AND org_id = $2 RETURNING id, name, status, starts_on`,
+        `UPDATE timetable SET status = '${TIMETABLE_STATUS.CONFIRMED}', starts_on = $3, confirmed_at = now() WHERE id = $1 AND org_id = $2 RETURNING id, name, status, starts_on`,
         [tt.id, req.orgId, p.data.starts_on],
       );
       const same = (await pool.query(
-        `SELECT id, name FROM timetable WHERE org_id = $1 AND term_id = $2 AND status = '확정' AND starts_on = $3 AND id <> $4 AND deleted_at IS NULL`,
+        `SELECT id, name FROM timetable WHERE org_id = $1 AND term_id = $2 AND status = '${TIMETABLE_STATUS.CONFIRMED}' AND starts_on = $3 AND id <> $4 AND deleted_at IS NULL`,
         [req.orgId, tt.term_id, p.data.starts_on, tt.id],
       )).rows;
       await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'timetable.confirm', table: 'timetable', rowId: tt.id, after: { name: rows[0].name, starts_on: p.data.starts_on } });
-      const notes = same.map((s) => ({ level: '알림', color: 'yellow', detail: t('generate.warn.same_day_confirmed', { 이름: s.name }) }));
+      const notes = same.map((s) => ({ level: LEVEL.NOTE, color: 'yellow', detail: t('generate.warn.same_day_confirmed', { 이름: s.name }) }));
       res.json({ ...rows[0], notes });
     } catch (e) { next(e); }
   });
@@ -225,7 +226,7 @@ export function generateRouter(pool) {
     try {
       const tt = await getTt(req);
       if (!tt) return notFound(res);
-      const { rows } = await pool.query(`UPDATE timetable SET status = '시안', confirmed_at = NULL WHERE id = $1 AND org_id = $2 RETURNING id, name, status, starts_on`, [tt.id, req.orgId]);
+      const { rows } = await pool.query(`UPDATE timetable SET status = '${TIMETABLE_STATUS.DRAFT}', confirmed_at = NULL WHERE id = $1 AND org_id = $2 RETURNING id, name, status, starts_on`, [tt.id, req.orgId]);
       res.json(rows[0]);
     } catch (e) { next(e); }
   });
