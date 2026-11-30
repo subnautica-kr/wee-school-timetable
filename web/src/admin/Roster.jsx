@@ -4,7 +4,8 @@ import { api } from '../api.js';
 import { downloadTemp } from './csv.js';
 import { t } from '../T.jsx';
 import SetupLink from '../school/SetupLink.jsx';
-import { 값이름 } from '../../../shared/text/index.js';
+import { 값이름 } from '../../../shared/text/index.js'; // 문구-예외: 함수 이름
+import { MEMBER_STATUS, ROLE, USER_STATUS } from '../../../shared/codes.js';
 import { cascadeOpts, useDelete } from '../DeleteDialog.jsx';
 import { ConcurrentUntilModal, LinkModal, UnlinkedBox } from './AccountLink.jsx';
 import BulkLink from './BulkLink.jsx';
@@ -15,10 +16,17 @@ import { flaggedRows, forcePath, mergeBulkStatus, transferNote } from './forceVi
 import { accountColumnShown } from './linkView.js';
 import { dutyOptions, roleLabel, useOrgConfig } from '../orgConfig.js';
 
-const ROLES = ['기관관리자', '교직원', '보기만'];
+const ROLES = [ROLE.ORG_ADMIN, ROLE.STAFF, ROLE.VIEWER];
 import { homeroomView, toggleId, vacatedCounts } from './homeroomView.js';
-const STATUS_KEYS = ['사용', '휴직', '전출', '숨김']; // 저장 값 — 화면 낱말은 값이름 으로
-const FIELDS = [['name', '이름'], ['loginId', '아이디'], ['role', '역할'], ['duty', '담임/전담']];
+const STATUS_KEYS = [MEMBER_STATUS.ACTIVE, MEMBER_STATUS.LEAVE, MEMBER_STATUS.TRANSFERRED, MEMBER_STATUS.RETIRED]; // 저장 값 — 화면 낱말은 값이름 으로
+const STATE_USING = '사용 중'; // 문구-예외: 저장 값
+const FIELDS = [['name', t('roster.import_ui.field_name')], ['loginId', t('roster.import_ui.field_login')], ['role', t('roster.import_ui.field_role')], ['duty', t('roster.import_ui.field_duty')]];
+const colName = (i) => t('roster.import_ui.col_n', { 번호: i + 1 }); // 문구-예외: 문구 변수 이름
+const oddRow = (x) => t('roster.import_ui.odd_row', { 줄: x.line, 이름: x.name, 담당: x.duty }); // 문구-예외: 문구 변수 이름
+const oddList = (o) => t('roster.import_ui.odd_list', { 목록: o.duties.join('·') }); // 문구-예외: 문구 변수 이름
+const goText = (n) => t('roster.import_ui.go', { 수: n }); // 문구-예외: 문구 변수 이름
+const resultTitle = (r) => t('roster.import_ui.result_title', { 만듦: r?.made ?? '', 못읽음: r?.failed ?? '' }); // 문구-예외: 문구 변수 이름
+const madeText = (r) => (r.warnings?.length ? t('roster.import_ui.made_warn', { 경고: r.warnings.map((w) => w.msg).join(' ') }) : t('roster.import_ui.made')); // 문구-예외: 문구 변수 이름
 
 const download = downloadTemp;
 
@@ -28,7 +36,7 @@ export default function Roster({ orgId, onGoSetup }) {
   const roleData = ROLES.map((r) => ({ value: r, label: roleLabel(cfg, r) })); // 권한 키는 그대로, 보이는 글자만
   const [rows, setRows] = useState([]);
   const [err, setErr] = useState('');
-  const [form, setForm] = useState({ name: '', birthDate: '', loginId: '', role: '교직원', duty: null });
+  const [form, setForm] = useState({ name: '', birthDate: '', loginId: '', role: ROLE.STAFF, duty: null });
   const [temp, setTemp] = useState(null); // { loginId, temp }
   const [imp, setImp] = useState(null); // 열 맞추기 상태
   const [result, setResult] = useState(null);
@@ -59,7 +67,7 @@ export default function Roster({ orgId, onGoSetup }) {
   const [ask, askBox, guarded] = useLastAdmin(); // 마지막 기관 관리자 경고 → 확인하면 force 로 다시
   const [bulkLink, setBulkLink] = useState(false); // 계정 일괄 연결 창
   const [moveNote, setMoveNote] = useState(null); // 학교 옮기기 안내(전출 요청이 나갔거나 그 자리에서 옮겨짐)
-  const statusData = STATUS_KEYS.map((v) => ({ value: v, label: 값이름('membership.status', v) }));
+  const statusData = STATUS_KEYS.map((v) => ({ value: v, label: 값이름('membership.status', v) })); // 문구-예외: 함수 이름
   const run = async (fn) => {
     if (busy) return;
     setErr(''); setBusy(true);
@@ -69,10 +77,10 @@ export default function Roster({ orgId, onGoSetup }) {
   // 앵커 링크는 이 화면에서 내려받기가 안 돼(같은 주소 fetch 는 됨) 받아서 직접 저장한다
   const getTemplate = () => run(async () => {
     const res = await fetch(`/api${base}/template`, { credentials: 'same-origin' });
-    if (!res.ok) throw new Error('양식을 받지 못했습니다');
+    if (!res.ok) throw new Error(t('roster.import_ui.template_failed'));
     const url = URL.createObjectURL(await res.blob());
     const a = document.createElement('a');
-    a.href = url; a.download = '명단 양식.xlsx'; a.click();
+    a.href = url; a.download = t('roster.import_ui.template_file'); a.click();
     URL.revokeObjectURL(url);
   });
   const [idErr, setIdErr] = useState(''); // 중복 아이디 안내는 아이디 칸 바로 아래에
@@ -87,7 +95,7 @@ export default function Roster({ orgId, onGoSetup }) {
         throw x;
       }
       if (r.temp) setTemp({ name: form.name, loginId: r.loginId, temp: r.temp }); // 계정 없는 줄은 임시 비밀번호가 없다
-      setForm({ name: '', birthDate: '', loginId: '', role: '교직원', duty: null });
+      setForm({ name: '', birthDate: '', loginId: '', role: ROLE.STAFF, duty: null });
     });
   };
   const patch = (m, body) => run(async () => {
@@ -137,8 +145,8 @@ export default function Roster({ orgId, onGoSetup }) {
     }
   });
   // 못 읽은 줄 빨강: 올리기 전에 화면에서도 같은 기준으로 미리 표시한다(서버가 최종 판정)
-  const preBad = (r) => !r.name.trim() ? '이름 없음' : r.role && !ROLES.includes(r.role.trim()) ? '역할 모름' : '';
-  const preOdd = (r) => { const t = (r.duty || '').trim(); return t && !cfg.duties.includes(t) && !/담임|전담|비교과/.test(t) ? '담당 구분 목록 밖' : ''; };
+  const preBad = (r) => !r.name.trim() ? t('roster.import_ui.bad_name') : r.role && !ROLES.includes(r.role.trim()) ? t('roster.import_ui.bad_role') : '';
+  const preOdd = (r) => { const d = (r.duty || '').trim(); return d && !cfg.duties.includes(d) && !/담임|전담|비교과/.test(d) ? t('roster.import_ui.odd_duty') : ''; }; // 문구-예외: 저장 값(담당 구분 기본값)
 
   const actions = (m, wrap = 'nowrap') => (
     <Group gap="xs" wrap={wrap}>
@@ -155,7 +163,7 @@ export default function Roster({ orgId, onGoSetup }) {
   const statusSel = (m) => <Select aria-label={t('roster.row.status_pick')} data={statusData} value={m.listStatus} onChange={(v) => v && v !== m.listStatus && patch(m, { status: v })} allowDeselect={false} disabled={busy} size="xs" w={100} />;
   const pickBox = (m) => <Checkbox aria-label={m.name} checked={sel.has(m.id)} onChange={() => setSel(toggleId(sel, m.id))} />;
   const roleSel = (m) => <Select data={roleData} value={m.role} onChange={(v) => v && patch(m, { role: v })} allowDeselect={false} disabled={busy} size="xs" w={120} />;
-  const stateBadge = (m) => <Badge color={m.state === '잠김' ? 'red' : m.state === '사용 중' ? 'green' : m.hasAccount ? 'yellow' : 'gray'}>{m.state}</Badge>;
+  const stateBadge = (m) => <Badge color={m.state === USER_STATUS.LOCKED ? 'red' : m.state === STATE_USING ? 'green' : m.hasAccount ? 'yellow' : 'gray'}>{m.state}</Badge>;
   const concText = (m) => (m.isConcurrent ? (m.concurrentUntil ? t('roster.concurrent_ui.badge', { 기한: m.concurrentUntil }) : t('roster.concurrent_ui.badge_open')) : ''); // 문구-예외: 문구 변수 이름
   const loginCell = (m) => (m.hasAccount ? m.loginId : t('roster.col.no_account'));
   const accountCell = (m) => (
@@ -164,7 +172,7 @@ export default function Roster({ orgId, onGoSetup }) {
       {m.isConcurrent && <Badge color="grape" variant="light" tt="none">{concText(m)}</Badge>}
     </Group>
   );
-  const off = (m) => m.listStatus !== '사용';
+  const off = (m) => m.listStatus !== MEMBER_STATUS.ACTIVE;
 
   return (
     <Stack>
@@ -279,18 +287,18 @@ export default function Roster({ orgId, onGoSetup }) {
         </Stack>
       </Modal>
 
-      <Modal opened={!!imp} onClose={() => setImp(null)} title="열 맞추기" size="xl">
+      <Modal opened={!!imp} onClose={() => setImp(null)} title={t('roster.import_ui.map_title')} size="xl">
         {imp && (
           <Stack>
-            <Text size="sm">엑셀의 어느 열이 무엇인지 맞춰 주세요. 못 읽은 줄은 빨갛게 표시되고, 나머지는 그대로 만들어집니다.{imp.truncated && ' (1000줄까지만 읽었습니다)'}</Text>
+            <Text size="sm">{t('roster.import_ui.map_lead')}{imp.truncated && t('roster.import_ui.truncated')}</Text>
             <Group>
               {FIELDS.map(([k, label]) => (
-                <Select key={k} label={label} data={[{ value: '-1', label: '(없음)' }, ...imp.headers.map((h, i) => ({ value: String(i), label: h || `열 ${i + 1}` }))]} value={String(imp.map[k])} onChange={(v) => setImp({ ...imp, map: { ...imp.map, [k]: Number(v) } })} allowDeselect={false} w={150} />
+                <Select key={k} label={label} data={[{ value: '-1', label: t('roster.import_ui.col_none') }, ...imp.headers.map((h, i) => ({ value: String(i), label: h || colName(i) }))]} value={String(imp.map[k])} onChange={(v) => setImp({ ...imp, map: { ...imp.map, [k]: Number(v) } })} allowDeselect={false} w={150} />
               ))}
             </Group>
             <Table.ScrollContainer minWidth={500} mah={320}>
               <Table>
-                <Table.Thead><Table.Tr><Table.Th>줄</Table.Th>{FIELDS.map(([, l]) => <Table.Th key={l}>{l}</Table.Th>)}<Table.Th /></Table.Tr></Table.Thead>
+                <Table.Thead><Table.Tr><Table.Th>{t('roster.import_ui.line_head')}</Table.Th>{FIELDS.map(([, l]) => <Table.Th key={l}>{l}</Table.Th>)}<Table.Th /></Table.Tr></Table.Thead>
                 <Table.Tbody>
                   {mapped().map((r, i) => (
                     <Table.Tr key={i} bg={preBad(r) ? 'red.1' : preOdd(r) ? 'orange.1' : undefined} c={preBad(r) ? 'red.9' : preOdd(r) ? 'orange.9' : undefined}>
@@ -301,28 +309,28 @@ export default function Roster({ orgId, onGoSetup }) {
               </Table>
             </Table.ScrollContainer>
             {odd && (
-              <Alert color="orange" title="담당 구분이 기관 목록 밖인 줄이 있습니다 — 그래도 올릴까요?">
-                {odd.odd.map((x) => <Text key={x.line} size="sm">{x.line}줄 {x.name} — 「{x.duty}」</Text>)}
-                <Text size="xs" c="dimmed">기관 목록: {odd.duties.join('·')}</Text>
-                <Button mt="xs" color="orange" onClick={() => doImport(true)}>그래도 올리기</Button>
+              <Alert color="orange" title={t('roster.import_ui.odd_title')}>
+                {odd.odd.map((x) => <Text key={x.line} size="sm">{oddRow(x)}</Text>)}
+                <Text size="xs" c="dimmed">{oddList(odd)}</Text>
+                <Button mt="xs" color="orange" onClick={() => doImport(true)}>{t('roster.import_ui.odd_go')}</Button>
               </Alert>
             )}
-            <Button onClick={() => doImport()} disabled={imp.map.name < 0}>{imp.rows.length}줄 올리기</Button>
+            <Button onClick={() => doImport()} disabled={imp.map.name < 0}>{goText(imp.rows.length)}</Button>
           </Stack>
         )}
       </Modal>
 
-      <Modal opened={!!result} onClose={() => setResult(null)} title={`올린 결과 — 만듦 ${result?.made} · 못 읽음 ${result?.failed}`} size="xl">
+      <Modal opened={!!result} onClose={() => setResult(null)} title={resultTitle(result)} size="xl">
         {result && (
           <Stack>
-            <Alert color="yellow">임시 비밀번호는 저장되지 않습니다. 지금 「아이디·임시 비밀번호 목록」을 내려받으세요. 창을 닫으면 다시 볼 수 없습니다.</Alert>
-            <Button onClick={() => download(t('roster.temp.file'), result.results)} disabled={!result.made}>이번 목록 내려받기(엑셀/CSV)</Button>
+            <Alert color="yellow">{t('roster.import_ui.result_warn')}</Alert>
+            <Button onClick={() => download(t('roster.temp.file'), result.results)} disabled={!result.made}>{t('roster.temp.download')}</Button>
             <Table.ScrollContainer minWidth={500} mah={320}>
               <Table>
                 <Table.Tbody>
                   {result.results.map((r) => (
                     <Table.Tr key={r.line} bg={r.ok ? undefined : 'red.1'} c={r.ok ? undefined : 'red.9'}>
-                      <Table.Td>{r.line}</Table.Td><Table.Td>{r.name}</Table.Td><Table.Td>{r.loginId}</Table.Td><Table.Td>{r.ok ? `만듦${r.warnings?.length ? ` — ${r.warnings.map((w) => w.msg).join(' ')}` : ''}` : r.error}</Table.Td>
+                      <Table.Td>{r.line}</Table.Td><Table.Td>{r.name}</Table.Td><Table.Td>{r.loginId}</Table.Td><Table.Td>{r.ok ? madeText(r) : r.error}</Table.Td>
                     </Table.Tr>
                   ))}
                 </Table.Tbody>
