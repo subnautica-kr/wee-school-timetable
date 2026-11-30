@@ -11,6 +11,7 @@ import { makeXlsx } from '../export/xlsx.js';
 import { makeHwpx } from '../export/hwpx.js';
 import { makeTemplate, parseRows, readTable } from '../export/import.js';
 import { fail } from '../fail.js';
+import { seesDrafts, draftParams } from '../draftScope.js';
 import { TIMETABLE_STATUS } from '../../shared/codes.js';
 
 // 출력 · 급식 벽시계 · 반 비교 · 담임 과목 취합본 올리기. 기관 경계는 다른 경로와 같다(세션 기관·역할·404).
@@ -43,8 +44,8 @@ export function exportRouter(pool) {
   // 내려받을 시간표 고르기 — 확정본(적용 시작일 순) 먼저, 시안은 그 뒤
   r.get('/export/targets', view, guard(async (req, res) => {
     const { rows } = await pool.query(
-      `SELECT id, name, status, starts_on FROM timetable WHERE org_id = $1 AND deleted_at IS NULL
-        ORDER BY (status = '${TIMETABLE_STATUS.CONFIRMED}') DESC, starts_on DESC NULLS LAST, id DESC`, [req.orgId]);
+      `SELECT id, name, status, starts_on FROM timetable WHERE org_id = $1 AND deleted_at IS NULL AND ($2::boolean OR status = $3)
+        ORDER BY (status = '${TIMETABLE_STATUS.CONFIRMED}') DESC, starts_on DESC NULLS LAST, id DESC`, [req.orgId, ...draftParams(req)]);
     res.json(rows);
   }));
 
@@ -63,7 +64,7 @@ export function exportRouter(pool) {
     const tid = id.safeParse(req.params.tid);
     if (!f || !tid.success) return notFound(res);
     const d = await loadSheetData(pool, req.orgId, tid.data);
-    if (!d) return notFound(res);
+    if (!d || (!seesDrafts(req) && d.tt.status !== TIMETABLE_STATUS.CONFIRMED)) return notFound(res);
     const st = await loadSettings(pool, req.orgId);
     const v = ['teacher', 'room'].includes(req.query.view) ? req.query.view : 'class';
     const one = req.query.id ? id.safeParse(req.query.id) : null;
@@ -87,7 +88,7 @@ export function exportRouter(pool) {
     const a = id.safeParse(req.query.a); const b = id.safeParse(req.query.b);
     if (!tid.success || !a.success || !b.success) return notFound(res);
     const d = await loadSheetData(pool, req.orgId, tid.data);
-    if (!d) return notFound(res);
+    if (!d || (!seesDrafts(req) && d.tt.status !== TIMETABLE_STATUS.CONFIRMED)) return notFound(res);
     const ca = d.classrooms.find((c) => Number(c.id) === a.data); const cb = d.classrooms.find((c) => Number(c.id) === b.data);
     if (!ca || !cb) return notFound(res);
     const st = await loadSettings(pool, req.orgId);

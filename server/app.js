@@ -89,7 +89,7 @@ export function createApp(pool, opts = {}) {
     const a = Buffer.from(sent);
     const b = Buffer.from(req.session.csrf);
     if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-      return res.status(403).json({ error: t('admin.srv_app.csrf_bad') });
+      return res.status(403).json({ error: t('admin.srv_app.csrf_bad'), session: 'csrf' }); // 세션이 바뀌었거나 끊긴 것 — 화면이 로그인으로 보낸다(T-1342)
     }
     next();
   });

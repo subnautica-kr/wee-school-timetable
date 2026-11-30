@@ -89,7 +89,10 @@ test('경로: 겹쳐도 저장된다 · 수위 따라 색 · 비우기 · 권한
     assert.equal(e.status, 200);
     const mine = await A('GET', `${P}/timetables/${tt.json.id}/mine`);
     assert.equal(mine.json.cells.length, 1);
+    assert.equal((await S('GET', `${P}/timetables/${tt.json.id}/mine`)).status, 404); // 시안은 교직원에게 안 보인다(T-1342)
+    await pool.query(`UPDATE timetable SET status = '확정' WHERE id = $1`, [tt.json.id]);
     assert.equal((await S('GET', `${P}/timetables/${tt.json.id}/mine`)).json.cells.length, 0);
+    await pool.query(`UPDATE timetable SET status = '시안' WHERE id = $1`, [tt.json.id]);
     assert.equal((await S('PUT', `${P}/timetables/${tt.json.id}/cells`, { classroom_id: c1, weekday: 2, period: 1, membership_id: stf.m })).status, 404);
     assert.equal((await A('PUT', `${P}/timetables/${tt.json.id}/cells`, { classroom_id: c1, weekday: 9, period: 1 })).status, 400);
   });

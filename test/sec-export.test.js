@@ -26,6 +26,8 @@ test('내보내기', { skip: !HAS_DB && 'DB 없음' }, async (t) => {
   await q(`UPDATE membership SET name = 'A교사-표식' WHERE id = $1`, [f.users.staffA.mid]);
   await q(`INSERT INTO cell (org_id, timetable_id, classroom_id, weekday, period, subject_id, membership_id) VALUES ($1,$2,$3,1,1,$4,$5)`, [f.orgA, A.tt, A.class, A.subject, f.users.staffA.mid]);
   await q(`INSERT INTO cell (org_id, timetable_id, classroom_id, weekday, period, subject_id, membership_id, special_room_id) VALUES ($1,$2,$3,1,2,$4,$5,$6)`, [f.orgA, A.tt, A.class, B.subject, f.users.adminB.mid, B.room]);
+  // 교직원·보기만은 확정본만 받는다(T-1342) — 이 시험의 A 시간표는 확정본으로 둔다
+  await q(`UPDATE timetable SET status = '확정' WHERE id = $1`, [A.tt]);
   // 암호화 사유·메모
   await q(`UPDATE substitute SET reason_enc = $2, reason_kind = '연가' WHERE id = $1`, [A.sub, seal(SECRET_REASON)]);
   await q(`UPDATE attendance SET memo_enc = $2 WHERE id = $1`, [B.att, seal(SECRET_REASON)]);
@@ -108,10 +110,21 @@ test('내보내기', { skip: !HAS_DB && 'DB 없음' }, async (t) => {
     }
   });
 
+  await t.test('시안은 교직원·보기만에게 404, 대상 목록에도 없다(T-1342)', async () => {
+    const draft = (await q(`INSERT INTO timetable (org_id, term_id, name, status) VALUES ($1,$2,'A시안-표식','시안') RETURNING id`, [f.orgA, A.term])).rows[0].id;
+    const view = await f.as('viewA');
+    for (const c of [staff, view]) {
+      for (const fmt of ['pdf', 'xlsx', 'hwpx']) assert.equal((await get(c, `${oA}/timetables/${draft}/export.${fmt}`)).status, 404, fmt);
+      assert.ok(!(await get(c, `${oA}/export/targets`)).buf.toString().includes('A시안-표식'));
+    }
+    const admin = await f.as('adminA');
+    assert.equal((await get(admin, `${oA}/timetables/${draft}/export.xlsx`)).status, 200);
+  });
+
   await t.test('파일 이름: 시간표 이름에 경로·따옴표·줄바꿈을 넣어도 Content-Disposition 이 안 깨진다', async () => {
     const evil = ['../../etc/passwd', '..\\..\\win.ini', 'a"; filename="evil.exe', "x'y(z)*", 'line1\r\nX-Injected: 1', '한글/이름?*:<>|', '%2e%2e%2f', '‮fdp.exe'];
     for (const [i, name] of evil.entries()) {
-      const id = (await q(`INSERT INTO timetable (org_id, term_id, name) VALUES ($1,$2,$3) RETURNING id`, [f.orgA, A.term, name])).rows[0].id;
+      const id = (await q(`INSERT INTO timetable (org_id, term_id, name, status) VALUES ($1,$2,$3,'확정') RETURNING id`, [f.orgA, A.term, name])).rows[0].id;
       for (const fmt of ['pdf', 'xlsx', 'hwpx']) {
         const r = await get(staff, `${oA}/timetables/${id}/export.${fmt}`);
         assert.equal(r.status, 200, `${i} ${fmt} → ${r.status}`);
@@ -141,7 +154,7 @@ test('내보내기', { skip: !HAS_DB && 'DB 없음' }, async (t) => {
     // 로그인 안 한 사람
     for (const p of [`${oA}/timetables/${A.tt}/export.xlsx`, `${oA}/export/targets`]) {
       const r = await fetch(f.base + p);
-      assert.equal(r.status, 404, p); // 권한 없음은 404 로 감춘다(guard.js)
+      assert.equal(r.status, 401, p); // 로그인 안 함은 401 {session:'ended'}(T-1342) · 기관 불일치·권한 부족만 404 로 감춘다
     }
   });
 

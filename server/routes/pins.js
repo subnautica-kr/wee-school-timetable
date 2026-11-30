@@ -1,6 +1,7 @@
 import express from 'express';
 import { z } from 'zod';
 import { requireOrgAction } from '../guard.js';
+import { seesDrafts } from '../draftScope.js';
 import { currentTerm } from './school.js';
 import { CEIL, limitWarnings, loadConfig, withWarnings } from '../orgConfig.js';
 import { fail } from '../fail.js';
@@ -32,9 +33,11 @@ export function pinsRouter(pool) {
     try {
       const t = await currentTerm(pool, req.orgId);
       const kind = [PIN_TARGET.TEACHER, PIN_TARGET.CLASS, PIN_TARGET.ROOM].includes(req.query.target_kind) ? req.query.target_kind : null;
+      // 관리자가 아니면 내 교사 칸 것만 — 남의 금지 칸은 내려주지 않는다(T-1342)
+      const mine = seesDrafts(req) ? null : (await pool.query(`SELECT id FROM membership WHERE org_id = $1 AND user_id = $2 AND deleted_at IS NULL`, [req.orgId, req.session.userId])).rows[0]?.id ?? -1;
       const { rows } = await pool.query(
-        `SELECT ${COLS} FROM pin WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL AND ($3::text IS NULL OR target_kind = $3) ORDER BY target_kind, target_id, weekday, period`,
-        [req.orgId, t.id, kind],
+        `SELECT ${COLS} FROM pin WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL AND ($3::text IS NULL OR target_kind = $3) AND ($4::bigint IS NULL OR (target_kind = '${PIN_TARGET.TEACHER}' AND target_id = $4)) ORDER BY target_kind, target_id, weekday, period`,
+        [req.orgId, t.id, kind, mine],
       );
       res.json(rows);
     } catch (e) { next(e); }
