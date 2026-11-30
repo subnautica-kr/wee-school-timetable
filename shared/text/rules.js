@@ -142,5 +142,38 @@ export default {
     "save": "소규모교 저장",
     "save_hint": "반을 2개 이상 고른 묶음만 저장됩니다.",
     "saved": "소규모교 설정을 저장했습니다."
+  },
+  "check_rule": {
+    "_자리": "시간표·명단·근태 화면 › 규칙 수위 표·저장 뒤 알림 줄 › 규칙 이름을 보일 때",
+    "load_missing_teacher": "시수표에 빠진 교사",
+    "load_short": "시수 부족",
+    "room_capacity": "특별실 정원 초과",
+    "attendance_subject": "근태 허용 교과 밖",
+    "teacher_overlap": "교사 겹침",
+    "room_overlap": "특별실 겹침",
+    "lunch_conflict": "급식 시각 충돌",
+    "pin_conflict": "고정·금지 충돌",
+    "attendance_month_cap": "근태 월 상한 초과",
+    "weekday_range": "기관 요일 밖 칸",
+    "edit_confirmed": "확정된 시간표 고치기",
+    "edit_closed_month": "마감된 달 고치기",
+    "duty_unknown": "명단 담당 구분이 기관 목록 밖",
+    "hide_roster": "명단 숨김"
+  },
+  "violation": {
+    "_자리": "시간표 화면 › 저장 뒤 알림 줄 › 위반 내용을 적을 때",
+    "weekday_out": "요일 {요일} — 기관 요일({요일수}일) 밖 칸 {수}개",
+    "other_org": "교사 겹침 — 다른 기관 수업과 ({요일}요일 {교시}교시)",
+    "other_org_second": "교사 겹침(둘째 교사) — 다른 기관 수업과 ({요일}요일 {교시}교시)"
+  },
+  "sub_reason": {
+    "_자리": "보결 화면 › 보결 후보 목록 › 후보에서 빼거나 경고를 달 때",
+    "assistant": "보조 인력은 담임·전담 구분이 없어 보결 후보에서 빠지는 분입니다",
+    "held": "보조 인력 수업이라 교실에 매여 있음",
+    "lunch": "급식지도 시간",
+    "absent": "이 시간에 본인 보결을 올림(결강)",
+    "fixed": "고정일정(회의·출장 등) 금지 칸",
+    "teaching": "그 시간에 수업 중",
+    "no_homeroom": "반이 안 붙어 수업 중인지 모름"
   }
 };

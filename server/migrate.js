@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createPool } from './db.js';
+import { t } from '../shared/text/index.js';
 
 export async function migrate(pool) {
   // 시험 파일 여럿이 동시에 migrate 해도 부딪히지 않게 DB 잠금으로 한 줄 세운다
@@ -35,7 +36,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (let i = 0; i < 20; i++) {
     try {
       await migrate(pool);
-      console.log('스키마 적용 완료');
+      console.log(t('admin.srv_boot.migrate_ok'));
       last = null;
       break;
     } catch (e) {
@@ -45,7 +46,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   await pool.end();
   if (last) {
-    console.error('스키마 적용 실패:', last.message);
+    console.error(t('admin.srv_boot.migrate_fail'), last.message);
     process.exit(1);
   }
 }

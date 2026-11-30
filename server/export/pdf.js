@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PDFDocument, rgb } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
+import { t } from '../../shared/text/index.js';
 
 const FONT_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'fonts');
 const hex = (h) => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
@@ -22,10 +23,12 @@ function wrap(font, text, size, width) {
 
 // 범례 항목 [색, 글자] — 설정에서 만든다(하드코딩 금지)
 // duties: 기관 직무 목록 — 담임 말고 나머지가 전담 쪽 글자색(기본 전담·비교과)
-export const legendOf = (st, duties = ['담임', '전담', '비교과']) => [
-  [st.changcheColor, `창체(${st.changcheNames.join('·')})`],
-  [st.specialistColor, duties.filter((d) => d !== '담임').join('·') || '전담'],
-  [st.shadeColor, `${st.shadeRoomKeywords.join('·')} 특별실 칸`],
+const DUTY_HOMEROOM = '담임'; // 문구-예외: 저장 값
+const DUTY_DEFAULTS = ['담임', '전담', '비교과']; // 문구-예외: 저장 값
+export const legendOf = (st, duties = DUTY_DEFAULTS) => [
+  [st.changcheColor, t('output.legend.changche', { 이름: st.changcheNames.join('·') })],
+  [st.specialistColor, duties.filter((d) => d !== DUTY_HOMEROOM).join('·') || t('output.legend.specialist')],
+  [st.shadeColor, t('output.legend.shade', { 낱말: st.shadeRoomKeywords.join('·') })],
 ];
 
 // sheets → PDF 바이트. A4 가로 · 시트마다 한 쪽. 창체 파랑 · 전담 빨강 · 음영은 설정 색.

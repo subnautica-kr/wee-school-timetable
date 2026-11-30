@@ -2,17 +2,20 @@
 // 상한(limits)은 거부선이 아니라 「평소보다 큼」 경고선이다. 거부는 아래 CEIL(넓은 안전 천장)에서만 한다.
 import { FEATURES, featuresUpTo } from '../shared/features.js';
 import { periodsMax } from '../shared/periods.js';
+import { t } from '../shared/text/index.js';
+
+const DUTY = { HOMEROOM: '담임', SPECIALIST: '전담', NONCLASS: '비교과' }; // 문구-예외: 저장 값
 
 export const DEFAULTS = {
-  weekdays: ['월', '화', '수', '목', '금'],
+  weekdays: ['월', '화', '수', '목', '금'], // 문구-예외: 저장 값
   semesterStarts: [3, 9],
   limits: { periods: 12, grades: 12, classNo: 60, students: 100, capacity: 500, loadPerWeek: 40, block: 3, cells: 5000, rosterRows: 1000 },
   substitute: { order: ['A', 'B', 'C', 'D'], assistants: 'warn', lunchDuty: 'warn' },
-  duties: ['담임', '전담', '비교과'],
+  duties: [DUTY.HOMEROOM, DUTY.SPECIALIST, DUTY.NONCLASS],
   roleLabels: {},
   attendanceMonthlyCap: null,
   // 권장 규칙 17 의 숫자 기본값 — 기관이 바꾸고 org.soft_weights.params 가 또 덮는다. lunchAfter 는 학교 기본에 점심 자리가 없는 학년의 값.
-  softParams: { maxConsec: 6, dailySubjectCap: 6, amTolerance: 3, maxPerDay: 6, teacherDayMode: '분산', earlyTiers: [1, 2], lunchAfter: 4 },
+  softParams: { maxConsec: 6, dailySubjectCap: 6, amTolerance: 3, maxPerDay: 6, teacherDayMode: '분산', earlyTiers: [1, 2], lunchAfter: 4 }, // 문구-예외: 저장 값
   features: Object.fromEntries(FEATURES.map((f) => [f.key, true])), // 기능 스위치 — 기본은 전부 켬(지금 쓰는 기관이 그대로 보인다). 새 기관만 NEW_ORG_FEATURES 를 심는다
   // 한 칸에 교사 둘(둘째 교사)을 학교가 어떻게 다룰지. inSubstitute: 둘째 교사로만 든 칸도 그 교사 결강(하루 결강)에 넣나 · inSoftScore: 자동 생성의 권장 점수(연강·하루 수업 수 등)가 둘째 교사 칸도 세나
   secondTeacher: { inSubstitute: true, inSoftScore: false },
@@ -27,7 +30,9 @@ export const NEW_ORG_FEATURES = featuresUpTo(1);
 // zod 가 거부하는 넓은 안전 천장(이 위는 입력 실수·남용). 기관 limits 는 이 밑에서 경고만 한다.
 export const CEIL = { periods: 30, grades: 20, classNo: 200, students: 300, capacity: 5000, loadPerWeek: 100, block: 12, cells: 50000, rosterRows: 5000 };
 
-const LABEL = { periods: '교시 수', grades: '학년', classNo: '반 번호', students: '학생 수', capacity: '정원', loadPerWeek: '주당 시수', block: '연강', cells: '칸 수', rosterRows: '명단 줄 수' };
+// 상한 이름표 — 문구 파일 admin.limit_label (설정 키 → 문구 키)
+const LABEL_KEY = { periods: 'periods', grades: 'grades', classNo: 'class_no', students: 'students', capacity: 'capacity', loadPerWeek: 'load_per_week', block: 'block', cells: 'cells', rosterRows: 'roster_rows' };
+const labelOf = (key) => (Object.hasOwn(LABEL_KEY, key) ? t(`admin.limit_label.${LABEL_KEY[key]}`) : key);
 
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
 // 깊은 병합 — 객체는 안으로 들어가 합치고 배열·값은 통째로 덮는다. undefined 는 건너뛴다.
@@ -53,7 +58,7 @@ export function limitWarnings(cfg, pairs) {
   const out = [];
   for (const [key, v] of Object.entries(pairs)) {
     const lim = cfg.limits?.[key];
-    if (typeof v === 'number' && typeof lim === 'number' && v > lim) out.push({ key, msg: `${LABEL[key] ?? key} ${v} — 평소보다 큽니다(기관 기준 ${lim}) — 맞는지 확인해 주세요` });
+    if (typeof v === 'number' && typeof lim === 'number' && v > lim) out.push({ key, msg: t('admin.config_warn.limit', { 항목: labelOf(key), 값: v, 한도: lim }) });
   }
   return out;
 }
@@ -62,10 +67,10 @@ export function limitWarnings(cfg, pairs) {
 export const withWarnings = (body, warnings) => (warnings.length ? { ...body, warnings } : body);
 
 // 담당 구분이 기관 목록 안인가. '담임' 은 후보 등급이 쓰는 값이라 늘 아는 값이다.
-export const dutyKnown = (cfg, duty) => !duty || duty === '담임' || cfg.duties.includes(duty);
+export const dutyKnown = (cfg, duty) => !duty || duty === DUTY.HOMEROOM || cfg.duties.includes(duty);
 // 명단 올리기 글 → 담당 구분. 목록 글 그대로 > 담임 > 전담 > 비교과(옛 말 '전담·비교과' 는 전담). 그 밖 글은 그대로 두고(undefined = 너무 김) 알림 몫.
-export const dutyFromText = (cfg, t) => (t === '' ? null : cfg.duties.includes(t) ? t : t.includes('담임') ? '담임' : t.includes('전담') ? '전담' : t.includes('비교과') ? '비교과' : t.length <= 20 ? t : undefined);
-export const dutyWarnings = (cfg, duty) => (dutyKnown(cfg, duty) ? [] : [{ key: 'duty', msg: `담당 구분 「${duty}」 은 기관 목록(${cfg.duties.join('·')})에 없습니다 — 맞는지 확인해 주세요` }]);
+export const dutyFromText = (cfg, t) => (t === '' ? null : cfg.duties.includes(t) ? t : t.includes(DUTY.HOMEROOM) ? DUTY.HOMEROOM : t.includes(DUTY.SPECIALIST) ? DUTY.SPECIALIST : t.includes(DUTY.NONCLASS) ? DUTY.NONCLASS : t.length <= 20 ? t : undefined);
+export const dutyWarnings = (cfg, duty) => (dutyKnown(cfg, duty) ? [] : [{ key: 'duty', msg: t('admin.config_warn.duty_unknown', { 구분: duty, 목록: cfg.duties.join('·') }) }]);
 
 // 학기: 시작 달 목록(길이 자유)에서 이번 달이 속한 구간의 번호(1부터). 첫 시작 달 앞은 마지막 학기(해 넘김).
 export function semesterOf(cfg, month) {

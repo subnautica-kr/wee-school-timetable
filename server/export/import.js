@@ -6,7 +6,8 @@ import { loadsSpec, pinsSpec } from './loadsImport.js';
 import { gradeSpec, roomsSpec } from './schoolImport.js';
 
 // 담임 과목 취합본 읽기 — 엑셀(.xlsx) · 한글(.hwpx). 못 읽은 줄은 버리지 않고 ok:false 로 돌려 화면이 빨강으로 보인다.
-export const TEMPLATE_HEADER = ['학년', '반', '교과', '주당 시수'];
+// 머리 글자는 문구 파일 output.import_head 한 곳 — 올리면 parseRows 가 이 낱말(학년·반·교과·시수)로 열을 다시 찾는다
+export const TEMPLATE_HEADER = ['grade', 'cls', 'subject', 'hours'].map((k) => t(`output.import_head.${k}`));
 
 const text = (v) => {
   if (v == null) return '';
@@ -29,12 +30,12 @@ const unesc = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quo
 export async function readHwpx(buf) {
   const zip = await JSZip.loadAsync(buf);
   const names = Object.keys(zip.files).filter((n) => /^Contents\/section\d+\.xml$/.test(n)).sort();
-  if (!names.length) throw Object.assign(new Error('hwpx 가 아닙니다'), { status: 400 });
+  if (!names.length) throw Object.assign(new Error(t('output.import_err.not_hwpx')), { status: 400 });
   const rows = [];
   for (const n of names) {
     const xml = await zip.files[n].async('string');
     for (const tr of xml.match(/<hp:tr[\s>][\s\S]*?<\/hp:tr>/g) ?? []) {
-      rows.push((tr.match(/<hp:tc[\s>][\s\S]*?<\/hp:tc>/g) ?? []).map((tc) => unesc((tc.match(/<hp:t>([\s\S]*?)<\/hp:t>/g) ?? []).map((t) => t.replace(/<\/?hp:t>/g, '')).join(' ').trim())));
+      rows.push((tr.match(/<hp:tc[\s>][\s\S]*?<\/hp:tc>/g) ?? []).map((tc) => unesc((tc.match(/<hp:t>([\s\S]*?)<\/hp:t>/g) ?? []).map((x) => x.replace(/<\/?hp:t>/g, '')).join(' ').trim())));
     }
   }
   return rows;
@@ -42,7 +43,7 @@ export async function readHwpx(buf) {
 
 export async function readTable(buf) {
   // zip 시그니처(PK)만 확인한다 — xlsx 와 hwpx 둘 다 zip 이라 안의 파일로 가른다
-  if (!(buf?.length > 4 && buf[0] === 0x50 && buf[1] === 0x4b)) throw Object.assign(new Error('엑셀(.xlsx)이나 한글(.hwpx) 파일이 아닙니다'), { status: 400 });
+  if (!(buf?.length > 4 && buf[0] === 0x50 && buf[1] === 0x4b)) throw Object.assign(new Error(t('output.import_err.not_table')), { status: 400 });
   const zip = await JSZip.loadAsync(buf);
   if (zip.file('mimetype') || Object.keys(zip.files).some((n) => n.startsWith('Contents/section'))) return readHwpx(buf);
   return readXlsx(buf);
@@ -65,9 +66,9 @@ export function parseRows(table, { classrooms, subjects }) {
     const cl = classrooms.find((c) => c.grade === grade && c.class_no === cls);
     const sb = bySub.get(subName);
     const why = [];
-    if (!cl) why.push('반을 찾지 못함');
-    if (!sb) why.push('교과를 찾지 못함');
-    if (!(hours > 0)) why.push('시수를 읽지 못함');
+    if (!cl) why.push(t('output.import_err.no_class'));
+    if (!sb) why.push(t('output.import_err.no_subject'));
+    if (!(hours > 0)) why.push(t('output.import_err.no_hours'));
     out.push({ line: i + 1, grade, class_no: cls, subject: subName, hours, classroom_id: cl?.id ?? null, subject_id: sb?.id ?? null, ok: !why.length, reason: why.join(' · ') });
   });
   return out;
@@ -75,9 +76,9 @@ export function parseRows(table, { classrooms, subjects }) {
 
 export async function makeTemplate() {
   const wb = new ExcelJS.Workbook();
-  const ws = wb.addWorksheet('담임 과목');
+  const ws = wb.addWorksheet(t('output.import_head.sheet'));
   ws.addRow(TEMPLATE_HEADER).font = { bold: true };
-  ws.addRow([3, 1, '체육', 3]);
+  ws.addRow([3, 1, t('output.import_head.ex_subject'), 3]);
   ws.columns.forEach((c) => { c.width = 12; });
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
