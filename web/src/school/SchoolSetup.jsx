@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, Badge, Button, Card, Group, Stack, Text } from '@mantine/core';
 import { api } from '../api.js';
 import T, { t } from '../T.jsx';
+import { stepLabel } from './setupSteps.js';
 
 // 학교 자료 넣기 7단계 — 1~5 양식 받기+올리기(올리면 바로 저장) · 6 확인 · 7 생성. 서버: /school-setup/*
 const STEPS = ['school', 'rooms', 'roster', 'loads', 'pins'];
@@ -35,7 +36,7 @@ function StepCard({ S, step, onChanged, goOld }) {
     try {
       const res = await fetch(`/api${S}/${key}/file`, { credentials: 'same-origin' });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || '');
-      saveBlob(await res.blob(), t('school.setup_file.name', { 단계: step.label })); // 문구-예외: 문구 변수 이름
+      saveBlob(await res.blob(), t('school.setup_file.name', { 단계: stepLabel(step) })); // 문구-예외: 문구 변수 이름
     } catch (e) { setErr(t('school.wizard_msg.fail', { 사유: e.message })); } // 문구-예외: 문구 변수 이름
   }
   async function send(file, partial) {
@@ -74,7 +75,7 @@ function StepCard({ S, step, onChanged, goOld }) {
       <Stack gap="xs">
         <Group justify="space-between">
           <Group gap="xs">
-            <Text fw={600}>{step.no}. {step.label}</Text>
+            <Text fw={600}>{step.no}. {stepLabel(step)}</Text>
             <Badge color={step.done ? 'green' : 'gray'} variant={step.done ? 'filled' : 'light'}>{t(step.done ? 'school.wizard.done' : 'school.wizard.todo')}</Badge>
             {step.optional && <Badge variant="outline" color="gray">{t('school.wizard.optional')}</Badge>}
           </Group>
@@ -133,7 +134,7 @@ export default function SchoolSetup({ P, goOld, go }) {
         <Stack gap="xs">
           <Group justify="space-between">
             <Group gap="xs">
-              <Text fw={600}>{chk.no}. {chk.label}</Text>
+              <Text fw={600}>{chk.no}. {stepLabel(chk)}</Text>
               <Badge color={chk.done ? 'green' : 'gray'} variant={chk.done ? 'filled' : 'light'}>{t(chk.done ? 'school.wizard.done' : 'school.wizard.todo')}</Badge>
             </Group>
             <Button variant="subtle" size="xs" onClick={load}>{t('school.wizard_btn.recheck')}</Button>
@@ -151,7 +152,7 @@ export default function SchoolSetup({ P, goOld, go }) {
       <Card withBorder padding="sm" data-testid="setup-step-generate">
         <Stack gap="xs">
           <Group gap="xs">
-            <Text fw={600}>{gen.no}. {gen.label}</Text>
+            <Text fw={600}>{gen.no}. {stepLabel(gen)}</Text>
             <Badge color={gen.done ? 'green' : 'gray'} variant={gen.done ? 'filled' : 'light'}>{t(gen.done ? 'school.wizard.done' : 'school.wizard.todo')}</Badge>
           </Group>
           <Text size="sm" c="dimmed"><T k="school.wizard_step.generate" /></Text>
