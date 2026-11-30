@@ -1,6 +1,6 @@
 {
   "name": "wee-school-timetable",
-  "version": "0.3.8",
+  "version": "0.3.9",
   "private": true,
   "type": "module",
   "description": "학교 시간표 웹앱",
