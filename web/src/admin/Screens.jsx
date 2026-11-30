@@ -31,7 +31,7 @@ import Substitute from '../operations/Substitute.jsx';
 import Rooms from '../operations/Rooms.jsx';
 import Output from '../export/Output.jsx';
 import { useOrgConfig } from '../orgConfig.js';
-import { visibleMenus } from '../features.js';
+import { visibleMenus, visibleTabs, SCHOOL_TAB_FEATURE } from '../features.js';
 import { pickTab, useRoute } from '../tabRoute.js';
 
 const orderText = (features) => t('admin.screens.order_hint', { 순서: orderLine(features) }); // 문구-예외: 문구 변수 이름
@@ -134,7 +134,7 @@ function OrgTabs({ user, admin, P, phone, tabProps, onUser, onLogout, features, 
       {on('approve') && <Panel v="approve" hint={H.approve}><Approve orgId={user.orgId} /></Panel>}
       {on('school') && <Panel v="school" hint={H.school}><SchoolPage user={user} goTab={setTab} focus={focus} setupGo={setupGo} /></Panel>}
       <Panel v="grid" hint={H.grid}><Grid P={P} admin={admin} /></Panel>
-      {on('gen') && <Panel v="gen"><AutoGen P={P} onGoVacant={() => { setFocus(Date.now()); setTab('school'); }} /></Panel>}
+      {on('gen') && <Panel v="gen"><AutoGen P={P} onGoVacant={() => { setFocus(Date.now()); setTab('school'); }} onGoLoads={on('school') && visibleTabs(SCHOOL_TAB_FEATURE, features, ['loads']).includes('loads') ? (classId) => goRoute(['school', 'loads', String(classId)]) : undefined} /></Panel>}
       {on('softset') && <Panel v="softset" hint={H.softset}><SoftSettings P={P} /></Panel>}
       {on('orgcfg') && <Panel v="orgcfg" hint={H.orgcfg}><OrgConfig P={P} /></Panel>}
       {on('out') && <Panel v="out" hint={H.out}><Output P={P} admin={admin} onGoSetup={admin ? goSetup : undefined} /></Panel>}
