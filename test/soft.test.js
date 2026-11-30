@@ -9,8 +9,8 @@ const base = {
 };
 const cell = (classroom_id, weekday, period, teacher_id, subject_id = 1, room_id = null) => ({ classroom_id, weekday, period, teacher_id, subject_id, room_id });
 
-test('규칙 17개가 다 있다', () => {
-  assert.equal(Object.keys(SOFT_RULES).length, 17);
+test('규칙 18개가 다 있다', () => {
+  assert.equal(Object.keys(SOFT_RULES).length, 18);
   for (const k of Object.keys(SOFT_RULES)) assert.equal(typeof rules[k], 'function', k);
 });
 

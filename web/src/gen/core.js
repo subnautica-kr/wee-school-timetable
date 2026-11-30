@@ -24,8 +24,8 @@ export const HARD_RULES = [
 ];
 
 // 저장 값(화면 글자 아님) — 고정·금지 칸(pins)의 대상 종류·칸 종류 · 특별실 쓰임. 비교는 이 상수로만.
-const PIN_TARGET = Object.freeze({ CLASS: '반', TEACHER: '교사', ROOM: '특별실' }); // 문구-예외: 저장 값
-const PIN_FIXED = '고정'; // 문구-예외: 저장 값
+export const PIN_TARGET = Object.freeze({ CLASS: '반', TEACHER: '교사', ROOM: '특별실' }); // 문구-예외: 저장 값
+export const PIN_FIXED = '고정'; // 문구-예외: 저장 값
 const ROOM_RESERVE = '예약용'; // 문구-예외: 저장 값
 
 export const DAYS = 5; // 기본 요일 수(기관 설정 weekdays 가 input.days 로 덮는다)
@@ -494,6 +494,59 @@ export function solve(prep, { seed = 1, strategy = 0, deadline = Date.now() + 30
     rr = roundRobin(prep);
   }
 
+  // 6) 앞쪽 채우기(T-1340b) — 반·요일마다 마지막 수업 앞의 빈 교시(금지 칸 제외)를 같은 날 뒤 교시 수업이나
+  //    다른 날 맨 끝의 1시간짜리 수업으로 메운다. 옮긴 칸이 비킬 것 없이(cost 0) 들어갈 때만, 진도 어긋남이 늘면 되돌린다.
+  const slot = (c, d, p) => classOcc[(c * DAYS + d) * W + p];
+  const lastOf = (c, d) => { for (let p = classes[c].PD[d]; p >= 1; p--) if (slot(c, d, p) !== -1) return p; return 0; };
+  const holes = (c, d) => {
+    const out = [];
+    const last = lastOf(c, d);
+    for (let p = 1; p < last; p++) if (slot(c, d, p) === -1 && !classBlock[(c * DAYS + d) * W + p]) out.push(p);
+    return out;
+  };
+  const movable = (o) => o >= 0 && !lessons[o].fixed && lessons[o].cs.length === 1;
+  const tryMove = (L, d, p) => {
+    const od = L.d, op = L.p;
+    const before = L.g ? groupRR(prep, prep.groups.get(L.g)) : 0;
+    remove(L);
+    if (cost(L, d, p) === 0) {
+      place(L, d, p);
+      if (!L.g || groupRR(prep, prep.groups.get(L.g)) <= before) return true;
+      remove(L);
+    }
+    place(L, od, op);
+    return false;
+  };
+  if (!queue.length) {
+    for (let pass = 0, moved = true; moved && pass < 8; pass++) { // 마감과 무관 — 5단계가 마감까지 쓰므로 여기서 마감을 보면 아예 안 돈다
+      moved = false;
+      for (let c = 0; c < nC; c++) for (let d = 0; d < DAYS; d++) {
+        for (const p of holes(c, d)) {
+          if (slot(c, d, p) !== -1) continue;
+          let done = false;
+          // 같은 날 뒤 교시 수업(끝에서부터 — 끝을 당겨야 새 빈 칸이 덜 생긴다)
+          for (let q = lastOf(c, d); q > p && !done; q--) {
+            const o = slot(c, d, q);
+            if (!movable(o) || lessons[o].p <= p) continue;
+            done = tryMove(lessons[o], d, p);
+          }
+          // 다른 날 맨 끝의 1시간짜리 수업
+          for (let d2 = 0; d2 < DAYS && !done; d2++) {
+            if (d2 === d) continue;
+            const q = lastOf(c, d2);
+            const o = q ? slot(c, d2, q) : -1;
+            if (!movable(o) || lessons[o].span !== 1) continue;
+            done = tryMove(lessons[o], d, p);
+          }
+          if (done) moved = true;
+        }
+      }
+    }
+    rr = roundRobin(prep);
+  }
+  let gaps = 0;
+  for (let c = 0; c < nC; c++) for (let d = 0; d < DAYS; d++) gaps += holes(c, d).length;
+
   const cells = [];
   for (const L of lessons) {
     if (L.d < 0) continue;
@@ -508,7 +561,7 @@ export function solve(prep, { seed = 1, strategy = 0, deadline = Date.now() + 30
   const unplaced = queue.flatMap((L) => L.cs.map((c) => ({ classroom_id: classes[c].id, subject_id: L.s, membership_id: L.line.membership_id ?? null, ...(L.sec != null ? { second_membership_id: L.sec } : {}), hours: L.span, ...(L.cs.length > 1 ? { combined: true } : {}) })));
   const warnings = [...(prep.warnings || []), ...unplaced.filter((u) => u.hours > 1).map((u) => ({ rule: 'block_unplaced', classroom_id: u.classroom_id, subject_id: u.subject_id, hours: u.hours }))]; // 연강을 못 놓음 — 막지 않고 알린다
   for (const L of queue) if (L.alt || L.rs?.length) warnings.push({ rule: 'room_pool_full', classroom_id: classes[L.c].id, subject_id: L.s, hours: L.span }); // 방이 걸린 수업을 못 놓음(후보 방 수와 상관없이) — 알리고 생성은 계속
-  return { cells, unplaced, warnings, hard: unplaced.reduce((a, u) => a + u.hours, 0), rr, iter };
+  return { cells, unplaced, warnings, hard: unplaced.reduce((a, u) => a + u.hours, 0), rr, gaps, iter };
 }
 
 // 진도 맞춤 위반 수 — 한 교사 안 같은 학년·과목 묶음에서, 반마다 세션을 시간순으로 세운 순번(ord)을 비교한다.
@@ -557,7 +610,7 @@ export function generate(input, { k = 8, perMs = 3000, seed = 1, softScore = () 
     try { soft = Number(softScore({ cells: r.cells, input })) || 0; } catch { soft = 0; }
     out.push({ ...r, soft, strategy: i, ms: Date.now() - s0 });
     // candidates: 지금까지 만든 것을 줄 세운 중간 결과(탭을 닫아도 이어 쓰도록 메인 스레드가 저장한다)
-    onProgress?.({ done: i + 1, k, hard: r.hard, rr: r.rr, candidates: [...out].sort((a, b) => a.hard - b.hard || a.rr - b.rr || a.soft - b.soft).map((c, rank) => ({ rank, hard: c.hard, rr: c.rr, soft: c.soft, cells: c.cells, unplaced: c.unplaced, warnings: c.warnings })) });
+    onProgress?.({ done: i + 1, k, hard: r.hard, rr: r.rr, candidates: [...out].sort((a, b) => a.hard - b.hard || a.rr - b.rr || a.soft - b.soft).map((c, rank) => ({ rank, hard: c.hard, rr: c.rr, gaps: c.gaps, soft: c.soft, cells: c.cells, unplaced: c.unplaced, warnings: c.warnings })) });
   }
   out.sort((a, b) => a.hard - b.hard || a.rr - b.rr || a.soft - b.soft);
   return { candidates: out.map((c, rank) => ({ ...c, rank })), skipped: prep.skipped.length, ms: Date.now() - t0 };
