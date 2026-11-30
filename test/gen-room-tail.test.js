@@ -34,6 +34,6 @@ test('연강이라 방 사용 시수보다 더 붙이면 room_block_whole 문구
   assert.ok(c.warnings.some((w) => w.rule === 'room_block_whole'));
   const texts = genNoteTexts(c);
   assert.equal(texts.length, 1);
-  assert.match(texts[0], /1시간 더 방을 붙였어요/);
+  assert.match(texts[0], /1시간 더 특별실을 붙였어요/);
   assert.match(genNoteTexts({ warnings: [{ rule: 'room_block_whole', hours: 3, room_hours: 1 }, { rule: 'room_block_whole', hours: 2, room_hours: 1 }] })[0], /3시간 더/);
 });

@@ -23,7 +23,7 @@ test('같은 시각 다른 반 칸에 든 교사 경고 — 첫째든 둘째든,
   assert.deepEqual(teacherClashes(cells, pick), [{ membership_id: 2, classroom_id: 11 }]);
   assert.deepEqual(teacherClashes(cells, { ...pick, classroom_id: 10, membership_id: 1, second_membership_id: null }), []);
   assert.deepEqual(teacherClashes(cells, { ...pick, second_membership_id: null, membership_id: 3 }), []);
-  assert.equal(clashText(teacherClashes(cells, pick), (id) => teachers.find((t) => t.id === id)?.name, () => '2-1'), '나 선생님은 같은 시각 2-1에 이미 들어 있습니다');
+  assert.equal(clashText(teacherClashes(cells, pick), (id) => teachers.find((t) => t.id === id)?.name, () => '2-1'), '나 선생님은 같은 시각 2-1에 이미 들어 있어요');
 });
 
 test('내 시간표 둘째 표시는 서버 second === true 일 때만', () => {
