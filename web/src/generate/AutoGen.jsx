@@ -17,6 +17,7 @@ import { useConfirm } from '../Confirm.jsx';
 import { loadPick, savePick, findById, saveFix, draftFixClass } from '../grid/pick.js';
 import { writeRoute } from '../tabRoute.js';
 import { cascadeOpts, useDelete } from '../DeleteDialog.jsx';
+import { memoGet, memoSet, readRes } from './genMemo.js';
 
 const K = 8; // 후보 수 기본값(화면 입력칸이 덮고 localStorage 에 기억)
 const PER_MS = 3000; // 후보 하나당 시간 기본값(ms)
@@ -91,10 +92,12 @@ function Generator({ P, input, onSaved, onGoVacant }) {
   const [opt, setOptState] = useState(() => clampOpt(readOpt(P)));
   const setOpt = (o) => { const c = clampOpt({ ...opt, ...o }); setOptState(c); try { localStorage.setItem(optKey(P), JSON.stringify(c)); } catch { /* 기억 못 해도 이번 화면엔 쓴다 */ } };
   const [run, setRun] = useState(null); // {done, k}
-  const [res, setRes] = useState(() => { try { return JSON.parse(localStorage.getItem(storeKey(P, input.term?.id)) || 'null'); } catch { return null; } });
-  const [rank, setRank] = useState(0);
-  const [name, setName] = useState('');
-  const [msg, setMsg] = useState(null);
+  const termId = input.term?.id;
+  const [res, setRes] = useState(() => { let raw = null; try { raw = localStorage.getItem(storeKey(P, termId)); } catch { /* 저장소를 못 읽으면 메모리로 */ } return readRes(P, termId, raw); });
+  const [rank, setRank] = useState(() => memoGet(P, termId)?.rank ?? 0); // 탭을 다녀와도 고른 순위·이름·저장 알림이 남는다(새로 고침 전까지 · T-1356a)
+  const [name, setName] = useState(() => memoGet(P, termId)?.name ?? '');
+  const [msg, setMsg] = useState(() => memoGet(P, termId)?.msg ?? null);
+  useEffect(() => { memoSet(P, termId, { res, rank, name, msg }); }, [P, termId, res, rank, name, msg]);
   const worker = useRef(null);
   const pkey = genKey(P.split('/')[2], input.term?.id);
   const [saved, setSaved] = useState(null);

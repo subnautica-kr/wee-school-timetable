@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { clearAllPartial } from './gen/store.js';
+import { memoClear } from './generate/genMemo.js';
 import { Alert, Anchor, Button, Center, Checkbox, Container, Paper, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
 import { api, clearPending, notifyDataChanged, onSessionEnded, readPending } from './api.js';
 import AdminScreens from './admin/Screens.jsx';
@@ -110,12 +111,13 @@ export default function App() {
   useEffect(() => {
     api('GET', '/auth/session').then(apply).catch(() => setUser(null));
   }, []);
-  useEffect(() => onSessionEnded(() => { setEnded(true); setView('login'); setUser(null); }), []); // 세션 끊김 → 로그인으로
+  useEffect(() => onSessionEnded(() => { memoClear(); setEnded(true); setView('login'); setUser(null); }), []); // 세션 끊김 → 로그인으로
 
   async function logout() {
     await api('POST', '/auth/logout');
     setView('login'); // 가입 직후 로그아웃해도 가입 화면이 아니라 로그인 화면으로
     setEnded(false);
+    memoClear(); // 자동 생성 화면 기억도 비운다(남의 결과가 안 보이게)
     await clearAllPartial(); // 생성 중간 결과는 로그아웃 때 지운다
     await reload();
   }
