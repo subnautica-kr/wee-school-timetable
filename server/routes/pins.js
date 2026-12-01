@@ -39,6 +39,45 @@ const cellOk = (c) => Number.isInteger(c?.weekday) && c.weekday >= 1 && c.weekda
 const J = (v) => JSON.stringify(v);
 const COLS = 'id, term_id, target_kind, target_id, weekday, period, kind, subject_id';
 
+// 칸 여럿에 고정·금지·풀기를 넣는 핵심 — 트랜잭션 안의 c 를 받는다. 이미 그 상태인 칸은 「그대로」(same).
+// item(rowId, 칸이름|null, 옛값, 새값) 은 되돌리기 기록을 남기는 부른 쪽 함수. 엑셀 올리기(loadsImport.js 고정금지)도 이걸 쓴다(T-1381w).
+export async function bulkPinCells(c, { orgId, termId, targetKind, targetId, action, subjectId, cells, item }) {
+  const fixing = action === PIN_KIND.FIXED;
+  const o = { added: 0, released: 0, same: 0 };
+  for (const cell of cells) {
+    const found = (await c.query(
+      `SELECT id, kind, subject_id::text AS subject_id FROM pin WHERE org_id = $1 AND term_id = $2 AND target_kind = $3 AND target_id = $4 AND weekday = $5 AND period = $6 AND deleted_at IS NULL ORDER BY id FOR UPDATE`,
+      [orgId, termId, targetKind, targetId, cell.weekday, cell.period],
+    )).rows;
+    if (action === PIN_RELEASE) {
+      if (!found.length) { o.same++; continue; }
+      for (const f of found) {
+        const now = (await c.query(`UPDATE pin SET deleted_at = now() WHERE id = $1 RETURNING deleted_at::text AS v`, [f.id])).rows[0].v;
+        await item(f.id, 'deleted_at', J(null), J(now));
+      }
+      o.released++;
+      continue;
+    }
+    const same = found.find((f) => f.kind === action);
+    if (same) {
+      if (!fixing || (same.subject_id ?? null) === (subjectId == null ? null : String(subjectId))) { o.same++; continue; }
+      await c.query(`UPDATE pin SET subject_id = $2 WHERE id = $1`, [same.id, subjectId]);
+      await item(same.id, 'subject_id', J(same.subject_id ?? null), J(subjectId == null ? null : String(subjectId)));
+      o.added++;
+      continue;
+    }
+    const row = (await c.query(
+      `INSERT INTO pin (org_id, term_id, target_kind, target_id, weekday, period, kind, subject_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+       RETURNING id, target_kind, target_id::text AS target_id, weekday::text AS weekday, period::text AS period, kind, subject_id::text AS subject_id`,
+      [orgId, termId, targetKind, targetId, cell.weekday, cell.period, action, subjectId],
+    )).rows[0];
+    const { id: rowId, ...now } = row;
+    await item(rowId, null, null, J(now));
+    o.added++;
+  }
+  return o;
+}
+
 export function pinsRouter(pool) {
   const r = express.Router({ mergeParams: true });
 
@@ -102,37 +141,7 @@ export function pinsRouter(pool) {
         )).rows[0].id);
         o.batchId = batchId;
         const item = (rowId, col, oldV, newV) => c.query(`INSERT INTO delete_batch_item (batch_id, table_name, row_id, column_name, old_value, new_value) VALUES ($1, 'pin', $2, $3, $4, $5)`, [batchId, rowId, col, oldV, newV]);
-        for (const cell of cells) {
-          const found = (await c.query(
-            `SELECT id, kind, subject_id::text AS subject_id FROM pin WHERE org_id = $1 AND term_id = $2 AND target_kind = $3 AND target_id = $4 AND weekday = $5 AND period = $6 AND deleted_at IS NULL ORDER BY id FOR UPDATE`,
-            [req.orgId, term.id, d.target_kind, d.target_id, cell.weekday, cell.period],
-          )).rows;
-          if (d.action === PIN_RELEASE) {
-            if (!found.length) { o.same++; continue; }
-            for (const f of found) {
-              const now = (await c.query(`UPDATE pin SET deleted_at = now() WHERE id = $1 RETURNING deleted_at::text AS v`, [f.id])).rows[0].v;
-              await item(f.id, 'deleted_at', J(null), J(now));
-            }
-            o.released++;
-            continue;
-          }
-          const same = found.find((f) => f.kind === d.action);
-          if (same) {
-            if (!fixing || (same.subject_id ?? null) === (subjectId == null ? null : String(subjectId))) { o.same++; continue; }
-            await c.query(`UPDATE pin SET subject_id = $2 WHERE id = $1`, [same.id, subjectId]);
-            await item(same.id, 'subject_id', J(same.subject_id ?? null), J(subjectId == null ? null : String(subjectId)));
-            o.added++;
-            continue;
-          }
-          const row = (await c.query(
-            `INSERT INTO pin (org_id, term_id, target_kind, target_id, weekday, period, kind, subject_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-             RETURNING id, target_kind, target_id::text AS target_id, weekday::text AS weekday, period::text AS period, kind, subject_id::text AS subject_id`,
-            [req.orgId, term.id, d.target_kind, d.target_id, cell.weekday, cell.period, d.action, subjectId],
-          )).rows[0];
-          const { id: rowId, ...now } = row;
-          await item(rowId, null, null, J(now));
-          o.added++;
-        }
+        Object.assign(o, await bulkPinCells(c, { orgId: req.orgId, termId: term.id, targetKind: d.target_kind, targetId: d.target_id, action: d.action, subjectId, cells, item }));
         return o;
       });
       await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'pins.bulk', table: 'delete_batch', rowId: out.batchId, after: { cells: cells.length, made: out.added, failed: rejected.length } });

@@ -1,5 +1,8 @@
 import ExcelJS from 'exceljs';
-import { CEIL } from '../orgConfig.js';
+import { CEIL, firstPeriodsOf, loadConfig } from '../orgConfig.js';
+import { bulkPinCells } from '../routes/pins.js';
+import { parsePeriodRange } from '../../shared/periodRange.js';
+import { periodsOn } from '../../shared/periods.js';
 import { t, 값이름, liveText } from '../../shared/text/index.js';
 import { EXAMPLE_ROW, headed } from './sheetHead.js';
 import { likelySamePairs, pairText } from '../../shared/sameName.js';
@@ -254,6 +257,8 @@ export const loadsSpec = {
 
 const TARGET_KINDS = ['교사', '반', '특별실']; // 문구-예외: 저장 값
 const PIN_KINDS = ['고정', '금지']; // 문구-예외: 저장 값
+const PIN_KIND_FIXED = PIN_KINDS[0];
+const J = (v) => JSON.stringify(v);
 const KIND_OF = (word) => TARGET_KINDS.find((k) => 값이름('pin.target_kind', k) === word || k === word);
 const dayChars = () => [...t('school.excel_pins.weekdays')];
 const pickTarget = (ctx, kind, s) => {
@@ -286,10 +291,20 @@ export const pinsSpec = {
   cols: [
     headed(PG, 'target_kind', true, { dbcols: ['target_kind', 'target_id'], required: true, list: () => TARGET_KINDS.map((k) => 값이름('pin.target_kind', k)), read: (s, ctx, cells) => readTarget(cells, ctx) }),
     headed(PG, 'target', true, { dbcols: ['target_kind', 'target_id'], required: true, read: (s, ctx, cells) => readTarget(cells, ctx) }),
-    headed(PG, 'weekday', false, { dbcols: ['weekday'], required: true,
-      read: (s) => { const i = s.length === 1 ? dayChars().indexOf(s) : -1; return i >= 0 ? { set: { weekday: i + 1 } } : { error: t('school.excel_err.weekday') }; } }),
-    headed(PG, 'period', false, { dbcols: ['period'], required: true,
-      read(s) { const n = numIn(s, this.head, 1, CEIL.periods); return n.error ? n : { set: { period: n.value } }; } }),
+    // 요일·교시 칸(T-1381w): 교시는 「3」 「1~3」 「5,6」 「1~3,5」 · 비우면 그 요일 종일. 요일을 비우면 그 교시 모든 요일. 둘 다 비면 그 줄만 못 읽음.
+    // 읽은 값은 set.wd(요일 목록 · null = 모든 요일) · set.pr(교시 목록 · null = 종일)로 두고 write() 가 칸으로 편다.
+    headed(PG, 'weekday', false, { dbcols: ['weekday'],
+      read: (s, ctx, cells) => {
+        if (!s) return cells.period ? { set: { wd: null, wdOne: false } } : { error: t('school.excel_err.pin_blank_both') };
+        const i = s.length === 1 ? dayChars().indexOf(s) : -1;
+        return i >= 0 ? { set: { wd: [i + 1], wdOne: true } } : { error: t('school.excel_err.weekday') };
+      } }),
+    headed(PG, 'period', false, { dbcols: ['period'],
+      read(s) {
+        const r = parsePeriodRange(s, CEIL.periods);
+        if (r.bad) return { error: t('school.excel_err.pin_period') };
+        return r.all ? { set: { pr: null, prOne: false } } : { set: { pr: r.list, prOne: r.one && !r.cut, prCut: r.cut } };
+      } }),
     headed(PG, 'kind', false, { dbcols: ['kind'], required: true, list: () => PIN_KINDS.map((k) => 값이름('pin.kind', k)),
       read: (s) => { const k = PIN_KINDS.find((x) => 값이름('pin.kind', x) === s || x === s); return k ? { set: { kind: k } } : { error: t('school.excel_err.pin_kind') }; } }),
     headed(PG, 'subject', true, { dbcols: ['subject_id'],
@@ -311,11 +326,79 @@ export const pinsSpec = {
     },
     set: {},
   })),
-  insert: async (db, orgId, set, ctx) => Number((await db.query(
-    `INSERT INTO pin (org_id, term_id, target_kind, target_id, weekday, period, kind, subject_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
-    [orgId, needTerm(ctx), set.target_kind, set.target_id, set.weekday, set.period, set.kind, set.subject_id ?? null],
-  )).rows[0].id),
+  // 한 줄이 칸 여럿으로 펴질 수 있어 insert 대신 write 를 쓴다 — 칸은 서버의 여러 칸 길(routes/pins.js bulkPinCells)로 넣는다. 이미 있는 칸은 「그대로」.
+  async write(db, orgId, x, ctx, item) {
+    const pin = (rowId, col, o, n) => item('pin', rowId, col, o, n);
+    const set = x.set;
+    if (!set) { // 지움 줄(엔진이 지움 줄에도 write 를 부른다) — 엔진의 지움과 같은 기록. 세는 건 after 가 「바꿈」에서 「지움」으로 바로잡는다
+      const was = (await db.query(`SELECT deleted_at::text AS v FROM pin WHERE id = $1`, [x.id])).rows[0]?.v ?? null;
+      await db.query(`UPDATE pin SET deleted_at = now() WHERE id = $1 AND org_id = $2`, [x.id, orgId]);
+      await pin(x.id, 'deleted_at', J(was), J((await db.query(`SELECT deleted_at::text AS v FROM pin WHERE id = $1`, [x.id])).rows[0].v));
+      x.pinRemoved = true;
+      return;
+    }
+    const old = x.id ? (await db.query(`SELECT target_kind, target_id::text AS target_id, weekday, period, kind, subject_id::text AS subject_id FROM pin WHERE id = $1 AND org_id = $2`, [x.id, orgId])).rows[0] : null;
+    const targetKind = set.target_kind ?? old.target_kind;
+    const targetId = Number(set.target_id ?? old.target_id);
+    const kind = set.kind ?? old.kind;
+    const subjectId = 'subject_id' in set ? set.subject_id : (old ? (old.subject_id == null ? null : Number(old.subject_id)) : null);
+    const moves = 'wd' in set || 'pr' in set;
+    const one = (!('wd' in set) || set.wdOne) && (!('pr' in set) || set.prOne); // 요일 하나 · 교시 숫자 하나 — 지금까지와 같은 한 칸 줄
+    if (old && (!moves || one)) { // 줄 하나를 그 자리에서 고친다(지금과 같은 길)
+      const want = { target_kind: targetKind, target_id: targetId, kind, subject_id: subjectId, weekday: set.wd ? set.wd[0] : old.weekday, period: set.pr ? set.pr[0] : old.period };
+      for (const [col, v] of Object.entries(want)) {
+        const was = (await db.query(`SELECT ${col}::text AS v FROM pin WHERE id = $1`, [x.id])).rows[0].v;
+        if (was === (v == null ? null : String(v))) continue;
+        await db.query(`UPDATE pin SET ${col} = $2 WHERE id = $1 AND org_id = $3`, [x.id, v, orgId]);
+        await pin(x.id, col, J(was), J((await db.query(`SELECT ${col}::text AS v FROM pin WHERE id = $1`, [x.id])).rows[0].v));
+      }
+      x.pin = { cells: 1, same: 0, cut: [] };
+      return;
+    }
+    const sch = await pinSchool(db, orgId, ctx);
+    const days = (set.wd === undefined ? [old.weekday] : set.wd ?? sch.days);
+    const grade = targetKind === TARGET_KINDS[1] ? ctx.rooms.find((r) => Number(r.id) === targetId)?.grade : null;
+    const lastOf = (wd) => sch.last(grade, wd);
+    const cells = [];
+    const cut = [];
+    for (const wd of days) {
+      const last = lastOf(wd);
+      const list = set.pr === undefined ? [old.period] : set.pr ?? Array.from({ length: last }, (_, i) => i + 1);
+      for (const p of list) {
+        if (p > last && !(days.length === 1 && one)) cut.push({ weekday: wd, period: p }); else cells.push({ weekday: wd, period: p });
+      }
+    }
+    if (old && !cells.some((c) => c.weekday === old.weekday && c.period === old.period && targetKind === old.target_kind && targetId === Number(old.target_id) && kind === old.kind)) { // 옮겨 간 줄은 옛 칸을 풀고 새 칸으로 편다
+      const now = (await db.query(`UPDATE pin SET deleted_at = now() WHERE id = $1 RETURNING deleted_at::text AS v`, [x.id])).rows[0].v;
+      await pin(x.id, 'deleted_at', J(null), J(now));
+    }
+    const out = await bulkPinCells(db, { orgId, termId: needTerm(ctx), targetKind, targetId, action: kind, subjectId: kind === PIN_KIND_FIXED ? subjectId : null, cells, item: pin });
+    x.pin = { cells: out.added, same: out.same, cut, cutNum: set.prCut ?? 0 };
+  },
+  // 반영 뒤 알림 — 「n줄 → 칸 m개」 · 학교 교시 수를 넘어 뺀 칸. 응답(out)에 실려 화면이 보인다.
+  async after(db, orgId, p, item, out) {
+    const gone = p.remove.filter((x) => x.pinRemoved).length;
+    out.changed -= gone; out.removed += gone;
+    const lines = [...p.add, ...p.change].filter((x) => x.pin);
+    if (!lines.length) return;
+    out.pinNotice = t('school.excel_pins.expanded', { 줄: lines.length, 칸: lines.reduce((a, x) => a + x.pin.cells, 0), 그대로: lines.reduce((a, x) => a + x.pin.same, 0) });
+    const notes = lines.filter((x) => x.pin.cut.length || x.pin.cutNum).map((x) => t('school.excel_pins.cut', { 줄: x.line, 개수: x.pin.cut.length + (x.pin.cutNum ?? 0) }));
+    if (notes.length) out.pinNotes = notes;
+  },
 };
+// 학교 요일·요일별 마지막 교시(그 반 학년 · 선생님·특별실은 모든 학년 중 가장 긴 것) — 줄을 펼 때만 읽고 ctx 에 둔다
+async function pinSchool(db, orgId, ctx) {
+  if (ctx.pinSch) return ctx.pinSch;
+  const cfg = await loadConfig(db, orgId);
+  const pc = (await db.query(`SELECT period_config FROM org WHERE id = $1`, [orgId])).rows[0]?.period_config ?? {};
+  const days = cfg.weekdays.map((n) => dayChars().indexOf(n) + 1).filter((n) => n > 0);
+  const grades = [...new Set([...ctx.rooms.map((r) => Number(r.grade)), ...Object.keys(pc.grades ?? {}).map(Number).filter((g) => g > 0)])];
+  const of = (g, wd) => periodsOn(pc, g, wd, firstPeriodsOf(cfg, g));
+  return (ctx.pinSch = {
+    days: days.length ? days : [1, 2, 3, 4, 5],
+    last: (grade, wd) => (grade != null ? of(grade, wd) : Math.max(...(grades.length ? grades : [1]).map((g) => of(g, wd)))),
+  });
+}
 
 // ───────── 처음 보는 이름(T-1369) — 시수표·고정금지에 처음 나온 선생님·교과·반을 만들어 넣는다 ─────────
 // 그 종류가 비었으면 묻지 않고 만든다 · 이미 있으면 오타일 수 있어 한 번 묻는다(ask). 특별실은 안 만든다(pickTarget).
