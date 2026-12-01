@@ -23,7 +23,8 @@ export default {
     "same_day_same_period": "요일마다 같은 교시",
     "teacher_day_compact": "선생님 요일 배치",
     "block_pref": "쪼갠 연강 붙여 두기",
-    "priority_early": "보직 선생님 이른 시각 우선"
+    "priority_early": "보직 선생님 이른 시각 우선",
+    "gather_singles": "낱개 모으기"
   },
   "rule_desc": {
     "_자리": "자동 생성 설정 › 권장 규칙 가중 표 › 규칙 이름 아래 한 줄 풀이",
@@ -44,7 +45,8 @@ export default {
     "same_day_same_period": "같은 {낱말:교과}(이/가) 요일이 달라도 같은 교시에 오게 해 외우기 쉽게 해요.",
     "teacher_day_compact": "선생님 수업을 고르게 펴거나(분산) 며칠에 몰아서(몰기) 놓아요.",
     "block_pref": "연강을 두 번으로 쪼갰을 때 같은 날 가까이 두도록 해요.",
-    "priority_early": "보직 선생님 수업을 이른 시각 쪽에 먼저 배치해요."
+    "priority_early": "보직 선생님 수업을 이른 시각 쪽에 먼저 배치해요.",
+    "gather_singles": "낱개 모으기를 켠 시수표 줄에서, 한 선생님의 연강 낱개가 여러 요일에 흩어지지 않게 한 요일에 모아요."
   },
   "engine_label": {
     "_자리": "자동 생성 설정 › 권장 규칙 가중 표 › 학교 사람 말 이름이 없을 때 대신 쓰는 생성기 쪽 이름",
@@ -65,7 +67,8 @@ export default {
     "same_day_same_period": "요일별 동일 교시",
     "teacher_day_compact": "선생님 요일 배치",
     "block_pref": "쪼갠 연강 붙여두기",
-    "priority_early": "상위 선생님 이른 시각 우선"
+    "priority_early": "상위 선생님 이른 시각 우선",
+    "gather_singles": "낱개 모으기"
   },
   "band": {
     "_자리": "자동 생성 설정 › 권장 규칙 가중 표 › 규칙마다 우선순위 묶음 고르개(저장 값은 gen/soft.js 의 BAND)",
