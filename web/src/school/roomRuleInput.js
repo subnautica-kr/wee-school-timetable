@@ -1,11 +1,13 @@
 // 순수: 특별실 규칙 화면의 글자 ↔ 서버 값, 시수표 줄의 「규칙으로 붙은 방」 표시 판정(T-1392w)
 // 서버 길: /special-room-rules — classes 는 반 번호 목록(비우면 그 학년 전체), grade·hours 는 비우면 null.
 
+import { GRADE_CEIL } from '../../../shared/periods.js';
+
 const CLASS_MAX = 40; // 서버 CEIL.classNo 와 같은 선 — 넘으면 서버가 알린다
 
-// 반 칸 글자 → { nums } (null = 비움 · 학년 전체) 또는 { bad: true }. 「3~6」「4,6」「3-6」「3반」 · 쉼표는 , ， 、 · 도 받는다.
-export function parseClassText(raw) {
-  const v = String(raw ?? '').replace(/반/g, '').replace(/\s+/g, '').replace(/[∼～―–—]/g, '~');
+// 「3~6」「4,6」「3-6」 꼴 글자 → { nums } (null = 비움) 또는 { bad: true }. 쉼표는 , ， 、 · 도 받는다. unit(반·학년) 글자는 뗀다.
+function parseRangeText(raw, unit, max) {
+  const v = String(raw ?? '').replace(unit, '').replace(/\s+/g, '').replace(/[∼～―–—]/g, '~');
   if (!v) return { nums: null };
   const nums = new Set();
   for (const part of v.split(/[,，、·]/)) {
@@ -13,11 +15,17 @@ export function parseClassText(raw) {
     const m = /^(\d+)(?:[~-](\d+))?$/.exec(part);
     if (!m) return { bad: true };
     const a = Number(m[1]); const b = m[2] ? Number(m[2]) : a;
-    if (a < 1 || b < a || b > CLASS_MAX) return { bad: true };
+    if (a < 1 || b < a || b > max) return { bad: true };
     for (let i = a; i <= b; i++) nums.add(i);
   }
   return nums.size ? { nums: [...nums].sort((x, y) => x - y) } : { nums: null };
 }
+
+// 반 칸 글자 → { nums } (null = 비움 · 학년 전체) 또는 { bad: true }. 「3~6」「4,6」「3-6」「3반」
+export const parseClassText = (raw) => parseRangeText(raw, /반/g, CLASS_MAX);
+
+// 학년 칸 글자 → { nums } (null = 비움 · 전 학년) 또는 { bad: true }. 「3~6」「4,6」「3학년」(T-1403w)
+export const parseGradeText = (raw) => parseRangeText(raw, /학년/g, GRADE_CEIL);
 
 // 반 번호 목록 → 글자(이어진 것은 3~6 으로 묶는다). 비면 ''.
 export function classesText(nums) {
@@ -52,6 +60,32 @@ export function ruleBody(f) {
   return { body: { special_room_id: room, subject_id: subject, grade, classes: c.nums, hours } };
 }
 
+// 더하기 줄 → 서버 본문 목록. 규칙 표는 한 줄에 학년 하나라, 학년 칸이 「3~6」「4,6」이면 학년마다 본문 하나(T-1403w).
+//   못 읽으면 { bad: 칸이름 } — 방·교과가 먼저.
+export function ruleBodies(f) {
+  const g = parseGradeText(f.grade);
+  if (g.bad || !g.nums || g.nums.length === 1) {
+    const one = ruleBody({ ...f, grade: g.nums?.length === 1 ? String(g.nums[0]) : f.grade });
+    return one.bad ? one : { bodies: [one.body] };
+  }
+  const out = [];
+  for (const n of g.nums) {
+    const one = ruleBody({ ...f, grade: String(n) });
+    if (one.bad) return one;
+    out.push(one.body);
+  }
+  return { bodies: out };
+}
+
+// 더하기가 끝난 뒤의 입력 줄 — 보낸 뒤 사람이 고쳐 쓴 칸은 남기고, 보낸 그대로인 칸만 비운다.
+//   cur 는 「지금」 입력(setState 함수형 갱신의 인자) · sent 는 단추를 누른 때 입력. 낡은 입력으로 통째 덮으면
+//   연달아 더할 때 새로 친 학년이 지워져 다음 더하기가 엉뚱한 줄이 된다(T-1401w ❌1b).
+export function afterAdd(cur, sent) {
+  const out = { ...cur };
+  for (const k of ['grade', 'classes', 'hours']) if (cur[k] === sent[k]) out[k] = '';
+  return out;
+}
+
 // 고친 칸 하나 → 보낼 본문(PATCH). 글자가 지금 값과 같으면 null(안 보낸다).
 export function ruleChange(rule, key, text) {
   if (key === 'classes') {
@@ -60,6 +94,8 @@ export function ruleChange(rule, key, text) {
     return classesText(c.nums) === classesText(rule.classes) ? { body: null } : { body: { classes: c.nums } };
   }
   const v = intOf(text);
+  // 이미 있는 줄은 학년 하나 — 「3~6」 꼴은 아래 더하기 줄에서 학년마다 줄로 만든다
+  if (key === 'grade' && v === undefined && parseGradeText(text).nums?.length > 1) return { bad: 'grade_one' };
   if (v === undefined || (key === 'grade' && v === 0)) return { bad: key };
   return v === (rule[key] ?? null) ? { body: null } : { body: { [key]: v } };
 }

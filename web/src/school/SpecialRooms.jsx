@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Badge, Button, Group, MultiSelect, NumberInput, Select, Stack, Text, TextInput } from '@mantine/core';
 import { api, roomRulesGet, roomRuleAdd, roomRulePatch, roomRuleDelete } from '../api.js';
-import { ruleBody, ruleChange, classesText } from './roomRuleInput.js';
+import { ruleBodies, ruleChange, classesText, afterAdd } from './roomRuleInput.js';
 import { numOfText } from './numberText.js';
 import { cascadeOpts, useDelete } from '../DeleteDialog.jsx';
 import { useConfirm } from '../Confirm.jsx';
@@ -21,10 +21,20 @@ function RoomRules({ P, admin, rooms }) {
   const [nw, setNw] = useState({ room: '', subject: '', grade: '', classes: '', hours: '' });
   const [notes, setNotes] = useState([]);
   const [error, setError] = useState('');
-  const load = () => Promise.all([roomRulesGet(P).then(setRules), api('GET', `${P}/subjects`).then(setSubjects)]).catch((e) => setError(e.message));
+  // 읽기가 겹치면(연달아 더하기) 늦게 떠난 읽기만 반영한다 — 먼저 떠난 읽기가 늦게 와서 새 줄을 가리지 않게
+  const seq = useRef(0);
+  const load = () => {
+    const my = ++seq.current;
+    return Promise.all([roomRulesGet(P), api('GET', `${P}/subjects`)])
+      .then(([r, s]) => { if (my === seq.current) { setRules(r); setSubjects(s); } })
+      .catch((e) => setError(e.message));
+  };
   useEffect(() => { load(); }, [P]); // eslint-disable-line
   const run = (fn) => async () => { setError(''); setNotes([]); try { setNotes(warnTexts(await fn())); await load(); } catch (e) { setError(e.message); } };
-  const badNote = (key) => { const 칸 = t(`school.room.${RULE_KEYS[key]}`); setNotes([t('school.room.rule_bad', { 칸 })]); }; // 문구-예외: 문구 변수 이름
+  const badNote = (key) => {
+    if (key === 'grade_one') { setNotes([t('school.room.rule_grade_one')]); return; }
+    const 칸 = t(`school.room.${RULE_KEYS[key]}`); setNotes([t('school.room.rule_bad', { 칸 })]); // 문구-예외: 문구 변수 이름
+  };
   if (!rules || (!rules.length && !admin)) return null;
   const subjOpts = (subjects || []).map((x) => ({ value: String(x.id), label: x.name }));
   const roomOpts = (rooms || []).map((r) => ({ value: String(r.id), label: r.name }));
@@ -36,10 +46,17 @@ function RoomRules({ P, admin, rooms }) {
     if (c.body) run(() => roomRulePatch(P, r.id, c.body))();
   };
   const add = () => {
-    const b = ruleBody(nw);
+    const sent = nw;
+    const b = ruleBodies(sent);
     if (b.bad === 'room' || b.bad === 'subject') { setNotes([t('school.room.rule_need')]); return; }
     if (b.bad) { badNote(b.bad); return; }
-    run(async () => { const r = await roomRuleAdd(P, b.body); setNw({ ...nw, grade: '', classes: '', hours: '' }); return r; })();
+    // 학년 범위면 학년마다 한 줄 — 차례로 보낸다 · 끝나면 그 사이 새로 친 칸은 남기고 보낸 칸만 비운다(함수형 갱신)
+    run(async () => {
+      const warnings = [];
+      for (const body of b.bodies) warnings.push(...((await roomRuleAdd(P, body))?.warnings || []));
+      setNw((cur) => afterAdd(cur, sent));
+      return { warnings };
+    })();
   };
   const ruleLabel = (r, k) => `${roomName(r.special_room_id)} ${t(`school.room.${RULE_KEYS[k]}`)}`; // 문구-예외: 문구 변수 이름
   return (

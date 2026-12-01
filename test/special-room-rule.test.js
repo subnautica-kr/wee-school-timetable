@@ -92,6 +92,17 @@ test('019 은 두 번 돌려도 같다(IF NOT EXISTS)', () => {
   assert.doesNotMatch(sql, /^\s*(DROP|DELETE|UPDATE|ALTER)\b/m); // 더하기만(ON DELETE CASCADE 는 칸 정의라 문장 머리가 아니다)
 });
 
+test('특별실 규칙 라우트: 연달아(겹쳐) 넣어도 다 남는다 — 넣기는 한 줄 INSERT 라 통째 바꾸기가 없다(T-1403w)', { skip }, async (t) => {
+  const f = await setup(t);
+  const o = `/api/orgs/${f.orgA}`;
+  const a = await f.as('adminA');
+  const body = (grade) => ({ special_room_id: Number(f.A.room), subject_id: Number(f.A.subject), grade });
+  const got = await Promise.all([3, 4, 5, 6].map((g) => a.call('POST', `${o}/special-room-rules`, body(g))));
+  assert.deepEqual(got.map((x) => x.status), [201, 201, 201, 201]);
+  const list = await a.call('GET', `${o}/special-room-rules`);
+  assert.deepEqual(list.json.map((x) => x.grade).sort(), [3, 4, 5, 6]);
+});
+
 test('특별실 규칙 라우트: 넣기·목록·고치기·빼기·권한·남의 기관 · 방 지우면 사라지고 되살리면 돌아온다', { skip }, async (t) => {
   const f = await setup(t);
   const o = `/api/orgs/${f.orgA}`;

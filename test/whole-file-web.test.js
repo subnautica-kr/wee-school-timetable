@@ -1,7 +1,7 @@
 // 전체 올리기 화면의 순수 함수(T-1397w) — 시트 수 → 표시 줄
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sheetLine, wholeLines } from '../web/src/school/wholeResult.js';
+import { sheetLine, wholeLines, sheetTitle } from '../web/src/school/wholeResult.js';
 import { t } from '../shared/text/index.js';
 
 test('시트 줄 — 새로·고침·그대로·못 읽음 · 지움은 있을 때만', () => {
@@ -23,4 +23,13 @@ test('결과 전체 — 합계 · 빈 시트 줄 · 바뀜 없음 판정', () =>
   assert.equal(none.todo, 0);
   assert.equal(none.lines.length, 1);
   assert.equal(wholeLines(null).todo, 0);
+});
+
+test('시트 이름 — 서버가 주는 한글 시트 이름(sheet)이 속 키(name: school·rooms·roster·loads)보다 먼저(T-1403w)', () => {
+  const line = sheetLine({ sheet: '시수표', name: 'loads', add: 1, change: 0, same: 0, unread: 0 });
+  assert.ok(line.startsWith('시수표 · '), line);
+  assert.ok(!/school|rooms|roster|loads/.test(line));
+  assert.equal(sheetTitle({ sheet: '명단', name: 'roster' }), '명단');
+  assert.equal(sheetTitle({ name: 'A' }), 'A');
+  assert.equal(sheetTitle(null), '');
 });

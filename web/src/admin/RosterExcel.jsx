@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { Alert, Anchor, Button, Checkbox, FileButton, Group, List, Modal, Stack, Text } from '@mantine/core';
 import { api } from '../api.js';
+import { sheetTitle } from '../school/wholeResult.js';
 import { t } from '../T.jsx';
 
 function saveBlob(blob, name) {
@@ -58,8 +59,8 @@ export default function RosterExcel({ base, onDone }) {
     await onDone?.();
   });
   const close = () => { setGoSetup(false); setOpen(false); setPv(null); setFile(null); setErr(''); setNote([]); };
-  const count = (s) => t('roster.excel_ui.sheet_count', { 시트: s.name, 더함: s.add.length, 바뀜: s.change.length, 뺌: s.remove.length, 같음: s.same, 못읽음: s.errors.length }); // 문구-예외: 문구 변수 이름
-  const errors = pv ? pv.sheets.flatMap((s) => s.errors.map((e) => ({ ...e, name: s.name }))) : [];
+  const count = (s) => { const 시트 = sheetTitle(s); return t('roster.excel_ui.sheet_count', { 시트, 더함: s.add.length, 바뀜: s.change.length, 뺌: s.remove.length, 같음: s.same, 못읽음: s.errors.length }); }; // 문구-예외: 문구 변수 이름
+  const errors = pv ? pv.sheets.flatMap((s) => s.errors.map((e) => ({ ...e, name: sheetTitle(s) }))) : [];
   const checks = pv ? pv.links.filter((l) => l.group === 'check') : [];
   const removeN = sum('remove');
   const removeText = () => t('roster.excel_ui.remove_ask', { 수: removeN }); // 문구-예외: 문구 변수 이름
