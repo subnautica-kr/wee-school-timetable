@@ -23,13 +23,15 @@ test('메뉴 → 소개 글: 격자는 intro · 켜진 첫 스위치 · 내 정�
   assert.equal(pitchKeyFor('me', {}, PITCH), null);
   assert.equal(pitchKeyFor('mine', {}, PITCH), null); // 내 시간표는 어떤 기능에도 안 딸려 소개 글이 없다(T-1367w)
   assert.equal(pitchKeyFor('gen', {}, PITCH), 'gen');
-  assert.equal(pitchKeyFor('school', { setup: false }, PITCH), 'loads'); // 첫 스위치가 꺼졌으면 다음 켜진 것
+  assert.equal(pitchKeyFor('school', { setup: false }, PITCH), 'school'); // 학교 자료 메뉴는 명단 소개(setup)가 아니라 자기 소개(T-1415w)
+  assert.equal(pitchKeyFor('roster', {}, PITCH), 'setup');
+  assert.equal(pitchKeyFor('school', { setup: false, loads: false, pins: false, levels: false }, PITCH), null);
   assert.equal(pitchKeyFor('softset', { soft: false, small: false }, PITCH), null); // 규칙 수위는 학교 기본 안 탭 — 생성 설정 메뉴는 안 열린다(T-1215)
   for (const m of ['roster', 'school', 'gen', 'softset', 'orgcfg', 'out', 'att', 'sub', 'rooms', 'audit']) assert.ok(pitchKeyFor(m, {}, PITCH), m);
 });
 test('순서 안내는 켜진 것만', () => {
   // 학교 자료 넣기 7단계(학교 자료 → 특별실 예약 → 명단 → 시수표 → … → 자동 생성)와 같은 순서(T-1344)
-  assert.equal(orderLine({}), '학교 자료 → 특별실 예약 → 명단 → 시수표 → 자동 생성 → 시안 저장 → 확정 → 출력');
+  assert.equal(orderLine({}), '학교 자료 → 특별실 예약 → 명단 → 학교 자료 › 시수표 → 자동 생성 → 시안 저장 → 확정 → 출력');
   assert.equal(orderLine(featuresUpTo(0)), tx('guide.order.s6'));
   assert.ok(!orderLine(featuresUpTo(2)).includes('자동 생성'));
   assert.equal(welcomeSteps(featuresUpTo(0)).length, 1);

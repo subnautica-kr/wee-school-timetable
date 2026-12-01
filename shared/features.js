@@ -50,6 +50,8 @@ export const MENU_GROUPS = [
   ['daily', ['sub', 'att', 'rooms']],
   ['setup', ['feat', 'orgcfg', 'audit', 'me']],
 ];
+// 관리자 첫 화면(T-1415w) — PC 관리자는 명단, 학교 자료(반)가 비었으면 학교 자료. 폰 관리자는 격자, 그 밖은 내 시간표. 학교 자료 메뉴가 꺼졌으면 비었어도 명단.
+export const firstTab = ({ admin, phone, schoolEmpty, features }) => (admin ? (phone ? 'grid' : schoolEmpty && menuOn(features, 'school') ? 'school' : 'roster') : 'mine');
 // 보일 메뉴를 묶음으로 [{g, items}] — 비는 묶음은 안 낸다. 가입 승인(approve)은 승인 대기(pending)가 있을 때만(지금 그 화면에 있으면 current 로 남겨 둔다).
 // 묶음에 없는 메뉴는 마지막(설정) 묶음에 붙여 빠지지 않게 한다.
 export function groupedMenus(items, features, { pending = 0, current = null } = {}) {

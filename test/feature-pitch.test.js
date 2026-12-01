@@ -8,7 +8,7 @@ import { GLOSSARY } from '../web/src/glossary.js';
 const TEXT = ['line', 'concept', 'forSchools', 'pain', 'relief', 'scene', 'skipIf', 'tryIt'];
 
 test('feature-pitch: 카드가 빠짐·남음 없이 있고 칸이 다 찼다', () => {
-  assert.deepEqual(Object.keys(PITCH), ['intro', ...FEATURE_KEYS]);
+  assert.deepEqual(Object.keys(PITCH), ['intro', 'school', ...FEATURE_KEYS]);
   for (const [k, c] of Object.entries(PITCH)) {
     assert.deepEqual(Object.keys(c).sort(), [...TEXT, 'terms'].sort(), k);
     for (const f of TEXT) assert.ok(typeof c[f] === 'string' && c[f].trim().length >= 10, `${k}.${f}`);

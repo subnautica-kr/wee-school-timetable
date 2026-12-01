@@ -32,7 +32,7 @@ import Substitute from '../operations/Substitute.jsx';
 import Rooms from '../operations/Rooms.jsx';
 import Output from '../export/Output.jsx';
 import { useOrgConfig } from '../orgConfig.js';
-import { groupedMenus, visibleTabs, SCHOOL_TAB_FEATURE } from '../features.js';
+import { groupedMenus, firstTab, visibleTabs, SCHOOL_TAB_FEATURE } from '../features.js';
 import { pickTab, useRoute } from '../tabRoute.js';
 
 const orderText = (features) => t('admin.screens.order_hint', { 순서: orderLine(features) }); // 문구-예외: 문구 변수 이름
@@ -90,7 +90,12 @@ function OrgTabs({ user, admin, P, phone, tabProps, onUser, onLogout, features, 
   const [setupGo, setSetupGo] = useState(null); // {k, n} — 옛 올리기 자리의 「학교 자료 넣기 n단계」 링크
   const goSetup = (k) => { setSetupGo({ k, n: Date.now() }); setTab('school'); };
   const [route, goRoute] = useRoute(); // 보던 탭은 주소 해시에 — 새로 고침하면 그 탭, 뒤로 가기는 앞 탭
-  const dflt = admin && !phone ? 'roster' : admin ? 'grid' : 'mine';
+  const [schoolEmpty, setSchoolEmpty] = useState(null); // 반이 하나도 없으면 true · 아직 모르면 null — 처음 화면을 정하는 데만 쓴다(T-1415w)
+  useEffect(() => {
+    if (!admin) return;
+    api('GET', `/orgs/${user.orgId}/classrooms`).then((r) => setSchoolEmpty(!(Array.isArray(r) ? r : r?.items || []).length)).catch(() => setSchoolEmpty(false)); // 못 받으면 늘 하던 대로 명단
+  }, [admin, user.orgId]);
+  const dflt = firstTab({ admin, phone, schoolEmpty: !!schoolEmpty, features });
   const want = route[0] || dflt;
   const setTab = (v) => goRoute([v]);
   const [pending, setPending] = useState(0); // 가입 승인 + 받은 전출 요청 수 — 0 이면 「가입 승인」 메뉴가 안 보인다
@@ -128,7 +133,7 @@ function OrgTabs({ user, admin, P, phone, tabProps, onUser, onLogout, features, 
     window.addEventListener('resize', measure);
     return () => { el.removeEventListener('scroll', measure); window.removeEventListener('resize', measure); };
   }, [phone, tab, loaded]);
-  if (!loaded) return null; // 설정을 받기 전엔 메뉴를 그리지 않는다(꺼진 탭이 잠깐 보였다 사라지는 깜빡임)
+  if (!loaded || (admin && !phone && !route[0] && schoolEmpty === null)) return null; // 학교 자료가 비었는지 알기 전엔 첫 화면을 못 정한다 // 설정을 받기 전엔 메뉴를 그리지 않는다(꺼진 탭이 잠깐 보였다 사라지는 깜빡임)
   return (
     <IntroCtx.Provider value={{ user, features, admin }}>
     {admin && <OrderHint features={features} />}
@@ -228,8 +233,8 @@ export default function Screens({ user, onLogout, onUser }) {
       </Group>
       {!user.mustChange && <BoardModal opened={board} onClose={() => setBoard(false)} openId={boardOpen} />}
       <AddToHome phone={phone} />
-      {body}
       {inOrg && <Welcome P={orgP} admin={user.role === ROLE.ORG_ADMIN} features={features} />}
+      {body}
       {inOrg && <HelpModal opened={help} onClose={() => setHelp(false)} admin={user.role === ROLE.ORG_ADMIN} P={orgP} user={user} features={features} onChanged={setOv} onGo={(v) => { setHelp(false); goTab(v); }} onReset={() => setRev((r) => r + 1)} />}
     </Container>
   );

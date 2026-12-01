@@ -190,7 +190,7 @@ function Semester({ P, admin, term, classes, onDone }) {
       {confirmBox}
       <Err e={err} />
       <Group>
-        {admin && <Button color="red" variant="light" onClick={start}>{t('school.semester.start')}</Button>}
+        {admin && <Button color="gray" variant="default" onClick={start}>{t('school.semester.start')}</Button>}
         {admin && (terms || []).length > 1 && <Button variant="default" onClick={async () => { setErr(''); try { await api('POST', `${P}/terms/import-previous`, {}); onDone(); } catch (e) { setErr(e.message); } }}>{t('school.semester.import_prev')}</Button>}
         <Select placeholder={t('school.semester.view_ph')} clearable w={200} onChange={view}
           data={(terms || []).filter((tm) => tm.id !== term?.id).map((tm) => ({ value: String(tm.id), label: t('school.semester.term_label', { 년: tm.year, 학기: tm.semester, 상태: termStatus(tm) }) }))} />

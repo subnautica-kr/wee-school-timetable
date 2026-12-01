@@ -7,7 +7,7 @@ import { t, liveText } from './text/index.js';
 
 export const PITCH_NOTE = t('guide.pitch_common.note');
 
-const PITCH_KEYS = ['intro', 'setup', 'loads', 'output', 'import', 'gen', 'pins', 'soft', 'small', 'levels', 'sub', 'rooms', 'att', 'audit', 'orgcfg'];
+const PITCH_KEYS = ['intro', 'school', 'setup', 'loads', 'output', 'import', 'gen', 'pins', 'soft', 'small', 'levels', 'sub', 'rooms', 'att', 'audit', 'orgcfg'];
 const FIELDS = { line: 'line', concept: 'concept', forSchools: 'for_schools', pain: 'pain', relief: 'relief', scene: 'scene', skipIf: 'skip_if', tryIt: 'try_it' };
 function pitchOf(key) {
   const g = `guide.pitch_${key}`;
