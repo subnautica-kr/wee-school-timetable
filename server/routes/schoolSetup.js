@@ -10,7 +10,7 @@ import { applyPlans, makeWorkbook, markErrors, planSheet, readWorkbook, rosterSp
 import { addNames, loadsSpec, nameText, newNames, pinsSpec, similarMade, similarText } from '../export/loadsImport.js';
 import { applyWide, planWideFile } from '../export/loadsWide.js';
 import { currentTerm } from './school.js';
-import { expandMaster, isIncomplete } from './loads.js';
+import { expandMaster, isIncomplete, mergeRuleRooms, roomRulesOf } from './loads.js';
 import { t } from '../../shared/text/index.js';
 
 // 「학교 자료 넣기」 일곱 단계의 서버(T-1308). 단계마다 내려받기·올리기(올리면 바로 저장 + 되돌리기) · 「넣은 것 확인」은 서버가 센다.
@@ -78,7 +78,10 @@ export function schoolSetupRouter(pool) {
     const grades = [...new Set(rooms.map((c) => c.grade))];
     const slotsOf = (grade) => weekPeriods(pc, grade, days);
     const maxSlots = Math.max(0, ...grades.map(slotsOf)) || weekPeriods(pc, 0, days);
-    const eff = expandMaster(lines, rooms.map((c) => ({ ...c, id: Number(c.id) })));
+    const cls = rooms.map((c) => ({ ...c, id: Number(c.id) }));
+    // 특별실 규칙으로 붙는 방도 방 있음으로 센다(T-1390w · 생성기 입력과 같은 합치기 — 줄에서 고른 방이 이긴다)
+    const merged = mergeRuleRooms(expandMaster(lines, cls), await roomRulesOf(pool, orgId), cls);
+    const eff = merged.lines;
 
     const issues = {};
     // 주당 칸보다 시수 많은 반
@@ -102,7 +105,7 @@ export function schoolSetupRouter(pool) {
     const sumByGroup = new Map();
     for (const l of eff) {
       if (l.special_room_id) sumByRoom.set(Number(l.special_room_id), (sumByRoom.get(Number(l.special_room_id)) ?? 0) + used(l));
-      else if (l.room_group_id) sumByGroup.set(Number(l.room_group_id), (sumByGroup.get(Number(l.room_group_id)) ?? 0) + used(l));
+      else if (l.room_group_id) sumByGroup.set(String(l.room_group_id), (sumByGroup.get(String(l.room_group_id)) ?? 0) + used(l)); // 임시 묶음 id 는 글자
     }
     const slotsOfRoom = (s) => maxSlots * (s.capacity > 0 ? s.capacity : 1);
     const inGroup = new Set(groups.flatMap((g) => g.room_ids.map(Number)));
@@ -111,7 +114,12 @@ export function schoolSetupRouter(pool) {
         .map((s) => ({ id: Number(s.id), name: s.name, hours: sumByRoom.get(Number(s.id)), cap: slotsOfRoom(s) })),
       ...groups.map((g) => {
         const mem = special.filter((s) => g.room_ids.map(Number).includes(Number(s.id)));
-        return { id: Number(g.id), name: g.name, group: true, hours: (sumByGroup.get(Number(g.id)) ?? 0) + mem.reduce((a, s) => a + (sumByRoom.get(Number(s.id)) ?? 0), 0), cap: mem.reduce((a, s) => a + slotsOfRoom(s), 0) };
+        return { id: Number(g.id), name: g.name, group: true, hours: (sumByGroup.get(String(g.id)) ?? 0) + mem.reduce((a, s) => a + (sumByRoom.get(Number(s.id)) ?? 0), 0), cap: mem.reduce((a, s) => a + slotsOfRoom(s), 0) };
+      }).filter((g) => g.hours > g.cap),
+      // 규칙 임시 묶음(맞는 방 둘 이상) — 저장된 묶음처럼 구성원 방들의 자리를 합쳐 견준다. 이름은 방 이름을 잇는다(저장 값)
+      ...merged.temp_groups.map((g) => {
+        const mem = special.filter((s) => g.room_ids.includes(Number(s.id)));
+        return { id: g.id, name: mem.map((s) => s.name).join(', '), group: true, rule: true, hours: (sumByGroup.get(String(g.id)) ?? 0) + mem.reduce((a, s) => a + (sumByRoom.get(Number(s.id)) ?? 0), 0), cap: mem.reduce((a, s) => a + slotsOfRoom(s), 0) };
       }).filter((g) => g.hours > g.cap),
     ];
     // 담임 없는 반 · 반 없는 담임
