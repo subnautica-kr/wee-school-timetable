@@ -191,10 +191,9 @@ function WholePanel({ S, onChanged }) {
   }
   const res = pv ? wholeLines(pv) : null;
   const unreadText = res?.unread ? t('school.whole_up.unread', { 개수: pv.unreadLines || res.unread }) : '';
-  const dropArg = { 방: pv?.dropRooms ?? 0, 건: pv?.dropItems ?? 0 };
-  const dropText = pv?.dropRooms ? t('school.excel_rooms.ask_drop', dropArg) : '';
-  const goText = t(pv?.dropRooms ? 'school.whole_up.apply_drop' : 'school.whole_up.apply');
-  const sure = !!pv?.dropRooms;
+  const dropText = pv?.dropText ?? ''; // 서버가 방·반 어느 쪽이 지워지는지에 맞춰 만든 한 줄
+  const goText = t(dropText ? 'school.whole_up.apply_drop' : 'school.whole_up.apply');
+  const sure = !!dropText;
   return (
     <Card withBorder padding="sm" data-testid="whole-panel">
       <Stack gap="xs">

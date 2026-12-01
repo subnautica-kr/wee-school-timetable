@@ -10,6 +10,7 @@ import { currentTerm } from './school.js';
 import { audit, killSessions } from '../audit.js';
 import { inTx, removeWithCascade } from '../cascade.js';
 import { gatherOn, rosterSpec, markErrors, sheetCols, undoExcel } from '../export/import.js';
+import { dropAny, dropText } from '../export/schoolImport.js';
 import { applyWhole, heldReply, previewWhole, wholeWorkbook } from '../export/wholeFile.js';
 import { nameText } from '../export/loadsImport.js';
 import { fail, failInput, inputFailer } from '../fail.js';
@@ -804,7 +805,7 @@ export function rosterRouter(pool) {
         empty: w.empty,
         links: links.map(hideIds),
         names: w.fresh ? nameText(w.fresh.list) : {}, ask: w.ask, similar: w.fresh?.similar ?? [],
-        ...(w.drop.rooms ? { dropRooms: w.drop.rooms, dropItems: w.drop.items } : {}),
+        ...(dropAny(w.drop) ? { dropRooms: w.drop.rooms, dropItems: w.drop.items, dropClasses: w.drop.classes, dropText: dropText(w.drop) } : {}),
         ...(links.length ? { undoNote: t('roster.excel.undo_note') } : {}),
         ...(hasErr ? { marked: (await markErrors(req.body, plans)).toString('base64'), markedName: t('school.excel.file_marked') } : {}),
       });

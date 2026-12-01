@@ -36,7 +36,7 @@ const STATUS = Object.freeze({ DRAFT: '시안', CONFIRMED: '확정' }); // 문�
 const numV = (n) => ({ 수: n }); // 문구-예외: 문구 변수 이름
 const countV = (n) => ({ 개수: n }); // 문구-예외: 문구 변수 이름
 const nameV = (name) => ({ 이름: name }); // 문구-예외: 문구 변수 이름
-const savedText = (r) => `${t('generate.gen_save.saved', nameV(r.name))}${r.violations?.length ? ` · ${t('generate.gen_save.saved_alerts', countV(r.violations.length))}` : ''}`;
+const savedText = (r) => `${t('generate.gen_save.saved', nameV(r.name))}${r.violations?.length ? ` · ${t('generate.gen_save.saved_alerts', countV(r.violations.length))}` : ''}${r.dropped?.count ? ` · ${r.dropped.text}` : ''}`;
 const noLunchText = (gs) => t('generate.gen_warn.no_lunch', { 학년: gs.map((g) => t('generate.gen_warn.grade', { 학년: g })).join('·') }); // 문구-예외: 문구 변수 이름
 const overText = (over) => t('generate.gen_warn.over_line', { 목록: over.map((o) => t('generate.gen_warn.over_item', { 학년: o.grade, 반: o.class_no, 시수: o.hours, 교시: o.cap })).join(' · ') }); // 문구-예외: 문구 변수 이름
 const startText = (opt) => t('generate.gen_run.start', { 개수: opt.k, 초: opt.k * opt.sec }); // 문구-예외: 문구 변수 이름

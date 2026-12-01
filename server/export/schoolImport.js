@@ -46,8 +46,6 @@ const dayCol = (d) => headed(SG, `day_${d}`, false, { dbcols: [],
     return n.error ? n : { set: { [`day_${d}`]: n.value } };
   } });
 
-const gradeOfCells = (cells) => (STRICT_NUM.test(cells.grade ?? '') ? Number(cells.grade) : null);
-
 const RG = 'school.excel_rooms';
 export const gradeSpec = {
   name: 'school',
@@ -64,10 +62,7 @@ export const gradeSpec = {
         if (!s) return { set: {} };
         const n = numIn(s, this.head, 0, CEIL.classNo);
         if (n.error) return n;
-        const g = gradeOfCells(cells);
-        const now = g == null ? 0 : ctx.classes.get(g) ?? 0;
-        if (n.value < now) return { error: t('school.excel_err.class_shrink', { 학년: g, 현재: now, 바꿀: n.value }) };
-        return { set: { classes: n.value } };
+        return { set: { classes: n.value } }; // 지금보다 적으면 줄일 반을 휴지통으로(after) — 올리기 전에 dropCount 가 한 번 묻는다
       } }),
     headed(SG, 'periods', false, { dbcols: [],
       read(s) { if (!s) return { set: {} }; const n = numIn(s, this.head, 1, CEIL.periods); return n.error ? n : { set: { periods: n.value } }; } }),
@@ -80,6 +75,7 @@ export const gradeSpec = {
   // 내려받는 양식 — 요일 열은 그 학교가 쓰는 요일 수만큼(읽을 땐 일곱 열 다 찾고, 없는 열은 손 안 댐)
   colsFor(ctx) { const n = ctx?.weekdays ?? 5; return this.cols.filter((c) => !/^day_\d$/.test(c.key) || Number(c.key.slice(4)) <= n); },
   context: gradeCtx,
+  dropAlways: true, // removable 이 아니어도 반 수를 줄이는 줄이 있으면 올리기 전에 묻는다(wholeFile 도 이 값을 본다)
   rows: async (db, orgId, ctx) => {
     const grades = new Set([...ctx.classes.keys(), ...Object.keys(ctx.pc?.grades ?? {}).map(Number).filter((g) => g > 0)]);
     return [...grades].sort((a, b) => a - b).map((g) => {
@@ -124,7 +120,57 @@ export const gradeSpec = {
     const now = (await db.query(`SELECT period_config::text AS v FROM org WHERE id = $1`, [orgId])).rows[0].v;
     if (now !== was) await item('org', orgId, 'period_config', J(was), J(now));
   },
+  // 파일의 반 수가 지금보다 적은 학년의 줄일 반 — 휴지통(지우기 묶음)으로 간다. 되돌리기(엑셀)로는 안 돌아오고 휴지통에서 되살린다
+  async after(client, orgId, plan, item, out) {
+    const gone = await shrinkTargets(client, orgId, plan);
+    if (!gone.length) return;
+    const userId = (await client.query(`SELECT created_by FROM delete_batch WHERE id = $1`, [out.batchId])).rows[0]?.created_by ?? null;
+    let n = 0;
+    for (const { id } of gone) {
+      const done = await removeWithCascade(client, orgId, 'classroom', id, userId, false);
+      if (!done) continue;
+      n++;
+      await audit(client, { orgId, userId, action: 'classroom.delete', table: 'classroom', rowId: id, after: { name: done.label, batch: done.batchId } });
+    }
+    out.classesDropped = n;
+    if (n) out.note = t('school.excel_school.undo_split', { 반: n });
+  },
+  // 줄일 반 수와 딸린 것 수 — 올리기 전에 한 번 묻는다(409 needDrop)
+  async dropCount(db, orgId, plan) {
+    const gone = await shrinkTargets(db, orgId, plan);
+    let items = 0;
+    for (const { id } of gone) for (const e of (await cascadePreview(db, orgId, 'classroom', id))?.effects ?? []) items += e.count;
+    return { rooms: 0, items: 0, classes: gone.length, classItems: items };
+  },
 };
+
+// 줄 값이 지금 반 수보다 적은 학년의 살아 있는 반(번호가 큰 것)
+async function shrinkTargets(db, orgId, plan) {
+  const ctx = await gradeCtx(db, orgId);
+  if (!ctx.term) return [];
+  const out = [];
+  for (const x of [...plan.add, ...plan.change]) { // 학년 줄은 열쇠가 없어 값이 다르면 「새 줄」로 읽히기도 한다
+    const to = x.set?.classes;
+    if (to == null) continue;
+    const g = x.set.grade ?? x.id;
+    const rows = (await db.query(`SELECT id FROM classroom WHERE org_id = $1 AND term_id = $2 AND grade = $3 AND class_no > $4 AND deleted_at IS NULL ORDER BY class_no`, [orgId, ctx.term.id, g, to])).rows;
+    for (const r of rows) out.push({ id: Number(r.id), grade: g });
+  }
+  return out;
+}
+
+// 묻는 글 — 방·반 어느 쪽이 지워지는지에 맞춰 한 줄(409 본문과 미리보기가 같이 쓴다)
+export const dropAny = (d) => (d?.rooms ?? 0) > 0 || (d?.classes ?? 0) > 0;
+export function dropAsk(d) {
+  const 방 = d.rooms ?? 0;
+  const 반 = d.classes ?? 0;
+  const 건 = d.items ?? 0;
+  const 반건 = d.classItems ?? 0;
+  if (방 > 0 && 반 > 0) return { key: 'school.excel_school.ask_drop_both', vars: { 방, 건, 반, 반건 } };
+  if (반 > 0) return { key: 'school.excel_school.ask_drop', vars: { 반, 반건 } };
+  return { key: 'school.excel_rooms.ask_drop', vars: { 방, 건 } };
+}
+export const dropText = (d) => { const { key, vars } = dropAsk(d); return t(key, vars); };
 
 const PURPOSES = ['수업용', '예약용']; // 문구-예외: 저장 값
 

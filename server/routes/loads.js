@@ -269,7 +269,8 @@ export function loadsRouter(pool) {
   async function writeRows(db, orgId, termId, rows, rec = null) {
     const okCls = new Set((await db.query(`SELECT id FROM classroom WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL`, [orgId, termId])).rows.map((x) => Number(x.id)));
     let created = 0; let updated = 0; let skipped = 0;
-    for (const x of rows) {
+    const skippedRows = []; // 못 넣은 줄의 줄 번호·이유(개수만 알려 주지 않는다 · T-1411w)
+    for (const [ri, x] of rows.entries()) {
       const mem = x.membership_id ?? null;
       const sb = (await db.query(`SELECT 1 FROM subject WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [x.subject_id, orgId])).rows[0];
       const mm = mem ? (await db.query(`SELECT 1 FROM membership WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [mem, orgId])).rows[0] : true;
@@ -277,7 +278,8 @@ export function loadsRouter(pool) {
       const m2 = sec ? (await db.query(`SELECT 1 FROM membership WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [sec, orgId])).rows[0] : true;
       const h2 = sec ? (x.second_hours ?? null) : null;
       const targets = x.classroom_ids ?? [null];
-      if (!sb || !mm || !m2 || !targets.length || targets.some((c) => c !== null && !okCls.has(c))) { skipped++; continue; }
+      const why = !sb ? 'subject' : !mm || !m2 ? 'teacher' : !targets.length || targets.some((c) => c !== null && !okCls.has(c)) ? 'class' : null;
+      if (why) { skipped++; skippedRows.push({ line: x.line ?? ri + 1, reason: t(`school.load_upload.skip_why_${why}`) }); continue; }
       for (const c of targets) {
         const where = `WHERE org_id = $1 AND term_id = $2 AND classroom_id IS NOT DISTINCT FROM $3::bigint AND subject_id = $4 AND membership_id IS NOT DISTINCT FROM $5::bigint AND deleted_at IS NULL`;
         const key = [orgId, termId, c, x.subject_id, mem];
@@ -301,7 +303,7 @@ export function loadsRouter(pool) {
         if (rec) { const { id: nid, ...now } = ins; rec.push({ id: Number(nid), col: null, old: null, now }); }
       }
     }
-    return { created, updated, skipped };
+    return { created, updated, skipped, skippedRows };
   }
   // 탭 길도 학교 자료 넣기와 같은 되돌리기 묶음(delete_batch · kind 'excel')을 남긴다(T-1378w) — 만든 이름·넣은 줄·고친 칸. school-setup/undo 가 그대로 걷는다.
   const J = (v) => JSON.stringify(v ?? null);
@@ -349,7 +351,8 @@ export function loadsRouter(pool) {
           const rec = [];
           const done = await writeRows(c, req.orgId, term.id, take, rec);
           const batchId = await saveBatch(c, req.orgId, req.session.userId, made, rec, done);
-          return { ...done, take, made: madeNames, batchId, similar: similarMade(fresh, madeNames), unread: rows.length - take.length };
+          const notTaken = [...rows.filter((x) => !(x.ok || (blank && x.blank_teacher_ok))).map((x) => ({ line: x.line, reason: x.reason })), ...done.skippedRows].slice(0, 50);
+          return { ...done, take, made: madeNames, batchId, similar: similarMade(fresh, madeNames), unread: rows.length - take.length, notTaken };
         });
         if (ask) {
           const names = nameText(Object.fromEntries(ask.ask.map((k) => [k, ask.list[k]])));
@@ -365,8 +368,8 @@ export function loadsRouter(pool) {
       const p = applyBody.safeParse(req.body);
       if (!p.success) return bad(res, p.error);
       const t = await currentTerm(pool, req.orgId);
-      const { created, updated, skipped } = await writeRows(pool, req.orgId, t.id, p.data.rows);
-      res.json(withWarnings({ applied: created + updated, created, updated, skipped }, await warnOf(req.orgId, p.data.rows)));
+      const { created, updated, skipped, skippedRows } = await writeRows(pool, req.orgId, t.id, p.data.rows);
+      res.json(withWarnings({ applied: created + updated, created, updated, skipped, ...(skippedRows.length && { notTaken: skippedRows.slice(0, 50) }) }, await warnOf(req.orgId, p.data.rows)));
     } catch (e) { next(e); }
   });
 

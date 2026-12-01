@@ -3,7 +3,7 @@ import { inTx } from '../cascade.js';
 import { fail } from '../fail.js';
 import { applyPlans, labelBatch, makeWorkbook, openBatch, planSheet, readWorkbook, rosterSpec } from './import.js';
 import { addNames, loadsSpec, nameText, newNames, NAME_KINDS, pinsSpec, similarText } from './loadsImport.js';
-import { gradeSpec, roomsSpec } from './schoolImport.js';
+import { gradeSpec, roomsSpec, dropAny, dropAsk } from './schoolImport.js';
 
 // 한 파일 길(T-1394w) — 다섯 시트(학교 기본·특별실·명단·시수표·고정금지)를 한 파일·한 트랜잭션·한 되돌리기 묶음으로.
 // 받기(wholeWorkbook) · 미리 보기(previewWhole — 반영해 보고 되감음) · 반영(applyWhole). 명단 탭 길(/roster/excel*)과
@@ -62,7 +62,7 @@ export async function runWhole(c, orgId, userId, buf, { names = null, remove = t
   const sheets = [];
   const freshAll = [];
   const created = {};
-  const drop = { rooms: 0, items: 0 };
+  const drop = { rooms: 0, items: 0, classes: 0, classItems: 0 };
   const total = { added: 0, changed: 0, removed: 0, failed: [], homeroomChanged: 0 };
   let batchId = null;
   for (const spec of specs) {
@@ -75,10 +75,12 @@ export async function runWhole(c, orgId, userId, buf, { names = null, remove = t
     for (const [k, vs] of Object.entries(made0.created)) (created[k] ??= []).push(...vs);
     if (made.length) plan = await planSheet(c, orgId, spec, rows); // 만든 이름으로 다시 읽는다
     const doRemove = spec.removable && (remove === true || (Array.isArray(remove) && remove.includes(spec.sheet)));
-    if (doRemove && spec.dropCount) {
+    if ((doRemove || spec.dropAlways) && spec.dropCount) {
       const d = await spec.dropCount(c, orgId, plan);
       drop.rooms += d.rooms;
       drop.items += d.items;
+      drop.classes += d.classes ?? 0;
+      drop.classItems += d.classItems ?? 0;
     }
     const mine = hooks.before ? await hooks.before(c, plan, book) : undefined;
     const todo = plan.add.length + plan.change.length + (doRemove ? plan.remove.length : 0);
@@ -126,7 +128,7 @@ export async function applyWhole(pool, orgId, userId, buf, { names = null, dropO
   const got = await inTx(pool, async (c) => {
     const w = await runWhole(c, orgId, userId, buf, { names, ...opts });
     if (w.ask.length && !names) held = { ask: w.fresh };
-    else if (w.drop.rooms > 0 && !dropOk) held = { drop: w.drop };
+    else if (dropAny(w.drop) && !dropOk) held = { drop: w.drop };
     if (held) throw Object.assign(new Error('held'), { held }); // 던져서 만든 이름·넣은 줄을 모두 되돌린다
     return w;
   }).catch((e) => { if (e.held) return null; throw e; });
@@ -144,6 +146,7 @@ export function heldReply(res, held) {
     const 뒷말 = maybe.length ? ` ${similarText(maybe)}` : '';
     return fail(res, 409, 'school.setup_names.ask', { 개수, 이름, 뒷말 }, { needNames: true, names, fill: nameText(held.ask.list), similar: maybe });
   }
-  const { rooms: 방, items: 건 } = held.drop;
-  return fail(res, 409, 'school.excel_rooms.ask_drop', { 방, 건 }, { needDrop: true, dropRooms: 방, dropItems: 건 });
+  const d = held.drop;
+  const { key, vars } = dropAsk(d);
+  return fail(res, 409, key, vars, { needDrop: true, dropRooms: d.rooms, dropItems: d.items, dropClasses: d.classes, dropText: t(key, vars) });
 }

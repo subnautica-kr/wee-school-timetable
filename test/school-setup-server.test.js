@@ -52,9 +52,11 @@ test('학교 자료 넣기 서버: 한 바퀴', { skip: !HAS_DB && 'DATABASE_URL
     // 같은 파일을 한 번 더 — 바뀐 것 없음(묶음도 안 만듦)
     const again = await call('POST', `${S}/school/apply`, await sheetFile(gradeSpec, []));
     assert.equal(again.json.batchId, null);
-    // 반 줄이기는 못 읽은 줄로 거절
-    const shrink = await call('POST', `${S}/school/apply`, await sheetFile(gradeSpec, [['3', '1', '', '']]), { expect: 400 });
-    assert.equal(shrink.status, 400);
+    // 반 줄이기는 한 번 묻는다(409 needDrop · T-1411w) — 확인 없이는 그대로
+    const shrink = await call('POST', `${S}/school/apply`, await sheetFile(gradeSpec, [['3', '1', '', '']]), { expect: 409 });
+    assert.equal(shrink.status, 409);
+    assert.equal(shrink.json.needDrop, true);
+    assert.equal((await pool.query(`SELECT count(*)::int AS n FROM classroom WHERE org_id = $1 AND deleted_at IS NULL`, [orgId])).rows[0].n, 5);
     const undo = await call('POST', `${S}/undo`, { batchId });
     assert.equal(undo.status, 200);
     assert.equal((await pool.query(`SELECT count(*)::int AS n FROM classroom WHERE org_id = $1 AND deleted_at IS NULL`, [orgId])).rows[0].n, 0);
