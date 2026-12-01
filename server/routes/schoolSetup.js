@@ -7,7 +7,7 @@ import { fail } from '../fail.js';
 import { loadConfig } from '../orgConfig.js';
 import { weekPeriods } from '../../shared/periods.js';
 import { applyPlans, makeWorkbook, markErrors, planSheet, readWorkbook, rosterSpec, undoExcel, gradeSpec, roomsSpec } from '../export/import.js';
-import { addNames, loadsSpec, nameText, newNames, pinsSpec } from '../export/loadsImport.js';
+import { addNames, loadsSpec, nameText, newNames, pinsSpec, similarMade, similarText } from '../export/loadsImport.js';
 import { currentTerm } from './school.js';
 import { expandMaster, isIncomplete } from './loads.js';
 import { t } from '../../shared/text/index.js';
@@ -154,7 +154,8 @@ export function schoolSetupRouter(pool) {
       if (!Buffer.isBuffer(req.body) || !req.body.length) return fail(res, 400, 'school.excel_err.empty_file');
       await currentTerm(pool, req.orgId);
       const p = await planOf(pool, req.orgId, req.step.spec, req.body);
-      res.json({ ...sheetJson(p), ...(p.errors.length ? { marked: (await markErrors(req.body, [p])).toString('base64'), markedName: t('school.excel.file_marked') } : {}) });
+      const fresh = await newNames(pool, req.orgId, p, req.session.userId); // 새로 만들 이름 목록(T-1378w) — 시수표·고정 금지만 처음 보는 이름이 나온다
+      res.json({ ...sheetJson(p), names: fresh ? nameText(fresh.list) : {}, ask: fresh?.ask ?? [], similar: fresh?.similar ?? [], ...(p.errors.length ? { marked: (await markErrors(req.body, [p])).toString('base64'), markedName: t('school.excel.file_marked') } : {}) });
     } catch (e) { excelErr(res, next, e); }
   });
 
@@ -177,16 +178,17 @@ export function schoolSetupRouter(pool) {
         const todo = p.add.length + p.change.length + p.remove.length;
         if (!todo && !made.length) {
           if (p.errors.length) { held = { p }; return null; }
-          return { batchId: null, added: 0, changed: 0, removed: 0, failed: [], same: p.same.length, errors: [], created: {} };
+          return { batchId: null, added: 0, changed: 0, removed: 0, failed: [], same: p.same.length, errors: [], created: {}, similar: [] };
         }
         const done = await applyPlans(c, req.orgId, req.session.userId, [p], { remove: true, made });
-        return { ...done, same: p.same.length, errors: p.errors, created, p };
+        return { ...done, same: p.same.length, errors: p.errors, created, similar: similarMade(fresh, created), p };
       });
       if (held?.ask) {
         const names = nameText(Object.fromEntries(held.ask.ask.map((k) => [k, held.ask.list[k]])));
         const all = Object.values(names).flat();
         const list = all.join(', ');
-        return fail(res, 409, 'school.setup_names.ask', { 개수: all.length, 이름: list },{ needNames: true, names, fill: nameText(held.ask.list) });
+        const maybe = held.ask.ask.includes('teacher') ? held.ask.similar : []; // 되묻는 상자 안 한 문장으로 짚는다(상자는 늘리지 않는다)
+        return fail(res, 409, 'school.setup_names.ask', { 개수: all.length, 이름: list, 뒷말: maybe.length ? ` ${similarText(maybe)}` : '' }, { needNames: true, names, fill: nameText(held.ask.list), similar: maybe });
       }
       if (held) return fail(res, 400, 'school.setup_err.unreadable', {}, { errors: held.p.errors, readable: 0, marked: (await markErrors(req.body, [held.p])).toString('base64'), markedName: t('school.excel.file_marked') });
       const { p, ...body } = out;

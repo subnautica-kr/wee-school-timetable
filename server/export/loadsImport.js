@@ -2,6 +2,7 @@ import ExcelJS from 'exceljs';
 import { CEIL } from '../orgConfig.js';
 import { t, 값이름, liveText } from '../../shared/text/index.js';
 import { EXAMPLE_ROW, headed } from './sheetHead.js';
+import { likelySamePairs, pairText } from '../../shared/sameName.js';
 
 // 시수표 올리기 — 양식 · 표 읽기. 못 읽은 줄은 버리지 않고 사유와 함께 돌려준다(미리보기가 빨강으로 보인다).
 // 열: 교사(이름 또는 로그인 ID) · 교과 · 학년 · 반 · 주당 시수 · 연강 · 둘째 교사 · 함께 시수. 새 열은 전부 선택 항목 — 연강·둘째 교사 열이 없어도 읽힌다.
@@ -337,8 +338,16 @@ export async function newNames(db, orgId, plan, userId) {
   };
   const empty = {};
   for (const k of kinds) empty[k] = (await has[k]()) === 0;
-  return { term, list: Object.fromEntries(kinds.map((k) => [k, list[k]])), empty, ask: kinds.filter((k) => !empty[k]) };
+  // 혹시 같은 사람?(T-1378w) — 새 선생님 이름이 명단의 이름·같은 파일의 다른 새 이름과 한 글자만 다르면 짚는다(막지 않는다)
+  const similar = list.teacher.length
+    ? likelySamePairs(list.teacher.map((x) => x.value), (await db.query(`SELECT name FROM membership WHERE org_id = $1 AND deleted_at IS NULL AND role <> '시스템관리자' AND name IS NOT NULL`, [orgId])).rows.map((x) => x.name)) // 문구-예외: 저장 값
+    : [];
+  return { term, list: Object.fromEntries(kinds.map((k) => [k, list[k]])), empty, ask: kinds.filter((k) => !empty[k]), similar };
 }
+// 짚은 쌍을 문장으로(되묻는 상자·결과 알림 끝에 붙인다) — 없으면 빈 글
+export const similarText = (pairs = []) => (pairs.length ? t('school.setup_names.maybe_same', { 쌍: pairText(pairs) }) : '');
+// 만든 선생님과 얽힌 쌍만(결과 알림용) — 건너뛴 이름은 만들지 않았으니 뺀다
+export const similarMade = (fresh, created = {}) => (fresh?.similar ?? []).filter(([a]) => (created.teacher ?? []).includes(a));
 // 시수표 탭 미리보기 줄(parseLoadRows) → newNames 가 읽는 꼴. 만들면 읽히는 줄(fill)의 이름만 센다.
 export const rowNames = (rows) => ({ errors: rows.filter((x) => x.fill).flatMap((x) => x.names.map((unknown) => ({ unknown }))) });
 // 이름 목록만(화면·응답용) — { teacher: ['…'], classroom: ['3-1'] }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, Badge, Button, Card, Group, Stack, Text } from '@mantine/core';
 import { api } from '../api.js';
 import T, { t } from '../T.jsx';
+import { pairText } from '../../../shared/sameName.js';
 
 // 학교 자료 넣기 7단계 — 1~5 양식 받기+올리기(올리면 바로 저장) · 6 확인 · 7 생성. 서버: /school-setup/*
 const STEPS = ['school', 'rooms', 'roster', 'loads', 'pins'];
@@ -49,7 +50,7 @@ function StepCard({ S, step, onChanged, goOld }) {
       const n = (r.added || 0) + (r.changed || 0) + (r.removed || 0);
       setMsg(n ? t('school.wizard_msg.saved', { 추가: r.added || 0, 고침: r.changed || 0, 지움: r.removed || 0 }) : t('school.wizard_msg.same_only')); // 문구-예외: 문구 변수 이름
       const madeLine = (k, xs) => { const names = xs.join(', '); return t(`school.setup_names.${k}`, { 개수: xs.length, 이름: names }); }; // 문구-예외: 문구 변수 이름
-      setMade(Object.entries(r.created || {}).filter(([, xs]) => xs.length).map(([k, xs]) => madeLine(k, xs)));
+      setMade([...Object.entries(r.created || {}).filter(([, xs]) => xs.length).map(([k, xs]) => madeLine(k, xs)), ...(r.similar?.length ? [t('school.setup_names.maybe_same', { 쌍: pairText(r.similar) })] : [])]);
       if (r.errors?.length) setHold({ errors: r.errors, marked: r.marked, markedName: r.markedName, note: t('school.setup_names.unread', { 개수: r.unreadLines || r.errors.length }) }); // 문구-예외: 문구 변수 이름
       if (r.failed?.length) setErr(t('school.wizard_msg.failed', { 개수: r.failed.length })); // 문구-예외: 문구 변수 이름
       onChanged();

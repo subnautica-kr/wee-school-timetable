@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Alert, Badge, Button, Checkbox, Group, Stack, Table, Text } from '@mantine/core';
 import { api } from '../api.js';
 import { t } from '../T.jsx';
+import { pairText } from '../../../shared/sameName.js';
 
 // 시수표 엑셀 올리기 — 양식 받기 → 올리기 → 미리보기(읽음 초록 · 못 읽음 빨강) → 읽힌 줄만 반영.
 // 교사를 못 찾은 줄은 버리지 않고 사유를 보이고, 「교사 빈 줄로 받기」(기본 꺼짐)를 켜면 교사 칸만 비운 채 받는다.
@@ -24,16 +25,20 @@ export default function LoadUpload({ P, onDone }) {
   const [blank, setBlank] = useState(false);
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
+  const [made, setMade] = useState([]); // 새로 만든 이름 알림 줄(이름을 펴서)
+  const [batch, setBatch] = useState(null); // 되돌리기 묶음 번호
+  const [busy, setBusy] = useState(false);
   async function pick(e) {
     const f = e.target.files?.[0];
     e.target.value = '';
     if (!f) return;
-    setErr(''); setMsg(''); setPv(null); setBlank(false); setAsk(null); setFile(f);
+    setErr(''); setMsg(''); setMade([]); setBatch(null); setPv(null); setBlank(false); setAsk(null); setFile(f);
     try { setPv(await api('POST', `${P}/loads/preview`, f)); } catch (x) { setErr(x.message); }
   }
   const take = pv ? pv.rows.filter((x) => x.ok || x.fill || (blank && x.blank_teacher_ok)) : [];
   const newNames = Object.values(pv?.names || {}).flat();
   const newList = newNames.join(', ');
+  const maybeText = (pairs) => (pairs?.length ? t('school.setup_names.maybe_same', { 쌍: pairText(pairs) }) : '');
   const rowNames = (x) => x.names.map((n) => n.value).join(', ');
   // names: 처음 보는 이름을 물었을 때 고른 쪽 — 'add' | 'skip'
   async function apply(names) {
@@ -42,13 +47,18 @@ export default function LoadUpload({ P, onDone }) {
       const q = [blank ? 'blank=1' : '', names ? `names=${names}` : ''].filter(Boolean).join('&');
       const r = await api('POST', `${P}/loads/apply${q ? `?${q}` : ''}`, file);
       const madeLine = (k, xs) => { const names = xs.join(', '); return ` ${t(`school.setup_names.${k}`, { 개수: xs.length, 이름: names })}`; };
-      const madeText = Object.entries(r.made || {}).filter(([, xs]) => xs.length).map(([k, xs]) => madeLine(k, xs)).join('');
-      setMsg(t('school.load_upload.applied', { 줄수: r.applied, 새로: r.created, 고침: r.updated, 건너뜀: r.skipped ? t('school.load_upload.applied_skipped', { 건너뜀: r.skipped }) : '' }) + (r.warnings || []).map((w) => t('school.load_upload.applied_warn', { 내용: w.detail })).join('') + madeText);
+      setMade([...Object.entries(r.made || {}).filter(([, xs]) => xs.length).map(([k, xs]) => madeLine(k, xs).trim()), ...(r.similar?.length ? [maybeText(r.similar)] : [])]);
+      setBatch(r.batchId || null);
+      setMsg(t('school.load_upload.applied', { 줄수: r.applied, 새로: r.created, 고침: r.updated, 건너뜀: r.skipped ? t('school.load_upload.applied_skipped', { 건너뜀: r.skipped }) : '' }) + (r.warnings || []).map((w) => t('school.load_upload.applied_warn', { 내용: w.detail })).join('') );
       setPv(null); setFile(null); onDone?.();
     } catch (x) {
       if (x.status === 409 && x.body?.needNames) setAsk(x.message);
       else setErr(x.message);
     }
+  }
+  async function undo() {
+    setBusy(true); setErr('');
+    try { await api('POST', `${P}/school-setup/undo`, { batchId: batch }); setBatch(null); setMade([]); setMsg(t('school.wizard_msg.undone')); onDone?.(); } catch (x) { setErr(t('school.wizard_msg.fail', { 사유: x.message })); } finally { setBusy(false); }
   }
   return (
     <Stack gap="xs">
@@ -58,11 +68,17 @@ export default function LoadUpload({ P, onDone }) {
         <Button variant="subtle" onClick={() => download(`${P}/loads/template`, 'loads-template.xlsx').catch((e) => setErr(e.message))}>{t('school.load_upload.template_button')}</Button>
       </Group>
       {err && <Alert color="red">{err}</Alert>}
-      {msg && <Alert color="green">{msg}</Alert>}
+      {msg && (
+        <Alert color="green">
+          {msg}{batch && <> <Button variant="subtle" size="compact-xs" disabled={busy} data-testid="load-undo" onClick={undo}>{t('school.wizard_btn.undo')}</Button></>}
+          {made.map((x, i) => <Text key={i} size="sm" data-testid="load-made">{x}</Text>)}
+        </Alert>
+      )}
       {pv && (
         <>
           <Group><Badge color="green">{t('school.load_upload.read_badge', { 개수: pv.ok })}</Badge><Badge color="red">{t('school.load_upload.unread_badge', { 개수: pv.unread })}</Badge></Group>
           {newNames.length > 0 && <Text size="sm" c="blue" data-testid="load-new-names">{t('school.load_upload.new_names', { 개수: newNames.length, 이름: newList })}</Text>}
+          {pv.similar?.length > 0 && <Text size="sm" c="orange" data-testid="load-maybe-same">{maybeText(pv.similar)}</Text>}
           <Table withTableBorder>
             <Table.Thead><Table.Tr><Table.Th>{t('school.load_upload.col_line')}</Table.Th><Table.Th>{t('school.load_upload.col_teacher')}</Table.Th><Table.Th>{t('school.load_upload.col_subject')}</Table.Th><Table.Th>{t('school.load_upload.col_class')}</Table.Th><Table.Th>{t('school.load_upload.col_hours')}</Table.Th><Table.Th>{t('school.load_upload.col_block')}</Table.Th><Table.Th>{t('school.load_upload.col_second')}</Table.Th><Table.Th>{t('school.load_upload.col_note')}</Table.Th></Table.Tr></Table.Thead>
             <Table.Tbody>
