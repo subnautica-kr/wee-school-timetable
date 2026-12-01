@@ -45,3 +45,4 @@ export function outsideCells(classrooms, cfg, cells, fallback = 5) {
 
 // 학년 수의 물리 천장(입력 실수·남용 선) — 서버 CEIL.grades 와 화면 학년 칸이 같이 쓴다. 학교마다의 학년 수는 이 밑에서 자유.
 export const GRADE_CEIL = 20;
+export const PERIOD_CEIL = 30; // 하루 교시 수 물리 천장 — 서버 CEIL.periods · 권장 규칙 숫자 상한이 같이 쓴다

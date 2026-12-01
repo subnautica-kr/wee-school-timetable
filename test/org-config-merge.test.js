@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import argon2 from 'argon2';
-import { DEFAULTS, mergeConfig, limitWarnings, semesterOf, periodsOf } from '../server/orgConfig.js';
+import { DEFAULTS, mergeConfig, limitWarnings, semesterOf, schoolYearOf, periodsOf } from '../server/orgConfig.js';
 import { rankCandidates } from '../server/candidates.js';
 import { RULES } from '../server/rules.js';
 import { legendOf } from '../server/export/pdf.js';
@@ -36,6 +36,12 @@ test('학기: 기본 3·9월 = 옛 판정 · 3학기제도 된다', () => {
   for (let m = 1; m <= 12; m++) assert.equal(semesterOf(DEFAULTS, m), m >= 3 && m <= 8 ? 1 : 2, `기본 ${m}월`);
   const three = mergeConfig({ semesterStarts: [3, 7, 11] });
   assert.deepEqual([1, 2, 3, 6, 7, 10, 11, 12].map((m) => semesterOf(three, m)), [3, 3, 1, 1, 2, 2, 3, 3]);
+});
+
+test('학년도: 1~2월은 지난 해 학년도(3월 시작) · 3월부터 새 학년도', () => {
+  const at = (y, m, d) => new Date(y, m - 1, d);
+  assert.deepEqual([at(2027, 1, 15), at(2027, 2, 28), at(2027, 3, 2), at(2026, 12, 31)].map((d) => [schoolYearOf(DEFAULTS, d), semesterOf(DEFAULTS, d.getMonth() + 1)]), [[2026, 2], [2026, 2], [2027, 1], [2026, 2]]);
+  assert.equal(schoolYearOf(mergeConfig({ semesterStarts: [1, 7] }), at(2027, 1, 15)), 2027); // 첫 학기가 1월이면 그 해
 });
 
 test('교시 수 기본: 그 학년 → 기관에 적힌 가장 큰 값 → 인자', () => {

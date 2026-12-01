@@ -29,7 +29,7 @@ const configIn = z.object({
   roleLabels: z.record(z.string().max(30), z.string().trim().max(30)),
   attendanceMonthlyCap: z.number().min(0).max(744).nullable(),
   softParams: z.object({
-    maxConsec: z.number().int().min(1).max(12), dailySubjectCap: z.number().int().min(1).max(12), amTolerance: z.number().int().min(0).max(40), maxPerDay: z.number().int().min(1).max(12),
+    maxConsec: z.number().int().min(1).max(CEIL.periods), dailySubjectCap: z.number().int().min(1).max(CEIL.periods), amTolerance: z.number().int().min(0).max(40), maxPerDay: z.number().int().min(1).max(CEIL.periods),
     teacherDayMode: z.enum(Object.values(DAY_MODE)), earlyTiers: z.array(z.number().int().min(1).max(3)).max(3), lunchAfter: z.number().int().min(1).max(12),
   }).partial(),
   contact: z.string().trim().max(100),

@@ -1,12 +1,13 @@
 // 생성기 ↔ 권장 19(soft.js) 이음 — 생성 재료(input)를 soft.js 의 state 꼴로 바꿔 점수를 낸다. 낮을수록 좋다.
 // input 에서 읽는 것: classrooms · periods · tiers({membership_id: 1|2|3}) · weights(기관 저장값) · levels · small(소규모교) · lines
 // 회피 칸·선택 규칙·숫자 값은 input.avoid/options/params 가 먼저, 없으면 기관 저장값(weights.avoid/options/params), 그것도 없으면 아래 기본.
+import { PERIOD_CEIL } from '../../../shared/periods.js';
 import { combinedOf } from './overlap.js';
 import { PIN_TARGET, PIN_FIXED, separateTeachers } from './core.js';
 import { resolveWeights, softScore as softTotal, SOFT_RULES, DAY_MODE } from './soft.js';
 
 // 숫자 값의 허용 범위 — 밖이면 soft.js 기본값으로 둔다
-const NUM_PARAMS = { maxConsec: [1, 12], dailySubjectCap: [1, 12], amTolerance: [0, 40], maxPerDay: [1, 12] };
+const NUM_PARAMS = { maxConsec: [1, PERIOD_CEIL], dailySubjectCap: [1, PERIOD_CEIL], amTolerance: [0, 40], maxPerDay: [1, PERIOD_CEIL] };
 const DAY_MODES = [DAY_MODE.SPREAD, DAY_MODE.PACK];
 
 // 회피 칸 {membership_id: [{weekday, period}]} — 형식이 틀린 칸은 버린다

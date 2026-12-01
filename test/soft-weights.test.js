@@ -86,6 +86,8 @@ test('경로: 시수표 block 칸 저장 · 생성 재료로 넘김 · 가중 �
   assert.equal((await call('PATCH', `${P}/loads/${b.json.id}`, { block: 2 })).json.block, 2);
   assert.equal((await call('POST', `${P}/loads`, { membership_id: m, block: 99 })).status, 400, '넓은 천장 밖만 거부(block 9 는 경고로 저장)');
   assert.deepEqual((await call('GET', `${P}/loads`)).json.lines.map((l) => l.block), [2, 2]);
+  assert.equal((await call('PUT', `${P}/soft-weights`, { weights: { params: { maxConsec: 20, dailySubjectCap: 30, maxPerDay: 15 } } })).status, 200, '숫자 상한은 교시 천장(30)까지');
+  assert.equal((await call('PUT', `${P}/soft-weights`, { weights: { params: { maxConsec: 31 } } })).status, 400, '천장 밖은 거부');
   await call('PUT', `${P}/soft-weights`, { weights: { bands: { 중요: 33 } } });
   await call('PUT', `${P}/soft-weights/tier`, { membership_id: m, tier: 1 });
   const inp = (await call('GET', `${P}/gen/input`)).json;
