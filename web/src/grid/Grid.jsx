@@ -15,6 +15,7 @@ import { GRADE_CEIL, outsideCells, periodsMax, periodsOn } from '../../../shared
 import { roomWeek, isClash, movePreview } from '../../../shared/ttDrag.js';
 import UnplacedList from './UnplacedList.jsx';
 import { findById, nthClash, clashSpots, pickOrFirst, sameId, loadPick, savePick } from './pick.js';
+import { planTeacherEntry } from './teacherEntry.js';
 import { teacherNames, teacherClashes, clashText } from './secondTeacher.js';
 import { withCurrent, markedName } from './vacant.js';
 import GridExcel from './GridExcel.jsx';
@@ -33,6 +34,7 @@ const vPrint = (name, c) => ({ 이름: name, 학년: c.grade, 반: c.class_no })
 const vDay = (d) => ({ 요일: d }); // 문구-예외: 문구 변수 이름
 const vOver = (s) => ({ 겹침: s }); // 문구-예외: 문구 변수 이름
 const vModal = (c, day, p) => ({ 학년: c.grade, 반: c.class_no, 요일: day, 교시: p }); // 문구-예외: 문구 변수 이름
+const vSimilar = (s) => ({ 이름: s }); // 문구-예외: 문구 변수 이름
 const vNote = (s) => ({ 알림: s }); // 문구-예외: 문구 변수 이름
 // 폰은 오늘 요일부터. 기관 요일 수보다 큰 날(주말인데 토요일이 없는 학교)은 월
 const todayDay = (n) => { const w = new Date().getDay(); const k = w === 0 ? 7 : w; return k <= n ? k : 1; };
@@ -229,6 +231,12 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
         form.subject_id = String(have ? have.id : (await api('POST', `${P}/subjects`, { name: nn })).id);
       } catch (e) { setError(e.message); return; }
     }
+    const plan = planTeacherEntry(form.newTeacher, d.teachers, d.inactive_teachers);
+    if (!clear && plan.kind !== 'none') { // 명단에 없는 이름은 그 자리에서 명단에 올린다(있으면 그 사람을 고른다)
+      try {
+        form.membership_id = String(plan.kind === 'existing' ? plan.id : (await api('POST', `${P}/roster`, { name: plan.name })).id);
+      } catch (e) { setError(e.message); return; }
+    }
     await save(clear ? { ...base, subject_id: null, membership_id: null, second_membership_id: null, special_room_id: null } : { ...base, subject_id: num(form.subject_id), membership_id: num(form.membership_id), second_membership_id: num(form.second_membership_id), special_room_id: num(form.special_room_id) });
     setSel(null);
   };
@@ -246,6 +254,7 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
   });
   const deleteTt = () => del(cascadeOpts(P, 'timetable', tid, d.timetable.name, `${P}/timetables/${tid}`, {
     lead: t('grid.confirm.delete_lead', vStatus(d.timetable.status)) + (d.timetable.status === CONFIRMED ? t('grid.confirm.delete_lead_confirmed') : ''), onDone: onDeleted }));
+  const teacherPlan = planTeacherEntry(form.newTeacher, d.teachers, d.inactive_teachers);
   const clashNote = sel ? clashText(
     teacherClashes(d.cells, { classroom_id: cls.id, weekday: sel.weekday, period: sel.period, membership_id: num(form.membership_id), second_membership_id: num(form.second_membership_id) }),
     (id) => name(d.teachers, id)?.name,
@@ -400,6 +409,8 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
           <Select label={t('grid.modal.subject')} allowDeselect={false} searchable data={d.subjects.map((s) => ({ value: String(s.id), label: s.name }))} value={form.subject_id} onChange={(v) => setForm({ ...form, subject_id: v })} />
           <TextInput label={t('grid.modal.subject_new')} placeholder={t('grid.modal.subject_new_ph')} value={form.newSubject || ''} onChange={(e) => setForm({ ...form, newSubject: e.currentTarget.value })} />
           <Select label={t('grid.modal.teacher')} clearable searchable data={withCurrent(d.teachers.map((x) => ({ value: String(x.id), label: x.name })), form.membership_id, d.inactive_teachers, (x) => markedName(x.name))} value={form.membership_id} onChange={(v) => setForm({ ...form, membership_id: v })} />
+          {admin && <TextInput label={t('grid.modal.teacher_new')} placeholder={t('grid.modal.teacher_new_ph')} value={form.newTeacher || ''} onChange={(e) => setForm({ ...form, newTeacher: e.currentTarget.value })}
+            description={teacherPlan.similar.length ? t('grid.modal.teacher_similar', vSimilar(teacherPlan.similar.join(', '))) : undefined} data-testid="teacher-new" />}
           <Select label={t('grid.modal.second')} clearable searchable placeholder={t('grid.modal.none')} data={withCurrent(d.teachers.filter((x) => String(x.id) !== String(form.membership_id)).map((x) => ({ value: String(x.id), label: x.name })), form.second_membership_id, d.inactive_teachers, (x) => markedName(x.name))} value={form.second_membership_id ?? null} onChange={(v) => setForm({ ...form, second_membership_id: v })} />
           {clashNote && <Alert color="yellow" data-testid="second-clash">{t('grid.modal.clash_note', vNote(clashNote))}</Alert>}
           {roomsOn && <Select label={t('grid.modal.room')} clearable placeholder={t('grid.modal.none')} data={d.rooms.map((r) => ({ value: String(r.id), label: r.name }))} value={form.special_room_id} onChange={(v) => setForm({ ...form, special_room_id: v })} />}
