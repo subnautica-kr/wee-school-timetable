@@ -61,3 +61,9 @@ export const pinsBulk = (P, body) => api('POST', `${P}/pins/bulk`, body);
 
 // 시수표 가로표 내려받기 주소(T-1383w) — blank 면 자료 없는 빈 양식 · 화면 단추는 다음 판
 export const loadsWidePath = (P, blank = false) => `${P}/loads/template?shape=wide${blank ? '&blank=1' : ''}`;
+
+// 특별실 규칙(T-1392w) — 방 하나에 규칙 여러 줄. 본문 꼴은 school/roomRuleInput.js 의 ruleBody·ruleChange 가 만든다
+export const roomRulesGet = (P) => api('GET', `${P}/special-room-rules`);
+export const roomRuleAdd = (P, body) => api('POST', `${P}/special-room-rules`, body);
+export const roomRulePatch = (P, id, body) => api('PATCH', `${P}/special-room-rules/${id}`, body);
+export const roomRuleDelete = (P, id) => api('DELETE', `${P}/special-room-rules/${id}`);

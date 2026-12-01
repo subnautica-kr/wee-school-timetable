@@ -52,7 +52,22 @@ export default {
     "load_show_room": "{낱말:특별실} {이름}",
     "load_show_hours": " · {낱말:특별실} {시수}시수",
     "load_show_all": " · {낱말:특별실} 전부",
-    "group_tag": "묶음 {이름}"
+    "group_tag": "묶음 {이름}",
+    "rule_title": "{낱말:특별실} 쓰는 규칙",
+    "rule_lead": "「과학실은 3~6학년 과학」처럼 적어 두면, 시수표 줄에 {낱말:특별실}(을/를) 고르지 않아도 맞는 줄에 붙어요. 줄에서 직접 고른 {낱말:특별실}(이/가) 먼저예요.",
+    "rule_room": "{낱말:특별실}",
+    "rule_subject": "{낱말:교과}",
+    "rule_grade": "학년",
+    "rule_grade_ph": "전 학년",
+    "rule_classes": "반",
+    "rule_classes_ph": "학년 전체 · 3~6 · 4,6",
+    "rule_hours": "쓰는 시수",
+    "rule_hours_ph": "전부",
+    "rule_add": "규칙 더하기",
+    "rule_delete": "지우기",
+    "rule_bad": "{칸} 칸을 읽지 못했어요. 숫자나 3~6·4,6 꼴로 적어 주세요.",
+    "rule_need": "{낱말:특별실}(과/와) {낱말:교과}(을/를) 고른 뒤 더해 주세요.",
+    "rule_by_rule": "규칙으로 붙은 {낱말:특별실}"
   },
   "pin": {
     "_자리": "교사·반 고정·금지 화면 › 지우기 단추 › 지우기 전 확인 창",
