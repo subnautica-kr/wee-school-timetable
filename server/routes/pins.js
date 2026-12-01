@@ -5,7 +5,10 @@ import { seesDrafts } from '../draftScope.js';
 import { currentTerm } from './school.js';
 import { CEIL, limitWarnings, loadConfig, withWarnings } from '../orgConfig.js';
 import { fail } from '../fail.js';
-import { PIN_TARGET, PIN_KIND } from '../../shared/codes.js';
+import { audit } from '../audit.js';
+import { inTx } from '../cascade.js';
+import { t } from '../../shared/text/index.js';
+import { PIN_TARGET, PIN_KIND, PIN_RELEASE } from '../../shared/codes.js';
 
 // 고정·금지 — 탭 셋(교사/반/특별실). 같은 칸에 같은 종류가 둘이면 409(같은 것이 둘), 그 밖엔 거부하지 않는다.
 const id = z.coerce.number().int().positive();
@@ -24,6 +27,16 @@ const body = z.object({
   kind: z.enum([PIN_KIND.FIXED, PIN_KIND.BAN]),
   subject_id: ref,
 });
+// 여러 칸 한 번에 — 대상 하나 · 칸 목록 · 할 것(고정/금지/풀기). 칸 모양이 시간표 칸이 아닌 것만 그 칸만 거부한다(물리).
+const bulkBody = z.object({
+  target_kind: z.enum([PIN_TARGET.TEACHER, PIN_TARGET.CLASS, PIN_TARGET.ROOM]),
+  target_id: z.coerce.number().int().positive(),
+  action: z.enum([PIN_KIND.FIXED, PIN_KIND.BAN, PIN_RELEASE]),
+  cells: z.array(z.any()).min(1).max(7 * CEIL.periods),
+  subject_id: ref,
+});
+const cellOk = (c) => Number.isInteger(c?.weekday) && c.weekday >= 1 && c.weekday <= 7 && Number.isInteger(c?.period) && c.period >= 1 && c.period <= CEIL.periods;
+const J = (v) => JSON.stringify(v);
 const COLS = 'id, term_id, target_kind, target_id, weekday, period, kind, subject_id';
 
 export function pinsRouter(pool) {
@@ -60,6 +73,72 @@ export function pinsRouter(pool) {
       if (e.code === '23505') return fail(res, 409, 'common.err.duplicate');
       next(e);
     }
+  });
+
+  // 고정·금지·풀기를 칸 여럿에 한 번에. 이미 그 상태인 칸은 오류가 아니라 「그대로」. 되돌리기는 엑셀 반영과 같은 묶음(delete_batch) — /school-setup/undo
+  r.post('/pins/bulk', requireOrgAction('timetable.edit'), async (req, res, next) => {
+    try {
+      const p = bulkBody.safeParse(req.body);
+      if (!p.success) return fail(res, 400, 'common.err.bad_input');
+      const d = p.data;
+      if (!(await pool.query(TARGET_SQL[d.target_kind], [d.target_id, req.orgId])).rows[0]) return notFound(res);
+      const fixing = d.action === PIN_KIND.FIXED;
+      const subjectId = fixing ? (d.subject_id ?? null) : null;
+      if (subjectId && !(await pool.query(`SELECT 1 FROM subject WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [subjectId, req.orgId])).rows[0]) return notFound(res);
+      const rejected = [];
+      const seen = new Set();
+      const cells = [];
+      for (const c of d.cells) {
+        if (!cellOk(c)) { rejected.push({ weekday: c?.weekday ?? null, period: c?.period ?? null, reason: t('school.pin.bulk_bad_cell') }); continue; }
+        const k = `${c.weekday}-${c.period}`;
+        if (!seen.has(k)) { seen.add(k); cells.push({ weekday: c.weekday, period: c.period }); }
+      }
+      const term = await currentTerm(pool, req.orgId);
+      const out = await inTx(pool, async (c) => {
+        const o = { added: 0, released: 0, same: 0, batchId: null };
+        const batchId = Number((await c.query(
+          `INSERT INTO delete_batch (org_id, kind, target_id, label, summary, created_by) VALUES ($1, 'excel', 0, $2, $3, $4) RETURNING id`,
+          [req.orgId, t('school.pin.bulk_batch_label', { 개수: cells.length }), J([{ table: 'pin', label: d.action, add: 0, change: 0, remove: 0 }]), req.session.userId ?? null],
+        )).rows[0].id);
+        o.batchId = batchId;
+        const item = (rowId, col, oldV, newV) => c.query(`INSERT INTO delete_batch_item (batch_id, table_name, row_id, column_name, old_value, new_value) VALUES ($1, 'pin', $2, $3, $4, $5)`, [batchId, rowId, col, oldV, newV]);
+        for (const cell of cells) {
+          const found = (await c.query(
+            `SELECT id, kind, subject_id::text AS subject_id FROM pin WHERE org_id = $1 AND term_id = $2 AND target_kind = $3 AND target_id = $4 AND weekday = $5 AND period = $6 AND deleted_at IS NULL ORDER BY id FOR UPDATE`,
+            [req.orgId, term.id, d.target_kind, d.target_id, cell.weekday, cell.period],
+          )).rows;
+          if (d.action === PIN_RELEASE) {
+            if (!found.length) { o.same++; continue; }
+            for (const f of found) {
+              const now = (await c.query(`UPDATE pin SET deleted_at = now() WHERE id = $1 RETURNING deleted_at::text AS v`, [f.id])).rows[0].v;
+              await item(f.id, 'deleted_at', J(null), J(now));
+            }
+            o.released++;
+            continue;
+          }
+          const same = found.find((f) => f.kind === d.action);
+          if (same) {
+            if (!fixing || (same.subject_id ?? null) === (subjectId == null ? null : String(subjectId))) { o.same++; continue; }
+            await c.query(`UPDATE pin SET subject_id = $2 WHERE id = $1`, [same.id, subjectId]);
+            await item(same.id, 'subject_id', J(same.subject_id ?? null), J(subjectId == null ? null : String(subjectId)));
+            o.added++;
+            continue;
+          }
+          const row = (await c.query(
+            `INSERT INTO pin (org_id, term_id, target_kind, target_id, weekday, period, kind, subject_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+             RETURNING id, target_kind, target_id::text AS target_id, weekday::text AS weekday, period::text AS period, kind, subject_id::text AS subject_id`,
+            [req.orgId, term.id, d.target_kind, d.target_id, cell.weekday, cell.period, d.action, subjectId],
+          )).rows[0];
+          const { id: rowId, ...now } = row;
+          await item(rowId, null, null, J(now));
+          o.added++;
+        }
+        return o;
+      });
+      await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'pins.bulk', table: 'delete_batch', rowId: out.batchId, after: { cells: cells.length, made: out.added, failed: rejected.length } });
+      const top = Math.max(0, ...cells.map((c) => c.period));
+      res.json(withWarnings({ added: out.added, released: out.released, same: out.same, rejected, batchId: out.batchId }, limitWarnings(await loadConfig(pool, req.orgId), { periods: top })));
+    } catch (e) { next(e); }
   });
 
   r.delete('/pins/:id', requireOrgAction('timetable.edit'), async (req, res, next) => {

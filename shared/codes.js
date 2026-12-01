@@ -45,6 +45,7 @@ export const DELETED_LOGIN_MARK = '~삭제'; // 지운 계정의 로그인 아�
 export const PIN_TARGET = freeze({ CLASS: '반', TEACHER: '교사', ROOM: '특별실' });
 export const PIN_KIND = freeze({ FIXED: '고정', BAN: '금지' });
 export const PIN_FIXED = PIN_KIND.FIXED;
+export const PIN_RELEASE = '풀기'; // 여러 칸 길의 「풀기」 — 저장되는 종류가 아니라 하는 일 이름
 // 생성기 규칙 무게(soft) — web/src/gen/soft.js 가 같은 값을 따로 갖고 있다(웹 판 T-1319b 가 이 파일로 옮긴다)
 export const BAND = freeze({ MUST: '거의필수', IMPORTANT: '중요', PREFER: '선호' });
 export const DAY_MODE = freeze({ SPREAD: '분산', PACK: '몰기' });
