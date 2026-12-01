@@ -1,6 +1,6 @@
 // 명단 엑셀로 고치기(T-1306b) — 받기 → 올리기 → 반영 미리 보기 → 반영 → 방금 올린 것 되돌리기. 서버: /orgs/:id/roster/excel*
 import { useState } from 'react';
-import { Alert, Button, Checkbox, FileButton, Group, List, Modal, Stack, Text } from '@mantine/core';
+import { Alert, Anchor, Button, Checkbox, FileButton, Group, List, Modal, Stack, Text } from '@mantine/core';
 import { api } from '../api.js';
 import { t } from '../T.jsx';
 
@@ -22,9 +22,10 @@ export default function RosterExcel({ base, onDone }) {
   const [note, setNote] = useState([]);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [goSetup, setGoSetup] = useState(false); // 서버가 처음 보는 이름·지울 방을 물어 왔다 → 학교 자료 넣기로(T-1397w)
   const run = async (fn) => {
-    setBusy(true); setErr('');
-    try { await fn(); } catch (e) { setErr(e.message); } finally { setBusy(false); }
+    setBusy(true); setErr(''); setGoSetup(false);
+    try { await fn(); } catch (e) { if (e.status === 409 && (e.body?.needNames || e.body?.needDrop)) { setErr(e.message); setGoSetup(true); } else setErr(e.message); } finally { setBusy(false); }
   };
   const sum = (k) => (pv ? pv.sheets.reduce((n, s) => n + (Array.isArray(s[k]) ? s[k].length : Number(s[k]) || 0), 0) : 0);
   const todo = sum('add') + sum('change') + (rm ? sum('remove') : 0);
@@ -56,7 +57,7 @@ export default function RosterExcel({ base, onDone }) {
     setNote([t('roster.excel_ui.undone', { 수: out.undone }), out.skipped.length ? t('roster.excel_ui.undo_skipped', { 수: out.skipped.length }) : ''].filter(Boolean)); // 문구-예외: 문구 변수 이름
     await onDone?.();
   });
-  const close = () => { setOpen(false); setPv(null); setFile(null); setErr(''); setNote([]); };
+  const close = () => { setGoSetup(false); setOpen(false); setPv(null); setFile(null); setErr(''); setNote([]); };
   const count = (s) => t('roster.excel_ui.sheet_count', { 시트: s.name, 더함: s.add.length, 바뀜: s.change.length, 뺌: s.remove.length, 같음: s.same, 못읽음: s.errors.length }); // 문구-예외: 문구 변수 이름
   const errors = pv ? pv.sheets.flatMap((s) => s.errors.map((e) => ({ ...e, name: s.name }))) : [];
   const checks = pv ? pv.links.filter((l) => l.group === 'check') : [];
@@ -72,7 +73,8 @@ export default function RosterExcel({ base, onDone }) {
       <Modal opened={open} onClose={close} title={t('roster.excel_ui.title')} size="lg">
         <Stack>
           <Text size="sm">{t('roster.excel_ui.intro')}</Text>
-          {err && <Alert color="red">{err}</Alert>}
+          {err && <Alert color={goSetup ? 'yellow' : 'red'} data-testid="roster-excel-err">{err}</Alert>}
+          {goSetup && <Alert color="yellow" data-testid="roster-excel-go-setup"><Text size="sm">{t('school.whole_up.go_setup')}</Text><Anchor href="#/school/setup" size="sm" onClick={close}>{t('school.whole_up.go_link')}</Anchor></Alert>}
           {note.length > 0 && <Alert color="green">{note.map((n) => <Text key={n} size="sm">{n}</Text>)}</Alert>}
           <Group>
             <Button variant="default" onClick={download} loading={busy} data-testid="roster-excel-download">{t('roster.excel_ui.download')}</Button>
