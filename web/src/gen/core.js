@@ -177,7 +177,7 @@ export function prepare(input) {
     while (h > 0) {
       const span = Math.min(blk, h);
       const { t2, sec } = attach(S, span, l0);
-      lessons.push({ id: lessons.length, c: cs[0], cs, t, t2, ts: tsOf(t, t2), sec, r: rs[0], rs: [...new Set(rs.filter((x) => x >= 0))], s: l0.subject_id, span, sync: false, line: l0, lines: j.lines, fixed: false, d: -1, p: -1 });
+      lessons.push({ id: lessons.length, c: cs[0], cs, t, t2, ts: tsOf(t, t2), sec, r: rs[0], rs: [...new Set(rs.filter((x) => x >= 0))], s: l0.subject_id, span, blk, sync: false, line: l0, lines: j.lines, fixed: false, d: -1, p: -1 });
       h -= span;
     }
   }
@@ -199,7 +199,7 @@ export function prepare(input) {
       if (useRoom && span > roomLeft) warnings.push({ rule: 'room_block_whole', classroom_id: l.classroom_id, subject_id: l.subject_id, hours: span, room_hours: roomLeft });
       if (useRoom) roomLeft -= span;
       const r = useRoom ? slots[0] : -1;
-      lessons.push({ id: lessons.length, c: ci, cs: [ci], t, t2, ts: tsOf(t, t2), sec, r, rs: r >= 0 ? [r] : [], s: l.subject_id, span, sync: !!l.sync_progress, line: l, lines: null, fixed: false, d: -1, p: -1, ...(useRoom && slots.length > 1 ? { alt: slots } : {}) });
+      lessons.push({ id: lessons.length, c: ci, cs: [ci], t, t2, ts: tsOf(t, t2), sec, r, rs: r >= 0 ? [r] : [], s: l.subject_id, span, blk, sync: !!l.sync_progress, line: l, lines: null, fixed: false, d: -1, p: -1, ...(useRoom && slots.length > 1 ? { alt: slots } : {}) });
       h -= span;
     }
   }
@@ -549,16 +549,17 @@ export function solve(prep, { seed = 1, strategy = 0, deadline = Date.now() + 30
   for (let c = 0; c < nC; c++) for (let d = 0; d < DAYS; d++) gaps += holes(c, d).length;
 
   const cells = [];
+  // load_id = 이 칸이 나온 시수표 줄(teaching_load id · 공통 시수 펼침 줄은 공통 줄 id) · single = 연강 있는 줄(blk>1)의 길이 1 조각(낱개)만 true — 연강 없는 줄은 늘 false. 저장 칸이 아니라 뒤 판(낱개 모으기)이 읽는다
   for (const L of lessons) {
     if (L.d < 0) continue;
     const ls = L.lines || [L.line];
     for (let j = 0; j < L.cs.length; j++) {
       for (let i = 0; i < L.span; i++) {
-        cells.push({ classroom_id: classes[L.cs[j]].id, weekday: L.d + 1, period: L.p + i, subject_id: L.s, membership_id: ls[j].membership_id ?? null, ...(L.sec != null ? { second_membership_id: L.sec } : {}), special_room_id: L.lines ? (ls[j].special_room_id ?? null) : (L.rs.length ? (prep.slotRoom[L.rs[0]] ?? null) : null) }); // 홑 수업은 고른 자리의 방(방 사용 시수 밖이면 비움)
+        cells.push({ classroom_id: classes[L.cs[j]].id, weekday: L.d + 1, period: L.p + i, subject_id: L.s, membership_id: ls[j].membership_id ?? null, load_id: ls[j].id ?? null, single: L.blk > 1 && L.span === 1, ...(L.sec != null ? { second_membership_id: L.sec } : {}), special_room_id: L.lines ? (ls[j].special_room_id ?? null) : (L.rs.length ? (prep.slotRoom[L.rs[0]] ?? null) : null) }); // 홑 수업은 고른 자리의 방(방 사용 시수 밖이면 비움)
       }
     }
   }
-  for (const e of extra) cells.push({ classroom_id: classes[e.c].id, weekday: e.d + 1, period: e.p, subject_id: e.s, membership_id: null, special_room_id: null });
+  for (const e of extra) cells.push({ classroom_id: classes[e.c].id, weekday: e.d + 1, period: e.p, subject_id: e.s, membership_id: null, special_room_id: null, load_id: null, single: false });
   const unplaced = queue.flatMap((L) => L.cs.map((c) => ({ classroom_id: classes[c].id, subject_id: L.s, membership_id: L.line.membership_id ?? null, ...(L.sec != null ? { second_membership_id: L.sec } : {}), hours: L.span, ...(L.cs.length > 1 ? { combined: true } : {}) })));
   const warnings = [...(prep.warnings || []), ...unplaced.filter((u) => u.hours > 1).map((u) => ({ rule: 'block_unplaced', classroom_id: u.classroom_id, subject_id: u.subject_id, hours: u.hours }))]; // 연강을 못 놓음 — 막지 않고 알린다
   for (const L of queue) if (L.alt || L.rs?.length) warnings.push({ rule: 'room_pool_full', classroom_id: classes[L.c].id, subject_id: L.s, hours: L.span }); // 방이 걸린 수업을 못 놓음(후보 방 수와 상관없이) — 알리고 생성은 계속
