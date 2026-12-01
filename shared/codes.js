@@ -31,7 +31,7 @@ export const BOARD_STAGE = freeze({ RECEIVED: 'received', REVIEWING: 'reviewing'
 // 로그인 상태 — 명단 화면이 읽는 값(roster.js 가 갖고 있던 것을 옮김)
 export const LOGIN_STATE = freeze({ FIRST_LOGIN: '첫 로그인 전', IN_USE: '사용 중' });
 export const ORG_KIND = freeze({ TOP: '상위 기관' });
-export const SCHOOL_KIND = freeze({ ELEMENTARY: '초', MIDDLE: '중' });
+export const SCHOOL_KIND = freeze({ ELEMENTARY: '초', MIDDLE: '중', HIGH: '고' });
 export const TERM_STATUS = freeze({ ACTIVE: '진행', ARCHIVED: '보관' });
 export const TIMETABLE_STATUS = freeze({ CONFIRMED: '확정', DRAFT: '시안' });
 export const SUBSTITUTE_STATUS = freeze({ OPEN: '열림', TAKEN: '맡음', CANCELLED: '취소' });

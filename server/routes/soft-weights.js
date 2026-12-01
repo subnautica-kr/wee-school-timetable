@@ -4,6 +4,7 @@ import { requireOrgAction } from '../guard.js';
 import { audit } from '../audit.js';
 import { fail } from '../fail.js';
 import { BAND, DAY_MODE } from '../../shared/codes.js';
+import { CEIL } from '../orgConfig.js';
 
 // 권장 규칙 17의 가중(기관 설정 JSON) · 교사 티어 · 소규모교 설정.
 // 기본값은 web/src/gen/soft.js 의 DEFAULT_WEIGHTS 다 — 서버 이미지엔 web/src 가 없어 여기엔 「바꾼 것만」 저장한다(비면 기본값).
@@ -27,13 +28,13 @@ const weights = z.object({
     roundSubjects: z.array(idP).max(40).optional(),
   }).strict().optional(),
   options: z.object({ roomClassSplit: z.boolean().optional(), oneSubjectDay: z.boolean().optional() }).strict().optional(),
-  avoid: z.record(z.string().regex(/^\d+$/), z.array(z.object({ weekday: z.number().int().min(1).max(7), period: z.number().int().min(1).max(12) })).max(60)).optional(),
+  avoid: z.record(z.string().regex(/^\d+$/), z.array(z.object({ weekday: z.number().int().min(1).max(7), period: z.number().int().min(1).max(CEIL.periods) })).max(60)).optional(),
 }).strict();
 // 소규모교: 담임이 메우는 교과 · 복식(합친) 학급 묶음
 const small = z.object({
   enabled: z.boolean(),
   homeroom_subject_ids: z.array(idP).max(40).default([]),
-  combined: z.array(z.object({ name: z.string().max(30), classroom_ids: z.array(idP).min(2).max(6) })).max(20).default([]),
+  combined: z.array(z.object({ name: z.string().max(30), classroom_ids: z.array(idP).min(2).max(CEIL.classNo) })).max(20).default([]),
   // 해석 뒤집기: 담임 교과 빈 교사 칸을 담임으로 채울까 · 복식 묶음을 한 칸에 같이 놓을까('separate' 면 따로)
   homeroom_fill: z.boolean().default(true),
   combined_mode: z.enum(['same_slot', 'separate']).default('same_slot'),

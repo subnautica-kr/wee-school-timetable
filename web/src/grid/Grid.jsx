@@ -11,7 +11,7 @@ import T, { t, valueName } from '../T.jsx';
 import { quickPeriods, hasSchoolClasses } from './quickDefaults.js';
 import { ClearTermButton } from '../settings/DangerZone.jsx';
 import { emptyCount, confirmText } from '../../../shared/ttConfirm.js';
-import { outsideCells, periodsMax, periodsOn } from '../../../shared/periods.js';
+import { GRADE_CEIL, outsideCells, periodsMax, periodsOn } from '../../../shared/periods.js';
 import { roomWeek, isClash, movePreview } from '../../../shared/ttDrag.js';
 import UnplacedList from './UnplacedList.jsx';
 import { findById, nthClash, clashSpots, pickOrFirst, sameId, loadPick, savePick } from './pick.js';
@@ -20,7 +20,7 @@ import { withCurrent, markedName } from './vacant.js';
 import GridExcel from './GridExcel.jsx';
 
 const UNDO_MAX = 50;
-const GRADES = [1, 2, 3, 4, 5, 6];
+const GRADE_DEFAULT = 6; // 빠른 시작 처음 학년 칸 수 — 학교 학년 수는 아래 「학년 수」 칸에서 바꾼다(물리 천장만 GRADE_CEIL)
 const CONFIRMED = '확정'; // 문구-예외: 저장 값
 const RECHECK = '재확인'; // 문구-예외: 저장 값
 const vGrade = (g) => ({ 학년: g }); // 문구-예외: 문구 변수 이름
@@ -41,16 +41,18 @@ const todayDay = (n) => { const w = new Date().getDay(); const k = w === 0 ? 7 :
 function QuickStart({ P, onDone }) {
   const [cls, setCls] = useState({ 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1 });
   const [per, setPer] = useState(quickPeriods(null));
+  const [gradeN, setGradeN] = useState(GRADE_DEFAULT);
+  const GRADES = Array.from({ length: gradeN }, (_, i) => i + 1);
   const [fromSchool, setFromSchool] = useState(false);
   const [schoolClasses, setSchoolClasses] = useState(null); // null=읽는 중 · true/false=학교 기본에 반이 있나(있으면 상자 없이 단추 하나)
   useEffect(() => { let off = false; api('GET', `${P}/classrooms`).then((l) => { if (!off) setSchoolClasses(hasSchoolClasses(l)); }).catch(() => { if (!off) setSchoolClasses(false); }); return () => { off = true; }; }, [P]);
-  useEffect(() => { let off = false; api('GET', `${P}/school/periods`).then((c) => { if (!off && c?.grades) { setPer(quickPeriods(c)); setFromSchool(true); } }).catch(() => {}); return () => { off = true; }; }, [P]); // 학교 값이 없거나 못 읽으면 고정값 그대로
+  useEffect(() => { let off = false; api('GET', `${P}/school/periods`).then((c) => { if (!off && c?.grades) { setPer(quickPeriods(c)); setGradeN((n) => Math.min(GRADE_CEIL, Math.max(n, ...Object.keys(c.grades).map(Number).filter(Number.isInteger)))); setFromSchool(true); } }).catch(() => {}); return () => { off = true; }; }, [P]); // 학교 값이 없거나 못 읽으면 고정값 그대로
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [blocked, setBlocked] = useState(false); // 이번 학기에 이미 반이 있어 서버가 막음(409 exists)
   const go = async () => {
     setBusy(true); setError(''); setBlocked(false);
-    try { await api('POST', `${P}/quick-start`, { classes: cls, periods: per }); onDone(); } catch (e) { setError(e.message); setBlocked(!!e.body?.exists); setBusy(false); }
+    try { await api('POST', `${P}/quick-start`, { classes: Object.fromEntries(GRADES.map((g) => [g, cls[g] || 0])), periods: Object.fromEntries(GRADES.map((g) => [g, per[g] || 6])) }); onDone(); } catch (e) { setError(e.message); setBlocked(!!e.body?.exists); setBusy(false); }
   };
   const goSchool = async () => {
     setBusy(true); setError('');
@@ -81,9 +83,10 @@ function QuickStart({ P, onDone }) {
         <Table><Table.Thead><Table.Tr><Table.Th>{t('grid.quick_start.th_grade')}</Table.Th><Table.Th>{t('grid.quick_start.th_classes')}</Table.Th><Table.Th>{t('grid.quick_start.th_periods')}</Table.Th></Table.Tr></Table.Thead>
           <Table.Tbody>{GRADES.map((g) => (
             <Table.Tr key={g}><Table.Td>{t('grid.quick_start.grade', vGrade(g))}</Table.Td>
-              <Table.Td><NumberInput aria-label={t('grid.quick_start.classes_aria', vGrade(g))} min={0} max={30} w={90} value={cls[g]} onChange={(v) => setCls({ ...cls, [g]: Number(v) || 0 })} /></Table.Td>
-              <Table.Td><NumberInput aria-label={t('grid.quick_start.periods_aria', vGrade(g))} min={1} max={10} w={90} value={per[g]} onChange={(v) => setPer({ ...per, [g]: Number(v) || 1 })} /></Table.Td></Table.Tr>
+              <Table.Td><NumberInput aria-label={t('grid.quick_start.classes_aria', vGrade(g))} min={0} max={30} w={90} value={cls[g] ?? 0} onChange={(v) => setCls({ ...cls, [g]: Number(v) || 0 })} /></Table.Td>
+              <Table.Td><NumberInput aria-label={t('grid.quick_start.periods_aria', vGrade(g))} min={1} max={30} w={90} value={per[g] ?? 6} onChange={(v) => setPer({ ...per, [g]: Number(v) || 1 })} /></Table.Td></Table.Tr>
           ))}</Table.Tbody></Table>
+        <NumberInput label={t('grid.quick_start.grade_count')} min={1} max={GRADE_CEIL} allowDecimal={false} w={110} value={gradeN} onChange={(v) => setGradeN(Math.min(GRADE_CEIL, Math.max(1, Number(v) || 1)))} />
         {fromSchool && <Text size="xs" c="dimmed"><T k="grid.quick.school_hint" /></Text>}
         <Button disabled={busy || !total} onClick={go}>{t('grid.quick_start.make')}</Button>
         <Text size="xs" c="dimmed">{t('grid.quick_start.later')}</Text>

@@ -1,7 +1,7 @@
 import express from 'express';
 import { z } from 'zod';
 import { requireOrgAction } from '../guard.js';
-import { loadConfig } from '../orgConfig.js';
+import { CEIL, loadConfig } from '../orgConfig.js';
 import { scopeTermId } from './school.js';
 import { FEATURE_KEYS } from '../../shared/features.js';
 import { fail } from '../fail.js';
@@ -18,6 +18,7 @@ const lim = z.number().int().min(1).max(1_000_000);
 const configIn = z.object({
   weekdays: z.array(z.string().trim().min(1).max(10)).min(1).max(7),
   semesterStarts: z.array(z.number().int().min(1).max(12)).min(1).max(12),
+  firstPeriods: z.object({ base: z.number().int().min(1).max(CEIL.periods), byGrade: z.record(z.string().regex(/^\d+$/), z.number().int().min(1).max(CEIL.periods)) }).partial(),
   limits: z.object({ periods: lim, grades: lim, classNo: lim, students: lim, capacity: lim, loadPerWeek: lim, block: lim, cells: lim, rosterRows: lim }).partial(),
   substitute: z.object({
     order: z.array(z.enum(['A', 'B', 'C', 'D'])).min(1).max(4),

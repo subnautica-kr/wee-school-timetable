@@ -42,3 +42,6 @@ export function outsideCells(classrooms, cfg, cells, fallback = 5) {
   const gradeById = new Map((classrooms || []).map((c) => [String(c.id), c.grade]));
   return (cells || []).filter((c) => c.subject_id && gradeById.has(String(c.classroom_id)) && c.period > periodsOn(cfg, gradeById.get(String(c.classroom_id)), c.weekday, fallback));
 }
+
+// 학년 수의 물리 천장(입력 실수·남용 선) — 서버 CEIL.grades 와 화면 학년 칸이 같이 쓴다. 학교마다의 학년 수는 이 밑에서 자유.
+export const GRADE_CEIL = 20;

@@ -4,7 +4,7 @@ import { api } from '../api.js';
 import { buildTimes, rowsOf } from './periodTimes.js';
 import { numOfText } from './numberText.js';
 import { onEnterDown } from './enterNext.js';
-import { periodsMax } from '../../../shared/periods.js';
+import { GRADE_CEIL, periodsMax } from '../../../shared/periods.js';
 
 // 학교 기본 · 전담·비교과 · 시수표 · 고정·금지 · 규칙 수위 거부 없이 저장하고 알림만 띄운다.
 import { useOrgConfig } from '../orgConfig.js';
@@ -274,6 +274,7 @@ function Basics({ P, admin }) {
   const [saved, setSaved] = useState('');
   const setG = (g, patch) => { setSaved(t('school.basics.saving')); return api('PUT', `${P}/school/periods`, { ...(cfg?.times ? { times: cfg.times } : {}), grades: { ...grades, [g]: { periods: 5, ...grades[g], ...patch } } }).then(() => { setSaved(t('school.basics.saved')); return reloadCfg(); }).catch((e) => { setSaved(''); throw e; }); };
   const saveTimes = (times) => { setSaved(t('school.basics.saving')); return api('PUT', `${P}/school/periods`, { grades, times }).then(() => { setSaved(t('school.basics.saved')); return reloadCfg(); }).catch((e) => { setSaved(''); throw e; }); };
+  const gradeList = Array.from({ length: Math.min(GRADE_CEIL, Math.max(6, ...Object.keys(grades).map(Number).filter(Number.isInteger), ...(classes || []).map((c) => c.grade))) }, (_, i) => i + 1); // 6학년까지는 늘 보이고, 학교에 더 있으면 그 학년까지
   const maxP = Math.max(1, ...Object.keys(grades).map((g) => periodsMax(cfg, g, 0)));
   return (
     <Stack>
@@ -292,7 +293,7 @@ function Basics({ P, admin }) {
       )}
       <Group gap="xs"><Text fw={600}>{t('school.basics.periods_title')}</Text>{saved && <Badge variant="light" color={saved === t('school.basics.saved') ? 'green' : 'gray'}>{saved}</Badge>}</Group>
       <Table className="card-table"><Table.Tbody>
-        {[1, 2, 3, 4, 5, 6].map((g) => (
+        {gradeList.map((g) => (
           <Table.Tr key={g}>
             <Table.Td>{t('school.basics.grade_n', { 학년: g })}</Table.Td>
             <Table.Td><NumberInput aria-label={t('school.basics.periods_aria', { 학년: g })} disabled={!admin} min={1} description={t('school.basics.org_limit', { 값: org.limits.periods })} value={grades[g]?.periods ?? ''} onChange={(v) => v && run(() => setG(g, { periods: v }))()} w={80} suffix={t('school.basics.suffix_period')} /></Table.Td>

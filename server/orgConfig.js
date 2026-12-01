@@ -1,7 +1,7 @@
 // 기관 설정 — 학교마다 다른 값의 기본값은 여기 한 곳. 기관이 org.config 로 덮는다(하드코딩 금지 원칙).
 // 상한(limits)은 거부선이 아니라 「평소보다 큼」 경고선이다. 거부는 아래 CEIL(넓은 안전 천장)에서만 한다.
 import { FEATURES, featuresUpTo } from '../shared/features.js';
-import { periodsMax } from '../shared/periods.js';
+import { GRADE_CEIL, periodsMax } from '../shared/periods.js';
 import { t } from '../shared/text/index.js';
 
 const DUTY = { HOMEROOM: '담임', SPECIALIST: '전담', NONCLASS: '비교과' }; // 문구-예외: 저장 값
@@ -9,6 +9,8 @@ const DUTY = { HOMEROOM: '담임', SPECIALIST: '전담', NONCLASS: '비교과' }
 export const DEFAULTS = {
   weekdays: ['월', '화', '수', '목', '금'], // 문구-예외: 저장 값
   semesterStarts: [3, 9],
+  // 학년별 교시 처음 값 — 빠른 시작·엑셀 올리기가 그 학년 교시 수를 못 정했을 때 쓴다. byGrade 에 없는 학년은 base. (옛 초등 꼴 그대로가 기본)
+  firstPeriods: { base: 6, byGrade: { 1: 5, 2: 5 } },
   limits: { periods: 12, grades: 12, classNo: 60, students: 100, capacity: 500, loadPerWeek: 40, block: 3, cells: 5000, rosterRows: 1000 },
   substitute: { order: ['A', 'B', 'C', 'D'], assistants: 'warn', lunchDuty: 'warn' },
   duties: [DUTY.HOMEROOM, DUTY.SPECIALIST, DUTY.NONCLASS],
@@ -28,7 +30,7 @@ export const DEFAULTS = {
 export const NEW_ORG_FEATURES = featuresUpTo(3);
 
 // zod 가 거부하는 넓은 안전 천장(이 위는 입력 실수·남용). 기관 limits 는 이 밑에서 경고만 한다.
-export const CEIL = { periods: 30, grades: 20, classNo: 200, students: 300, capacity: 5000, loadPerWeek: 100, block: 12, cells: 50000, rosterRows: 5000 };
+export const CEIL = { periods: 30, grades: GRADE_CEIL, classNo: 200, students: 300, capacity: 5000, loadPerWeek: 100, block: 12, cells: 50000, rosterRows: 5000 };
 
 // 상한 이름표 — 문구 파일 admin.limit_label (설정 키 → 문구 키)
 const LABEL_KEY = { periods: 'periods', grades: 'grades', classNo: 'class_no', students: 'students', capacity: 'capacity', loadPerWeek: 'load_per_week', block: 'block', cells: 'cells', rosterRows: 'roster_rows' };
@@ -88,3 +90,13 @@ export function periodsOf(periodConfig, grade, fallback) {
   const all = Object.keys(g).map((k) => periodsMax(periodConfig, k, 0)).filter((n) => n > 0);
   return all.length ? Math.max(...all) : fallback;
 }
+
+// 그 학년 교시 수의 처음 값 — 기관 설정 firstPeriods(학년 칸 → base).
+export const firstPeriodsOf = (cfg, grade) => {
+  const fp = cfg?.firstPeriods ?? DEFAULTS.firstPeriods;
+  const n = Number(fp.byGrade?.[grade]);
+  return Number.isInteger(n) && n >= 1 ? n : (fp.base ?? DEFAULTS.firstPeriods.base);
+};
+
+// 새 학기 번호의 수 — 기관의 학기 시작 달 목록 길이(기본 2).
+export const semesterCount = (cfg) => Math.max(1, new Set(cfg?.semesterStarts ?? DEFAULTS.semesterStarts).size);
