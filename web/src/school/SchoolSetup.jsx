@@ -3,6 +3,7 @@ import { Alert, Badge, Button, Card, Group, Stack, Text } from '@mantine/core';
 import { api, loadsWidePath } from '../api.js';
 import T, { t } from '../T.jsx';
 import { pairText } from '../../../shared/sameName.js';
+import { wholeLines } from './wholeResult.js';
 
 // 학교 자료 넣기 7단계 — 1~5 양식 받기+올리기(올리면 바로 저장) · 6 확인 · 7 생성. 서버: /school-setup/*
 const STEPS = ['school', 'rooms', 'roster', 'loads', 'pins'];
@@ -134,6 +135,106 @@ function WidePanel({ S, P, onChanged }) {
   );
 }
 
+// 한 파일 화면(T-1397w) — 전체 양식 받기 · 전체 올리기(다섯 시트) → 시트마다 결과 → 반영. 묻는 상자는 위 AskBox 그대로(처음 보는 이름 · 지울 방)
+function WholePanel({ S, onChanged }) {
+  const [pv, setPv] = useState(null);
+  const [file, setFile] = useState(null);
+  const [ask, setAsk] = useState(null);
+  const [drop, setDrop] = useState('');
+  const [names, setNames] = useState(null); // 이름 묻기에서 고른 쪽 — 방 지움 묻기가 이어질 때 같이 보낸다
+  const [err, setErr] = useState('');
+  const [msg, setMsg] = useState('');
+  const [made, setMade] = useState([]);
+  const [hold, setHold] = useState(null); // 빨간 칸 파일: {n, marked, markedName}
+  const [batch, setBatch] = useState(null);
+  const [busy, setBusy] = useState(false);
+  async function down() {
+    setErr('');
+    try {
+      const res = await fetch(`/api${S}/whole`, { credentials: 'same-origin' });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || t('school.whole_up.down_fail'));
+      saveBlob(await res.blob(), 'school-whole.xlsx');
+    } catch (e) { setErr(e.message); }
+  }
+  async function pick(ev) {
+    const f = ev.target.files?.[0];
+    ev.target.value = '';
+    if (!f || busy) return;
+    setErr(''); setMsg(''); setMade([]); setBatch(null); setAsk(null); setDrop(''); setNames(null); setHold(null); setPv(null); setFile(f);
+    try {
+      const r = await api('POST', `${S}/whole/preview`, f);
+      setPv(r);
+      if (r.marked) setHold({ n: r.unreadLines || 0, marked: r.marked, markedName: r.markedName });
+    } catch (e) { setErr(e.message); }
+  }
+  async function apply(nm, sure) {
+    setBusy(true); setErr(''); setAsk(null); setDrop(''); setNames(nm || null);
+    try {
+      const q = [nm ? `names=${nm}` : '', sure ? 'drop=ok' : ''].filter(Boolean).join('&');
+      const r = await api('POST', `${S}/whole/apply${q ? `?${q}` : ''}`, file);
+      setBatch(r.batchId || null);
+      const done = { 새로: r.added || 0, 고침: r.changed || 0, 지움: r.removed || 0 };
+      setMsg(t('school.whole_up.applied', done));
+      const madeLine = (k, xs) => t(`school.setup_names.${k}`, { 개수: xs.length, 이름: xs.join(', ') }); // 문구-예외: 문구 변수 이름
+      setMade([...Object.entries(r.created || {}).filter(([, xs]) => xs.length).map(([k, xs]) => madeLine(k, xs)), ...(r.similar?.length ? [t('school.setup_names.maybe_same', { 쌍: pairText(r.similar) })] : []), ...(r.failed?.length ? [t('school.whole_up.failed', { 개수: r.failed.length })] : [])]);
+      setHold(r.marked ? { n: r.unreadLines || 0, marked: r.marked, markedName: r.markedName } : null);
+      setPv(null); setFile(null); onChanged();
+    } catch (e) {
+      if (e.status === 409 && e.body?.needNames) setAsk(e.message);
+      else if (e.status === 409 && e.body?.needDrop) setDrop(e.message);
+      else setErr(e.message);
+    } finally { setBusy(false); }
+  }
+  async function undo() {
+    setBusy(true); setErr('');
+    try { await api('POST', `${S}/undo`, { batchId: batch }); setBatch(null); setMsg(t('school.wizard_msg.undone')); setMade([]); onChanged(); } catch (e) { setErr(t('school.wizard_msg.fail', { 사유: e.message })); } finally { setBusy(false); }
+  }
+  const res = pv ? wholeLines(pv) : null;
+  const unreadText = res?.unread ? t('school.whole_up.unread', { 개수: pv.unreadLines || res.unread }) : '';
+  const dropArg = { 방: pv?.dropRooms ?? 0, 건: pv?.dropItems ?? 0 };
+  const dropText = pv?.dropRooms ? t('school.excel_rooms.ask_drop', dropArg) : '';
+  const goText = t(pv?.dropRooms ? 'school.whole_up.apply_drop' : 'school.whole_up.apply');
+  const sure = !!pv?.dropRooms;
+  return (
+    <Card withBorder padding="sm" data-testid="whole-panel">
+      <Stack gap="xs">
+        <Text fw={600}>{t('school.whole_up.title')}</Text>
+        <Text size="sm" c="dimmed">{t('school.whole_up.lead')}</Text>
+        <Group>
+          <Button variant="default" size="xs" onClick={down} data-testid="whole-down">{t('school.whole_up.down')}</Button>
+          <Button component="label" size="xs" loading={busy} disabled={busy} data-testid="whole-pick">{t('school.whole_up.pick')}<input type="file" hidden accept=".xlsx" onChange={pick} /></Button>
+        </Group>
+        {err && <Alert color="red">{err}</Alert>}
+        {msg && (
+          <Alert color="green" data-testid="whole-done">
+            {msg}{batch && <> <Button variant="subtle" size="compact-xs" disabled={busy} data-testid="whole-undo" onClick={undo}>{t('school.wizard_btn.undo')}</Button></>}
+            {made.map((x, i) => <Text key={i} size="sm">{x}</Text>)}
+          </Alert>
+        )}
+        {pv && (
+          <Stack gap={4} data-testid="whole-preview">
+            {res.lines.map((x, i) => <Text key={i} size="sm">{x}</Text>)}
+            {!res.todo && !res.unread && <Text size="sm" c="dimmed">{t('school.whole_up.nothing')}</Text>}
+            {unreadText && <Text size="sm" c="red">{unreadText}</Text>}
+            {dropText && <Text size="sm" c="orange" data-testid="whole-drop">{dropText}</Text>}
+            <Group>
+              <Button size="xs" loading={busy} disabled={!res.todo || busy || !!ask} onClick={() => apply(null, sure)} data-testid="whole-apply">{goText}</Button>
+              <Button size="xs" variant="subtle" onClick={() => { setPv(null); setFile(null); }}>{t('school.whole_up.cancel')}</Button>
+            </Group>
+          </Stack>
+        )}
+        {ask && <AskBox testid="whole-names-ask" text={ask} busy={busy} onAdd={() => apply('add', sure)} onSkip={() => apply('skip', sure)} />}
+        {drop && <AskBox testid="whole-drop-ask" text={drop} busy={busy} onAdd={() => apply(names, true)} addText={t('school.whole_up.apply_drop')} />}
+        {hold?.marked && (
+          <Group>
+            <Button size="xs" variant="default" data-testid="whole-marked" onClick={() => saveBlob(b64Blob(hold.marked), hold.markedName || 'marked.xlsx')}>{t('school.whole_up.marked')}</Button>
+          </Group>
+        )}
+      </Stack>
+    </Card>
+  );
+}
+
 function StepCard({ S, P, step, onChanged, goOld }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -262,6 +363,7 @@ export default function SchoolSetup({ P, goOld, go }) {
     <Stack gap="sm" data-testid="school-setup">
       <Text size="sm"><T k="school.wizard.lead" /></Text>
       <Text size="xs" c="dimmed">{termText}</Text>
+      <WholePanel S={S} onChanged={load} />
       {STEPS.map((k) => byKey[k] && <StepCard key={k} S={S} P={P} step={byKey[k]} onChanged={load} goOld={goOld} />)}
       <Card withBorder padding="sm" data-testid="setup-step-check">
         <Stack gap="xs">
