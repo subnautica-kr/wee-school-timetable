@@ -86,6 +86,7 @@ export function timetablesRouter(pool) {
       [req.orgId, tt.id, me?.id ?? -1],
     )).rows;
   }
+  const hasRoomsOf = async (req) => (await pool.query(`SELECT 1 FROM special_room WHERE org_id = $1 AND deleted_at IS NULL LIMIT 1`, [req.orgId])).rowCount > 0; // 내 시간표 장소 줄 — 특별실이 하나도 없는 학교는 안 보임
   // 내가 맡은 보결(오늘부터) — 내 시간표에 그 날·교시 칸으로 보인다
   // ?weekFrom=&weekTo=(YYYY-MM-DD)가 오면 그 범위(지난 주 포함), 없으면 오늘부터 — 화면이 다른 주로 넘겨 볼 때 그 주의 보결을 받는다
   const dayQ = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v ?? '')) && !Number.isNaN(Date.parse(v)) ? String(v) : null);
@@ -247,7 +248,7 @@ export function timetablesRouter(pool) {
     try {
       const tt = await getTt(req);
       if (!tt) return notFound(res);
-      res.json({ timetable: tt, cells: await mineOf(req, tt), substitutes: await takenSubsOf(req) });
+      res.json({ timetable: tt, cells: await mineOf(req, tt), substitutes: await takenSubsOf(req), has_rooms: await hasRoomsOf(req) });
     } catch (e) { next(e); }
   });
 
