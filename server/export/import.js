@@ -125,6 +125,11 @@ const homeRooms = async (db, orgId) => (await db.query(
      ORDER BY c.grade, c.class_no`, [orgId, TERM_LIVE],
 )).rows.map((r) => ({ id: Number(r.id), grade: r.grade, class_no: r.class_no, home: r.home == null ? null : Number(r.home) }));
 const RO = 'roster.excel';
+// 「교과별로 따로 모으기」(T-1400w) — 낱개 모으기(teaching_load.gather_singles)를 한 줄이라도 켠 학교인가. 화면 스위치·엑셀 열이 이 학교에만 보인다.
+export const gatherOn = async (db, orgId) => !!(await db.query(`SELECT 1 FROM teaching_load WHERE org_id = $1 AND gather_singles AND deleted_at IS NULL LIMIT 1`, [orgId])).rows[0];
+const GATHER_YES = /^(○|예|y|yes|o|1|true|켬)$/i;
+const GATHER_NO = /^(×|x|n|no|0|false|끔|아니요|아니오)$/i;
+const readGather = (s) => (!s || GATHER_NO.test(s) ? { set: { gather_by_subject: false } } : GATHER_YES.test(s) ? { set: { gather_by_subject: true } } : { error: t('roster.excel_err.gather') });
 export const rosterSpec = {
   name: 'roster',
   get sheet() { return t('roster.excel.sheet'); },
@@ -146,8 +151,11 @@ export const rosterSpec = {
         if (ids.some((x) => x == null)) return { error: t('roster.excel_err.homeroom_none'), keep: true };
         return { set: { homeroom: [...new Set(ids)] } };
       } }),
+    // 맨 끝 열 — 읽을 땐 늘 있다(열이 있으면 어느 학교든 읽음). 내려받기엔 colsFor 가 낱개 모으기 켠 학교에만 낸다.
+    headed(RO, 'gather', true, { dbcols: ['gather_by_subject'], read: readGather }),
   ],
-  context: async (db, orgId) => ({ cfg: await loadConfig(db, orgId), rooms: await homeRooms(db, orgId) }),
+  colsFor(ctx) { return ctx?.gatherOn ? this.cols : this.cols.filter((c) => c.key !== 'gather'); },
+  context: async (db, orgId) => ({ cfg: await loadConfig(db, orgId), rooms: await homeRooms(db, orgId), gatherOn: await gatherOn(db, orgId) }),
   // 같은 반을 두 줄 이상이 적었으면 그 줄들의 담임 반 칸만 오류(한 칸에 둘 = 물리) — { 줄 → { homeroom: 사유 } } · 다른 칸·다른 반은 그대로 들어간다
   scan: (ctx, rows, cols) => {
     const at = cols.homeroom;
@@ -185,13 +193,13 @@ export const rosterSpec = {
     const rooms = await homeRooms(db, orgId);
     const homeOf = (id) => rooms.filter((r) => r.home === id).map((r) => `${r.grade}-${r.class_no}`).join(', ');
     return (await db.query(
-    `SELECT m.id, m.name, m.duty, to_char(m.birth_date, 'YYYY-MM-DD') AS birth, u.login_id FROM membership m LEFT JOIN app_user u ON u.id = m.user_id AND u.deleted_at IS NULL WHERE m.org_id = $1 AND m.deleted_at IS NULL AND m.role <> '시스템관리자' ORDER BY m.name, m.id`, // 문구-예외: 저장 값
+    `SELECT m.id, m.name, m.duty, to_char(m.birth_date, 'YYYY-MM-DD') AS birth, u.login_id, m.gather_by_subject AS gather FROM membership m LEFT JOIN app_user u ON u.id = m.user_id AND u.deleted_at IS NULL WHERE m.org_id = $1 AND m.deleted_at IS NULL AND m.role <> '시스템관리자' ORDER BY m.name, m.id`, // 문구-예외: 저장 값
     [orgId],
-  )).rows.map((r) => ({ id: Number(r.id), text: { name: r.name ?? '', duty: r.duty ?? '', homeroom: homeOf(Number(r.id)), birth: r.birth ?? '', loginId: r.login_id ?? '' }, set: { name: r.name, duty: r.duty, birth_date: r.birth } }));
+  )).rows.map((r) => ({ id: Number(r.id), text: { name: r.name ?? '', duty: r.duty ?? '', homeroom: homeOf(Number(r.id)), birth: r.birth ?? '', loginId: r.login_id ?? '', gather: r.gather ? t('school.excel.yes_mark') : '' }, set: { name: r.name, duty: r.duty, birth_date: r.birth, gather_by_subject: !!r.gather } }));
   },
   insert: async (db, orgId, set) => Number((await db.query(
-    `INSERT INTO membership (org_id, role, name, duty, birth_date) VALUES ($1, '교직원', $2, $3, $4) RETURNING id`, // 문구-예외: 저장 값
-    [orgId, set.name, set.duty ?? null, set.birth_date ?? null],
+    `INSERT INTO membership (org_id, role, name, duty, birth_date, gather_by_subject) VALUES ($1, '교직원', $2, $3, $4, $5) RETURNING id`, // 문구-예외: 저장 값
+    [orgId, set.name, set.duty ?? null, set.birth_date ?? null, set.gather_by_subject ?? false],
   )).rows[0].id),
 };
 

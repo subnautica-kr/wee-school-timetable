@@ -111,6 +111,8 @@ test('DB 통째 백업·되넣기', { skip: (!HAS_DB && 'DB 없음') || (!SAFE_D
     delete doc.tables.special_room_rule;
     // 020(시수표 줄 낱개 모으기 칸)도 뺀다 — 마지막 마이그레이션(020)을 모르는 옛 서버의 덤프 흉내
     doc.tables.teaching_load.columns = doc.tables.teaching_load.columns.filter((c) => c.name !== 'gather_singles');
+    // 021(명단 줄 교과별로 따로 모으기 칸)도 뺀다 — membership 표에서만(마지막 마이그레이션 021 을 모르는 옛 서버의 덤프 흉내)
+    doc.tables.membership.columns = doc.tables.membership.columns.filter((c) => c.name !== 'gather_by_subject');
     const M014 = ['birth_date', 'signed_up_at', 'first_linked_at', 'dormant_at', 'dormant_reason'];
     doc.tables.app_user.columns = doc.tables.app_user.columns.filter((c) => !M014.includes(c.name));
     const old = path.join(tmp, 'old.json.gz');
