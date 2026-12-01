@@ -5,6 +5,7 @@ import { EmptyHint } from './Guide.jsx';
 import { emptyReason } from './mineReason.js';
 import { isSecondMark } from './secondTeacher.js';
 import { t } from '../T.jsx';
+import { placeView } from '../../../shared/sheetCalc.js';
 
 import { useOrgConfig } from '../orgConfig.js';
 import { todayStr } from '../today.js';
@@ -65,7 +66,7 @@ export default function Mine({ P }) {
                     {at(wi + 1, p).map((c) => (
                       <div key={c.classroom_id}>
                         <Text size="sm" fw={600}>{c.grade}-{c.class_no} {c.subject || ''}{isSecondMark(c) && <Badge size="xs" variant="light" ml={4}>{t('grid.mine.second')}</Badge>}</Text>
-                        {c.room && <Text size="xs" c="dimmed">{c.room}</Text>}
+                        {(() => { const pl = placeView(c.room, data.has_rooms || !!c.room); return pl && <Text size="xs" c={pl.special ? 'blue.8' : 'dimmed'} fw={pl.special ? 700 : 400} data-testid="cell-place">{pl.text}</Text>; })()}
                       </div>
                     ))}
                     {subAt(wi + 1, p).map((x) => (

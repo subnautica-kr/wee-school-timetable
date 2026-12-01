@@ -138,6 +138,7 @@ export default {
     "off_period": "교시 수 밖",
     "off_day": "수업 없음",
     "other_class": "다른 반",
+    "classroom": "교실",
     "drag_overlap": "옮기면 {겹침}",
     "drag_ok": "겹침 없음",
     "drag_vacate": " · 보낸 칸은 빈칸이 돼요",

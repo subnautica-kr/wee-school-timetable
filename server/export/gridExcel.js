@@ -98,7 +98,7 @@ export function parseCell(raw, dict) {
   const s = norm(raw);
   if (EMPTY_MARKS.has(s)) return { clear: true };
   const got = [];
-  for (const part of s.split(SPLIT).map((x) => x.trim()).filter((x) => x && !EMPTY_MARKS.has(x))) {
+  for (const part of s.split(SPLIT).map((x) => x.trim()).filter((x) => x && !EMPTY_MARKS.has(x) && x !== t('grid.cell.classroom'))) { // 「교실」 줄은 장소 표시일 뿐 — 올릴 때 무시
     const whole = matchToken(part, dict);
     if (whole.ent) { got.push(whole.ent); continue; }
     const words = part.split(' ').filter(Boolean);

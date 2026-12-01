@@ -13,6 +13,7 @@ import { ClearTermButton } from '../settings/DangerZone.jsx';
 import { emptyCount, confirmText } from '../../../shared/ttConfirm.js';
 import { GRADE_CEIL, outsideCells, periodsMax, periodsOn } from '../../../shared/periods.js';
 import { roomWeek, isClash, movePreview } from '../../../shared/ttDrag.js';
+import { placeView, anyRoom } from '../../../shared/sheetCalc.js';
 import UnplacedList from './UnplacedList.jsx';
 import { findById, nthClash, clashSpots, pickOrFirst, sameId, loadPick, savePick } from './pick.js';
 import { planTeacherEntry } from './teacherEntry.js';
@@ -145,7 +146,7 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
   const [sel, setSel] = useState(null); // {weekday, period}
   const cfg = useOrgConfig(P);
   const DAYS = cfg.weekdays; // 요일은 기관 설정 한 곳(서버 config.weekdays)
-  const roomsOn = featureOn(cfg.features, 'rooms');
+  const roomsFeature = featureOn(cfg.features, 'rooms');
   const [ask, confirmBox] = useConfirm();
   const [del, delBox] = useDelete();
   const [day, setDay] = useState(() => todayDay(DAYS.length));
@@ -179,6 +180,8 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
     return m;
   }, [d]);
   if (!d) return error ? <Alert color="red">{error}</Alert> : null;
+  const roomsOn = roomsFeature || anyRoom(d.rooms); // 쓰면 보인다 — 기능을 꺼도 방 자료가 있으면 칸에서 고를 수 있다
+  const placeOf = (c) => placeView(findById(d.rooms, c.special_room_id)?.name, anyRoom(d.rooms)); // 칸 장소 글자는 shared/sheetCalc.js 한 곳
   if (!d.classrooms.length && admin) return <QuickStart P={P} onDone={load} />;
   if (!d.classrooms.length) return <Finger text={t('grid.empty.finger')}><EmptyHint title={t('grid.empty.title')} body={t('grid.empty.body')} /></Finger>;
 
@@ -358,7 +361,8 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
                       {c ? (
                         <>
                           <Text size="sm" fw={600}>{subjName(c.subject_id) || '·'}</Text>
-                          <Text size="xs" c="dimmed">{teacherNames(c, d.teachers, d.inactive_teachers, t('grid.vacant.mark')).join(' · ')}{c.special_room_id ? ` @${name(d.rooms, c.special_room_id)?.name || ''}` : ''}</Text>
+                          <Text size="xs" c="dimmed">{teacherNames(c, d.teachers, d.inactive_teachers, t('grid.vacant.mark')).join(' · ')}</Text>
+                          {placeOf(c) && <Text size="xs" c={placeOf(c).special ? 'blue.8' : 'dimmed'} fw={placeOf(c).special ? 700 : 400} data-testid="cell-place">{placeOf(c).text}</Text>}
                           {v && <Text size="xs" c={v.color} fw={700}>{v.label}</Text>}
                           {offDay(w, p) && <Text size="xs" c="orange" fw={700}>{t('grid.cell.off_period')}</Text>}
                         </>

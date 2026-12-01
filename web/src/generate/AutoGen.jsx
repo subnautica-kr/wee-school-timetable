@@ -14,7 +14,7 @@ import { todayStr } from '../today.js';
 import { teacherNames } from '../grid/secondTeacher.js';
 import { markedName, vacantText } from '../grid/vacant.js';
 import { hasTeacher } from '../../../shared/cellTeachers.js';
-import { buildSheets, SHEET_DEFAULTS } from '../../../shared/sheetCalc.js';
+import { buildSheets, SHEET_DEFAULTS, placeView, anyRoom } from '../../../shared/sheetCalc.js';
 import T, { t, valueName } from '../T.jsx';
 import { useConfirm } from '../Confirm.jsx';
 import { loadPick, savePick, findById, saveFix, draftFixClass } from '../grid/pick.js';
@@ -350,6 +350,7 @@ export function ModeGrid({ input, cells, levels = input.levels || {}, onSwap }) 
   const cls = input.classrooms.find((c) => c.id === classId) || input.classrooms[0];
   if (!cls) return null;
   const nm = (list, v) => list?.find((x) => String(x.id) === String(v));
+  const placeOf = (c) => placeView(nm(input.rooms, c.special_room_id)?.name, anyRoom(input.rooms)); // 칸 장소 글자는 shared/sheetCalc.js 한 곳
   const subj = (v) => nm(input.subjects, v)?.short_name || nm(input.subjects, v)?.name || '';
   const colorOf = (rules) => {
     let worst = 'green';
@@ -404,7 +405,8 @@ export function ModeGrid({ input, cells, levels = input.levels || {}, onSwap }) 
                       {c ? (
                         <>
                           <Text size="sm" fw={600}>{subj(c.subject_id) || '·'}</Text>
-                          <Text size="xs" c="dimmed">{teacherNames(c, input.teachers, input.inactive_teachers, t('grid.vacant.mark')).join(' · ')}{c.special_room_id ? ` @${nm(input.rooms, c.special_room_id)?.name || ''}` : ''}</Text>
+                          <Text size="xs" c="dimmed">{teacherNames(c, input.teachers, input.inactive_teachers, t('grid.vacant.mark')).join(' · ')}</Text>
+                          {placeOf(c) && <Text size="xs" c={placeOf(c).special ? 'blue.8' : 'dimmed'} fw={placeOf(c).special ? 700 : 400} data-testid="cell-place">{placeOf(c).text}</Text>}
                           {bad && <Text size="xs" c="red" fw={700}>{bad.some((b) => b.rule === 'teacher_overlap') ? t('generate.mode_cell.teacher_overlap') : t('generate.mode_cell.room_overlap')}</Text>}
                           {p > classInfo[cls.id].PW[w] && <Text size="xs" c="orange" fw={700}>{t('generate.mode_cell.outside')}</Text>}
                         </>

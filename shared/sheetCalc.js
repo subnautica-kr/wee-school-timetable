@@ -22,6 +22,15 @@ function periodsOf(cfg, grade, fallback) {
 const maxPeriods = (cfg, grades) => Math.max(1, ...grades.map((g) => periodsOf(cfg, g, FALLBACK_PERIODS)));
 const className = (c) => `${c.grade}학년 ${c.class_no}반`; // 문구-예외: 출력 표 기존 글자 그대로(서버 출력과 같은 계산)
 
+// 칸 장소 글자 — 네 화면(격자·자동 생성·내 시간표·출력)이 같이 쓰는 한 곳.
+// roomName: 그 칸의 특별실 이름(없으면 빈 값) · any: 이 학교에 특별실 자료가 하나라도 있나.
+// 특별실이 하나도 없으면 null(전부 「교실」이라 정보 0 — 장소 줄을 안 보임) · 특별실 칸은 방 이름(@ 없이) · 아닌 칸은 「교실」.
+export function placeView(roomName, any) {
+  if (!any) return null;
+  return roomName ? { text: roomName, special: true } : { text: t('grid.cell.classroom'), special: false };
+}
+export const anyRoom = (rooms) => (rooms || []).length > 0;
+
 // 칸 하나의 글자·종류. opt: { teacher: 교사 이름 줄 · cls: 반 이름 줄(문자열) · room: 특별실 이름 줄 }
 function cellView(c, ix, st, { teacher = true, cls = null, room = true } = {}) {
   const sub = ix.subject.get(Number(c.subject_id));
@@ -32,16 +41,17 @@ function cellView(c, ix, st, { teacher = true, cls = null, room = true } = {}) {
   // 교사 이름: 「이 칸의 교사들」 — 둘째 교사가 있으면 「첫째·둘째」, 없으면 이름 하나
   const names = teachersOf(c).map((x) => ix.teacher.get(Number(x))?.name).filter(Boolean);
   if (teacher && names.length) lines.push(names.join('·'));
-  if (room && rm) lines.push(rm.name);
+  const pl = room ? placeView(rm?.name, ix.anyRoom) : null;
+  if (pl) lines.push(pl.text);
   const isChangche = !!sub && [sub.name, sub.short_name].some((n) => n && st.changcheNames.includes(n));
   const kind = isChangche ? 'changche' : t1?.duty && t1.duty !== '담임' ? 'specialist' : null; // 문구-예외: 기존 판정 그대로
   const shade = !!rm && st.shadeRoomKeywords.some((k) => rm.name.includes(k));
-  return { text: lines.filter(Boolean).join('\n'), kind, shade };
+  return { text: lines.filter(Boolean).join('\n'), kind, shade, special: !!pl?.special };
 }
 
 function index(d) {
   const by = (a) => new Map((a || []).map((x) => [Number(x.id), x])); // pg bigint 는 문자열 — 숫자로 맞춘다
-  return { subject: by(d.subjects), teacher: by(d.teachers), room: by(d.rooms), classroom: by(d.classrooms) };
+  return { subject: by(d.subjects), teacher: by(d.teachers), room: by(d.rooms), classroom: by(d.classrooms), anyRoom: anyRoom(d.rooms) };
 }
 
 const head = (d) => [{ text: '' }, ...daysOf(d).map((x) => ({ text: x }))];
