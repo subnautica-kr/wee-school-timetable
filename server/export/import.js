@@ -4,6 +4,7 @@ import { t, liveText, bothWords } from '../../shared/text/index.js';
 import { dutyFromText, loadConfig } from '../orgConfig.js';
 import { loadsSpec, pinsSpec } from './loadsImport.js';
 import { gradeSpec, roomsSpec } from './schoolImport.js';
+import { headed } from './sheetHead.js';
 
 // 담임 과목 취합본 읽기 — 엑셀(.xlsx) · 한글(.hwpx). 못 읽은 줄은 버리지 않고 ok:false 로 돌려 화면이 빨강으로 보인다.
 // 머리 글자는 문구 파일 output.import_head 한 곳 — 올리면 parseRows 가 이 낱말(학년·반·교과·시수)로 열을 다시 찾는다
@@ -86,7 +87,8 @@ export async function makeTemplate() {
 // ───────── 엑셀 바닥(T-1301b) — 표 하나 = 스펙 하나. 내려받기 → 고쳐 올리기 → 미리 보기 → 반영 → 되돌리기 ─────────
 // 스펙: { name, sheet, table, removable, cols:[{ key, head, dbcols, dep?, required?, list?, max?, read(text, ctx, cells) → {set}|{error} }],
 //         context(db, orgId) → ctx, rows(db, orgId, ctx) → [{ id, text:{key:글자}, set:{dbcol:값} }], insert(db, orgId, set, ctx) → id }
-// 비교는 칸 글자로 한다 — 손 안 댄 칸은 다시 읽지 않는다(지금 저장 값 그대로). 줄은 맨 앞 관리 번호(줄 id)로 맞댄다.
+// 비교는 칸 글자로 한다 — 손 안 댄 칸은 다시 읽지 않는다(지금 저장 값 그대로). 줄은 관리 번호(줄 id) 열로 맞댄다 — 열은 자리가 아니라 머리 이름으로 찾는다(T-1366).
+// 열 꼴(T-1366): 머리줄은 짧은 낱말(head) + 머리 칸 메모(note) · 옛 긴 머리(old)도 읽는다 · list 는 드롭다운(경고 꼴 — 목록 밖 글자도 넣을 수 있다).
 // SQL 에 끼우는 표·칸 이름은 스펙의 고정 값(table·dbcols)뿐이고, 되돌리기가 DB 에서 읽은 이름은 EXCEL_SPECS 허용 집합에 든 것만 쓴다.
 const cellText = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : text(v));
 const err = (status, key, vars) => Object.assign(new Error(t(key, vars)), { status, expose: true, code: key });
@@ -103,17 +105,19 @@ const readBirth = (s) => {
   const d = m && new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
   return d && d.getUTCDate() === +m[3] && d.getUTCMonth() === +m[2] - 1 ? { set: { birth_date: s } } : { error: t('roster.excel_err.birth') };
 };
+const RO = 'roster.excel';
 export const rosterSpec = {
   name: 'roster',
   get sheet() { return t('roster.excel.sheet'); },
+  get help() { return t('roster.excel.help'); },
   table: 'membership',
   removable: false, // 명단 줄 지우기는 관리자 잠김 위험이 있어 엑셀로는 안 연다(명단 탭 지우기 길이 맡는다)
   cols: [
-    { key: 'name', get head() { return t('roster.excel.name'); }, dbcols: ['name'], required: true, max: 40, read: (s) => ({ set: { name: s } }) },
-    { key: 'duty', get head() { return t('roster.excel.duty'); }, dbcols: ['duty'], list: (ctx) => ctx.cfg.duties,
-      read: (s, ctx) => { const d = dutyFromText(ctx.cfg, s); return d === undefined ? { error: t('roster.excel_err.duty') } : { set: { duty: d } }; } },
-    { key: 'birth', get head() { return t('roster.excel.birth'); }, dbcols: ['birth_date'], read: readBirth },
-    { key: 'loginId', get head() { return t('roster.excel.login'); }, dbcols: [], read: () => ({ set: {} }) },
+    headed(RO, 'name', false, { dbcols: ['name'], required: true, max: 40, read: (s) => ({ set: { name: s } }) }),
+    headed(RO, 'duty', false, { dbcols: ['duty'], list: (ctx) => ctx?.cfg?.duties ?? [],
+      read: (s, ctx) => { const d = dutyFromText(ctx.cfg, s); return d === undefined ? { error: t('roster.excel_err.duty') } : { set: { duty: d } }; } }),
+    headed(RO, 'birth', true, { dbcols: ['birth_date'], read: readBirth }),
+    headed(RO, 'loginId', true, { dbcols: [], read: () => ({ set: {} }) }, 'login'),
   ],
   context: async (db, orgId) => ({ cfg: await loadConfig(db, orgId) }),
   rows: async (db, orgId) => (await db.query(
@@ -138,20 +142,69 @@ const allowedCols = () => {
   return m;
 };
 
-// specs·data → 엑셀. data[spec.name] = spec.rows() 결과. 맨 앞 열은 관리 번호, 지울 수 있는 시트는 맨 끝에 「지움」.
-export async function makeWorkbook(specs, data) {
+// 머리 이름으로 열 찾기(T-1366) — { cols:[스펙 열마다 0부터 번호|-1], key, remove }. 자리는 안 본다(옛 양식은 관리 번호가 맨 앞).
+// 지금 낱말·기본 낱말(T-1364) · 짧은 머리·옛 긴 머리를 다 읽는다. 못 찾은 열은 -1(그 칸은 「손 안 댐」으로 본다).
+export function sheetCols(spec, head = []) {
+  const find = (...gets) => {
+    const names = new Set(gets.flatMap((g) => bothWords(g)).filter((n) => n != null && n !== ''));
+    return head.findIndex((h) => names.has(String(h ?? '').trim()));
+  };
+  return {
+    cols: spec.cols.map((c) => find(() => c.head, ...(c.old != null ? [() => c.old] : []))),
+    key: find(() => t('school.excel.key_name'), () => t('school.excel.key_head')),
+    remove: spec.removable ? find(() => t('school.excel.remove_name'), () => t('school.excel.remove_head')) : -1,
+  };
+}
+
+const KEY_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD9D9D9' } };
+const KEY_FONT = { color: { argb: 'FF7F7F7F' } };
+const LIST_ROWS = 1000; // 드롭다운을 거는 줄 수(머리 아래) — 새 줄을 적을 자리까지
+const INLINE_MAX = 250; // 엑셀 목록 글자 한도(255) 안쪽 — 넘거나 쉼표가 든 목록은 「목록」 시트로
+// 시트 보호 — 관리 번호 열만 잠그고 나머지는 다 연다. 암호가 없어 「검토 › 시트 보호 해제」로 언제든 푼다.
+const PROTECT = { selectLockedCells: true, selectUnlockedCells: true, formatCells: true, formatColumns: true, formatRows: true, insertRows: true, deleteRows: true, sort: true, autoFilter: true };
+const colName = (n) => { let s = ''; for (let x = n; x > 0; x = Math.floor((x - 1) / 26)) s = String.fromCharCode(65 + ((x - 1) % 26)) + s; return s; };
+
+// specs·data → 엑셀. data[spec.name] = spec.rows() 결과 · ctx[spec.name] = spec.context() 결과(드롭다운 목록용 · 없으면 그 목록만 빠진다).
+// path: 'setup'(학교 자료 넣기 — 올리면 바로 저장) · 'board'(명단 탭 — 미리 보기 → 반영). 도움말 셋째 줄이 길마다 다르다.
+// 열: 스펙 열 → (지울 수 있으면 「지움」) → 맨 끝 「관리 번호」(회색·잠금).
+export async function makeWorkbook(specs, data, { ctx = {}, path = 'board' } = {}) {
   const wb = new ExcelJS.Workbook();
   const help = wb.addWorksheet(t('school.excel.help_sheet'));
-  [t('school.excel.help_title'), t('school.excel.help_key'), t('school.excel.help_new'), t('school.excel.help_remove'), t('school.excel.help_colors'), t('school.excel.help_flow')]
+  const setup = path === 'setup';
+  const rmLine = specs.some((s) => s.removable) ? [t(setup ? 'school.excel.help_remove_setup' : 'school.excel.help_remove_board')] : [];
+  [t('school.excel.help_common'), ...specs.map((s) => `${s.sheet} — ${s.help}`), [t(setup ? 'school.excel.help_setup' : 'school.excel.help_board'), ...rmLine].join(' ')]
     .forEach((s, i) => { help.addRow([s]).font = { bold: i === 0 }; });
-  help.getColumn(1).width = 100;
+  help.getColumn(1).width = 120;
+  let listWs = null;
+  const listRef = (items) => {
+    const inline = items.join(',');
+    if (inline.length <= INLINE_MAX && !items.some((x) => /[,"]/.test(x))) return `"${inline}"`;
+    listWs ??= Object.assign(wb.addWorksheet(t('school.excel.list_sheet')), { state: 'hidden' });
+    const c = listWs.columnCount + 1;
+    items.forEach((x, i) => { listWs.getCell(i + 1, c).value = x; });
+    return `'${listWs.name.replace(/'/g, "''")}'!$${colName(c)}$1:$${colName(c)}$${items.length}`;
+  };
+  const dropdown = (ws, col, items) => {
+    if (!items.length) return;
+    ws.dataValidations.add(`${colName(col)}2:${colName(col)}${LIST_ROWS + 1}`, {
+      type: 'list', allowBlank: true, formulae: [listRef(items)],
+      showErrorMessage: true, errorStyle: 'warning', error: t('school.excel.list_warn'), // 경고 꼴 — 「예」를 누르면 목록 밖 글자도 들어간다
+    });
+  };
   for (const spec of specs) {
     const ws = wb.addWorksheet(spec.sheet);
-    const head = [t('school.excel.key_head'), ...spec.cols.map((c) => c.head), ...(spec.removable ? [t('school.excel.remove_head')] : [])];
-    ws.addRow(head).eachCell((c) => { c.font = { bold: true }; c.fill = HEAD_FILL; });
-    for (const r of data[spec.name] ?? []) ws.addRow([r.id, ...spec.cols.map((c) => r.text[c.key] ?? ''), ...(spec.removable ? [''] : [])]);
-    ws.getColumn(1).width = 10;
-    for (let i = 2; i <= head.length; i++) ws.getColumn(i).width = 18;
+    const n = spec.cols.length;
+    const rmAt = spec.removable ? n + 1 : 0;
+    const keyAt = n + (spec.removable ? 2 : 1);
+    ws.addRow([...spec.cols.map((c) => c.head), ...(rmAt ? [t('school.excel.remove_name')] : []), t('school.excel.key_name')]);
+    for (const r of data[spec.name] ?? []) ws.addRow([...spec.cols.map((c) => r.text[c.key] ?? ''), ...(rmAt ? [''] : []), r.id]);
+    for (let i = 1; i < keyAt; i++) Object.assign(ws.getColumn(i), { width: 16, protection: { locked: false } });
+    Object.assign(ws.getColumn(keyAt), { width: 10, fill: KEY_FILL, font: KEY_FONT, protection: { locked: true } });
+    ws.getRow(1).eachCell((c, i) => { c.font = { bold: true, ...(i === keyAt ? KEY_FONT : {}) }; c.fill = i === keyAt ? KEY_FILL : HEAD_FILL; });
+    spec.cols.forEach((c, i) => { ws.getCell(1, i + 1).note = c.note; dropdown(ws, i + 1, (c.list?.(ctx[spec.name]) ?? []).filter(Boolean).map(String)); });
+    if (rmAt) { ws.getCell(1, rmAt).note = t('school.excel.remove_note'); dropdown(ws, rmAt, [t('school.excel.yes_mark')]); }
+    ws.getCell(1, keyAt).note = t('school.excel.key_note');
+    await ws.protect('', PROTECT);
   }
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
@@ -178,36 +231,46 @@ export async function planSheet(db, orgId, spec, rows) {
   const cur = new Map((await spec.rows(db, orgId, ctx)).map((r) => [r.id, r]));
   const plan = { sheet: spec.sheet, add: [], change: [], same: [], remove: [], errors: [] };
   Object.defineProperty(plan, 'spec', { value: spec });
-  const head = rows[0] ?? [];
-  // 열 머리는 지금 낱말·기본 낱말 둘 다 읽는다(낱말을 바꾸기 전에 받은 양식 · T-1364)
-  const at = (hs, dflt) => { const i = head.findIndex((h) => hs.includes(h)); return i >= 0 ? i : dflt; };
-  const ci = spec.cols.map((c, i) => at(bothWords(() => c.head), i + 1));
-  const rmi = spec.removable ? at([t('school.excel.remove_head')], spec.cols.length + 1) : -1;
+  const lineId = new Map(); // 엑셀 줄 → 맞댄 줄 id(관리 번호 또는 내용으로) — 명단 아이디 연결이 쓴다
+  Object.defineProperty(plan, 'lineId', { value: lineId });
+  const { cols: ci, key: ki, remove: rmi } = sheetCols(spec, rows[0] ?? []);
+  const cellAt = (r, i) => (i >= 0 ? String(r[i] ?? '').trim() : '');
+  const colNo = (i) => (i >= 0 ? i + 1 : 1); // 오류 칸(1부터) — 못 찾은 열은 첫 칸에 표시
+  // 관리 번호가 빈 줄은 내용으로 맞춰 본다 — 이 파일의 어느 줄도 번호로 부르지 않은 줄 중, 찾은 열 글자가 모두 같은 줄(못 맞추면 새 줄)
+  const keyed = new Set();
+  for (let li = 1; li < rows.length; li++) { const id = Number(cellAt(rows[li] ?? [], ki)); if (cur.has(id)) keyed.add(id); }
+  const sameText = (r, o) => ci.some((i) => i >= 0 && cellAt(r, i)) && spec.cols.every((c, i) => ci[i] < 0 || cellAt(r, ci[i]) === (o.text[c.key] ?? ''));
   const seen = new Set();
   for (let li = 1; li < rows.length; li++) {
     const r = rows[li] ?? [];
     if (!r.some((c) => c)) continue;
     const line = li + 1;
     const bad = (col, key, msg) => plan.errors.push({ line, col, key, msg });
-    const keyText = (r[0] ?? '').trim();
+    const keyText = cellAt(r, ki);
     let old = null;
     if (keyText) {
       const id = Number(keyText);
       old = cur.get(id);
-      if (!old) { bad(1, 'key', t('school.excel_err.key_unknown', { 번호: keyText })); continue; }
-      if (seen.has(id)) { bad(1, 'key', t('school.excel_err.key_dup', { 번호: keyText })); continue; }
-      seen.add(id);
-      if (rmi >= 0 && (r[rmi] ?? '').trim() === t('school.excel.yes_mark')) { plan.remove.push({ line, id }); continue; }
+      if (!old) { bad(colNo(ki), 'key', t('school.excel_err.key_unknown', { 번호: keyText })); continue; }
+      if (seen.has(id)) { bad(colNo(ki), 'key', t('school.excel_err.key_dup', { 번호: keyText })); continue; }
+    } else {
+      old = [...cur.values()].find((o) => !keyed.has(o.id) && !seen.has(o.id) && sameText(r, o)) ?? null;
     }
-    const cells = Object.fromEntries(spec.cols.map((c, i) => [c.key, (r[ci[i]] ?? '').trim()]));
+    if (old) {
+      seen.add(old.id);
+      lineId.set(line, old.id);
+      if (rmi >= 0 && cellAt(r, rmi) === t('school.excel.yes_mark')) { plan.remove.push({ line, id: old.id }); continue; }
+    }
+    // 못 찾은 열: 있는 줄은 지금 값 그대로(손 안 댐), 새 줄은 빈칸
+    const cells = Object.fromEntries(spec.cols.map((c, i) => [c.key, ci[i] < 0 ? (old?.text[c.key] ?? '') : cellAt(r, ci[i])]));
     const set = {};
     const before = plan.errors.length;
     spec.cols.forEach((c, i) => {
       const s = cells[c.key];
       if (old && s === (old.text[c.key] ?? '')) return; // 손 안 댄 칸 — 다시 읽지 않는다
-      if (c.required && !s) return bad(ci[i] + 1, c.key, t('school.excel_err.required', { 칸: c.head }));
+      if (c.required && !s) return bad(colNo(ci[i]), c.key, t('school.excel_err.required', { 칸: c.head }));
       const got = c.read(s, ctx, cells);
-      if (got.error) return bad(ci[i] + 1, c.key, got.error);
+      if (got.error) return bad(colNo(ci[i]), c.key, got.error);
       Object.assign(set, got.set);
     });
     if (plan.errors.length > before) continue;
@@ -334,7 +397,7 @@ export async function markErrors(buf, plans) {
   es.orderNo = -1;
   es.addRow([t('school.excel.error_intro')]).font = { bold: true };
   es.addRow([t('school.excel.error_col_sheet'), t('school.excel.error_col_line'), t('school.excel.error_col_head'), t('school.excel.error_col_why')]).eachCell((c) => { c.font = { bold: true }; c.fill = HEAD_FILL; });
-  for (const e of all) es.addRow([e.sheet, e.line, e.col === 1 ? t('school.excel.key_head') : e.spec?.cols.find((c) => c.key === e.key)?.head ?? '', e.msg]);
+  for (const e of all) es.addRow([e.sheet, e.line, e.key === 'key' ? t('school.excel.key_name') : e.spec?.cols.find((c) => c.key === e.key)?.head ?? '', e.msg]);
   es.getColumn(4).width = 80;
   return Buffer.from(await wb.xlsx.writeBuffer());
 }

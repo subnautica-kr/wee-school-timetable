@@ -1,5 +1,6 @@
 import { CEIL } from '../orgConfig.js';
 import { t } from '../../shared/text/index.js';
+import { headed } from './sheetHead.js';
 
 // 엑셀 바닥 스펙 둘(T-1308) — 「학교 기본」(한 줄에 한 학년) · 「특별실」. 틀(스펙 꼴)은 import.js 의 설명을 본다.
 // 학년 줄은 표의 한 줄이 아니라 반 여럿 + 교시 설정이라, 스펙에 write(db, orgId, x, ctx, item)를 둔다 — applyPlans 가 insert/UPDATE 대신 이걸 부른다.
@@ -21,16 +22,19 @@ async function gradeCtx(db, orgId) {
 
 const gradeOfCells = (cells) => (STRICT_NUM.test(cells.grade ?? '') ? Number(cells.grade) : null);
 
+const SG = 'school.excel_school';
+const RG = 'school.excel_rooms';
 export const gradeSpec = {
   name: 'school',
   get sheet() { return t('school.excel_school.sheet'); },
+  get help() { return t('school.excel_school.help'); },
   table: 'classroom',
   removable: false, // 반 줄이기·지우기는 반 목록(되살리기 있는 길)이 맡는다
   undo: { classroom: ['grade', 'class_no'], org: ['period_config'] },
   cols: [
-    { key: 'grade', get head() { return t('school.excel_school.grade'); }, dbcols: ['grade', 'class_no'], required: true,
-      read(s) { const n = numIn(s, this.head, 1, CEIL.grades); return n.error ? n : { set: { grade: n.value } }; } },
-    { key: 'classes', get head() { return t('school.excel_school.classes'); }, dbcols: [],
+    headed(SG, 'grade', false, { dbcols: ['grade', 'class_no'], required: true,
+      read(s) { const n = numIn(s, this.head, 1, CEIL.grades); return n.error ? n : { set: { grade: n.value } }; } }),
+    headed(SG, 'classes', true, { dbcols: [],
       read(s, ctx, cells) {
         if (!s) return { set: {} };
         const n = numIn(s, this.head, 0, CEIL.classNo);
@@ -39,11 +43,11 @@ export const gradeSpec = {
         const now = g == null ? 0 : ctx.classes.get(g) ?? 0;
         if (n.value < now) return { error: t('school.excel_err.class_shrink', { 학년: g, 현재: now, 바꿀: n.value }) };
         return { set: { classes: n.value } };
-      } },
-    { key: 'periods', get head() { return t('school.excel_school.periods'); }, dbcols: [],
-      read(s) { if (!s) return { set: {} }; const n = numIn(s, this.head, 1, CEIL.periods); return n.error ? n : { set: { periods: n.value } }; } },
-    { key: 'lunch_after', get head() { return t('school.excel_school.lunch_after'); }, dbcols: [],
-      read(s) { if (!s) return { set: {} }; const n = numIn(s, this.head, 0, CEIL.periods); return n.error ? n : { set: { lunch_after: n.value } }; } },
+      } }),
+    headed(SG, 'periods', false, { dbcols: [],
+      read(s) { if (!s) return { set: {} }; const n = numIn(s, this.head, 1, CEIL.periods); return n.error ? n : { set: { periods: n.value } }; } }),
+    headed(SG, 'lunch_after', true, { dbcols: [],
+      read(s) { if (!s) return { set: {} }; const n = numIn(s, this.head, 0, CEIL.periods); return n.error ? n : { set: { lunch_after: n.value } }; } }),
   ],
   context: gradeCtx,
   rows: async (db, orgId, ctx) => {
@@ -87,15 +91,16 @@ const PURPOSES = ['수업용', '예약용']; // 문구-예외: 저장 값
 export const roomsSpec = {
   name: 'rooms',
   get sheet() { return t('school.excel_rooms.sheet'); },
+  get help() { return t('school.excel_rooms.help'); },
   table: 'special_room',
   removable: false, // 특별실 지우기는 딸린 시수·고정·예약을 같이 정리해야 해서 지우기 길이 맡는다
   cols: [
-    { key: 'name', get head() { return t('school.excel_rooms.name'); }, dbcols: ['name'], required: true, max: 40,
-      read: (s) => (s.length > 40 ? { error: t('school.excel_err.number', { 칸: t('school.excel_rooms.name'), 최소: 1, 최대: 40 }) } : { set: { name: s } }) },
-    { key: 'purpose', get head() { return t('school.excel_rooms.purpose'); }, dbcols: ['purpose'], list: () => PURPOSES,
-      read: (s) => (!s ? { set: { purpose: PURPOSES[0] } } : PURPOSES.includes(s) ? { set: { purpose: s } } : { error: t('school.excel_err.purpose') }) },
-    { key: 'capacity', get head() { return t('school.excel_rooms.capacity'); }, dbcols: ['capacity'],
-      read(s) { if (!s) return { set: { capacity: null } }; const n = numIn(s, this.head, 0, CEIL.capacity); return n.error ? n : { set: { capacity: n.value } }; } },
+    headed(RG, 'name', false, { dbcols: ['name'], required: true, max: 40,
+      read: (s) => (s.length > 40 ? { error: t('school.excel_err.number', { 칸: t('school.excel_rooms.name'), 최소: 1, 최대: 40 }) } : { set: { name: s } }) }),
+    headed(RG, 'purpose', true, { dbcols: ['purpose'], list: () => PURPOSES,
+      read: (s) => (!s ? { set: { purpose: PURPOSES[0] } } : PURPOSES.includes(s) ? { set: { purpose: s } } : { error: t('school.excel_err.purpose') }) }),
+    headed(RG, 'capacity', true, { dbcols: ['capacity'],
+      read(s) { if (!s) return { set: { capacity: null } }; const n = numIn(s, this.head, 0, CEIL.capacity); return n.error ? n : { set: { capacity: n.value } }; } }),
   ],
   context: async () => ({}),
   rows: async (db, orgId) => (await db.query(`SELECT id, name, purpose, capacity FROM special_room WHERE org_id = $1 AND deleted_at IS NULL ORDER BY id`, [orgId])).rows
