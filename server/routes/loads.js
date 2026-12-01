@@ -24,7 +24,7 @@ const notFound = (res) => fail(res, 404, 'common.err.not_found');
 // 칸 이름 → 문구 키(shared/text/common.js 의 field). 줄 안의 칸(rows.hours)은 마지막 토막으로 찾는다.
 const LABELS = {
   membership_id: 'common.field.teacher', second_membership_id: 'common.field.teacher2', second_hours: 'common.field.second_hours', subject_id: 'common.field.subject', classroom_id: 'common.field.classroom', classroom_ids: 'common.field.classroom',
-  special_room_id: 'common.field.special_room', room_group_id: 'common.field.room_group', room_hours: 'common.field.room_hours', weekly_hours: 'common.field.weekly_hours', hours: 'common.field.weekly_hours', block: 'common.field.block',
+  special_room_id: 'common.field.special_room', room_group_id: 'common.field.room_group', room_hours: 'common.field.room_hours', weekly_hours: 'common.field.weekly_hours', hours: 'common.field.weekly_hours', block: 'common.field.block', gather_singles: 'common.field.gather_singles',
 };
 const bad = inputFailer(LABELS);
 const body = z.object({
@@ -38,6 +38,7 @@ const body = z.object({
   room_hours: z.union([z.null(), z.number().int().min(0).max(CEIL.loadPerWeek)]).optional(), // 방을 쓰는 시수(비우면 전부)
   weekly_hours: z.number().int().min(0).max(CEIL.loadPerWeek).optional(),
   sync_progress: z.boolean().optional(),
+  gather_singles: z.boolean().optional(), // 낱개 모으기(연강 줄의 낱개를 한 요일에 · 기본 꺼짐). 안 보내면 값 그대로
   block: z.number().int().min(1).max(CEIL.block).optional(), // 연강: 한 번에 붙여 놓을 시수(1 낱개). 기관 limits.block(기본 3)을 넘으면 경고
 });
 const REFS = [
@@ -48,7 +49,7 @@ const REFS = [
   ['special_room_id', `SELECT 1 FROM special_room WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`],
   ['room_group_id', `SELECT 1 FROM special_room_group WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`],
 ];
-const COLS = 'id, term_id, membership_id, second_membership_id, second_hours, subject_id, classroom_id, special_room_id, room_group_id, room_hours, weekly_hours, sync_progress, block';
+const COLS = 'id, term_id, membership_id, second_membership_id, second_hours, subject_id, classroom_id, special_room_id, room_group_id, room_hours, weekly_hours, sync_progress, block, gather_singles';
 
 // 순수 함수: 시수표 줄 → 덜 채운 줄 표시
 export const isIncomplete = (l) => !l.membership_id || !l.subject_id || !(l.weekly_hours > 0);
@@ -377,8 +378,8 @@ export function loadsRouter(pool) {
       const t = await currentTerm(pool, req.orgId);
       const d = p.data;
       const { rows } = await pool.query(
-        `INSERT INTO teaching_load (org_id, term_id, membership_id, subject_id, classroom_id, special_room_id, weekly_hours, sync_progress, block, second_membership_id, second_hours, room_group_id, room_hours) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING ${COLS}`,
-        [req.orgId, t.id, d.membership_id ?? null, d.subject_id ?? null, d.classroom_id ?? null, d.special_room_id ?? null, d.weekly_hours ?? 0, d.sync_progress ?? false, d.block ?? 1, d.second_membership_id ?? null, d.second_hours ?? null, d.special_room_id ? null : (d.room_group_id ?? null), d.room_hours ?? null],
+        `INSERT INTO teaching_load (org_id, term_id, membership_id, subject_id, classroom_id, special_room_id, weekly_hours, sync_progress, block, second_membership_id, second_hours, room_group_id, room_hours, gather_singles) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING ${COLS}`,
+        [req.orgId, t.id, d.membership_id ?? null, d.subject_id ?? null, d.classroom_id ?? null, d.special_room_id ?? null, d.weekly_hours ?? 0, d.sync_progress ?? false, d.block ?? 1, d.second_membership_id ?? null, d.second_hours ?? null, d.special_room_id ? null : (d.room_group_id ?? null), d.room_hours ?? null, d.gather_singles ?? false],
       );
       res.status(201).json(withWarnings({ ...rows[0], incomplete: isIncomplete(rows[0]) }, await loadWarn(req, d, rows[0])));
     } catch (e) { next(e); }

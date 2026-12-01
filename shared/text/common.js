@@ -106,6 +106,7 @@ export default {
     "subject": "{낱말:교과}",
     "weekly_hours": "주당 시수",
     "second_hours": "함께 들어가는 시수",
+    "gather_singles": "낱개 모으기",
     "room_hours": "{낱말:특별실} 쓰는 시수",
     "room_group": "{낱말:특별실} 묶음",
     "block": "연강",

@@ -131,7 +131,7 @@ export function generateRouter(pool) {
       const t = await currentTerm(pool, o);
       const q = async (sql, p = [o]) => (await pool.query(sql, p)).rows;
       const classrooms = await q(`SELECT id, grade, class_no, homeroom_membership_id FROM classroom WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL ORDER BY grade, class_no`, [o, t.id]);
-      const lines = await q(`SELECT id, membership_id, second_membership_id, second_hours, subject_id, classroom_id, special_room_id, room_group_id, room_hours, weekly_hours, sync_progress, block FROM teaching_load WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL ORDER BY id`, [o, t.id]);
+      const lines = await q(`SELECT id, membership_id, second_membership_id, second_hours, subject_id, classroom_id, special_room_id, room_group_id, room_hours, weekly_hours, sync_progress, block, gather_singles FROM teaching_load WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL ORDER BY id`, [o, t.id]);
       const org = (await q(`SELECT soft_weights, small_school FROM org WHERE id = $1`))[0] ?? {};
       const periodCfg = (await q(`SELECT period_config FROM org WHERE id = $1`))[0]?.period_config ?? {};
       const tierRows = await q(`SELECT id, tier FROM membership WHERE org_id = $1 AND deleted_at IS NULL AND tier IS NOT NULL`);
