@@ -287,6 +287,7 @@ export default {
     "cell_room": "시간표 칸의 {낱말:특별실}(칸은 남김)",
     "room_booking_future": "오늘부터의 예약",
     "room_lock": "{낱말:특별실} 잠금",
+    "room_rule": "{낱말:특별실} 규칙",
     "timetable": "시간표",
     "attendance": "{낱말:근태}",
     "class_booking": "반에 걸린 {낱말:특별실} 예약",

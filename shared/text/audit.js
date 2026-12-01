@@ -25,6 +25,9 @@ export default {
     "special_room_group_create": "{낱말:특별실} 묶음 만듦",
     "special_room_group_update": "{낱말:특별실} 묶음 고침",
     "special_room_group_delete": "{낱말:특별실} 묶음 지움",
+    "special_room_rule_create": "{낱말:특별실} 규칙 만듦",
+    "special_room_rule_update": "{낱말:특별실} 규칙 고침",
+    "special_room_rule_delete": "{낱말:특별실} 규칙 지움",
     "roster_create_line": "명단 줄 추가(계정 없이)",
     "roster_status": "재직 상태 바꿈",
     "roster_excel": "명단 엑셀 반영",
@@ -103,6 +106,7 @@ export default {
   "table": {
     "_자리": "기록 탭 › 대상 칸 › 어느 표를 고쳤는지 보일 때",
     "special_room_group": "{낱말:특별실} 묶음",
+    "special_room_rule": "{낱말:특별실} 규칙",
     "app_user": "계정",
     "attendance": "{낱말:근태}",
     "booking": "예약",

@@ -41,6 +41,7 @@ test('기관 경계(전 경로): A 세션으로 B 기관·B 자원을 두드리�
       if (r.path.includes('/subjects/')) return B.subject;
       if (r.path.includes('/special-rooms/')) return B.room;
       if (r.path.includes('/special-room-groups/')) return B.group;
+      if (r.path.includes('/special-room-rules/')) return B.rule;
       if (r.path.includes('/classrooms/')) return B.class;
       if (r.file === 'admin.js') return f.orgB;
       if (r.file === 'transfer.js') return B.mem; // 전출 요청 번호 — 남의 기관 것이든 없는 것이든 404
@@ -53,6 +54,7 @@ test('기관 경계(전 경로): A 세션으로 B 기관·B 자원을 두드리�
     'PATCH /subjects/:id': { name: 'x' },
     'PATCH /special-rooms/:id': { name: 'x' },
     'PATCH /special-room-groups/:id': { name: 'x' },
+    'PATCH /special-room-rules/:id': { hours: 1 },
     'PATCH /loads/:id': { weekly_hours: 3 },
     'PATCH /specialists/:mid': { duty: null },
     'PATCH /:mid': { role: '보기만' },

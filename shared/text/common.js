@@ -116,7 +116,8 @@ export default {
     "times": "교시 시각",
     "period_start": "시작 시각",
     "period_end": "끝 시각",
-    "classes": "반 수"
+    "classes": "반 수",
+    "class_list": "반"
   },
   "audit": {
     "_자리": "변경 기록 화면 › 계정 이름 자리 › 지운 계정일 때",

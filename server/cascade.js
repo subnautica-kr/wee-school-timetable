@@ -45,6 +45,7 @@ export const RELATIONS = {
     { table: 'cell', col: 'subject_id', how: 'null', get label() { return t('admin.cascade_rel.cell_subject'); } },
     { table: 'pin', col: 'subject_id', how: 'delete', get label() { return t('admin.cascade_rel.pin_fixed'); } },
     { table: 'attendance_allowed', col: 'subject_id', how: 'delete', get label() { return t('admin.cascade_rel.allowed'); } },
+    { table: 'special_room_rule', col: 'subject_id', how: 'delete', get label() { return t('admin.cascade_rel.room_rule'); } }, // 019(T-1389w) — 되살리면 같이 돌아온다
   ],
   special_room: [
     { table: 'teaching_load', col: 'special_room_id', how: 'null', get label() { return t('admin.cascade_rel.load_room'); } },
@@ -52,6 +53,7 @@ export const RELATIONS = {
     { table: 'pin', col: 'target_id', extra: PIN_ROOM, how: 'delete', get label() { return t('admin.cascade_rel.pin'); } },
     { table: 'booking', col: 'special_room_id', extra: FUTURE, how: 'delete', get label() { return t('admin.cascade_rel.room_booking_future'); } },
     { table: 'room_lock', col: 'special_room_id', how: 'delete', get label() { return t('admin.cascade_rel.room_lock'); } },
+    { table: 'special_room_rule', col: 'special_room_id', how: 'delete', get label() { return t('admin.cascade_rel.room_rule'); } }, // 019(T-1389w) — 되살리면 같이 돌아온다
   ],
   timetable: [
     { table: 'cell', col: 'timetable_id', how: 'delete', get label() { return t('admin.cascade_rel.cell'); } },
