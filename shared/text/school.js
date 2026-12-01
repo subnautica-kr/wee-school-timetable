@@ -125,6 +125,7 @@ export default {
     "batch_label": "엑셀 반영: {시트}",
     "yes_mark": "○",
     "file_school": "시수표·고정금지.xlsx",
+    "file_whole": "학교 자료 전체.xlsx",
     "file_marked": "오류 표시.xlsx"
   },
   "excel_err": {

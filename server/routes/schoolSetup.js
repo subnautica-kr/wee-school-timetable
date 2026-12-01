@@ -9,6 +9,7 @@ import { weekPeriods } from '../../shared/periods.js';
 import { applyPlans, makeWorkbook, markErrors, planSheet, readWorkbook, rosterSpec, undoExcel, gradeSpec, roomsSpec } from '../export/import.js';
 import { addNames, loadsSpec, nameText, newNames, pinsSpec, similarMade, similarText } from '../export/loadsImport.js';
 import { applyWide, planWideFile } from '../export/loadsWide.js';
+import { applyWhole, heldReply, previewWhole, sheetCounts, wholeWorkbook } from '../export/wholeFile.js';
 import { currentTerm } from './school.js';
 import { expandMaster, isIncomplete, mergeRuleRooms, roomRulesOf } from './loads.js';
 import { t } from '../../shared/text/index.js';
@@ -21,6 +22,7 @@ import { t } from '../../shared/text/index.js';
 //   POST /school-setup/:step/preview        올린 파일 읽어 보기(쓰지 않음)
 //   POST /school-setup/:step/apply          올린 파일 바로 저장. 못 읽은 줄은 빼고 넣고 errors 로 알림 · 처음 보는 이름이 자료 있는 종류면 409 needNames → ?names=add|skip
 //   POST /school-setup/loads-wide/preview  시수표 가로표 읽어 보기(쓰지 않음) · /apply 반영(지울 칸이 있으면 409 needDrop → ?drop=ok · 처음 보는 이름 409 needNames → ?names=add|skip)
+//   GET  /school-setup/whole · POST /school-setup/whole/preview · /whole/apply   다섯 시트 한 파일(받기·읽어 보기·반영 · 409 needNames·needDrop 은 단계별과 같다)
 //   POST /school-setup/undo  { batchId }    방금 올린 것 되돌리기
 const STEPS = {
   school: { spec: gradeSpec, perm: 'school.manage' },
@@ -186,6 +188,48 @@ export function schoolSetupRouter(pool) {
       if (held?.ask) return askNames(res, held.ask);
       if (out.batchId) await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'school-setup.loads-wide', table: 'delete_batch', rowId: out.batchId, after: { added: out.added, changed: out.changed, removed: out.removed, failed: out.failed.length, created: out.created } });
       res.json({ step: 'loads-wide', ...out });
+    } catch (e) { excelErr(res, next, e); }
+  });
+
+  // ── 한 파일 길(T-1394w) — 다섯 시트를 한 파일·한 트랜잭션·한 되돌리기 묶음으로(wholeFile.js). 일반 단계(:step)보다 먼저 건다 ──
+  // 다섯 시트를 다 만지니 두 권한(학교 관리 · 시간표 고치기)을 다 본다. 되돌리기는 /school-setup/undo 그대로.
+  const wholeGate = [requireOrgAction('school.manage'), requireOrgAction('timetable.edit')];
+  const pickNames = (req) => (['add', 'skip'].includes(req.query.names) ? req.query.names : null);
+  const wholeSheets = (w) => w.sheets.map(sheetCounts);
+  const markedOf = async (buf, w) => {
+    const plans = w.sheets.map((s) => s.plan);
+    return plans.some((p) => p.errors.length) ? { unreadLines: lineCount(plans), marked: (await markErrors(buf, plans)).toString('base64'), markedName: t('school.excel.file_marked') } : {};
+  };
+  r.get('/school-setup/whole', wholeGate, async (req, res, next) => {
+    try {
+      await currentTerm(pool, req.orgId);
+      res.set('Content-Type', XLSX_MIME);
+      res.set('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(t('school.excel.file_whole'))}`);
+      res.send(await wholeWorkbook(pool, req.orgId, { path: 'setup' }));
+    } catch (e) { next(e); }
+  });
+  r.post('/school-setup/whole/preview', wholeGate, rawXlsx, async (req, res, next) => {
+    try {
+      if (!Buffer.isBuffer(req.body) || !req.body.length) return fail(res, 400, 'school.excel_err.empty_file');
+      await currentTerm(pool, req.orgId);
+      const w = await previewWhole(pool, req.orgId, req.session.userId, req.body, { names: pickNames(req) });
+      res.json({
+        sheets: wholeSheets(w), empty: w.empty,
+        names: w.fresh ? nameText(w.fresh.list) : {}, ask: w.ask, similar: w.fresh?.similar ?? [],
+        ...(w.drop.rooms ? { dropRooms: w.drop.rooms, dropItems: w.drop.items } : {}),
+        ...(await markedOf(req.body, w)),
+      });
+    } catch (e) { excelErr(res, next, e); }
+  });
+  r.post('/school-setup/whole/apply', wholeGate, rawXlsx, async (req, res, next) => {
+    try {
+      if (!Buffer.isBuffer(req.body) || !req.body.length) return fail(res, 400, 'school.excel_err.empty_file');
+      await currentTerm(pool, req.orgId);
+      const w = await applyWhole(pool, req.orgId, req.session.userId, req.body, { names: pickNames(req), dropOk: req.query.drop === 'ok' });
+      if (w.held) return heldReply(res, w.held);
+      const { batchId, ...total } = w.total;
+      if (batchId) await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'school-setup.whole', table: 'delete_batch', rowId: batchId, after: { added: total.added, changed: total.changed, removed: total.removed, failed: total.failed.length, created: w.created } });
+      res.json({ step: 'whole', batchId, ...total, sheets: wholeSheets(w), empty: w.empty, created: w.created, similar: similarMade(w.fresh, w.created), ...(await markedOf(req.body, w)) });
     } catch (e) { excelErr(res, next, e); }
   });
 
