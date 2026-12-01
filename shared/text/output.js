@@ -115,6 +115,7 @@ export default {
     "class_bad": "반 칸을 읽지 못함(「{값}」)",
     "class_range": "반 범위가 이상함(「{값}」)",
     "block_bad": "연강 칸을 읽지 못함(「{값}」)",
+    "gather_bad": "낱개 모으기 칸을 읽지 못함(「{값}」) — ○ 또는 비움",
     "block_ceil": "연강이 한도 {한도}을 넘음",
     "teacher_empty": "선생님 칸이 비어 있음",
     "teacher_dup": "이름이 같은 분이 여럿 — 아이디로 적어 주세요",
