@@ -4,12 +4,13 @@ import { z } from 'zod';
 import { requireOrgAction } from '../guard.js';
 import { audit } from '../audit.js';
 import { inTx, removeWithCascade } from '../cascade.js';
+import { forced } from '../lastAdmin.js';
 import { periodsMax } from '../../shared/periods.js';
 import { t } from '../../shared/text/index.js';
 import { CEIL, dutyWarnings, limitWarnings, loadConfig, semesterOf, withWarnings } from '../orgConfig.js';
 import { fail, inputFailer } from '../fail.js';
 import { draftParams } from '../draftScope.js';
-import { TERM_STATUS, ROOM_PURPOSE, MEMBER_STATUS, DUTY_HOMEROOM, ROLE, DEFAULT_DRAFT_NAME } from '../../shared/codes.js';
+import { TERM_STATUS, PIN_TARGET, ROOM_PURPOSE, MEMBER_STATUS, DUTY_HOMEROOM, ROLE, DEFAULT_DRAFT_NAME } from '../../shared/codes.js';
 
 // 학교 기본: 학기 · 반 · 학년별 교시·점심 · 기본 교과 14 · 특별실 · 전담·비교과
 const id = z.coerce.number().int().positive();
@@ -32,13 +33,13 @@ const LABELS = {
 const bad = inputFailer(LABELS);
 const dup = (res) => fail(res, 409, 'common.err.duplicate');
 const guard = (fn) => async (req, res, next) => {
-  try { await fn(req, res); } catch (e) { e.code === '23505' ? dup(res) : e.expose ? res.status(e.status).json({ error: e.message }) : next(e); }
+  try { await fn(req, res); } catch (e) { e.code === '23505' ? dup(res) : e.expose ? res.status(e.status).json({ error: e.message, ...e.extra }) : next(e); }
 };
 // 지우기 — 딸린 것까지 한 묶음으로(server/cascade.js 관계표). 응답 { ok, batchId } · 묶음 번호로 휴지통에서 되살린다
 const removeRoute = (pool, kind) => guard(async (req, res) => {
   const p = id.safeParse(req.params.id);
   if (!p.success) return notFound(res);
-  const out = await inTx(pool, (c) => removeWithCascade(c, req.orgId, kind, p.data, req.session.userId));
+  const out = await inTx(pool, (c) => removeWithCascade(c, req.orgId, kind, p.data, req.session.userId, forced(req)));
   if (!out) return notFound(res);
   await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: `${kind}.delete`, table: kind, rowId: p.data, after: { name: out.label, batch: out.batchId } });
   res.json({ ok: true, batchId: out.batchId });
@@ -99,6 +100,38 @@ const subjectIn = z.object({ name: z.string().trim().min(1).max(40), short_name:
 const bigCapWarning = (n) => (n >= 7 ? [{ key: 'capacity', msg: t('school.room.capacity_big', { 수: n }) }] : []);
 const roomIn = z.object({ name: z.string().trim().min(1).max(40), purpose: z.enum([ROOM_PURPOSE.CLASS, ROOM_PURPOSE.BOOKING]).optional(), capacity: z.number().int().min(0).max(CEIL.capacity).nullable().optional() });
 
+// 학기 사이 복사 — to 학기에 없는 것만 합친다(반 = 학년·반 번호, 시수 = 교사·교과·반, 고정금지 = 대상·요일·교시·종류). 트랜잭션 안에서 부른다.
+async function copyTermData(c, orgId, fromId, toId) {
+  const classrooms = (await c.query(
+    `INSERT INTO classroom (org_id, term_id, grade, class_no, homeroom_membership_id, student_count)
+     SELECT o.org_id, $2, o.grade, o.class_no, o.homeroom_membership_id, o.student_count FROM classroom o
+      WHERE o.org_id = $1 AND o.term_id = $3 AND o.deleted_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM classroom n WHERE n.org_id = o.org_id AND n.term_id = $2 AND n.grade = o.grade AND n.class_no = o.class_no AND n.deleted_at IS NULL)
+      RETURNING id`, [orgId, toId, fromId])).rows.length;
+  const loads = (await c.query(
+    `INSERT INTO teaching_load (org_id, term_id, membership_id, subject_id, classroom_id, weekly_hours, sync_progress, special_room_id, block, second_membership_id, second_hours, room_group_id, room_hours)
+     SELECT l.org_id, $2, l.membership_id, l.subject_id, nc.id, l.weekly_hours, l.sync_progress, l.special_room_id, l.block, l.second_membership_id, l.second_hours, l.room_group_id, l.room_hours
+       FROM teaching_load l LEFT JOIN classroom oc ON oc.id = l.classroom_id
+       LEFT JOIN classroom nc ON nc.org_id = l.org_id AND nc.term_id = $2 AND nc.grade = oc.grade AND nc.class_no = oc.class_no AND nc.deleted_at IS NULL
+      WHERE l.org_id = $1 AND l.term_id = $3 AND l.deleted_at IS NULL AND (l.classroom_id IS NULL OR nc.id IS NOT NULL)
+        AND NOT EXISTS (SELECT 1 FROM teaching_load x WHERE x.org_id = l.org_id AND x.term_id = $2 AND x.deleted_at IS NULL
+                          AND x.membership_id IS NOT DISTINCT FROM l.membership_id AND x.subject_id IS NOT DISTINCT FROM l.subject_id AND x.classroom_id IS NOT DISTINCT FROM nc.id)
+      RETURNING id`, [orgId, toId, fromId])).rows.length;
+  const pins = (await c.query(
+    `INSERT INTO pin (org_id, term_id, target_kind, target_id, weekday, period, kind, subject_id)
+     SELECT q.org_id, $2, q.target_kind, q.tid, q.weekday, q.period, q.kind, q.subject_id FROM (
+       SELECT p.org_id, p.target_kind, p.weekday, p.period, p.kind, p.subject_id,
+              CASE WHEN p.target_kind = '${PIN_TARGET.CLASS}' THEN nc.id ELSE p.target_id END AS tid
+         FROM pin p LEFT JOIN classroom oc ON p.target_kind = '${PIN_TARGET.CLASS}' AND oc.id = p.target_id
+         LEFT JOIN classroom nc ON nc.org_id = p.org_id AND nc.term_id = $2 AND nc.grade = oc.grade AND nc.class_no = oc.class_no AND nc.deleted_at IS NULL
+        WHERE p.org_id = $1 AND p.term_id = $3 AND p.deleted_at IS NULL) q
+      WHERE q.tid IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM pin x WHERE x.org_id = q.org_id AND x.term_id = $2 AND x.deleted_at IS NULL AND x.target_kind = q.target_kind AND x.target_id = q.tid
+                          AND x.weekday = q.weekday AND x.period = q.period AND x.kind = q.kind)
+      RETURNING id`, [orgId, toId, fromId])).rows.length;
+  return { classrooms, loads, pins };
+}
+
 export function schoolRouter(pool) {
   const r = express.Router({ mergeParams: true });
   const view = requireOrgAction('timetable.view');
@@ -124,10 +157,10 @@ export function schoolRouter(pool) {
       loadCount: (await q(`SELECT count(*)::int AS n FROM teaching_load WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL`))[0].n,
     });
   }));
-  // 새 학기 시작: 지난 학기는 '보관'(읽기 전용), 새 학기는 반·시수표·시간표가 빈 채로. 명단(계정·소속)은 학기와 무관해 그대로.
+  // 새 학기 시작: 지난 학기는 '보관', 새 학기는 반·시수표·고정금지를 지난 학기에서 같이 복사해 시작(시간표 칸은 빈 채 · body.copy=false 면 전부 빈 채). 명단(계정·소속)은 학기와 무관해 그대로.
   // 되돌릴 수 없어 confirm 없이는 409 로 되묻는다. 다음 학기 값(연·학기)은 body 로 바꿀 수 있다.
   r.post('/terms/new-semester', manage, guard(async (req, res) => {
-    const p = z.object({ confirm: z.boolean().optional(), year: z.number().int().min(2000).max(2200).optional(), semester: z.number().int().min(1).max(2).optional() }).safeParse(req.body ?? {});
+    const p = z.object({ confirm: z.boolean().optional(), year: z.number().int().min(2000).max(2200).optional(), semester: z.number().int().min(1).max(2).optional(), copy: z.boolean().optional() }).safeParse(req.body ?? {});
     if (!p.success) return bad(res);
     const cur = await currentTerm(pool, req.orgId);
     const next = p.data.year && p.data.semester ? { year: p.data.year, semester: p.data.semester } : cur.semester === 1 ? { year: cur.year, semester: 2 } : { year: cur.year + 1, semester: 1 };
@@ -136,17 +169,19 @@ export function schoolRouter(pool) {
     }
     const c = await pool.connect();
     let made;
+    let copied = null;
     try {
       await c.query('BEGIN');
       await c.query(`UPDATE term SET status = '${TERM_STATUS.ARCHIVED}' WHERE org_id = $1 AND status = '${TERM_STATUS.ACTIVE}' AND deleted_at IS NULL`, [req.orgId]);
       made = (await c.query(`INSERT INTO term (org_id, year, semester) VALUES ($1,$2,$3) RETURNING id, year, semester, status`, [req.orgId, next.year, next.semester])).rows[0];
+      if (p.data.copy !== false) copied = await copyTermData(c, req.orgId, cur.id, made.id); // 반·시수·고정금지를 한 번에(끄려면 copy:false)
       await c.query('COMMIT');
     } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
     await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'term.new_semester', table: 'term', rowId: made.id, before: cur, after: made });
-    res.json({ archived: cur, term: made });
+    res.json({ archived: cur, term: made, copied });
   }));
 
-  // 지난 학기 반·시수표 가져오기(선택) — 지금 학기에 반이 하나도 없을 때만. 가장 최근 보관 학기에서 복사한다.
+  // 지난 학기 반·시수표·고정금지 가져오기(선택) — 지금 학기에 없는 것만 합친다(있는 것은 그대로). 가장 최근 보관 학기에서 복사한다.
   r.post('/terms/import-previous', manage, guard(async (req, res) => {
     const cur = await currentTerm(pool, req.orgId);
     const prev = (await pool.query(`SELECT id FROM term WHERE org_id = $1 AND id <> $2 AND status = '${TERM_STATUS.ARCHIVED}' AND deleted_at IS NULL ORDER BY year DESC, semester DESC LIMIT 1`, [req.orgId, cur.id])).rows[0];
@@ -154,22 +189,10 @@ export function schoolRouter(pool) {
     const c = await pool.connect();
     try {
       await c.query('BEGIN');
-      if ((await c.query(`SELECT 1 FROM classroom WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL LIMIT 1`, [req.orgId, cur.id])).rows[0]) {
-        await c.query('ROLLBACK');
-        return fail(res, 409, 'school.err.term_has_classes');
-      }
-      const cls = (await c.query(
-        `INSERT INTO classroom (org_id, term_id, grade, class_no, homeroom_membership_id, student_count)
-         SELECT org_id, $2, grade, class_no, homeroom_membership_id, student_count FROM classroom WHERE org_id = $1 AND term_id = $3 AND deleted_at IS NULL RETURNING id`, [req.orgId, cur.id, prev.id])).rows.length;
-      const loads = (await c.query(
-        `INSERT INTO teaching_load (org_id, term_id, membership_id, subject_id, classroom_id, weekly_hours, sync_progress, special_room_id, block, second_membership_id, second_hours, room_group_id, room_hours)
-         SELECT l.org_id, $2, l.membership_id, l.subject_id, nc.id, l.weekly_hours, l.sync_progress, l.special_room_id, l.block, l.second_membership_id, l.second_hours, l.room_group_id, l.room_hours
-           FROM teaching_load l LEFT JOIN classroom oc ON oc.id = l.classroom_id
-           LEFT JOIN classroom nc ON nc.org_id = l.org_id AND nc.term_id = $2 AND nc.grade = oc.grade AND nc.class_no = oc.class_no AND nc.deleted_at IS NULL
-          WHERE l.org_id = $1 AND l.term_id = $3 AND l.deleted_at IS NULL AND (l.classroom_id IS NULL OR nc.id IS NOT NULL) RETURNING id`, [req.orgId, cur.id, prev.id])).rows.length;
+      const { classrooms: cls, loads, pins } = await copyTermData(c, req.orgId, prev.id, cur.id); // 지금 학기에 없는 것만 합친다
       await c.query('COMMIT');
-      await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'term.import_previous', table: 'term', rowId: cur.id, after: { from: prev.id, classrooms: cls, loads } });
-      res.json({ classrooms: cls, loads });
+      await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'term.import_previous', table: 'term', rowId: cur.id, after: { from: prev.id, classrooms: cls, loads, pins } });
+      res.json({ classrooms: cls, loads, pins });
     } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
   }));
 
