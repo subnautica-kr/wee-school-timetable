@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Alert, Badge, Button, Checkbox, FileButton, Group, Modal, Paper, Select, Stack, Switch, Table, Text, TextInput, Title } from '@mantine/core';
+import { Fragment, useEffect, useState } from 'react';
+import { ActionIcon, Alert, Badge, Button, Checkbox, FileButton, Group, Menu, Modal, Paper, Select, Stack, Switch, Table, Text, TextInput, Title } from '@mantine/core';
 import { api } from '../api.js';
 import { downloadTemp } from './csv.js';
 import { t } from '../T.jsx';
@@ -9,6 +9,7 @@ import { MEMBER_STATUS, ROLE, USER_STATUS } from '../../../shared/codes.js';
 import { cascadeOpts, useDelete } from '../DeleteDialog.jsx';
 import { ConcurrentUntilModal, LinkModal, UnlinkedBox } from './AccountLink.jsx';
 import BulkLink from './BulkLink.jsx';
+import { rowMenuItems } from './rowMenu.js';
 import RosterExcel from './RosterExcel.jsx';
 import { TransferNote } from './Transfers.jsx';
 import { useLastAdmin } from './LastAdminAsk.jsx';
@@ -153,17 +154,31 @@ export default function Roster({ orgId, onGoSetup }) {
   const preBad = (r) => !r.name.trim() ? t('roster.import_ui.bad_name') : r.role && !ROLES.includes(r.role.trim()) ? t('roster.import_ui.bad_role') : '';
   const preOdd = (r) => { const d = (r.duty || '').trim(); return d && !cfg.duties.includes(d) && !/담임|전담|비교과/.test(d) ? t('roster.import_ui.odd_duty') : ''; }; // 문구-예외: 저장 값(담당 구분 기본값)
 
-  const actions = (m, wrap = 'nowrap') => (
-    <Group gap="xs" wrap={wrap}>
-      {m.hasAccount
-        ? <Button size="xs" variant="default" disabled={busy} onClick={() => setUnlinkAsk(m)}>{t('roster.unlink.menu')}</Button>
-        : <Button size="xs" variant="default" disabled={busy} onClick={() => setLinkLine(m)}>{t('roster.link.menu')}</Button>}
-      {m.isConcurrent && <Button size="xs" variant="default" disabled={busy} onClick={() => setConcLine(m)}>{t('roster.concurrent_ui.edit')}</Button>}
-      {m.hasAccount && <Button size="xs" variant="default" disabled={busy} onClick={async () => { if (await askReset(resetAsk(m),{ yes: t('roster.row.reset_yes') })) post(m, 'reset-password'); }}>{t('roster.row.reset')}</Button>}
-      <Button size="xs" variant="subtle" color="red" disabled={busy} onClick={() => del(cascadeOpts(`/orgs/${orgId}`, 'membership', m.id, m.name, `${base}/${m.id}`, {
-        run: async () => { const r = await guarded((force) => api('DELETE', forcePath(`${base}/${m.id}`, force))); if (r) setMoved(r.unlinked ? m.name : null); }, title: t('roster.del.title', { 이름: m.name }), yes: t('roster.del.yes'), onDone: load,
-        lead: t('roster.del.lead') + (hv.byMember[m.id] ? ` ${t('roster.del.has_duty')}` : '') }))}>{t('roster.row.delete')}</Button>
-    </Group>
+  const doDelete = (m) => del(cascadeOpts(`/orgs/${orgId}`, 'membership', m.id, m.name, `${base}/${m.id}`, {
+    run: async () => { const r = await guarded((force) => api('DELETE', forcePath(`${base}/${m.id}`, force))); if (r) setMoved(r.unlinked ? m.name : null); }, title: t('roster.del.title', { 이름: m.name }), yes: t('roster.del.yes'), onDone: load,
+    lead: t('roster.del.lead') + (hv.byMember[m.id] ? ` ${t('roster.del.has_duty')}` : '') }));
+  const menuDo = {
+    unlink: (m) => setUnlinkAsk(m),
+    link: (m) => setLinkLine(m),
+    concurrent: (m) => setConcLine(m),
+    reset: async (m) => { if (await askReset(resetAsk(m), { yes: t('roster.row.reset_yes') })) post(m, 'reset-password'); },
+    delete: doDelete,
+  };
+  // 줄 단추는 「…」 메뉴 하나 — 항목은 rowMenuItems 가 고른다(지우기는 맨 아래·빨강)
+  const actions = (m) => (
+    <Menu position="bottom-end" withinPortal>
+      <Menu.Target>
+        <ActionIcon variant="default" size="sm" aria-label={t('roster.row.more')} disabled={busy}>…</ActionIcon>
+      </Menu.Target>
+      <Menu.Dropdown>
+        {rowMenuItems(m).map((it) => (
+          <Fragment key={it.key}>
+            {it.danger && <Menu.Divider />}
+            <Menu.Item color={it.danger ? 'red' : undefined} onClick={() => menuDo[it.key](m)}>{t(it.text)}</Menu.Item>
+          </Fragment>
+        ))}
+      </Menu.Dropdown>
+    </Menu>
   );
   const statusSel = (m) => <Select aria-label={t('roster.row.status_pick')} data={statusData} value={m.listStatus} onChange={(v) => v && v !== m.listStatus && patch(m, { status: v })} allowDeselect={false} disabled={busy} size="xs" w={100} />;
   const pickBox = (m) => <Checkbox aria-label={m.name} checked={sel.has(m.id)} onChange={() => setSel(toggleId(sel, m.id))} />;
@@ -241,7 +256,7 @@ export default function Roster({ orgId, onGoSetup }) {
               <div>{stateBadge(m)}</div>
             </Group>
             <Text size="xs" c="dimmed" mb={4}>{showAccount && `${t('roster.account.col')} ${loginCell(m)}${m.isConcurrent ? ` (${concText(m)})` : ''} · `}{m.birthDate && `${m.birthDate} · `}{t('roster.col.classes')} {hv.byMember[m.id] || '-'} · {t('roster.col.last')} {m.lastLogin ? new Date(m.lastLogin).toLocaleString('ko-KR') : '-'}</Text>
-            <Stack gap={6}>{roleSel(m)}{statusSel(m)}{gatherOn && <Group gap="xs">{gatherSw(m)}<Text size="xs">{t('roster.gather_ui.switch')}</Text></Group>}{actions(m, 'wrap')}</Stack>
+            <Stack gap={6}>{roleSel(m)}{statusSel(m)}{gatherOn && <Group gap="xs">{gatherSw(m)}<Text size="xs">{t('roster.gather_ui.switch')}</Text></Group>}<Group justify="flex-end">{actions(m)}</Group></Stack>
           </Paper>
         ))}
       </Stack>

@@ -60,6 +60,12 @@ export function ruleBody(f) {
   return { body: { special_room_id: room, subject_id: subject, grade, classes: c.nums, hours } };
 }
 
+// 더하기를 못 하게 막는 빈 칸 — { room, subject } 가 true 면 그 칸이 비었다. 둘 다 차면 null. 화면이 그 칸에 오류 글씨를 붙인다(T-1410w).
+export function ruleMissing(f) {
+  const room = !intOf(f.room); const subject = !intOf(f.subject);
+  return room || subject ? { room, subject } : null;
+}
+
 // 더하기 줄 → 서버 본문 목록. 규칙 표는 한 줄에 학년 하나라, 학년 칸이 「3~6」「4,6」이면 학년마다 본문 하나(T-1403w).
 //   못 읽으면 { bad: 칸이름 } — 방·교과가 먼저.
 export function ruleBodies(f) {
