@@ -7,7 +7,7 @@ import { inTx, removeWithCascade } from '../cascade.js';
 import { forced } from '../lastAdmin.js';
 import { periodsMax } from '../../shared/periods.js';
 import { t } from '../../shared/text/index.js';
-import { CEIL, dutyWarnings, firstPeriodsOf, semesterCount, limitWarnings, loadConfig, semesterOf, withWarnings } from '../orgConfig.js';
+import { CEIL, dutyWarnings, firstPeriodsOf, semesterCount, limitWarnings, loadConfig, schoolYearOf, semesterOf, withWarnings } from '../orgConfig.js';
 import { fail, inputFailer } from '../fail.js';
 import { draftParams } from '../draftScope.js';
 import { TERM_STATUS, PIN_TARGET, ROOM_PURPOSE, MEMBER_STATUS, DUTY_HOMEROOM, ROLE, DEFAULT_DRAFT_NAME } from '../../shared/codes.js';
@@ -50,8 +50,9 @@ export async function currentTerm(pool, orgId) {
   const { rows } = await pool.query(`SELECT id, year, semester FROM term WHERE org_id = $1 AND status = '${TERM_STATUS.ACTIVE}' AND deleted_at IS NULL ORDER BY year DESC, semester DESC LIMIT 1`, [orgId]);
   if (rows[0]) return rows[0];
   const now = new Date();
-  const year = now.getFullYear();
-  const semester = semesterOf(await loadConfig(pool, orgId), now.getMonth() + 1); // 학기 시작 달은 기관 설정(기본 3·9월)
+  const cfg = await loadConfig(pool, orgId);
+  const year = schoolYearOf(cfg, now); // 1~2월은 지난 해 학년도
+  const semester = semesterOf(cfg, now.getMonth() + 1); // 학기 시작 달은 기관 설정(기본 3·9월)
   const ins = await pool.query(
     `INSERT INTO term (org_id, year, semester) VALUES ($1, $2, $3) ON CONFLICT (org_id, year, semester) WHERE deleted_at IS NULL DO UPDATE SET year = EXCLUDED.year RETURNING id, year, semester`,
     [orgId, year, semester],
