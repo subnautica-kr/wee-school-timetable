@@ -102,6 +102,7 @@ export function SignupForm({ code: codeProp, onBack, onSession }) {
           <TextInput label={t('signup.form.code')} value={f.code} onChange={set('code')} />
           {captcha && <TextInput label={t('signup.form.captcha')} value={captchaAnswer} onChange={(e) => setCaptchaAnswer(e.currentTarget.value)} required />}
           <Text size="sm" c="dimmed"><T k="signup.form.old_account" /></Text>
+          <Text size="sm" c="dimmed"><T k="signup.form.admin_first" /></Text>
           <ErrorList err={error} />
           <Button type="submit" loading={busy}>{t('signup.form.submit')}</Button>
           <Button variant="subtle" onClick={onBack}>{t('signup.form.back')}</Button>

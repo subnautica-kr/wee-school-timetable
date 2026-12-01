@@ -35,6 +35,9 @@
   .tt-grid td, .tt-grid th { padding: 4px 3px; }
   .tt-grid { min-width: 0; }
   .tt-grid td { min-width: 56px; }
+  /* 390 폭 윗메뉴: 묶음 이름 글자는 감추고 구분선만 둔다 — 메뉴 단추가 읽히게(글자는 화면낭독용으로 남는다 · T-1416w) */
+  .app-tab-group { font-size: 0 !important; line-height: 0; padding: 0 0 0 6px; min-height: 22px; overflow: hidden; }
+  .app-tab-group:first-child { padding-left: 0; border-left: 0; }
 }
 /* 인쇄: 메뉴·버튼을 감추고 격자만 */
 @media print {
