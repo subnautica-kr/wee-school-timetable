@@ -45,6 +45,7 @@ export default function RosterExcel({ base, onDone }) {
     if (out.failed?.length) lines.push(t('roster.excel_ui.failed', { 수: out.failed.length })); // 문구-예외: 문구 변수 이름
     const linked = (out.links || []).filter((x) => x.done).length;
     if (linked) lines.push(t('roster.excel_ui.linked_done', { 수: linked })); // 문구-예외: 문구 변수 이름
+    if (out.homeroomChanged) lines.push(t('roster.excel_ui.homeroom_changed', { 수: out.homeroomChanged })); // 문구-예외: 문구 변수 이름
     lines.push(t('roster.excel.undo_note'));
     setNote(lines);
     await onDone?.();

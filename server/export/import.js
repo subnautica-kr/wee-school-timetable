@@ -105,6 +105,24 @@ const readBirth = (s) => {
   const d = m && new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
   return d && d.getUTCDate() === +m[3] && d.getUTCMonth() === +m[2] - 1 ? { set: { birth_date: s } } : { error: t('roster.excel_err.birth') };
 };
+// 담임 반(T-1376w) — 「3-1」 꼴, 쉼표로 여러 반. 담임은 반 표의 칸(classroom.homeroom_membership_id)이라 줄 값(dbcols)이 아니고,
+// 반영 뒤 after() 가 같은 거래 안에서 쓴다(되돌리기 기록도 거기서). 비우면 안 바꾼다 · 이미 담임이 있는 반은 바꾼다.
+const HOME_SPLIT = /[,，、]/;
+const parseHomeCell = (s) => String(s ?? '').split(HOME_SPLIT).map((x) => x.trim()).filter(Boolean).map((x) => {
+  const m = /^(\d{1,2})\s*(?:학년|-)\s*(\d{1,2})\s*(?:반)?$/.exec(x);
+  return m ? [Number(m[1]), Number(m[2])] : null;
+});
+const homeCanon = (s) => { // 같은 뜻의 글자(「3-1,3-2」·「3-2, 3-1」)는 한 꼴로 — 손 안 댄 칸 판정용
+  const g = parseHomeCell(s);
+  return g.length && g.every(Boolean) ? g.sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => `${x[0]}-${x[1]}`).join(', ') : String(s ?? '').trim();
+};
+const TERM_LIVE = '진행'; // 문구-예외: 저장 값
+const homeRooms = async (db, orgId) => (await db.query(
+  `SELECT c.id, c.grade, c.class_no, c.homeroom_membership_id AS home FROM classroom c
+     WHERE c.org_id = $1 AND c.deleted_at IS NULL
+       AND c.term_id = (SELECT id FROM term WHERE org_id = $1 AND status = $2 AND deleted_at IS NULL ORDER BY year DESC, semester DESC LIMIT 1)
+     ORDER BY c.grade, c.class_no`, [orgId, TERM_LIVE],
+)).rows.map((r) => ({ id: Number(r.id), grade: r.grade, class_no: r.class_no, home: r.home == null ? null : Number(r.home) }));
 const RO = 'roster.excel';
 export const rosterSpec = {
   name: 'roster',
@@ -118,12 +136,58 @@ export const rosterSpec = {
       read: (s, ctx) => { const d = dutyFromText(ctx.cfg, s); return d === undefined ? { error: t('roster.excel_err.duty') } : { set: { duty: d } }; } }),
     headed(RO, 'birth', true, { dbcols: ['birth_date'], read: readBirth }),
     headed(RO, 'loginId', true, { dbcols: [], read: () => ({ set: {} }) }, 'login'),
+    headed(RO, 'homeroom', true, { dbcols: [], keepBlank: true, norm: homeCanon,
+      read: (s, ctx) => {
+        if (!s) return { set: {} };
+        const g = parseHomeCell(s);
+        if (!g.length || g.some((x) => !x)) return { error: t('roster.excel_err.homeroom_form'), keep: true };
+        const ids = g.map(([gr, no]) => ctx.rooms?.find((r) => r.grade === gr && r.class_no === no)?.id);
+        if (ids.some((x) => x == null)) return { error: t('roster.excel_err.homeroom_none'), keep: true };
+        return { set: { homeroom: [...new Set(ids)] } };
+      } }),
   ],
-  context: async (db, orgId) => ({ cfg: await loadConfig(db, orgId) }),
-  rows: async (db, orgId) => (await db.query(
+  context: async (db, orgId) => ({ cfg: await loadConfig(db, orgId), rooms: await homeRooms(db, orgId) }),
+  // 같은 반을 두 줄 이상이 적었으면 그 줄들의 담임 반 칸만 오류(한 칸에 둘 = 물리) — { 줄 → { homeroom: 사유 } } · 다른 칸·다른 반은 그대로 들어간다
+  scan: (ctx, rows, cols) => {
+    const at = cols.homeroom;
+    const by = new Map();
+    if (at >= 0) rows.forEach((r, li) => {
+      if (li === 0 || !r) return;
+      const ids = new Set(parseHomeCell(String(r[at] ?? '').trim()).filter(Boolean).map(([gr, no]) => ctx.rooms.find((x) => x.grade === gr && x.class_no === no)?.id).filter((x) => x != null));
+      for (const id of ids) by.set(id, [...(by.get(id) ?? []), li + 1]);
+    });
+    const out = new Map();
+    for (const [id, lines] of by) {
+      if (lines.length < 2) continue;
+      const r = ctx.rooms.find((x) => x.id === id);
+      for (const l of lines) out.set(l, { homeroom: t('roster.excel_err.homeroom_dup', { 반: `${r.grade}-${r.class_no}` }) });
+    }
+    return out;
+  },
+  undo: { classroom: ['homeroom_membership_id'] },
+  // 반영 뒤(같은 거래) 담임 쓰기 — 새 줄은 applyPlans 가 적은 id 로. 바뀐 반(옛 담임이 있던 반)은 out.homeroomChanged 로 센다.
+  after: async (client, orgId, plan, item, out) => {
+    out.homeroomSet ??= 0; out.homeroomChanged ??= 0;
+    for (const x of [...plan.add, ...plan.change]) {
+      if (!x.id || !x.set.homeroom?.length) continue;
+      for (const cid of x.set.homeroom) {
+        const cur = (await client.query(`SELECT homeroom_membership_id::text AS h FROM classroom WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [cid, orgId])).rows[0];
+        if (!cur || cur.h === String(x.id)) continue;
+        await client.query(`UPDATE classroom SET homeroom_membership_id = $3 WHERE id = $1 AND org_id = $2`, [cid, orgId, x.id]);
+        await item('classroom', cid, 'homeroom_membership_id', J(cur.h), J(String(x.id)));
+        out.homeroomSet++;
+        if (cur.h != null) out.homeroomChanged++;
+      }
+    }
+  },
+  rows: async (db, orgId) => {
+    const rooms = await homeRooms(db, orgId);
+    const homeOf = (id) => rooms.filter((r) => r.home === id).map((r) => `${r.grade}-${r.class_no}`).join(', ');
+    return (await db.query(
     `SELECT m.id, m.name, m.duty, to_char(m.birth_date, 'YYYY-MM-DD') AS birth, u.login_id FROM membership m LEFT JOIN app_user u ON u.id = m.user_id AND u.deleted_at IS NULL WHERE m.org_id = $1 AND m.deleted_at IS NULL AND m.role <> '시스템관리자' ORDER BY m.name, m.id`, // 문구-예외: 저장 값
     [orgId],
-  )).rows.map((r) => ({ id: Number(r.id), text: { name: r.name ?? '', duty: r.duty ?? '', birth: r.birth ?? '', loginId: r.login_id ?? '' }, set: { name: r.name, duty: r.duty, birth_date: r.birth } })),
+  )).rows.map((r) => ({ id: Number(r.id), text: { name: r.name ?? '', duty: r.duty ?? '', homeroom: homeOf(Number(r.id)), birth: r.birth ?? '', loginId: r.login_id ?? '' }, set: { name: r.name, duty: r.duty, birth_date: r.birth } }));
+  },
   insert: async (db, orgId, set) => Number((await db.query(
     `INSERT INTO membership (org_id, role, name, duty, birth_date) VALUES ($1, '교직원', $2, $3, $4) RETURNING id`, // 문구-예외: 저장 값
     [orgId, set.name, set.duty ?? null, set.birth_date ?? null],
@@ -236,7 +300,9 @@ export async function planSheet(db, orgId, spec, rows) {
   // 관리 번호가 빈 줄은 내용으로 맞춰 본다 — 이 파일의 어느 줄도 번호로 부르지 않은 줄 중, 찾은 열 글자가 모두 같은 줄(못 맞추면 새 줄)
   const keyed = new Set();
   for (let li = 1; li < rows.length; li++) { const id = Number(cellAt(rows[li] ?? [], ki)); if (cur.has(id)) keyed.add(id); }
-  const sameText = (r, o) => ci.some((i) => i >= 0 && cellAt(r, i)) && spec.cols.every((c, i) => ci[i] < 0 || cellAt(r, ci[i]) === (o.text[c.key] ?? ''));
+  const sameText = (r, o) => ci.some((i) => i >= 0 && cellAt(r, i)) && spec.cols.every((c, i) => ci[i] < 0 || (c.keepBlank && !cellAt(r, ci[i])) || cellAt(r, ci[i]) === (o.text[c.key] ?? ''));
+  // 줄끼리 맞춰 봐야 아는 칸 오류(스펙 scan) — { 줄 → { 열 key: 사유 } }. 그 칸만 오류로 하고 줄의 나머지는 그대로 반영한다.
+  const flags = spec.scan?.(ctx, rows, Object.fromEntries(spec.cols.map((c, i) => [c.key, ci[i]]))) ?? new Map();
   const seen = new Set();
   for (let li = 1; li < rows.length; li++) {
     const r = rows[li] ?? [];
@@ -262,16 +328,19 @@ export async function planSheet(db, orgId, spec, rows) {
     // 못 찾은 열: 있는 줄은 지금 값 그대로(손 안 댐), 새 줄은 빈칸
     const cells = Object.fromEntries(spec.cols.map((c, i) => [c.key, ci[i] < 0 ? (old?.text[c.key] ?? '') : cellAt(r, ci[i])]));
     const set = {};
-    const before = plan.errors.length;
+    let hard = 0; // 줄을 통째로 막는 오류 수 — 칸만 막는 오류(keep · scan)는 세지 않는다
     spec.cols.forEach((c, i) => {
       const s = cells[c.key];
-      if (old && s === (old.text[c.key] ?? '')) return; // 손 안 댄 칸 — 다시 읽지 않는다
-      if (c.required && !s) return bad(colNo(ci[i]), c.key, t('school.excel_err.required', { 칸: c.head }));
+      const flag = flags.get(line)?.[c.key];
+      if (flag) return bad(colNo(ci[i]), c.key, flag);
+      const same = (x) => (c.norm ? c.norm(x) : x);
+      if (old && same(s) === same(old.text[c.key] ?? '')) return; // 손 안 댄 칸 — 다시 읽지 않는다
+      if (c.required && !s) { hard++; return bad(colNo(ci[i]), c.key, t('school.excel_err.required', { 칸: c.head })); }
       const got = c.read(s, ctx, cells);
-      if (got.error) return bad(colNo(ci[i]), c.key, got.error, got.unknown);
+      if (got.error) { if (!got.keep) hard++; return bad(colNo(ci[i]), c.key, got.error, got.unknown); }
       Object.assign(set, got.set);
     });
-    if (plan.errors.length > before) continue;
+    if (hard) continue;
     if (!old) plan.add.push({ line, set });
     else if (Object.keys(set).length) plan.change.push({ line, id: old.id, set });
     else plan.same.push(old.id);
@@ -294,7 +363,7 @@ export async function applyPlans(client, orgId, userId, plans, { remove = false,
     `INSERT INTO delete_batch_item (batch_id, table_name, row_id, column_name, old_value, new_value) VALUES ($1, $2, $3, $4, $5, $6)`,
     [batchId, table, rowId, col, oldV, newV],
   );
-  const out = { batchId, added: 0, changed: 0, removed: 0, failed: [] };
+  const out = { batchId, added: 0, changed: 0, removed: 0, failed: [], homeroomChanged: 0 };
   for (const m of made) await item(m.table, m.id, null, null, J(m.now));
   for (const p of plans) {
     const { table } = p.spec;
@@ -323,6 +392,7 @@ export async function applyPlans(client, orgId, userId, plans, { remove = false,
           out.removed++;
         } else {
           const keys = dbcols.filter((k) => k in x.set);
+          if (!keys.length) { await client.query('RELEASE SAVEPOINT excel_row'); out.changed++; continue; } // 줄 값 칸은 안 바뀜 — 반 표 칸만 바뀌는 줄(담임 반 · after 가 쓴다)
           const was = {};
           for (const col of keys) was[col] = await readCol(x.id, col);
           const sets = keys.map((col, i) => `${col} = $${i + 3}`);
@@ -337,6 +407,7 @@ export async function applyPlans(client, orgId, userId, plans, { remove = false,
         out.failed.push({ sheet: p.sheet, line: x.line, msg: t('school.excel_err.duplicate') });
       }
     }
+    if (p.spec.after) await p.spec.after(client, orgId, p, item, out);
   }
   return out;
 }
