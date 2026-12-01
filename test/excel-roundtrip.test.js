@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import ExcelJS from 'exceljs';
-import { applyPlans, makeWorkbook, markErrors, planSheet, readWorkbook, rosterSpec, undoExcel } from '../server/export/import.js';
+import { applyPlans, makeWorkbook, markErrors, planSheet, readWorkbook, rosterSpec, sheetCols, undoExcel } from '../server/export/import.js';
 import { loadsSpec, pinsSpec } from '../server/export/loadsImport.js';
 import { inTx } from '../server/cascade.js';
 import { t, 값이름 } from '../shared/text/index.js';
@@ -22,6 +22,7 @@ const editCell = async (buf, fn) => {
 };
 // 머리줄에서 칸 번호(1부터)
 const colOf = (ws, head) => { let n = 0; ws.getRow(1).eachCell((c, i) => { if (c.value === head) n = i; }); return n; };
+const keyCol = (ws) => colOf(ws, t('school.excel.key_name')); // 관리 번호는 맨 끝 열
 const plan = async (pool, orgId, buf) => planSheet(pool, orgId, rosterSpec, (await readWorkbook(buf))[SHEET]);
 
 test('엑셀 바닥: 명단 한 바퀴', { skip: !HAS_DB && 'DATABASE_URL 없음' }, async (tt) => {
@@ -45,7 +46,8 @@ test('엑셀 바닥: 명단 한 바퀴', { skip: !HAS_DB && 'DATABASE_URL 없음
   await tt.test('(나) 한 칸 고침 → 반영 → 되돌리기 → 원래 값', async () => {
     const buf = await editCell(await download(pool, orgId), (ws) => {
       const nc = colOf(ws, rosterSpec.cols[0].head);
-      ws.eachRow((row, n) => { if (n > 1 && Number(row.getCell(1).value) === bare) row.getCell(nc).value = '계정없음2'; });
+      const kc = keyCol(ws);
+      ws.eachRow((row, n) => { if (n > 1 && Number(row.getCell(kc).value) === bare) row.getCell(nc).value = '계정없음2'; });
     });
     const p = await plan(pool, orgId, buf);
     assert.equal(p.change.length, 1);
@@ -63,8 +65,9 @@ test('엑셀 바닥: 명단 한 바퀴', { skip: !HAS_DB && 'DATABASE_URL 없음
   await tt.test('(다) 그 사이 바뀐 칸은 덮지 않고 skipped', async () => {
     const buf = await editCell(await download(pool, orgId), (ws) => {
       const nc = colOf(ws, rosterSpec.cols[0].head);
-      ws.eachRow((row, n) => { if (n > 1 && Number(row.getCell(1).value) === bare) row.getCell(nc).value = '엑셀이름'; });
-      ws.addRow(['', '새줄', '담임', '']);
+      const kc = keyCol(ws);
+      ws.eachRow((row, n) => { if (n > 1 && Number(row.getCell(kc).value) === bare) row.getCell(nc).value = '엑셀이름'; });
+      ws.addRow(['새줄', '담임', '']);
     });
     const p = await plan(pool, orgId, buf);
     assert.deepEqual([p.add.length, p.change.length], [1, 1]);
@@ -84,11 +87,15 @@ test('엑셀 바닥: 명단 한 바퀴', { skip: !HAS_DB && 'DATABASE_URL 없음
     const buf = await editCell(await download(pool, orgId), (ws) => {
       const bc = colOf(ws, rosterSpec.cols[2].head);
       ws.eachRow((row, n) => { if (n === 2) row.getCell(bc).value = '2001-13-40'; });
-      ws.addRow([999999999, '없는줄', '', '']);
+      ws.getCell(ws.rowCount + 1, keyCol(ws)).value = 999999999; // 없는 관리 번호 줄
+      ws.getCell(ws.rowCount, 1).value = '없는줄';
     });
     const p = await plan(pool, orgId, buf);
+    const kw = new ExcelJS.Workbook();
+    await kw.xlsx.load(buf);
+    const keyColNo = keyCol(kw.getWorksheet(SHEET));
     assert.equal(p.errors.length, 2);
-    assert.ok(p.errors.some((e) => e.col === 1 && e.key === 'key'));
+    assert.ok(p.errors.some((e) => e.col === keyColNo && e.key === 'key'));
     const out = new ExcelJS.Workbook();
     await out.xlsx.load(await markErrors(buf, [p]));
     const names = out.worksheets.slice().sort((a, b) => a.orderNo - b.orderNo).map((w) => w.name);
@@ -146,7 +153,7 @@ test('엑셀 바닥: 시수표·고정금지 한 바퀴 + 길 넷', { skip: !HAS
   const L0 = await nLoads();
   assert.ok(L0 >= 6);
   const hoursOf = async (id) => Number((await pool.query(`SELECT weekly_hours AS h FROM teaching_load WHERE id = $1`, [id])).rows[0].h);
-  const hoursCol = loadsSpec.cols.findIndex((c) => c.key === 'hours') + 2;
+  const hoursCol = loadsSpec.cols.findIndex((c) => c.key === 'hours') + 1;
 
   await tt.test('(가) 내려받은 그대로 올리면 세 시트 모두 add·change·remove·오류 0', async () => {
     const plans = await plansFor(pool, orgId, await downloadAll(pool, orgId));
@@ -157,15 +164,16 @@ test('엑셀 바닥: 시수표·고정금지 한 바퀴 + 길 넷', { skip: !HAS
 
   await tt.test('(나) 시수 고침·새 줄·고정금지 새 줄·줄 지움 → 반영 → 되돌리기 → 처음 그대로', async () => {
     let buf = await downloadAll(pool, orgId);
-    const firstLoad = Number((await readWorkbook(buf))[LS][1][0]);
+    const lsRows = (await readWorkbook(buf))[LS];
+    const firstLoad = Number(lsRows[1][sheetCols(loadsSpec, lsRows[0]).key]);
     const before = await hoursOf(firstLoad);
     buf = await editSheet(buf, LS, (ws) => {
       ws.getRow(2).getCell(hoursCol).value = before + 1;
-      ws.addRow(['', who, '국어', '1-1', 1]);
+      ws.addRow([who, '국어', '1-1', 1]);
     });
     buf = await editSheet(buf, PS, (ws) => {
-      ws.addRow(['', ROOM, '1-1', '월', 2, BAN]);
-      ws.getRow(2).getCell(pinsSpec.cols.length + 2).value = t('school.excel.yes_mark');
+      ws.addRow([ROOM, '1-1', '월', 2, BAN]);
+      ws.getRow(2).getCell(pinsSpec.cols.length + 1).value = t('school.excel.yes_mark');
     });
     const plans = await plansFor(pool, orgId, buf);
     assert.deepEqual(plans.map((p) => p.errors.length), [0, 0, 0], JSON.stringify(plans.map((p) => p.errors)));
@@ -192,8 +200,8 @@ test('엑셀 바닥: 시수표·고정금지 한 바퀴 + 길 넷', { skip: !HAS
 
   await tt.test('(다) 고쳐 올린 줄의 오류: 없는 교과·반·요일·큰 시수', async () => {
     let buf = await downloadAll(pool, orgId);
-    buf = await editSheet(buf, LS, (ws) => { ws.addRow(['', who, '없는교과', '9-9', 99999]); });
-    buf = await editSheet(buf, PS, (ws) => { ws.addRow(['', ROOM, '1-1', '금', 3, '아님']); ws.addRow(['', ROOM, '1-1', '화', 3, BAN]); });
+    buf = await editSheet(buf, LS, (ws) => { ws.addRow([who, '없는교과', '9-9', 99999]); });
+    buf = await editSheet(buf, PS, (ws) => { ws.addRow([ROOM, '1-1', '금', 3, '아님']); ws.addRow([ROOM, '1-1', '화', 3, BAN]); });
     const plans = await plansFor(pool, orgId, buf);
     assert.ok(plans[1].errors.length >= 3, `시수표 오류 ${plans[1].errors.length}`);
     assert.equal(plans[2].errors.length, 1);
@@ -206,13 +214,13 @@ test('엑셀 바닥: 시수표·고정금지 한 바퀴 + 길 넷', { skip: !HAS
     const dl = await call('GET', `${P}/roster/excel`);
     assert.equal(dl.status, 200);
     let buf = await downloadAll(pool, orgId);
-    buf = await editSheet(buf, LS, (ws) => { ws.addRow(['', who, '국어', '1-1', 1]); });
+    buf = await editSheet(buf, LS, (ws) => { ws.addRow([who, '국어', '1-1', 1]); });
     const pv = await call('POST', `${P}/roster/excel/preview`, buf);
     assert.equal(pv.status, 200);
     assert.equal(pv.json.sheets.find((s) => s.name === 'loads').add.length, 1);
     assert.equal(pv.json.marked, undefined);
     assert.equal(await nLoads(), L0, '미리 보기는 쓰지 않는다');
-    const bad = await editSheet(buf, PS, (ws) => { ws.addRow(['', ROOM, '1-1', '화', 3, '아님']); });
+    const bad = await editSheet(buf, PS, (ws) => { ws.addRow([ROOM, '1-1', '화', 3, '아님']); });
     const pb = await call('POST', `${P}/roster/excel/preview`, bad);
     assert.ok(pb.json.sheets.find((s) => s.name === 'pins').errors.length >= 1);
     const marked = new ExcelJS.Workbook();

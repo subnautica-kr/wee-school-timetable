@@ -138,11 +138,12 @@ export function schoolSetupRouter(pool) {
     try {
       const { spec } = req.step;
       await currentTerm(pool, req.orgId);
-      const rows = await spec.rows(pool, req.orgId, await spec.context(pool, req.orgId));
+      const ctx = await spec.context(pool, req.orgId);
+      const rows = await spec.rows(pool, req.orgId, ctx);
       const name = t('school.setup_file.name', { 단계: t(`school.setup_step.${req.params.step}`) });
       res.set('Content-Type', XLSX_MIME);
       res.set('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(name)}`);
-      res.send(await makeWorkbook([spec], { [spec.name]: rows }));
+      res.send(await makeWorkbook([spec], { [spec.name]: rows }, { ctx: { [spec.name]: ctx }, path: 'setup' }));
     } catch (e) { next(e); }
   });
 

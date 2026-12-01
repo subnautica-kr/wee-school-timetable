@@ -1,6 +1,7 @@
 import ExcelJS from 'exceljs';
 import { CEIL } from '../orgConfig.js';
 import { t, 값이름, liveText } from '../../shared/text/index.js';
+import { headed } from './sheetHead.js';
 
 // 시수표 올리기 — 양식 · 표 읽기. 못 읽은 줄은 버리지 않고 사유와 함께 돌려준다(미리보기가 빨강으로 보인다).
 // 열: 교사(이름 또는 로그인 ID) · 교과 · 학년 · 반 · 주당 시수 · 연강 · 둘째 교사 · 함께 시수. 새 열은 전부 선택 항목 — 연강·둘째 교사 열이 없어도 읽힌다.
@@ -163,32 +164,35 @@ const pickPerson = (ctx, s) => {
 const pickSubject = (ctx, s) => { const h = ctx.subjects.find((x) => x.name === s); return h ? { id: Number(h.id) } : { error: t('school.excel_err.not_found', { 값: s }) }; };
 const needTerm = (ctx) => { if (!ctx.term) throw Object.assign(new Error(t('school.excel_err.no_term')), { status: 409, expose: true, code: 'school.excel_err.no_term' }); return ctx.term.id; };
 
+const LG = 'school.excel_loads';
+const PG = 'school.excel_pins';
 export const loadsSpec = {
   name: 'loads',
   get sheet() { return t('school.excel_loads.sheet'); },
+  get help() { return t('school.excel_loads.help'); },
   table: 'teaching_load',
   removable: true,
   cols: [
-    { key: 'teacher', get head() { return t('school.excel_loads.teacher'); }, dbcols: ['membership_id'], required: true,
-      read: (s, ctx) => { const p = pickPerson(ctx, s); return p.error ? p : { set: { membership_id: p.id } }; } },
-    { key: 'subject', get head() { return t('school.excel_loads.subject'); }, dbcols: ['subject_id'], required: true,
-      read: (s, ctx) => { const p = pickSubject(ctx, s); return p.error ? p : { set: { subject_id: p.id } }; } },
-    { key: 'classroom', get head() { return t('school.excel_loads.classroom'); }, dbcols: ['classroom_id'],
+    headed(LG, 'teacher', true, { dbcols: ['membership_id'], required: true,
+      read: (s, ctx) => { const p = pickPerson(ctx, s); return p.error ? p : { set: { membership_id: p.id } }; } }),
+    headed(LG, 'subject', false, { dbcols: ['subject_id'], required: true,
+      read: (s, ctx) => { const p = pickSubject(ctx, s); return p.error ? p : { set: { subject_id: p.id } }; } }),
+    headed(LG, 'classroom', true, { dbcols: ['classroom_id'],
       read: (s, ctx) => {
         if (!s) return { set: { classroom_id: null } };
         const g = parseClass(s);
         if (!g) return { error: t('school.excel_err.class_cell') };
         const c = ctx.rooms.find((x) => x.grade === g[0] && x.class_no === g[1]);
         return c ? { set: { classroom_id: Number(c.id) } } : { error: t('school.excel_err.not_found', { 값: s }) };
-      } },
-    { key: 'hours', get head() { return t('school.excel_loads.hours'); }, dbcols: ['weekly_hours'], required: true,
-      read(s) { const n = numIn(s, this.head, 0, CEIL.loadPerWeek); return n.error ? n : { set: { weekly_hours: n.value } }; } },
-    { key: 'block', get head() { return t('school.excel_loads.block'); }, dbcols: ['block'],
-      read(s) { if (!s) return { set: { block: 1 } }; const n = numIn(s, this.head, 1, CEIL.block); return n.error ? n : { set: { block: n.value } }; } },
-    { key: 'second', get head() { return t('school.excel_loads.second'); }, dbcols: ['second_membership_id'],
-      read: (s, ctx) => { if (!s) return { set: { second_membership_id: null } }; const p = pickPerson(ctx, s); return p.error ? p : { set: { second_membership_id: p.id } }; } },
-    { key: 'second_hours', get head() { return t('school.excel_loads.second_hours'); }, dbcols: ['second_hours'],
-      read(s) { if (!s) return { set: { second_hours: null } }; const n = numIn(s, this.head, 0, CEIL.loadPerWeek); return n.error ? n : { set: { second_hours: n.value } }; } },
+      } }),
+    headed(LG, 'hours', false, { dbcols: ['weekly_hours'], required: true,
+      read(s) { const n = numIn(s, this.head, 0, CEIL.loadPerWeek); return n.error ? n : { set: { weekly_hours: n.value } }; } }),
+    headed(LG, 'block', true, { dbcols: ['block'],
+      read(s) { if (!s) return { set: { block: 1 } }; const n = numIn(s, this.head, 1, CEIL.block); return n.error ? n : { set: { block: n.value } }; } }),
+    headed(LG, 'second', true, { dbcols: ['second_membership_id'],
+      read: (s, ctx) => { if (!s) return { set: { second_membership_id: null } }; const p = pickPerson(ctx, s); return p.error ? p : { set: { second_membership_id: p.id } }; } }),
+    headed(LG, 'second_hours', true, { dbcols: ['second_hours'],
+      read(s) { if (!s) return { set: { second_hours: null } }; const n = numIn(s, this.head, 0, CEIL.loadPerWeek); return n.error ? n : { set: { second_hours: n.value } }; } }),
   ],
   context: schoolCtx,
   rows: async (db, orgId, ctx) => (await db.query(
@@ -247,19 +251,20 @@ const targetText = (ctx, kind, id) => {
 export const pinsSpec = {
   name: 'pins',
   get sheet() { return t('school.excel_pins.sheet'); },
+  get help() { return t('school.excel_pins.help'); },
   table: 'pin',
   removable: true,
   cols: [
-    { key: 'target_kind', get head() { return t('school.excel_pins.target_kind'); }, dbcols: ['target_kind', 'target_id'], required: true, read: (s, ctx, cells) => readTarget(cells, ctx) },
-    { key: 'target', get head() { return t('school.excel_pins.target'); }, dbcols: ['target_kind', 'target_id'], required: true, read: (s, ctx, cells) => readTarget(cells, ctx) },
-    { key: 'weekday', get head() { return t('school.excel_pins.weekday'); }, dbcols: ['weekday'], required: true,
-      read: (s) => { const i = s.length === 1 ? dayChars().indexOf(s) : -1; return i >= 0 ? { set: { weekday: i + 1 } } : { error: t('school.excel_err.weekday') }; } },
-    { key: 'period', get head() { return t('school.excel_pins.period'); }, dbcols: ['period'], required: true,
-      read(s) { const n = numIn(s, this.head, 1, CEIL.periods); return n.error ? n : { set: { period: n.value } }; } },
-    { key: 'kind', get head() { return t('school.excel_pins.kind'); }, dbcols: ['kind'], required: true,
-      read: (s) => { const k = PIN_KINDS.find((x) => 값이름('pin.kind', x) === s || x === s); return k ? { set: { kind: k } } : { error: t('school.excel_err.pin_kind') }; } },
-    { key: 'subject', get head() { return t('school.excel_pins.subject'); }, dbcols: ['subject_id'],
-      read: (s, ctx) => { if (!s) return { set: { subject_id: null } }; const p = pickSubject(ctx, s); return p.error ? p : { set: { subject_id: p.id } }; } },
+    headed(PG, 'target_kind', true, { dbcols: ['target_kind', 'target_id'], required: true, list: () => TARGET_KINDS.map((k) => 값이름('pin.target_kind', k)), read: (s, ctx, cells) => readTarget(cells, ctx) }),
+    headed(PG, 'target', true, { dbcols: ['target_kind', 'target_id'], required: true, read: (s, ctx, cells) => readTarget(cells, ctx) }),
+    headed(PG, 'weekday', false, { dbcols: ['weekday'], required: true,
+      read: (s) => { const i = s.length === 1 ? dayChars().indexOf(s) : -1; return i >= 0 ? { set: { weekday: i + 1 } } : { error: t('school.excel_err.weekday') }; } }),
+    headed(PG, 'period', false, { dbcols: ['period'], required: true,
+      read(s) { const n = numIn(s, this.head, 1, CEIL.periods); return n.error ? n : { set: { period: n.value } }; } }),
+    headed(PG, 'kind', false, { dbcols: ['kind'], required: true, list: () => PIN_KINDS.map((k) => 값이름('pin.kind', k)),
+      read: (s) => { const k = PIN_KINDS.find((x) => 값이름('pin.kind', x) === s || x === s); return k ? { set: { kind: k } } : { error: t('school.excel_err.pin_kind') }; } }),
+    headed(PG, 'subject', true, { dbcols: ['subject_id'],
+      read: (s, ctx) => { if (!s) return { set: { subject_id: null } }; const p = pickSubject(ctx, s); return p.error ? p : { set: { subject_id: p.id } }; } }),
   ],
   context: schoolCtx,
   rows: async (db, orgId, ctx) => (await db.query(
