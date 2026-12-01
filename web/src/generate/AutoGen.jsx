@@ -165,7 +165,7 @@ function Generator({ P, input, list = [], onSaved, onGoVacant, onGoLoads }) {
   const noLunch = [...new Set(input.classrooms.map((c) => c.grade))].sort((x, y) => x - y).filter((g) => !(input.periods?.grades?.[g]?.lunchAfter > 0)); // 알림만, 막지 않는다
   return (
     <Stack>
-      <Alert color="blue" title={<T k="generate.gen_intro.title" />}>
+      <Alert color="blue" title={<T k={input.classrooms.length && input.lines?.length ? 'generate.gen_intro.title_ready' : 'generate.gen_intro.title'} />} data-testid="gen-intro">
         <Button variant="subtle" size="compact-xs" data-testid="intro-more" onClick={() => setIntroOpen(!introOpen)}>{t('generate.gen_intro.more')}</Button>
         <Collapse in={introOpen}>
           <Text size="sm" data-testid="intro-body">{softOn ? NOTICE : NOTICE.replace(SOFT_TAB_SENTENCE, t('generate.gen_intro.soft_off'))}</Text>

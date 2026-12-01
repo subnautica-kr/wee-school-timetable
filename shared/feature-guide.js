@@ -1,5 +1,5 @@
 // 첫 방문 안내 · 순서 안내 · 따라 하기 대본 — 순수 데이터와 함수. 화면은 web/src/grid/Guide.jsx.
-import { FEATURES, MENU_FEATURES, featureOn } from './features.js';
+import { FEATURES, MENU_FEATURES, featureOn, menuOn } from './features.js';
 import { t, liveText } from './text/index.js';
 
 // 사람·기관 단위 localStorage 키. 같은 브라우저를 여럿이 써도 각자 한 번씩 본다.
@@ -23,6 +23,7 @@ export function clearSeen(storage, prefix) {
 // 메뉴 → 소개 글 키. 메뉴가 쥔 스위치 중 켜진 첫 것, 스위치 없는 격자는 intro, 내 정보·기능 고르기는 없음.
 export function pitchKeyFor(menu, features, pitch) {
   if (menu === 'grid') return 'intro';
+  if (menu === 'school' && pitch.school && menuOn(features, 'school')) return 'school'; // 학교 자료 메뉴는 명단(setup)과 다른 자기 소개(T-1415w)
   const hit = (MENU_FEATURES[menu] || []).find((k) => featureOn(features, k) && pitch[k]);
   return hit || null;
 }
