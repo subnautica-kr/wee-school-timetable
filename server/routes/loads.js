@@ -4,7 +4,8 @@ import { requireOrgAction } from '../guard.js';
 import { applyLevels, getRuleLevels } from '../rules.js';
 import { currentTerm } from './school.js';
 import { CEIL, limitWarnings, loadConfig, withWarnings } from '../orgConfig.js';
-import { addNames, makeLoadTemplate, nameText, newNames, parseLoadRows, rowNames } from '../export/loadsImport.js';
+import { addNames, loadsSpec, makeLoadTemplate, nameText, newNames, parseLoadRows, rowNames, similarMade, similarText } from '../export/loadsImport.js';
+import { audit } from '../audit.js';
 import { inTx } from '../cascade.js';
 import { readTable } from '../export/import.js';
 import { t } from '../../shared/text/index.js';
@@ -192,12 +193,15 @@ export function loadsRouter(pool) {
       const fresh = await newNames(pool, req.orgId, rowNames(rows), req.session.userId);
       res.json({
         rows, ok: rows.filter(read).length, unread: rows.filter((x) => !read(x)).length, blankTeacher: rows.filter((x) => !read(x) && x.blank_teacher_ok).length,
-        names: fresh ? nameText(fresh.list) : {}, ask: fresh?.ask ?? [],
+        names: fresh ? nameText(fresh.list) : {}, ask: fresh?.ask ?? [], similar: fresh?.similar ?? [], // similar: 혹시 같은 사람 쌍(T-1378w)
       });
     } catch (e) { next(e); }
   });
   // 읽힌 줄을 넣는다. 교사·교과·반(학년)이 같은 줄이 이미 있으면 시수·연강만 고친다(같은 파일을 또 올려도 두 배가 되지 않음).
-  async function writeRows(db, orgId, termId, rows) {
+  // rec: 되돌리기 기록 거리를 모으는 배열(탭 반영 길 · T-1378w) — { id, col|null, old, now } · 없으면 기록하지 않는다
+  const LOAD_COLS = ['membership_id', 'subject_id', 'classroom_id', 'weekly_hours', 'block', 'second_membership_id', 'second_hours'];
+  const TXT = (cols) => cols.map((c) => `${c}::text AS ${c}`).join(', ');
+  async function writeRows(db, orgId, termId, rows, rec = null) {
     const okCls = new Set((await db.query(`SELECT id FROM classroom WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL`, [orgId, termId])).rows.map((x) => Number(x.id)));
     let created = 0; let updated = 0; let skipped = 0;
     for (const x of rows) {
@@ -210,17 +214,40 @@ export function loadsRouter(pool) {
       const targets = x.classroom_ids ?? [null];
       if (!sb || !mm || !m2 || !targets.length || targets.some((c) => c !== null && !okCls.has(c))) { skipped++; continue; }
       for (const c of targets) {
+        const where = `WHERE org_id = $1 AND term_id = $2 AND classroom_id IS NOT DISTINCT FROM $3::bigint AND subject_id = $4 AND membership_id IS NOT DISTINCT FROM $5::bigint AND deleted_at IS NULL`;
+        const key = [orgId, termId, c, x.subject_id, mem];
+        const CH = ['weekly_hours', 'block', 'second_membership_id', 'second_hours'];
+        const was = rec ? (await db.query(`SELECT id, ${TXT(CH)} FROM teaching_load ${where}`, key)).rows : [];
         const up = await db.query(
           `UPDATE teaching_load SET weekly_hours = $6, block = $7,
                   second_membership_id = COALESCE($8::bigint, second_membership_id), second_hours = CASE WHEN $8::bigint IS NULL THEN second_hours ELSE $9::int END
-            WHERE org_id = $1 AND term_id = $2 AND classroom_id IS NOT DISTINCT FROM $3::bigint AND subject_id = $4 AND membership_id IS NOT DISTINCT FROM $5::bigint AND deleted_at IS NULL`,
-          [orgId, termId, c, x.subject_id, mem, x.hours, x.block, sec, h2]);
-        if (up.rowCount) { updated++; continue; }
-        await db.query(`INSERT INTO teaching_load (org_id, term_id, membership_id, subject_id, classroom_id, weekly_hours, block, second_membership_id, second_hours) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [orgId, termId, mem, x.subject_id, c, x.hours, x.block, sec, h2]);
+            ${where} RETURNING id, ${TXT(CH)}`,
+          [...key, x.hours, x.block, sec, h2]);
+        if (up.rowCount) {
+          updated++;
+          for (const n of up.rows) {
+            const o = was.find((w) => w.id === n.id);
+            if (o) for (const col of CH) if (o[col] !== n[col]) rec.push({ id: Number(n.id), col, old: o[col], now: n[col] });
+          }
+          continue;
+        }
+        const ins = (await db.query(`INSERT INTO teaching_load (org_id, term_id, membership_id, subject_id, classroom_id, weekly_hours, block, second_membership_id, second_hours) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id, ${TXT(LOAD_COLS)}`, [orgId, termId, mem, x.subject_id, c, x.hours, x.block, sec, h2])).rows[0];
         created++;
+        if (rec) { const { id: nid, ...now } = ins; rec.push({ id: Number(nid), col: null, old: null, now }); }
       }
     }
     return { created, updated, skipped };
+  }
+  // 탭 길도 학교 자료 넣기와 같은 되돌리기 묶음(delete_batch · kind 'excel')을 남긴다(T-1378w) — 만든 이름·넣은 줄·고친 칸. school-setup/undo 가 그대로 걷는다.
+  const J = (v) => JSON.stringify(v ?? null);
+  async function saveBatch(c, orgId, userId, made, rec, done) {
+    if (!made.length && !rec.length) return null;
+    const summary = [{ table: loadsSpec.table, label: loadsSpec.sheet, add: done.created, change: done.updated, remove: 0 }];
+    const batchId = Number((await c.query(`INSERT INTO delete_batch (org_id, kind, target_id, label, summary, created_by) VALUES ($1, 'excel', 0, $2, $3, $4) RETURNING id`, [orgId, t('school.excel.batch_label', { 시트: loadsSpec.sheet }), JSON.stringify(summary), userId ?? null])).rows[0].id);
+    const item = (table, rowId, col, oldV, newV) => c.query(`INSERT INTO delete_batch_item (batch_id, table_name, row_id, column_name, old_value, new_value) VALUES ($1,$2,$3,$4,$5,$6)`, [batchId, table, rowId, col, oldV, newV]);
+    for (const m of made) await item(m.table, m.id, null, null, J(m.now)); // 만든 이름이 먼저 — 되돌릴 땐 거꾸로라 줄이 먼저 걷히고 이름이 나중에 걷힌다
+    for (const x of rec) await item('teaching_load', x.id, x.col, x.col ? J(x.old) : null, J(x.now));
+    return batchId;
   }
   const warnOf = async (orgId, rows) => limitWarnings(await loadConfig(pool, orgId), { loadPerWeek: Math.max(0, ...rows.map((x) => x.hours)), block: Math.max(0, ...rows.map((x) => x.block)) });
   // membership_id 가 null 인 줄은 「교사 빈 줄」 — 화면이 「교사 빈 줄로 받기」를 켰을 때만 보낸다.
@@ -254,16 +281,20 @@ export function loadsRouter(pool) {
           if (made.length) rows = parseLoadRows(table, await listsOf(c, req.orgId, term.id)); // 만든 이름으로 다시 읽는다
           const take = rows.filter((x) => x.ok || (blank && x.blank_teacher_ok)).slice(0, 500)
             .map((x) => ({ ...x, membership_id: x.ok ? x.membership_id : null }));
-          const done = await writeRows(c, req.orgId, term.id, take);
-          return { ...done, take, made: madeNames, unread: rows.length - take.length };
+          const rec = [];
+          const done = await writeRows(c, req.orgId, term.id, take, rec);
+          const batchId = await saveBatch(c, req.orgId, req.session.userId, made, rec, done);
+          return { ...done, take, made: madeNames, batchId, similar: similarMade(fresh, madeNames), unread: rows.length - take.length };
         });
         if (ask) {
           const names = nameText(Object.fromEntries(ask.ask.map((k) => [k, ask.list[k]])));
           const all = Object.values(names).flat();
           const list = all.join(', ');
-          return fail(res, 409, 'school.setup_names.ask', { 개수: all.length, 이름: list }, { needNames: true, names, fill: nameText(ask.list) });
+          const maybe = ask.ask.includes('teacher') ? ask.similar : []; // 되묻는 상자 안 한 문장으로 짚는다(상자는 늘리지 않는다)
+          return fail(res, 409, 'school.setup_names.ask', { 개수: all.length, 이름: list, 뒷말: maybe.length ? ` ${similarText(maybe)}` : '' }, { needNames: true, names, fill: nameText(ask.list), similar: maybe });
         }
         const { take, ...body } = out;
+        if (out.batchId) await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'school-setup.loads', table: 'delete_batch', rowId: out.batchId, after: { added: out.created, changed: out.updated, removed: 0, failed: 0, created: out.made } });
         return res.json(withWarnings({ applied: out.created + out.updated, ...body }, await warnOf(req.orgId, take)));
       }
       const p = applyBody.safeParse(req.body);
