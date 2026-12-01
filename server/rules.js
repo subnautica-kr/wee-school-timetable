@@ -13,20 +13,20 @@ export const LEVEL_UI = {
 
 // 규칙 키 → 이름 · 기본 수위. 기관 설정(org.rule_levels)이 덮는다.
 export const RULES = {
-  load_missing_teacher: { label: t('rules.check_rule.load_missing_teacher'), level: LV.NOTE },
-  load_short: { label: t('rules.check_rule.load_short'), level: LV.NOTE },
-  room_capacity: { label: t('rules.check_rule.room_capacity'), level: LV.NOTE },
-  attendance_subject: { label: t('rules.check_rule.attendance_subject'), level: LV.NOTE },
-  teacher_overlap: { label: t('rules.check_rule.teacher_overlap'), level: LV.WARN },
-  room_overlap: { label: t('rules.check_rule.room_overlap'), level: LV.WARN },
-  lunch_conflict: { label: t('rules.check_rule.lunch_conflict'), level: LV.WARN },
-  pin_conflict: { label: t('rules.check_rule.pin_conflict'), level: LV.WARN },
-  attendance_month_cap: { label: t('rules.check_rule.attendance_month_cap'), level: LV.NOTE }, // 기관 설정 attendanceMonthlyCap(시간)이 있을 때만
-  weekday_range: { label: t('rules.check_rule.weekday_range'), level: LV.WARN },
-  edit_confirmed: { label: t('rules.check_rule.edit_confirmed'), level: LV.RECHECK },
-  edit_closed_month: { label: t('rules.check_rule.edit_closed_month'), level: LV.RECHECK },
-  duty_unknown: { label: t('rules.check_rule.duty_unknown'), level: LV.RECHECK },
-  hide_roster: { label: t('rules.check_rule.hide_roster'), level: LV.RECHECK },
+  load_missing_teacher: { get label() { return t('rules.check_rule.load_missing_teacher'); }, level: LV.NOTE },
+  load_short: { get label() { return t('rules.check_rule.load_short'); }, level: LV.NOTE },
+  room_capacity: { get label() { return t('rules.check_rule.room_capacity'); }, level: LV.NOTE },
+  attendance_subject: { get label() { return t('rules.check_rule.attendance_subject'); }, level: LV.NOTE },
+  teacher_overlap: { get label() { return t('rules.check_rule.teacher_overlap'); }, level: LV.WARN },
+  room_overlap: { get label() { return t('rules.check_rule.room_overlap'); }, level: LV.WARN },
+  lunch_conflict: { get label() { return t('rules.check_rule.lunch_conflict'); }, level: LV.WARN },
+  pin_conflict: { get label() { return t('rules.check_rule.pin_conflict'); }, level: LV.WARN },
+  attendance_month_cap: { get label() { return t('rules.check_rule.attendance_month_cap'); }, level: LV.NOTE }, // 기관 설정 attendanceMonthlyCap(시간)이 있을 때만
+  weekday_range: { get label() { return t('rules.check_rule.weekday_range'); }, level: LV.WARN },
+  edit_confirmed: { get label() { return t('rules.check_rule.edit_confirmed'); }, level: LV.RECHECK },
+  edit_closed_month: { get label() { return t('rules.check_rule.edit_closed_month'); }, level: LV.RECHECK },
+  duty_unknown: { get label() { return t('rules.check_rule.duty_unknown'); }, level: LV.RECHECK },
+  hide_roster: { get label() { return t('rules.check_rule.hide_roster'); }, level: LV.RECHECK },
 };
 
 // 기관 설정 JSON 에서 수위를 읽는다. 모르는 키·잘못된 값은 기본값으로 돌린다.

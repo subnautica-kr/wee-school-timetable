@@ -1,13 +1,13 @@
 import ExcelJS from 'exceljs';
 import JSZip from 'jszip';
-import { t } from '../../shared/text/index.js';
+import { t, liveText, bothWords } from '../../shared/text/index.js';
 import { dutyFromText, loadConfig } from '../orgConfig.js';
 import { loadsSpec, pinsSpec } from './loadsImport.js';
 import { gradeSpec, roomsSpec } from './schoolImport.js';
 
 // 담임 과목 취합본 읽기 — 엑셀(.xlsx) · 한글(.hwpx). 못 읽은 줄은 버리지 않고 ok:false 로 돌려 화면이 빨강으로 보인다.
 // 머리 글자는 문구 파일 output.import_head 한 곳 — 올리면 parseRows 가 이 낱말(학년·반·교과·시수)로 열을 다시 찾는다
-export const TEMPLATE_HEADER = ['grade', 'cls', 'subject', 'hours'].map((k) => t(`output.import_head.${k}`));
+export const TEMPLATE_HEADER = liveText(() => ['grade', 'cls', 'subject', 'hours'].map((k) => t(`output.import_head.${k}`))); // 요청 학교의 낱말로(T-1364)
 
 const text = (v) => {
   if (v == null) return '';
@@ -77,7 +77,7 @@ export function parseRows(table, { classrooms, subjects }) {
 export async function makeTemplate() {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet(t('output.import_head.sheet'));
-  ws.addRow(TEMPLATE_HEADER).font = { bold: true };
+  ws.addRow([...TEMPLATE_HEADER]).font = { bold: true };
   ws.addRow([3, 1, t('output.import_head.ex_subject'), 3]);
   ws.columns.forEach((c) => { c.width = 12; });
   return Buffer.from(await wb.xlsx.writeBuffer());
@@ -167,6 +167,8 @@ export async function readWorkbook(buf) {
     for (let i = 0; i < rows.length; i++) rows[i] ??= [];
     out[ws.name] = rows;
   }
+  // 학교가 낱말을 바꾸기 전에 받은 양식(시트 이름이 기본 낱말)도 지금 이름으로 찾게 한다(T-1364)
+  for (const s of EXCEL_SPECS) if (!out[s.sheet]) { const old = bothWords(() => s.sheet).find((n) => out[n]); if (old) out[s.sheet] = out[old]; }
   return out;
 }
 
@@ -177,9 +179,10 @@ export async function planSheet(db, orgId, spec, rows) {
   const plan = { sheet: spec.sheet, add: [], change: [], same: [], remove: [], errors: [] };
   Object.defineProperty(plan, 'spec', { value: spec });
   const head = rows[0] ?? [];
-  const at = (h, dflt) => { const i = head.indexOf(h); return i >= 0 ? i : dflt; };
-  const ci = spec.cols.map((c, i) => at(c.head, i + 1));
-  const rmi = spec.removable ? at(t('school.excel.remove_head'), spec.cols.length + 1) : -1;
+  // 열 머리는 지금 낱말·기본 낱말 둘 다 읽는다(낱말을 바꾸기 전에 받은 양식 · T-1364)
+  const at = (hs, dflt) => { const i = head.findIndex((h) => hs.includes(h)); return i >= 0 ? i : dflt; };
+  const ci = spec.cols.map((c, i) => at(bothWords(() => c.head), i + 1));
+  const rmi = spec.removable ? at([t('school.excel.remove_head')], spec.cols.length + 1) : -1;
   const seen = new Set();
   for (let li = 1; li < rows.length; li++) {
     const r = rows[li] ?? [];

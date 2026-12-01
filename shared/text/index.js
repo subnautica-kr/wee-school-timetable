@@ -66,20 +66,37 @@ export const wordChoices = (base) => WORD_TABLE[base] ?? [];
 export const wordOk = (base, v) => wordChoices(base).includes(v);
 // 받은 값에서 아는 칸·고를 수 있는 말만 남긴다
 export const cleanWords = (w) => Object.fromEntries(Object.entries(w && typeof w === 'object' ? w : {}).filter(([k, v]) => wordOk(k, v)));
-let schoolWords = {};
-let wordsVer = 0; // 고른 낱말이 바뀐 횟수 — liveText 가 다시 만들지 가른다
-// 화면이 학교 설정을 받으면 부른다(서버는 부르지 않아 늘 기본 낱말)
-export function setSchoolWords(w) { schoolWords = cleanWords(w); wordsVer += 1; }
-export const schoolWord = (base) => schoolWords[base] ?? base;
+// 같은 낱말 묶음은 같은 객체 하나로(liveText 가 묶음마다 만든 표를 다시 쓰게)
+const interned = new Map();
+export function internWords(w) {
+  const c = cleanWords(w);
+  const key = JSON.stringify(WORD_SLOTS.filter((b) => b in c).map((b) => [b, c[b]]));
+  if (!interned.has(key)) interned.set(key, Object.freeze(c));
+  return interned.get(key);
+}
+const BASE_WORDS = internWords({});
+let schoolWords = BASE_WORDS;
+// 서버는 요청마다 학교가 달라 전역 값을 못 쓴다 — 요청 범위의 낱말을 주는 함수를 건다(T-1364 · server/words.js).
+// 함수가 undefined 를 주면(요청 밖·기관 밖) 전역 값(화면은 setSchoolWords 로 넣은 값 · 서버는 기본 낱말).
+let wordsSource = null;
+export function setWordsSource(fn) { wordsSource = typeof fn === 'function' ? fn : null; }
+let forceBase = 0;
+const activeWords = () => (forceBase ? BASE_WORDS : wordsSource?.() ?? schoolWords);
+// fn 을 기본 낱말로 잠깐 돌린다(동기 함수만) — 올리기가 학교가 낱말을 바꾸기 전의 옛 양식 머리·시트 이름도 알아보게(T-1364)
+export function inBaseWords(fn) { forceBase += 1; try { return fn(); } finally { forceBase -= 1; } }
+// 지금 낱말 글과 기본 낱말 글(같으면 하나)
+export const bothWords = (fn) => [...new Set([fn(), inBaseWords(fn)])];
+// 화면이 학교 설정을 받으면 부른다
+export function setSchoolWords(w) { schoolWords = internWords(w); }
+export const schoolWord = (base) => activeWords()[base] ?? base;
 // 지금 고른 낱말(워커처럼 따로 도는 곳에 넘길 때)
-export const currentWords = () => ({ ...schoolWords });
+export const currentWords = () => ({ ...activeWords() });
 
 // 파일 읽을 때 만드는 문구 표(이름표 묶음 등)를 「고른 낱말」에 따라가게 한다(T-1361).
-// make() 가 만든 객체·배열처럼 읽히고, 낱말이 바뀐 뒤 처음 읽을 때 make() 를 다시 부른다. 쓰는 쪽은 그대로 RULE_TEXT[k]·Object.entries(…)·.map(…).
+// make() 가 만든 객체·배열처럼 읽히고, 낱말 묶음마다 make() 를 한 번 부른다(서버는 요청마다 학교가 달라 묶음별로 쥔다 · T-1364). 쓰는 쪽은 그대로 RULE_TEXT[k]·Object.entries(…)·.map(…).
 export function liveText(make) {
-  let ver = -1;
-  let cur;
-  const now = () => { if (ver !== wordsVer) { cur = make(); ver = wordsVer; } return cur; };
+  const made = new WeakMap();
+  const now = () => { const w = activeWords(); if (!made.has(w)) made.set(w, make()); return made.get(w); };
   const arr = Array.isArray(now());
   return new Proxy(arr ? [] : {}, {
     get: (_, k) => { const v = now(); const x = Reflect.get(v, k); return arr && typeof x === 'function' ? x.bind(v) : x; },

@@ -47,12 +47,12 @@ const WELCOME = liveText(() => [
 export const welcomeSteps = (features) => WELCOME.filter((o) => anyOn(features, o.keys)).map((o) => o.t);
 
 // 따라 하기 대본 — 단계마다 할 일 2~4줄. 켜는 키는 features.js 의 그 단계 스위치.
-export const WALKTHROUGH = [1, 2, 3, 4, 5, 6].map((stage) => {
+export const WALKTHROUGH = liveText(() => [1, 2, 3, 4, 5, 6].map((stage) => { // 고른 낱말로(T-1364)
   const grp = `guide.walk_${stage}`;
   const steps = [];
   for (let i = 1; t.has(`${grp}.step${i}`); i += 1) steps.push(t(`${grp}.step${i}`));
   return { stage, title: t(`${grp}.title`), steps };
-});
+}));
 
 export const SAMPLE_NOTE = t('guide.sample.note');
 

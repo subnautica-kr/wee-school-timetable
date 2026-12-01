@@ -33,6 +33,7 @@ import { boardRouter, recordServerError } from './routes/board.js';
 import { transferRouter } from './routes/transfer.js';
 import { preCompressed } from './precompressed.js';
 import { t } from '../shared/text/index.js';
+import { wordsScope } from './words.js';
 
 const PgStore = connectPgSimple(session);
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -100,6 +101,7 @@ export function createApp(pool, opts = {}) {
 
   const apiLimit = rateLimit({ windowMs: 60_000, limit: opts.apiLimit ?? 300, standardHeaders: true, legacyHeaders: false });
   app.use('/api', apiLimit);
+  app.use('/api', wordsScope(pool)); // 서버가 만드는 글도 그 학교가 고른 낱말로(T-1364)
 
   app.use('/api/auth', authRouter(pool, opts));
   app.use('/api/signup', signupRouter(pool, opts));

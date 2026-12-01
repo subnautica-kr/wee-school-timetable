@@ -1,6 +1,6 @@
 import { periodsOn } from '../shared/periods.js';
 import { teachersOf, hasTeacher } from '../shared/cellTeachers.js';
-import { t } from '../shared/text/index.js';
+import { t, liveText } from '../shared/text/index.js';
 
 const HOMEROOM = '담임'; // 문구-예외: 저장 값
 
@@ -8,7 +8,7 @@ const HOMEROOM = '담임'; // 문구-예외: 저장 값
 // 등급 A 자기 반이 전담 수업 중인 담임 · B 하교한 뒤인 담임 · C 그 시간 수업 없는 전담 · D 비교과(시간표에 수업이 하나도 없는 전담·비교과)
 // 기관 설정(ctx.config.substitute): order = 등급 순서 · assistants/lunchDuty = 'exclude'(후보에서 뺀다) | 'warn'(후보에 남기고 warn 사유를 달아 순위 맨 뒤로, 기본)
 // 제외 사유 5: 보조인력 · 교실묶임(보조 인력만 들어가는 교시의 담임) · 급식지도 · 본인결강 · 고정일정   (+ 수업중: 후보 아님, 참고 표시) · 반이 안 붙은 담임은 후보 D 에 경고 no-homeroom
-export const REASONS = {
+export const REASONS = liveText(() => ({ // 요청 학교의 낱말로(T-1364)
   assistant: t('rules.sub_reason.assistant'),
   held: t('rules.sub_reason.held'),
   lunch: t('rules.sub_reason.lunch'),
@@ -16,9 +16,9 @@ export const REASONS = {
   fixed: t('rules.sub_reason.fixed'),
   teaching: t('rules.sub_reason.teaching'),
   'no-homeroom': t('rules.sub_reason.no_homeroom'),
-};
+}));
 // 후보로 남기되 경고만 다는 사유(warn 모드)
-const WARN_CODES = { assistant: REASONS.assistant, lunch: REASONS.lunch };
+const WARN_CODES = new Set(['assistant', 'lunch']);
 const DEFAULT_SUB = { order: ['A', 'B', 'C', 'D'], assistants: 'warn', lunchDuty: 'warn' };
 
 // ctx: { weekday, period, periodConfig, cells:[{classroom_id,weekday,period,subject_id,membership_id}],
@@ -38,7 +38,7 @@ export function rankCandidates(ctx) {
   // 경고 모드면 후보에 남긴다(등급은 아래에서 판정한 값, 없으면 'D'). 제외 모드면 예전처럼 목록에서 뺀다.
   const warnOrOut = (m, code, setting, taken) => {
     if (setting === 'exclude') { out(m, code); return; }
-    candidates.push({ membership_id: m.id, name: m.name, grade: 'D', taken, warn: { code, detail: WARN_CODES[code] } });
+    candidates.push({ membership_id: m.id, name: m.name, grade: 'D', taken, warn: { code, detail: WARN_CODES.has(code) ? REASONS[code] : undefined } });
   };
   const isSpecialist = (d) => !!d && d !== HOMEROOM; // 전담·비교과(및 기관이 더한 담당 구분)
   for (const m of members) {
