@@ -1,7 +1,7 @@
 // 특별실 규칙 화면의 순수 함수(T-1392w) — 반 글자 풀이·묶기 · 서버 본문 만들기 · 시수표 줄의 「규칙으로 붙은 방」 표시 판정
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseClassText, parseGradeText, classesText, ruleBody, ruleBodies, ruleChange, ruleRoomName, afterAdd } from '../web/src/school/roomRuleInput.js';
+import { parseClassText, parseGradeText, classesText, ruleBody, ruleBodies, ruleChange, ruleRoomName, afterAdd, ruleMissing } from '../web/src/school/roomRuleInput.js';
 import { t } from '../shared/text/index.js';
 
 test('반 글자 — 3~6 · 4,6 · 비움 · 못 읽음', () => {
@@ -95,4 +95,12 @@ test('더하기 뒤 입력 줄 — 보낸 칸만 비우고, 그사이 새로 친
   const cur = { ...sent, grade: '4' };
   assert.deepEqual(afterAdd(cur, sent), { room: '5', subject: '7', grade: '4', classes: '', hours: '' });
   assert.deepEqual(afterAdd(sent, sent), { room: '5', subject: '7', grade: '', classes: '', hours: '' });
+});
+
+test('더하기 빈 칸 — 방·교과 중 빈 칸을 알려 준다(T-1410w)', () => {
+  assert.deepEqual(ruleMissing({ room: '', subject: '' }), { room: true, subject: true });
+  assert.deepEqual(ruleMissing({ room: '5', subject: '' }), { room: false, subject: true });
+  assert.deepEqual(ruleMissing({ room: '', subject: '7' }), { room: true, subject: false });
+  assert.equal(ruleMissing({ room: '5', subject: '7' }), null);
+  assert.equal(ruleBodies({ room: '', subject: '7' }).bad, 'room');
 });

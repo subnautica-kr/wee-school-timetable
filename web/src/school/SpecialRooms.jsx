@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Badge, Button, Group, MultiSelect, NumberInput, Select, Stack, Text, TextInput } from '@mantine/core';
 import { api, roomRulesGet, roomRuleAdd, roomRulePatch, roomRuleDelete } from '../api.js';
-import { ruleBodies, ruleChange, classesText, afterAdd } from './roomRuleInput.js';
+import { ruleBodies, ruleChange, ruleMissing, classesText, afterAdd } from './roomRuleInput.js';
 import { numOfText } from './numberText.js';
 import { cascadeOpts, useDelete } from '../DeleteDialog.jsx';
 import { useConfirm } from '../Confirm.jsx';
@@ -20,6 +20,7 @@ function RoomRules({ P, admin, rooms }) {
   const [subjects, setSubjects] = useState([]);
   const [nw, setNw] = useState({ room: '', subject: '', grade: '', classes: '', hours: '' });
   const [notes, setNotes] = useState([]);
+  const [tried, setTried] = useState(false); // 빈 칸으로 더하기를 눌렀다 — 비운 칸에 오류 글씨
   const [error, setError] = useState('');
   // 읽기가 겹치면(연달아 더하기) 늦게 떠난 읽기만 반영한다 — 먼저 떠난 읽기가 늦게 와서 새 줄을 가리지 않게
   const seq = useRef(0);
@@ -48,7 +49,8 @@ function RoomRules({ P, admin, rooms }) {
   const add = () => {
     const sent = nw;
     const b = ruleBodies(sent);
-    if (b.bad === 'room' || b.bad === 'subject') { setNotes([t('school.room.rule_need')]); return; }
+    if (b.bad === 'room' || b.bad === 'subject') { setTried(true); setNotes([t('school.room.rule_need')]); return; }
+    setTried(false);
     if (b.bad) { badNote(b.bad); return; }
     // 학년 범위면 학년마다 한 줄 — 차례로 보낸다 · 끝나면 그 사이 새로 친 칸은 남기고 보낸 칸만 비운다(함수형 갱신)
     run(async () => {
@@ -58,6 +60,8 @@ function RoomRules({ P, admin, rooms }) {
       return { warnings };
     })();
   };
+  const miss = tried ? ruleMissing(nw) : null;
+  const needErr = t('school.room.rule_need_pick');
   const ruleLabel = (r, k) => `${roomName(r.special_room_id)} ${t(`school.room.${RULE_KEYS[k]}`)}`; // 문구-예외: 문구 변수 이름
   return (
     <Stack gap="xs" data-testid="room-rules">
@@ -81,8 +85,8 @@ function RoomRules({ P, admin, rooms }) {
       ))}
       {admin && (
         <Group align="end">
-          <Select aria-label={t('school.room.rule_room')} placeholder={t('school.room.rule_room')} data={roomOpts} value={nw.room || null} onChange={(v) => setNw({ ...nw, room: v || '' })} w={110} />
-          <Select aria-label={t('school.room.rule_subject')} placeholder={t('school.room.rule_subject')} data={subjOpts} value={nw.subject || null} onChange={(v) => setNw({ ...nw, subject: v || '' })} w={120} />
+          <Select aria-label={t('school.room.rule_room')} placeholder={t('school.room.rule_room')} data={roomOpts} value={nw.room || null} allowDeselect={false} error={miss?.room ? needErr : undefined} onChange={(v) => setNw({ ...nw, room: v || '' })} w={110} />
+          <Select aria-label={t('school.room.rule_subject')} placeholder={t('school.room.rule_subject')} data={subjOpts} value={nw.subject || null} allowDeselect={false} error={miss?.subject ? needErr : undefined} onChange={(v) => setNw({ ...nw, subject: v || '' })} w={120} />
           <TextInput aria-label={t('school.room.rule_grade')} placeholder={t('school.room.rule_grade_ph')} value={nw.grade} onChange={(e) => setNw({ ...nw, grade: e.currentTarget.value })} w={80} />
           <TextInput aria-label={t('school.room.rule_classes')} placeholder={t('school.room.rule_classes_ph')} value={nw.classes} onChange={(e) => setNw({ ...nw, classes: e.currentTarget.value })} w={150} />
           <TextInput aria-label={t('school.room.rule_hours')} placeholder={t('school.room.rule_hours_ph')} value={nw.hours} onChange={(e) => setNw({ ...nw, hours: e.currentTarget.value })} w={80} />
