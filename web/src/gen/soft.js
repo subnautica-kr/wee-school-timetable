@@ -1,4 +1,4 @@
-// 권장 규칙 18 — 순수 함수만(웹 워커에서 import 가능 · DOM·fetch 없음).
+// 권장 규칙 19 — 순수 함수만(웹 워커에서 import 가능 · DOM·fetch 없음).
 // 규칙은 점수가 아니라 「위반 목록」을 낸다. 점수는 묶음(거의필수 100 · 중요 20 · 선호 3) × 교사 티어 배수.
 // 가중 숫자는 사용자에게 안 보이고 우선순위(묶음)로만 받는다. 기관 설정 JSON(org.soft_weights)이 DEFAULT_WEIGHTS 를 덮는다.
 //
@@ -10,6 +10,8 @@
 //   avoid:      {teacher_id: [{weekday, period}]}  회피 칸
 //   classOff:   ['반|요일|교시']                  반 금지 칸(classGap 이 빈 교시로 안 센다)
 //   options:    {roomClassSplit, oneSubjectDay: bool}  기본 끔인 둘
+//   gatherLoads: [load_id]                        「낱개 모으기」를 켠 시수표 줄 · cells 의 load_id·single(연강 줄의 낱개)과 맞춘다
+//   separateTeachers: [teacher_id]                「교과별로 따로 모으기」를 켠 선생님(모으는 단위 선생님+교과)
 //   params:     {earlyTiers=[1,2], maxConsec=6, dailySubjectCap=6, amTolerance=3, teacherDayMode='분산'|'몰기', roundSubjects:[subject_id]}
 
 import { t } from '../../../shared/text/index.js';
@@ -50,6 +52,7 @@ export const SOFT_RULES = {
   teacherDayCompact: { label: t('rules.engine_label.teacher_day_compact'), band: BAND.PREFER },
   blockPref: { label: t('rules.engine_label.block_pref'), band: BAND.PREFER },
   priorityEarly: { label: t('rules.engine_label.priority_early'), band: BAND.PREFER },
+  gatherSingles: { label: t('rules.engine_label.gather_singles'), band: BAND.IMPORTANT },
 };
 
 // ── 도우미 ──
@@ -90,7 +93,7 @@ function runs(periods) {
   return out;
 }
 
-// ── 규칙 18개 — 각자 위반 배열 [{teacher_id?, classroom_id?, weekday?, n?}] (n = 같은 위반 몇 번 · 기본 1) ──
+// ── 규칙 19개 — 각자 위반 배열 [{teacher_id?, classroom_id?, weekday?, n?}] (n = 같은 위반 몇 번 · 기본 1) ──
 export const rules = {
   // 교사가 자기 학년 점심 앞뒤 교시를 연달아 가르침(식사 칸이 없음)
   lunchBreak(state) {
@@ -295,6 +298,20 @@ export const rules = {
     for (const c of taughtCells(state)) {
       const tr = tier.get(c.teacher_id);
       if (P(state, 'earlyTiers', [1, 2]).includes(tr) && c.period > lunchOf(state, g.get(c.classroom_id))) out.push({ teacher_id: c.teacher_id, weekday: c.weekday });
+    }
+    return out;
+  },
+  // 낱개 모으기: 켠 줄(gatherLoads)의 낱개를 선생님 단위로 모아, 흩어진 요일 수 − 1 만큼 (연강·낱개 앞뒤 순서는 안 따짐)
+  // 단위는 기본 선생님(교과 무관) · 「교과별로 따로 모으기」를 켠 선생님(separateTeachers)만 선생님+교과
+  gatherSingles(state) {
+    const on = new Set((state.gatherLoads || []).map(String));
+    if (!on.size) return [];
+    const sep = new Set((state.separateTeachers || []).map(String));
+    const singles = taughtCells(state).filter((c) => c.single === true && c.load_id != null && on.has(String(c.load_id)));
+    const out = [];
+    for (const list of groupBy(singles, (c) => (sep.has(String(c.teacher_id)) ? `${c.teacher_id}|${c.subject_id}` : `${c.teacher_id}`)).values()) {
+      const days = new Set(list.map((c) => c.weekday)).size;
+      if (days > 1) out.push({ teacher_id: list[0].teacher_id, n: days - 1 });
     }
     return out;
   },

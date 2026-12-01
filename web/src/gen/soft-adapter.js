@@ -1,4 +1,4 @@
-// 생성기 ↔ 권장 18(soft.js) 이음 — 생성 재료(input)를 soft.js 의 state 꼴로 바꿔 점수를 낸다. 낮을수록 좋다.
+// 생성기 ↔ 권장 19(soft.js) 이음 — 생성 재료(input)를 soft.js 의 state 꼴로 바꿔 점수를 낸다. 낮을수록 좋다.
 // input 에서 읽는 것: classrooms · periods · tiers({membership_id: 1|2|3}) · weights(기관 저장값) · levels · small(소규모교) · lines
 // 회피 칸·선택 규칙·숫자 값은 input.avoid/options/params 가 먼저, 없으면 기관 저장값(weights.avoid/options/params), 그것도 없으면 아래 기본.
 import { combinedOf } from './overlap.js';
@@ -41,6 +41,15 @@ export function resolveOptions(src) {
   return Object.fromEntries(Object.keys(SOFT_RULES).filter((k) => SOFT_RULES[k].optional).map((k) => [k, s[k] === true]));
 }
 
+// 「교과별로 따로 모으기」를 켠 선생님 목록이 생성 재료(input)에 실리는 칸 이름 — 다른 판이 만드는 중이라 칸 이름은 여기 한 곳에서만 바꾼다. 없으면 모으는 단위는 선생님(교과 무관).
+// 꼴은 membership_id 배열 또는 {membership_id: true}
+export const SEPARATE_BY_SUBJECT_KEY = 'separate_by_subject';
+export function resolveSeparate(src) {
+  if (Array.isArray(src)) return src.filter((x) => x != null);
+  if (src && typeof src === 'object') return Object.entries(src).filter(([, v]) => v === true).map(([k]) => k);
+  return [];
+}
+
 export function makeSoftScore(input) {
   const weights = resolveWeights(input?.weights);
   const levels = Object.fromEntries(Object.entries(input?.levels || {}).filter(([k]) => SOFT_RULES[k]));
@@ -52,6 +61,8 @@ export function makeSoftScore(input) {
   const avoid = resolveAvoid(input?.avoid ?? input?.weights?.avoid);
   const options = resolveOptions(input?.options ?? input?.weights?.options);
   const secondInSoft = input?.secondInSoft === true;
+  const gatherLoads = (input?.lines || []).filter((l) => l.gather_singles === true).map((l) => l.id);
+  const separateTeachers = resolveSeparate(input?.[SEPARATE_BY_SUBJECT_KEY]);
   const params = resolveParams(input?.params ?? input?.weights?.params, input?.lines);
   // 반 금지 칸(교과 고정이 아닌 반 칸) — classGap 이 빈 교시로 안 센다(생성기 classBlock 과 같은 기준)
   const classOff = (input?.pins || []).filter((p) => p.target_kind === PIN_TARGET.CLASS && !(p.kind === PIN_FIXED && p.subject_id)).map((p) => `${p.target_id}|${p.weekday}|${p.period}`);
@@ -76,7 +87,7 @@ export function makeSoftScore(input) {
             dup = seen.has(k);
             seen.add(k);
           }
-          return { classroom_id: c.classroom_id, weekday: c.weekday, period: c.period, subject_id: c.subject_id, teacher_id: tid ?? null, room_id: room, ...(dup ? { dup: true } : {}) };
+          return { classroom_id: c.classroom_id, weekday: c.weekday, period: c.period, subject_id: c.subject_id, teacher_id: tid ?? null, room_id: room, load_id: c.load_id ?? null, single: c.single === true, ...(dup ? { dup: true } : {}) };
         };
         // 기관 설정 secondTeacher.inSoftScore: 켜면 둘째 교사도 그 칸의 교사로 센다 — 교사 기준 규칙만 보는 별도 목록(secondCells)에 담아 반·교과·특별실 셈은 그대로 둔다
         if (secondInSoft && c.second_membership_id != null && String(c.second_membership_id) !== String(c.membership_id)) secondCells.push(mk(c.second_membership_id, null));
@@ -84,6 +95,8 @@ export function makeSoftScore(input) {
       }),
       secondCells,
       classOff,
+      gatherLoads,
+      separateTeachers,
       avoid,
       options,
       params,
