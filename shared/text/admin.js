@@ -236,6 +236,7 @@ export default {
     "no_session_secret": "SESSION_SECRET 이 없다",
     "no_db_url": "DATABASE_URL 이 없다",
     "listening": "우리학교 시간표 서버 :{포트}",
+    "cookie_secure_http": "COOKIE_SECURE 가 켜져 있으니 http 로는 로그인이 안 돼요. http 로 시험하려면 COOKIE_SECURE=false TRUST_PROXY=0 으로 띄우세요(운영은 https).",
     "migrate_ok": "스키마 적용 완료",
     "migrate_fail": "스키마 적용 실패:",
     "audit_fail": "감사 로그 실패"

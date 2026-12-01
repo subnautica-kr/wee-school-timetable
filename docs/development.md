@@ -11,6 +11,7 @@ docker compose up -d db
 export DATABASE_URL=postgres://timetable:timetable-dev@127.0.0.1:55432/timetable
 export SESSION_SECRET=dev-only-change-me
 export COOKIE_SECURE=false
+export TRUST_PROXY=0      # 프록시 없이 직접 열 때(http 로그인은 COOKIE_SECURE=false TRUST_PROXY=0 한 쌍)
 npm install
 npm run migrate
 ```
