@@ -8,7 +8,7 @@ import { ACTION_LABEL, TABLE_LABEL, summarize } from '../shared/audit-labels.js'
 import { SUB_GRADES } from '../shared/sub-grades.js';
 import { rankCandidates } from '../server/candidates.js';
 import { NO_PERIODS } from '../server/routes/substitute.js';
-import { t } from '../shared/text/index.js';
+import { t as tx } from '../shared/text/index.js';
 
 const HAS_DB = !!(process.env.DATABASE_URL || process.env.DATABASE_URL_FILE);
 const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.js') ? [path.join(d, e.name)] : []));
@@ -50,7 +50,7 @@ test('보결 등급 이름은 후보 판정 코드의 A~D 와 짝이 맞는다',
   assert.equal(g['전담다'], 'C');
   assert.equal(g['전담라'], 'D');
   for (const c of r.candidates) assert.ok(SUB_GRADES[c.grade]);
-  assert.equal(NO_PERIODS, t('operations.err.no_periods')); // 문구 파일을 읽는다
+  assert.equal(NO_PERIODS, tx('operations.err.no_periods')); // 문구 파일을 읽는다
 });
 
 test('수업 없는 교사 결강은 다음 할 일을 알려 주고 · 후보에 학기 횟수 · 확정본 직접 수정은 기록에 남는다', { skip: !HAS_DB && 'DB 없음 — 건너뜀' }, async (t) => {
@@ -59,7 +59,8 @@ test('수업 없는 교사 결강은 다음 할 일을 알려 주고 · 후보�
   const P = `/api/orgs/${f.orgA}`;
   const none = await c.call('POST', `${P}/substitutes`, { on_date: '2026-11-18', all_day: true });
   assert.equal(none.status, 400);
-  assert.equal(none.json.error, NO_PERIODS);
+  assert.equal(none.json.code, 'operations.err.sub_no_timetable'); // 확정본이 아직 없는 학교: 확정 안내(T-1425w)
+  assert.match(none.json.error, new RegExp(`「${tx('admin.screens.tab_grid_admin')}」 탭`)); // 안내가 가리키는 탭 이름 = 실제 확정 단추가 있는 탭(Grid.jsx)
 
   const cls = (await c.call('GET', `${P}/classrooms`)).json[0];
   const sv = await c.call('POST', `${P}/timetables/generated`, { name: '확정수정', cells: [{ classroom_id: cls.id, weekday: 1, period: 1 }] });
@@ -71,4 +72,8 @@ test('수업 없는 교사 결강은 다음 할 일을 알려 주고 · 후보�
   assert.equal((await c.call('POST', `${P}/timetables/${sv.json.id}/confirm`, { starts_on: '2026-11-19' })).status, 200);
   assert.equal((await c.call('PUT', `${P}/timetables/${sv.json.id}/cells`, { ...cell, weekday: 3 })).status, 200);
   assert.equal(await cnt(), 1);
+  // 확정본이 있는 학교에서 그날 수업이 없는 교사: 옛 「다음 할 일」 안내 그대로
+  const none2 = await c.call('POST', `${P}/substitutes`, { on_date: '2026-11-25', all_day: true });
+  assert.equal(none2.status, 400);
+  assert.equal(none2.json.error, NO_PERIODS);
 });
