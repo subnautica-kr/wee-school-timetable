@@ -9,6 +9,7 @@ import { Pitch } from '../settings/FeatureBoard.jsx';
 import { featureOn, featureDiff, tryMenu } from '../../../shared/features.js';
 import { PITCH } from '../../../shared/feature-pitch.js';
 import { readSeen, writeSeen } from '../useSeenOnce.js';
+import { setWelcomeState } from '../welcomeState.js';
 import { writeSeenVersion } from '../seenVersion.js';
 import { SAMPLE_NOTE, WALKTHROUGH, clearSeen, isFirstView, parseDone, pitchKeyFor, seenKey, seenPrefix, stageTarget, toggleDone, walkKey, welcomeSteps } from '../../../shared/feature-guide.js';
 
@@ -162,16 +163,18 @@ export function Welcome({ P, admin }) {
   useEffect(() => {
     let live = true;
     api('GET', `${P}/me/guide`).then((r) => {
-      if (!live || r.done) return;
+      if (!live) return;
+      if (r.done) { setWelcomeState('none'); return; }
       setOpen(true);
+      setWelcomeState('open');
       writeSeenVersion(__APP_VERSION__); // 새 계정 첫 로그인은 지금 버전을 본 것으로 — 볼 새 기능이 없다(T-1418w)
       api('PUT', `${P}/me/guide`, { done: true }).catch(() => {});
-    }).catch(() => {});
-    return () => { live = false; };
+    }).catch(() => { if (live) setWelcomeState('none'); });
+    return () => { live = false; setWelcomeState('pending'); };
   }, [P]);
   useEffect(() => {
     if (!open) return undefined;
-    const id = setTimeout(() => setOpen(false), 20000);
+    const id = setTimeout(() => { setOpen(false); setWelcomeState('none'); }, 20000);
     return () => clearTimeout(id);
   }, [open]);
   if (!open) return null;
