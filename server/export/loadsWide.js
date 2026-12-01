@@ -98,7 +98,7 @@ export const wideSpec = {
   insert: async (db, orgId, set, ctx) => {
     if (!ctx.term) throw err(409, 'school.excel_err.no_term');
     return Number((await db.query(
-      `INSERT INTO teaching_load (org_id, term_id, ${DBCOLS.join(', ')}) VALUES ($1, $2, ${DBCOLS.map((_, i) => `$${i + 3}`).join(', ')}) RETURNING id`,
+      `INSERT INTO teaching_load (org_id, term_id, membership_id, subject_id, classroom_id, weekly_hours, block, second_membership_id, second_hours, special_room_id, room_group_id, room_hours) VALUES ($1, $2, ${DBCOLS.map((_, i) => `$${i + 3}`).join(', ')}) RETURNING id`,
       [orgId, ctx.term.id, ...DBCOLS.map((c) => set[c] ?? (c === 'block' ? 1 : c === 'weekly_hours' ? 0 : null))],
     )).rows[0].id);
   },
@@ -112,7 +112,7 @@ export async function planWide(db, orgId, rows) {
   const ctx = await wideSpec.context(db, orgId);
   const { cols: ci, classCols, wide } = wideCols(rows[hi]);
   const cur = (await db.query(
-    `SELECT id, ${DBCOLS.join(', ')} FROM teaching_load WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL ORDER BY id`,
+    `SELECT id, membership_id, subject_id, classroom_id, weekly_hours, block, second_membership_id, second_hours, special_room_id, room_group_id, room_hours FROM teaching_load WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL ORDER BY id`,
     [orgId, ctx.term?.id ?? 0],
   )).rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v == null ? null : Number(v)])));
   const byKey = new Map();

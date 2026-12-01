@@ -46,6 +46,13 @@ export function schoolSetupRouter(pool) {
     req.step = st;
     return requireOrgAction(st.perm)(req, res, next);
   };
+  // 처음 보는 이름을 한 번 묻는 409(needNames) — 되묻는 길은 이 하나다. 비슷한 이름은 한 문장으로 짚는다(상자는 늘리지 않는다)
+  const askNames = (res, ask) => {
+    const names = nameText(Object.fromEntries(ask.ask.map((k) => [k, ask.list[k]])));
+    const all = Object.values(names).flat();
+    const maybe = ask.ask.includes('teacher') ? ask.similar : [];
+    return fail(res, 409, 'school.setup_names.ask', { 개수: all.length, 이름: all.join(', '), 뒷말: maybe.length ? ` ${similarText(maybe)}` : '' }, { needNames: true, names, fill: nameText(ask.list), similar: maybe });
+  };
   const lineCount = (plans) => new Set(plans.flatMap((p) => p.errors.map((e) => e.line))).size;
   const planOf = async (db, orgId, spec, buf) => {
     const book = await readWorkbook(buf);
@@ -168,12 +175,7 @@ export function schoolSetupRouter(pool) {
         return { ...done, same: p.same.length, errors: p.errors, created, similar: similarMade(fresh, created), untouched: p.untouched, drop: p.drop };
       }).catch((e) => { if (e.held?.drop) return null; throw e; });
       if (held?.drop) return fail(res, 409, 'school.wide_up.ask_drop', { 개수: held.drop }, { needDrop: true, drop: held.drop });
-      if (held?.ask) {
-        const names = nameText(Object.fromEntries(held.ask.ask.map((k) => [k, held.ask.list[k]])));
-        const all = Object.values(names).flat();
-        const maybe = held.ask.ask.includes('teacher') ? held.ask.similar : [];
-        return fail(res, 409, 'school.setup_names.ask', { 개수: all.length, 이름: all.join(', '), 뒷말: maybe.length ? ` ${similarText(maybe)}` : '' }, { needNames: true, names, fill: nameText(held.ask.list), similar: maybe });
-      }
+      if (held?.ask) return askNames(res, held.ask);
       if (out.batchId) await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'school-setup.loads-wide', table: 'delete_batch', rowId: out.batchId, after: { added: out.added, changed: out.changed, removed: out.removed, failed: out.failed.length, created: out.created } });
       res.json({ step: 'loads-wide', ...out });
     } catch (e) { excelErr(res, next, e); }
@@ -228,13 +230,7 @@ export function schoolSetupRouter(pool) {
         const done = await applyPlans(c, req.orgId, req.session.userId, [p], { remove: true, made });
         return { ...done, same: p.same.length, errors: p.errors, created, similar: similarMade(fresh, created), p };
       });
-      if (held?.ask) {
-        const names = nameText(Object.fromEntries(held.ask.ask.map((k) => [k, held.ask.list[k]])));
-        const all = Object.values(names).flat();
-        const list = all.join(', ');
-        const maybe = held.ask.ask.includes('teacher') ? held.ask.similar : []; // 되묻는 상자 안 한 문장으로 짚는다(상자는 늘리지 않는다)
-        return fail(res, 409, 'school.setup_names.ask', { 개수: all.length, 이름: list, 뒷말: maybe.length ? ` ${similarText(maybe)}` : '' }, { needNames: true, names, fill: nameText(held.ask.list), similar: maybe });
-      }
+      if (held?.ask) return askNames(res, held.ask);
       if (held) return fail(res, 400, 'school.setup_err.unreadable', {}, { errors: held.p.errors, readable: 0, marked: (await markErrors(req.body, [held.p])).toString('base64'), markedName: t('school.excel.file_marked') });
       const { p, ...body } = out;
       if (p?.errors.length) Object.assign(body, { unreadLines: lineCount([p]), marked: (await markErrors(req.body, [p])).toString('base64'), markedName: t('school.excel.file_marked') });

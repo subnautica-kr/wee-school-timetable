@@ -206,8 +206,6 @@ export function loadsRouter(pool) {
   });
   // 읽힌 줄을 넣는다. 교사·교과·반(학년)이 같은 줄이 이미 있으면 시수·연강만 고친다(같은 파일을 또 올려도 두 배가 되지 않음).
   // rec: 되돌리기 기록 거리를 모으는 배열(탭 반영 길 · T-1378w) — { id, col|null, old, now } · 없으면 기록하지 않는다
-  const LOAD_COLS = ['membership_id', 'subject_id', 'classroom_id', 'weekly_hours', 'block', 'second_membership_id', 'second_hours'];
-  const TXT = (cols) => cols.map((c) => `${c}::text AS ${c}`).join(', ');
   async function writeRows(db, orgId, termId, rows, rec = null) {
     const okCls = new Set((await db.query(`SELECT id FROM classroom WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL`, [orgId, termId])).rows.map((x) => Number(x.id)));
     let created = 0; let updated = 0; let skipped = 0;
@@ -224,11 +222,11 @@ export function loadsRouter(pool) {
         const where = `WHERE org_id = $1 AND term_id = $2 AND classroom_id IS NOT DISTINCT FROM $3::bigint AND subject_id = $4 AND membership_id IS NOT DISTINCT FROM $5::bigint AND deleted_at IS NULL`;
         const key = [orgId, termId, c, x.subject_id, mem];
         const CH = ['weekly_hours', 'block', 'second_membership_id', 'second_hours'];
-        const was = rec ? (await db.query(`SELECT id, ${TXT(CH)} FROM teaching_load ${where}`, key)).rows : [];
+        const was = rec ? (await db.query(`SELECT id, weekly_hours::text AS weekly_hours, block::text AS block, second_membership_id::text AS second_membership_id, second_hours::text AS second_hours FROM teaching_load ${where}`, key)).rows : [];
         const up = await db.query(
           `UPDATE teaching_load SET weekly_hours = $6, block = $7,
                   second_membership_id = COALESCE($8::bigint, second_membership_id), second_hours = CASE WHEN $8::bigint IS NULL THEN second_hours ELSE $9::int END
-            ${where} RETURNING id, ${TXT(CH)}`,
+            ${where} RETURNING id, weekly_hours::text AS weekly_hours, block::text AS block, second_membership_id::text AS second_membership_id, second_hours::text AS second_hours`,
           [...key, x.hours, x.block, sec, h2]);
         if (up.rowCount) {
           updated++;
@@ -238,7 +236,7 @@ export function loadsRouter(pool) {
           }
           continue;
         }
-        const ins = (await db.query(`INSERT INTO teaching_load (org_id, term_id, membership_id, subject_id, classroom_id, weekly_hours, block, second_membership_id, second_hours) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id, ${TXT(LOAD_COLS)}`, [orgId, termId, mem, x.subject_id, c, x.hours, x.block, sec, h2])).rows[0];
+        const ins = (await db.query(`INSERT INTO teaching_load (org_id, term_id, membership_id, subject_id, classroom_id, weekly_hours, block, second_membership_id, second_hours) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id, membership_id::text AS membership_id, subject_id::text AS subject_id, classroom_id::text AS classroom_id, weekly_hours::text AS weekly_hours, block::text AS block, second_membership_id::text AS second_membership_id, second_hours::text AS second_hours`, [orgId, termId, mem, x.subject_id, c, x.hours, x.block, sec, h2])).rows[0];
         created++;
         if (rec) { const { id: nid, ...now } = ins; rec.push({ id: Number(nid), col: null, old: null, now }); }
       }
