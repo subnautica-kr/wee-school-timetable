@@ -5,6 +5,7 @@ import { applyLevels, getRuleLevels } from '../rules.js';
 import { currentTerm } from './school.js';
 import { CEIL, limitWarnings, loadConfig, withWarnings } from '../orgConfig.js';
 import { addNames, loadsSpec, makeLoadTemplate, nameText, newNames, parseLoadRows, rowNames, similarMade, similarText } from '../export/loadsImport.js';
+import { makeLoadsWide } from '../export/loadsWideTemplate.js';
 import { audit } from '../audit.js';
 import { inTx } from '../cascade.js';
 import { readTable } from '../export/import.js';
@@ -161,6 +162,12 @@ export function loadsRouter(pool) {
     try {
       res.set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
       res.set('Content-Disposition', 'attachment; filename="loads-template.xlsx"');
+      // ?shape=wide — 가로표(T-1383w · 지금 자료로 채움, &blank=1 이면 빈 양식) · 권한은 기존 양식과 같다
+      if (req.query.shape === 'wide') {
+        res.set('Content-Disposition', 'attachment; filename="loads-wide.xlsx"');
+        res.send(await makeLoadsWide(pool, req.orgId, { blank: req.query.blank === '1' }));
+        return;
+      }
       res.send(await makeLoadTemplate());
     } catch (e) { next(e); }
   });
