@@ -438,6 +438,80 @@ export function schoolRouter(pool) {
     res.json({ ok: true, loads: out.loads });
   }));
 
+  // ── 특별실 규칙(019 · T-1389w) — 「이 방은 몇 학년 무슨 교과가 쓴다」. 시수표 줄에 써 넣지 않고 읽을 때 shared/roomRules.js 로 맞댄다 ──
+  //   grade 비움 = 전 학년 · classes 비움(또는 빈 목록) = 그 학년 전체 반 · hours 비움 = 그 줄 시수 전부
+  //   classes 는 반 번호 목록(엑셀 반 칸 「4,6」「3~6」을 parseClassCell 로 푼 nums 꼴)
+  //   방을 지우면 cascade.js 관계표가 규칙도 같은 묶음으로 지우고, 휴지통에서 방을 되살리면 같이 돌아온다.
+  const ruleIn = z.object({
+    special_room_id: id,
+    subject_id: id,
+    grade: z.number().int().min(1).max(CEIL.grades).nullable().optional(),
+    classes: z.array(z.number().int().min(1).max(CEIL.classNo)).max(CEIL.classNo).nullable().optional(),
+    hours: z.number().int().min(0).max(CEIL.loadPerWeek).nullable().optional(),
+  });
+  const badRule = inputFailer({ ...LABELS, special_room_id: 'common.field.special_room', subject_id: 'common.field.subject', classes: 'common.field.class_list', hours: 'common.field.room_hours' });
+  // 읽기: 살아 있는 방·교과의 규칙만(기관 지우기처럼 방만 죽는 다른 길도 거른다)
+  const RSEL = `SELECT r.id, r.special_room_id, r.subject_id, r.grade, r.classes, r.hours, r.created_at FROM special_room_rule r
+     JOIN special_room s ON s.id = r.special_room_id AND s.org_id = r.org_id AND s.deleted_at IS NULL
+     JOIN subject j ON j.id = r.subject_id AND j.org_id = r.org_id AND j.deleted_at IS NULL`;
+  const rq = (sql) => sql.replaceAll('{RSEL}', RSEL);
+  const ruleOut = (x) => ({ ...x, id: Number(x.id), special_room_id: Number(x.special_room_id), subject_id: Number(x.subject_id), classes: x.classes?.length ? x.classes.map(Number) : null });
+  const cleanClasses = (v) => (Array.isArray(v) && v.length ? [...new Set(v)].sort((a, b) => a - b) : null);
+  const ruleAfter = (x) => ({ grade: x.grade, classes: x.classes, hours: x.hours });
+  // 이 기관의 살아 있는 방·교과인가(남의 기관 번호는 404 — 없는 것과 똑같이)
+  const ruleRefsOk = async (orgId, d) => {
+    if (d.special_room_id != null && !(await pool.query(`SELECT 1 FROM special_room WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [d.special_room_id, orgId])).rows[0]) return false;
+    if (d.subject_id != null && !(await pool.query(`SELECT 1 FROM subject WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [d.subject_id, orgId])).rows[0]) return false;
+    return true;
+  };
+  r.get('/special-room-rules', view, guard(async (req, res) => {
+    const room = req.query.room == null ? null : id.safeParse(req.query.room);
+    if (room && !room.success) return notFound(res);
+    const { rows } = await pool.query(rq(`{RSEL} WHERE r.org_id = $1 AND r.deleted_at IS NULL AND ($2::bigint IS NULL OR r.special_room_id = $2) ORDER BY r.special_room_id, r.id`), [req.orgId, room?.data ?? null]);
+    res.json(rows.map(ruleOut));
+  }));
+  r.post('/special-room-rules', manage, guard(async (req, res) => {
+    const p = ruleIn.safeParse(req.body);
+    if (!p.success) return badRule(res, p.error);
+    if (!(await ruleRefsOk(req.orgId, p.data))) return notFound(res);
+    const ins = await pool.query(
+      `INSERT INTO special_room_rule (org_id, special_room_id, subject_id, grade, classes, hours) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
+      [req.orgId, p.data.special_room_id, p.data.subject_id, p.data.grade ?? null, cleanClasses(p.data.classes), p.data.hours ?? null],
+    );
+    const out = ruleOut((await pool.query(rq(`{RSEL} WHERE r.id = $1`), [ins.rows[0].id])).rows[0]);
+    await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'special_room_rule.create', table: 'special_room_rule', rowId: out.id, after: ruleAfter(out) });
+    res.status(201).json(out);
+  }));
+  r.patch('/special-room-rules/:id', manage, guard(async (req, res) => {
+    const rid = id.safeParse(req.params.id);
+    const p = ruleIn.partial().safeParse(req.body);
+    if (!rid.success) return notFound(res);
+    if (!p.success) return badRule(res, p.error);
+    if (!(await ruleRefsOk(req.orgId, p.data))) return notFound(res);
+    const d = p.data;
+    // 보낸 칸만 바꾼다 — 학년·반·시수는 null 을 보내면 비운다
+    const up = await pool.query(
+      `UPDATE special_room_rule SET special_room_id = COALESCE($3, special_room_id), subject_id = COALESCE($4, subject_id),
+              grade = CASE WHEN $8::boolean THEN $5 ELSE grade END, classes = CASE WHEN $9::boolean THEN $6::int[] ELSE classes END, hours = CASE WHEN $10::boolean THEN $7 ELSE hours END
+        WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL RETURNING id`,
+      [rid.data, req.orgId, d.special_room_id ?? null, d.subject_id ?? null, d.grade ?? null, cleanClasses(d.classes), d.hours ?? null, 'grade' in d, 'classes' in d, 'hours' in d],
+    );
+    if (!up.rows[0]) return notFound(res);
+    const row = (await pool.query(rq(`{RSEL} WHERE r.id = $1`), [rid.data])).rows[0];
+    if (!row) return notFound(res);
+    const out = ruleOut(row);
+    await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'special_room_rule.update', table: 'special_room_rule', rowId: out.id, after: ruleAfter(out) });
+    res.json(out);
+  }));
+  r.delete('/special-room-rules/:id', manage, guard(async (req, res) => {
+    const rid = id.safeParse(req.params.id);
+    if (!rid.success) return notFound(res);
+    const d = (await pool.query(`UPDATE special_room_rule SET deleted_at = now() WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL RETURNING id, grade, classes, hours`, [rid.data, req.orgId])).rows[0];
+    if (!d) return notFound(res);
+    await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'special_room_rule.delete', table: 'special_room_rule', rowId: rid.data, after: ruleAfter(d) });
+    res.json({ ok: true });
+  }));
+
   // ── 「전담·비교과」 탭: 담당 구분이 전담·비교과인 소속 ──
   r.get('/specialists', view, guard(async (req, res) => {
     const { rows } = await pool.query(

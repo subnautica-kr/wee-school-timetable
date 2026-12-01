@@ -93,6 +93,7 @@ export async function setup(t, appOpts = {}) {
   B.subject = await q(`INSERT INTO subject (org_id, name) VALUES ($1, 'B과목') RETURNING id`, [f.orgB]);
   B.room = await q(`INSERT INTO special_room (org_id, name) VALUES ($1, 'B실') RETURNING id`, [f.orgB]);
   B.group = await q(`INSERT INTO special_room_group (org_id, name, room_ids) VALUES ($1, 'B묶음', $2) RETURNING id`, [f.orgB, [B.room]]);
+  B.rule = await q(`INSERT INTO special_room_rule (org_id, special_room_id, subject_id, grade) VALUES ($1, $2, $3, 3) RETURNING id`, [f.orgB, B.room, B.subject]);
   B.load = await q(`INSERT INTO teaching_load (org_id, term_id, classroom_id, subject_id, weekly_hours) VALUES ($1,$2,$3,$4,2) RETURNING id`, [f.orgB, B.term, B.class, B.subject]);
   B.pin = await q(`INSERT INTO pin (org_id, term_id, target_kind, target_id, weekday, period, kind) VALUES ($1,$2,'반',$3,1,1,'금지') RETURNING id`, [f.orgB, B.term, B.class]);
   B.tt = await q(`INSERT INTO timetable (org_id, term_id, name) VALUES ($1, $2, 'B시간표') RETURNING id`, [f.orgB, B.term]);
