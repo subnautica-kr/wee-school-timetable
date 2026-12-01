@@ -164,7 +164,7 @@ function Generator({ P, input, list = [], onSaved, onGoVacant, onGoLoads }) {
   const noLunch = [...new Set(input.classrooms.map((c) => c.grade))].sort((x, y) => x - y).filter((g) => !(input.periods?.grades?.[g]?.lunchAfter > 0)); // 알림만, 막지 않는다
   return (
     <Stack>
-      <Alert color="blue" title={<T k="generate.gen_intro.title" />}>{softOn ? NOTICE : NOTICE.replace(SOFT_TAB_SENTENCE, t('generate.gen_intro.soft_off'))}</Alert>
+      <Alert color="blue" title={<T k="generate.gen_intro.title" />}>{softOn ? NOTICE : NOTICE.replace(SOFT_TAB_SENTENCE, t('generate.gen_intro.soft_off'))}<Text size="xs" c="dimmed" mt={4} data-testid="hard-note">{t('generate.gen_intro.hard_note')}</Text></Alert>
       {slow() && <Text size="sm" c="dimmed">{t('generate.gen_intro.slow_pc')}</Text>}
       <Group align="end">
         <NumberInput label={t('generate.gen_opt.k_label')} min={1} max={40} w={90} value={opt.k} onChange={(v) => setOpt({ k: Number(v) })} />

@@ -8,6 +8,10 @@ export const seenPrefix = (orgId, userId) => `${NS}:${orgId}:${userId}:`;
 export const seenKey = (orgId, userId, menu) => `${seenPrefix(orgId, userId)}${menu}`;
 export const walkKey = (orgId, userId) => `tt-walk:${orgId}:${userId}`;
 
+// 「한 번 보면 저절로」 — 저장값이 없으면 처음 보는 것(펼쳐 보이고 바로 「봤다」를 적는다), 있으면 이미 본 것(접힘·숨김).
+// 저장 자리는 위 localStorage 키 꼴 그대로다. 저장소를 못 읽으면(null) 처음 보는 것으로 치되 호출 쪽이 쓰기를 못 해도 이번 한 번만 뜬다.
+export const isFirstView = (stored) => stored == null || stored === '';
+
 // 이 접두어로 시작하는 키를 지운다(저장소는 localStorage 꼴 — length·key·removeItem).
 export function clearSeen(storage, prefix) {
   const keys = [];
@@ -25,7 +29,7 @@ export function pitchKeyFor(menu, features, pitch) {
 
 const anyOn = (features, keys) => !keys.length || keys.some((k) => featureOn(features, k));
 
-// 「처음이면 이 순서로」 — 켜진 것만. keys 가 비면 늘 있음. 순서는 학교 자료 넣기 7단계(학교 기본 → 특별실 → 명단 → 시수표 → … → 자동 생성)와 같다.
+// 「처음이면 이 순서로」 — 켜진 것만. keys 가 비면 늘 있음. 순서는 학교 자료 넣기 7단계(학교 자료 → 특별실 예약 → 명단 → 시수표 → … → 자동 생성)와 같다.
 const ORDER = liveText(() => [
   { keys: MENU_FEATURES.school, t: t('guide.order.s1') },
   { keys: ['rooms'], t: t('guide.order.s2') },
