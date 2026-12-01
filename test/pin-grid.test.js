@@ -1,7 +1,7 @@
 // T-1379w 고정·금지 격자의 순수 함수 — 칸 모으기 · 본문 만들기 · 머리 칸 · 학교 설정에서 읽는 교시 수
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PIN_KIND, cellKey, cellsOf, toggleCell, gridShape, cellExists, lineCells, buildBody, pinMap, countsOf } from '../web/src/school/pinGrid.js';
+import { PIN_KIND, cellKey, cellsOf, toggleCell, gridShape, cellExists, lineCells, planHead, buildBody, pinMap, countsOf } from '../web/src/school/pinGrid.js';
 
 const cfg = { grades: { 1: { periods: 4 }, 2: { periods: 5, byDay: { 3: 3 } }, 6: { periods: 6 } } };
 
@@ -46,4 +46,17 @@ test('pinMap · countsOf', () => {
   assert.equal(m.get('1-2').length, 1);
   assert.deepEqual(countsOf({ added: 2, released: 1, same: 3, rejected: [{}, {}] }), { 넣음: 2, 풀음: 1, 그대로: 3, 거부: 2 });
   assert.deepEqual(countsOf(null), { 넣음: 0, 풀음: 0, 그대로: 0, 거부: 0 });
+});
+
+test('planHead: 비면 줄 전부 넣고 · 다 차면 풀고 · 일부면 나머지만 · 풀기 동작은 걸린 것만', () => {
+  const g = gridShape(cfg, PIN_KIND.CLASS, 2, 5); // 수요일은 3교시까지
+  const pin = (w, p, kind) => ({ target_id: 7, weekday: w, period: p, kind });
+  const none = pinMap([], 7);
+  assert.deepEqual(planHead(g, { weekday: 3 }, none, PIN_KIND.BAN), { action: '금지', cells: ['3-1', '3-2', '3-3'] });
+  const full = pinMap([pin(3, 1, '금지'), pin(3, 2, '금지'), pin(3, 3, '금지')], 7);
+  assert.deepEqual(planHead(g, { weekday: 3 }, full, PIN_KIND.BAN), { action: '풀기', cells: ['3-1', '3-2', '3-3'] });
+  const part = pinMap([pin(3, 1, '금지'), pin(3, 2, '고정')], 7);
+  assert.deepEqual(planHead(g, { weekday: 3 }, part, PIN_KIND.BAN), { action: '금지', cells: ['3-2', '3-3'] });
+  assert.deepEqual(planHead(g, { weekday: 3 }, part, PIN_KIND.RELEASE), { action: '풀기', cells: ['3-1', '3-2'] });
+  assert.deepEqual(planHead(g, { period: 4 }, none, PIN_KIND.FIX).cells, ['1-4', '2-4', '4-4', '5-4']); // 수요일 4교시는 없다
 });

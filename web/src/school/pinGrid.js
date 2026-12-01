@@ -26,7 +26,7 @@ export function toggleCell(picked, weekday, period) {
   return next;
 }
 
-// 머리(요일 머리 = 그 요일 전부 · 교시 머리 = 그 교시 전부)가 가리키는 칸 키 목록. 다음 판이 머리 누르기에 쓴다.
+// 머리(요일 머리 = 그 요일 전부 · 교시 머리 = 그 교시 전부)가 가리키는 칸 키 목록.
 export function lineCells(shape, { weekday, period }) {
   const out = [];
   for (let w = 1; w <= shape.days; w++) {
@@ -58,3 +58,13 @@ export function pinMap(pins, targetId) {
 
 // 응답 → 알림에 보일 수
 export const countsOf = (r) => ({ 넣음: r?.added ?? 0, 풀음: r?.released ?? 0, 그대로: r?.same ?? 0, 거부: r?.rejected?.length ?? 0 });
+
+// 머리를 눌렀을 때의 계획 — 줄이 이미 다 같은 동작이면 그 줄을 풀고(mode '풀기'), 아니면 비어 있는 칸만 채운다(이미 같은 동작인 칸은 그대로 두고 보내지 않는다).
+// 풀기 동작을 고른 채 머리를 누르면 그 줄에 걸린 것을 푼다. 줄에 칸이 없거나 할 일이 없으면 cells 가 빈다.
+export function planHead(shape, line, mine, action) {
+  const keys = lineCells(shape, line);
+  const has = (k) => (mine.get(k) || []).some((p) => p.kind === action);
+  if (action === PIN_KIND.RELEASE) return { action, cells: keys.filter((k) => (mine.get(k) || []).length) };
+  if (keys.length && keys.every(has)) return { action: PIN_KIND.RELEASE, cells: keys };
+  return { action, cells: keys.filter((k) => !has(k)) };
+}
