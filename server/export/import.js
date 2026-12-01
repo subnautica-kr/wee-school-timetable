@@ -160,13 +160,11 @@ const KEY_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD9D9D9
 const KEY_FONT = { color: { argb: 'FF7F7F7F' } };
 const LIST_ROWS = 1000; // 드롭다운을 거는 줄 수(머리 아래) — 새 줄을 적을 자리까지
 const INLINE_MAX = 250; // 엑셀 목록 글자 한도(255) 안쪽 — 넘거나 쉼표가 든 목록은 「목록」 시트로
-// 시트 보호 — 관리 번호 열만 잠그고 나머지는 다 연다. 암호가 없어 「검토 › 시트 보호 해제」로 언제든 푼다.
-const PROTECT = { selectLockedCells: true, selectUnlockedCells: true, formatCells: true, formatColumns: true, formatRows: true, insertRows: true, deleteRows: true, sort: true, autoFilter: true };
 const colName = (n) => { let s = ''; for (let x = n; x > 0; x = Math.floor((x - 1) / 26)) s = String.fromCharCode(65 + ((x - 1) % 26)) + s; return s; };
 
 // specs·data → 엑셀. data[spec.name] = spec.rows() 결과 · ctx[spec.name] = spec.context() 결과(드롭다운 목록용 · 없으면 그 목록만 빠진다).
 // path: 'setup'(학교 자료 넣기 — 올리면 바로 저장) · 'board'(명단 탭 — 미리 보기 → 반영). 도움말 셋째 줄이 길마다 다르다.
-// 열: 스펙 열 → (지울 수 있으면 「지움」) → 맨 끝 「관리 번호」(회색·잠금).
+// 열: 스펙 열 → (지울 수 있으면 「지움」) → 맨 끝 「관리 번호」(회색 · 머리 메모만 — 잠그지 않는다).
 export async function makeWorkbook(specs, data, { ctx = {}, path = 'board' } = {}) {
   const wb = new ExcelJS.Workbook();
   const help = wb.addWorksheet(t('school.excel.help_sheet'));
@@ -198,13 +196,12 @@ export async function makeWorkbook(specs, data, { ctx = {}, path = 'board' } = {
     const keyAt = n + (spec.removable ? 2 : 1);
     ws.addRow([...spec.cols.map((c) => c.head), ...(rmAt ? [t('school.excel.remove_name')] : []), t('school.excel.key_name')]);
     for (const r of data[spec.name] ?? []) ws.addRow([...spec.cols.map((c) => r.text[c.key] ?? ''), ...(rmAt ? [''] : []), r.id]);
-    for (let i = 1; i < keyAt; i++) Object.assign(ws.getColumn(i), { width: 16, protection: { locked: false } });
-    Object.assign(ws.getColumn(keyAt), { width: 10, fill: KEY_FILL, font: KEY_FONT, protection: { locked: true } });
+    for (let i = 1; i < keyAt; i++) Object.assign(ws.getColumn(i), { width: 16 });
+    Object.assign(ws.getColumn(keyAt), { width: 10, fill: KEY_FILL, font: KEY_FONT });
     ws.getRow(1).eachCell((c, i) => { c.font = { bold: true, ...(i === keyAt ? KEY_FONT : {}) }; c.fill = i === keyAt ? KEY_FILL : HEAD_FILL; });
     spec.cols.forEach((c, i) => { ws.getCell(1, i + 1).note = c.note; dropdown(ws, i + 1, (c.list?.(ctx[spec.name]) ?? []).filter(Boolean).map(String)); });
     if (rmAt) { ws.getCell(1, rmAt).note = t('school.excel.remove_note'); dropdown(ws, rmAt, [t('school.excel.yes_mark')]); }
     ws.getCell(1, keyAt).note = t('school.excel.key_note');
-    await ws.protect('', PROTECT);
   }
   return Buffer.from(await wb.xlsx.writeBuffer());
 }

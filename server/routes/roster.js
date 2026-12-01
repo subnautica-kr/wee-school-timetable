@@ -9,7 +9,7 @@ import { getRuleLevels } from '../rules.js';
 import { currentTerm } from './school.js';
 import { audit, killSessions } from '../audit.js';
 import { inTx, removeWithCascade } from '../cascade.js';
-import { EXCEL_SPECS, rosterSpec, applyPlans, makeWorkbook, markErrors, planSheet, readWorkbook, undoExcel } from '../export/import.js';
+import { EXCEL_SPECS, rosterSpec, applyPlans, makeWorkbook, markErrors, planSheet, readWorkbook, sheetCols, undoExcel } from '../export/import.js';
 import { fail, failInput, inputFailer } from '../fail.js';
 import { t, 값이름 } from '../../shared/text/index.js';
 import { MEMBER_STATUS, MEMBER_STATUS_LOGIN, ROLE, USER_STATUS, DORMANT_REASON, TRANSFER_STATUS, UNLINKED_REASON, INVITE_KIND, LOGIN_STATE } from '../../shared/codes.js';
@@ -722,21 +722,22 @@ export function rosterRouter(pool) {
     const plan = plans.find((p) => p.spec.name === rosterSpec.name);
     const rows = plan && plans.book[plan.sheet];
     if (!rows) return [];
-    const head = rows[0] ?? [];
-    const col = (key, dflt) => { const c = plan.spec.cols.find((x) => x.key === key); const i = head.indexOf(c.head); return i >= 0 ? i : dflt; };
-    const [li, ni, bi] = [col('loginId', 4), col('name', 1), col('birth', 3)];
+    const { cols } = sheetCols(plan.spec, rows[0] ?? []);
+    const at = (key) => cols[plan.spec.cols.findIndex((x) => x.key === key)] ?? -1;
+    const [li, ni, bi] = [at('loginId'), at('name'), at('birth')];
+    const cell = (r, i) => (i >= 0 ? String(r[i] ?? '').trim() : '');
     const bad = new Set(plan.errors.map((e) => e.line));
     const out = [];
     for (let i = 1; i < rows.length; i++) {
       const r = rows[i] ?? [];
       const line = i + 1;
-      const loginId = String(r[li] ?? '').trim();
+      const loginId = cell(r, li);
       if (!loginId || bad.has(line)) continue;
-      const id = Number(String(r[0] ?? '').trim()) || null;
+      const id = plan.lineId.get(line) ?? null; // 관리 번호 또는 내용으로 맞댄 줄
       const cur = id ? (await db.query(`SELECT m.name, m.birth_date, m.user_id, u.login_id FROM membership m LEFT JOIN app_user u ON u.id = m.user_id WHERE m.id = $1 AND m.org_id = $2`, [id, orgId])).rows[0] : null;
       if (cur?.user_id != null && String(cur.login_id ?? '').toLowerCase() === loginId.toLowerCase()) continue; // 이미 그 계정
-      const name = String(r[ni] ?? '').trim() || cur?.name;
-      const birth = String(r[bi] ?? '').trim() || cur?.birth_date || null;
+      const name = cell(r, ni) || cur?.name;
+      const birth = cell(r, bi) || cur?.birth_date || null;
       const push = (kind, extra = {}) => out.push({ line, id, loginId, kind, group: BULK_GROUP[kind] ?? 'check', msg: t(`roster.excel_link.${kind}`), ...extra });
       if (cur?.user_id != null) { push('taken'); continue; }
       const u = (await db.query(`SELECT id, name, birth_date FROM app_user WHERE lower(login_id) = lower($1) AND deleted_at IS NULL`, [loginId])).rows[0];
@@ -778,8 +779,9 @@ export function rosterRouter(pool) {
   r.get('/excel', async (req, res, next) => {
     try {
       const data = {};
-      for (const spec of EXCEL_SPECS) data[spec.name] = await spec.rows(pool, req.orgId, await spec.context(pool, req.orgId));
-      sendXlsx(res, t('school.excel.file_school'), await makeWorkbook(EXCEL_SPECS, data));
+      const ctx = {};
+      for (const spec of EXCEL_SPECS) { ctx[spec.name] = await spec.context(pool, req.orgId); data[spec.name] = await spec.rows(pool, req.orgId, ctx[spec.name]); }
+      sendXlsx(res, t('school.excel.file_school'), await makeWorkbook(EXCEL_SPECS, data, { ctx, path: 'board' }));
     } catch (e) { next(e); }
   });
 

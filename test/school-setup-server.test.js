@@ -8,12 +8,12 @@ import { loadsSpec } from '../server/export/loadsImport.js';
 import { fixturePassword } from './fixtures/schools.js';
 import { setupSchoolEnv, HAS_DB } from './fixtures/school-env.js';
 
-// 빈 양식에 줄을 붙인 파일 — 관리 번호는 비움(새 줄)
+// 빈 양식에 줄을 붙인 파일 — 관리 번호는 맨 끝 열이라 안 적으면 빈칸(새 줄)
 const sheetFile = async (spec, rows) => {
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(await makeWorkbook([spec], { [spec.name]: [] }));
   const ws = wb.getWorksheet(spec.sheet);
-  for (const r of rows) ws.addRow(['', ...r]);
+  for (const r of rows) ws.addRow(r);
   return Buffer.from(await wb.xlsx.writeBuffer());
 };
 const stepNo = (st, key) => st.steps.find((s) => s.key === key);
