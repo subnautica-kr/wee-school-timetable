@@ -143,7 +143,7 @@ export function substituteRouter(pool, opts = {}) {
       const { rows } = await pool.query(
         `${SEL} WHERE s.org_id = $1 AND s.deleted_at IS NULL AND ($2::date IS NULL OR s.on_date >= $2::date) AND ($3::date IS NULL OR s.on_date <= $3::date) AND ($4::text IS NULL OR s.status = $4)
          ORDER BY s.on_date DESC, s.period, s.id LIMIT 500`, [req.orgId, q.data.from ?? null, q.data.to ?? null, q.data.status ?? null]);
-      res.json({ me: m?.id ?? null, reasons: REASONS, rows: (await withSubject(req.orgId, rows)).map((x) => present(x, isAdmin(req), m?.id)) });
+      res.json({ me: m?.id ?? null, reasons: REASONS, has_timetable: !!(await activeTimetable(req.orgId)), rows: (await withSubject(req.orgId, rows)).map((x) => present(x, isAdmin(req), m?.id)) });
     } catch (e) { next(e); }
   });
 
@@ -176,7 +176,7 @@ export function substituteRouter(pool, opts = {}) {
       }
       const posted = new Set((await pool.query(
         `SELECT period FROM substitute WHERE org_id = $1 AND absent_membership_id = $2 AND on_date = $3::date AND deleted_at IS NULL AND status <> '${SUBSTITUTE_STATUS.CANCELLED}'`, [req.orgId, who, q.data.date])).rows.map((x) => x.period));
-      res.json({ rows: (await lessonsFor(req.orgId, who, q.data.date)).map((x) => ({ ...x, posted: posted.has(x.period) })) });
+      res.json({ has_timetable: !!(await activeTimetable(req.orgId, q.data.date)), rows: (await lessonsFor(req.orgId, who, q.data.date)).map((x) => ({ ...x, posted: posted.has(x.period) })) });
     } catch (e) { next(e); }
   });
 
@@ -208,7 +208,7 @@ export function substituteRouter(pool, opts = {}) {
           if (!items.includes(hit)) items.push(hit);
         }
       }
-      if (!items.length) return fail(res, 400, 'operations.err.no_periods');
+      if (!items.length) return fail(res, 400, (await activeTimetable(req.orgId, d.on_date)) ? 'operations.err.no_periods' : 'operations.err.sub_no_timetable');
       const enc = seal(d.reason);
       const made = [];
       const dup = [];

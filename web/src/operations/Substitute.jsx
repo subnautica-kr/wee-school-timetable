@@ -23,11 +23,12 @@ const GRADE_COLOR = { A: 'green', B: 'teal', C: 'blue', D: 'gray' };
 export default function Substitute({ P, admin, onGo }) {
   const [tab, setTab] = useState('list');
   const [rows, setRows] = useState(null);
+  const [hasTt, setHasTt] = useState(true); // 적용 중인 확정 시간표가 있나
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [cand, setCand] = useState(null);
   const [ask, confirmBox] = useConfirm();
-  const load = useCallback(() => api('GET', `${P}/substitutes?from=${today()}`).then((r) => setRows(r.rows)).catch((e) => setError(e.message)), [P]);
+  const load = useCallback(() => api('GET', `${P}/substitutes?from=${today()}`).then((r) => { setRows(r.rows); setHasTt(r.has_timetable !== false); }).catch((e) => setError(e.message)), [P]);
   useEffect(() => { load(); }, [load]);
 
   const act = async (path, body, okMsg) => {
@@ -46,7 +47,7 @@ export default function Substitute({ P, admin, onGo }) {
       {notice && <Alert color={notice.includes(t('operations.sub_list.warn_word')) ? 'yellow' : 'green'} withCloseButton onClose={() => setNotice('')}>{notice}</Alert>}
       {tab === 'new' && <NewForm P={P} admin={admin} onDone={(m) => { setTab('list'); setNotice(m || ''); load(); }} />}
       {tab === 'fair' && <Fairness P={P} />}
-      {tab === 'list' && (rows === null ? null : rows.length === 0 ? <Text c="dimmed">{t('operations.sub_list.none')}</Text> : rows.map((s) => (
+      {tab === 'list' && (rows === null ? null : rows.length === 0 ? (hasTt ? <Text c="dimmed">{t('operations.sub_list.none')}</Text> : <Alert color="yellow">{t('operations.sub_list.no_confirmed')}</Alert>) : rows.map((s) => (
         <Card key={s.id} withBorder padding="sm" opacity={s.status === ST.CANCELED ? 0.5 : 1}>
           <Group justify="space-between" wrap="nowrap">
             <Text fw={600}>{dateText(s)}{s.grade ? ` · ${s.grade}-${s.class_no}` : ''}{s.subject ? ` ${s.subject}` : ''}</Text>
@@ -111,11 +112,12 @@ function NewForm({ P, admin, onDone }) {
   const [date, setDate] = useState(today());
   const [allDay, setAllDay] = useState(true);
   const [lessons, setLessons] = useState(null); // 그 날 그 사람의 수업 칸
+  const [hasTt, setHasTt] = useState(true); // 그 날 적용되는 확정 시간표가 있나
   const [picked, setPicked] = useState([]); // 고른 칸의 `교시:반`
   useEffect(() => {
     setLessons(null); setPicked([]);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
-    api('GET', `${P}/substitutes/lessons?date=${date}${who ? `&membership_id=${who}` : ''}`).then((r) => setLessons(r.rows)).catch((e) => { setLessons([]); setError(e.message); });
+    api('GET', `${P}/substitutes/lessons?date=${date}${who ? `&membership_id=${who}` : ''}`).then((r) => { setLessons(r.rows); setHasTt(r.has_timetable !== false); }).catch((e) => { setLessons([]); setError(e.message); });
   }, [P, date, who]);
   const keyOf = (x) => `${x.period}:${x.classroom_id}`;
   const open = (lessons || []).filter((x) => !x.posted);
@@ -136,6 +138,7 @@ function NewForm({ P, admin, onDone }) {
     <Stack gap="sm">
       {admin && <Select label={t('operations.sub_new.absent_label')} placeholder={t('operations.sub_new.absent_ph')} clearable searchable data={people.map((x) => ({ value: String(x.membership_id), label: x.name }))} value={who} onChange={setWho} />}
       <TextInput type="date" label={t('operations.form.date_label')} value={date} onChange={(e) => setDate(e.target.value)} />
+      {lessons && !hasTt && <Alert color="yellow">{t('operations.sub_new.no_confirmed')}</Alert>}
       <Checkbox label={t('operations.sub_new.all_day')} checked={allDay} onChange={(e) => setAllDay(e.currentTarget.checked)} />
       {!allDay && lessons && (
         <Stack gap={4}>
