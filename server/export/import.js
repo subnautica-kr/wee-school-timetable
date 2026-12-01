@@ -90,7 +90,8 @@ export async function makeTemplate() {
 // 비교는 칸 글자로 한다 — 손 안 댄 칸은 다시 읽지 않는다(지금 저장 값 그대로). 줄은 관리 번호(줄 id) 열로 맞댄다 — 열은 자리가 아니라 머리 이름으로 찾는다(T-1366).
 // 열 꼴(T-1366): 머리줄은 짧은 낱말(head) + 머리 칸 메모(note) · 옛 긴 머리(old)도 읽는다 · list 는 드롭다운(경고 꼴 — 목록 밖 글자도 넣을 수 있다).
 // SQL 에 끼우는 표·칸 이름은 스펙의 고정 값(table·dbcols)뿐이고, 되돌리기가 DB 에서 읽은 이름은 EXCEL_SPECS 허용 집합에 든 것만 쓴다.
-const cellText = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : text(v));
+// 엑셀 시각 값(1900 년 앞 날짜로 읽힘)은 「HH:MM」 — 점심 시각 칸이 쓴다. 날짜 값은 그대로 「YYYY-MM-DD」.
+const cellText = (v) => (v instanceof Date ? (v.getUTCFullYear() < 1901 ? v.toISOString().slice(11, 16) : v.toISOString().slice(0, 10)) : text(v));
 const err = (status, key, vars) => Object.assign(new Error(t(key, vars)), { status, expose: true, code: key });
 const RED = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFC7CE' } };
 const HEAD_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEEEEEE' } };
@@ -191,15 +192,16 @@ export async function makeWorkbook(specs, data, { ctx = {}, path = 'board' } = {
   };
   for (const spec of specs) {
     const ws = wb.addWorksheet(spec.sheet);
-    const n = spec.cols.length;
+    const cols = spec.colsFor?.(ctx[spec.name]) ?? spec.cols; // 학교마다 열 수가 갈리는 양식(요일 열)
+    const n = cols.length;
     const rmAt = spec.removable ? n + 1 : 0;
     const keyAt = n + (spec.removable ? 2 : 1);
-    ws.addRow([...spec.cols.map((c) => c.head), ...(rmAt ? [t('school.excel.remove_name')] : []), t('school.excel.key_name')]);
-    for (const r of data[spec.name] ?? []) ws.addRow([...spec.cols.map((c) => r.text[c.key] ?? ''), ...(rmAt ? [''] : []), r.id]);
+    ws.addRow([...cols.map((c) => c.head), ...(rmAt ? [t('school.excel.remove_name')] : []), t('school.excel.key_name')]);
+    for (const r of data[spec.name] ?? []) ws.addRow([...cols.map((c) => r.text[c.key] ?? ''), ...(rmAt ? [''] : []), r.id]);
     for (let i = 1; i < keyAt; i++) Object.assign(ws.getColumn(i), { width: 16 });
     Object.assign(ws.getColumn(keyAt), { width: 10, fill: KEY_FILL, font: KEY_FONT });
     ws.getRow(1).eachCell((c, i) => { c.font = { bold: true, ...(i === keyAt ? KEY_FONT : {}) }; c.fill = i === keyAt ? KEY_FILL : HEAD_FILL; });
-    spec.cols.forEach((c, i) => { ws.getCell(1, i + 1).note = c.note; dropdown(ws, i + 1, (c.list?.(ctx[spec.name]) ?? []).filter(Boolean).map(String)); });
+    cols.forEach((c, i) => { ws.getCell(1, i + 1).note = c.note; dropdown(ws, i + 1, (c.list?.(ctx[spec.name]) ?? []).filter(Boolean).map(String)); });
     if (rmAt) { ws.getCell(1, rmAt).note = t('school.excel.remove_note'); dropdown(ws, rmAt, [t('school.excel.yes_mark')]); }
     ws.getCell(1, keyAt).note = t('school.excel.key_note');
   }
@@ -267,7 +269,7 @@ export async function planSheet(db, orgId, spec, rows) {
       const s = cells[c.key];
       if (old && s === (old.text[c.key] ?? '')) return; // 손 안 댄 칸 — 다시 읽지 않는다
       if (c.required && !s) return bad(colNo(ci[i]), c.key, t('school.excel_err.required', { 칸: c.head }));
-      const got = c.read(s, ctx, cells);
+      const got = c.read(s, ctx, cells, ci[i] < 0); // 넷째 값: 이 파일에 그 열이 아예 없음(옛 양식) — 빈칸과 다르게 다뤄야 하는 열이 쓴다
       if (got.error) return bad(colNo(ci[i]), c.key, got.error, got.unknown);
       Object.assign(set, got.set);
     });

@@ -10,6 +10,7 @@ const numIn = (s, head, min, max) => (STRICT_NUM.test(s) && Number(s) >= min && 
 const J = (v) => JSON.stringify(v ?? null);
 const expose = (status, key, vars) => Object.assign(new Error(t(key, vars)), { status, expose: true, code: key });
 
+const SG = 'school.excel_school';
 async function gradeCtx(db, orgId) {
   const term = (await db.query(`SELECT id FROM term WHERE org_id = $1 AND status = '진행' AND deleted_at IS NULL ORDER BY year DESC, semester DESC LIMIT 1`, [orgId])).rows[0] ?? null; // 문구-예외: 저장 값
   const classes = new Map(); // 학년 → 가장 큰 반 번호
@@ -17,12 +18,33 @@ async function gradeCtx(db, orgId) {
     for (const r of (await db.query(`SELECT grade, max(class_no)::int AS n FROM classroom WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL GROUP BY grade`, [orgId, term.id])).rows) classes.set(Number(r.grade), r.n);
   }
   const pc = (await db.query(`SELECT period_config FROM org WHERE id = $1`, [orgId])).rows[0]?.period_config ?? {};
-  return { term, classes, pc };
+  const weekdays = (await loadConfig(db, orgId)).weekdays.length;
+  return { term, classes, pc, weekdays };
 }
+
+// 점심 시각 — 글자(12:20 · 12:20:00 · 12시 20분)와 엑셀 숫자(하루의 몇 분의 몇: 0.5069…)를 같이 읽는다. 시각 값 칸은 import.js 의 cellText 가 「HH:MM」 글자로 바꿔 넘긴다.
+const TIME_TEXT = /^(\d{1,2})\s*(?::|시)\s*(\d{1,2})(?:\s*(?::\s*\d{1,2}|분))?\s*(?:분)?$/;
+const pad2 = (n) => String(n).padStart(2, '0');
+export function parseTime(s) {
+  const str = String(s ?? '').trim();
+  let h; let m;
+  const hit = TIME_TEXT.exec(str);
+  if (hit) { h = Number(hit[1]); m = Number(hit[2]); } else if (/^0?\.\d+$/.test(str) || str === '0') { const mins = Math.round(Number(str) * 1440); h = Math.floor(mins / 60) % 24; m = mins % 60; } else return null;
+  return h <= 23 && m <= 59 ? `${pad2(h)}:${pad2(m)}` : null;
+}
+// 요일 칸 — 「5」·「5교시」 둘 다. 비우면 하루 교시 수를 따른다(null).
+const DAY_TEXT = /^(\d+)\s*교시$/; // 문구-예외: 엑셀 칸에 적는 말
+const DAYS = [1, 2, 3, 4, 5, 6, 7];
+const dayCol = (d) => headed(SG, `day_${d}`, false, { dbcols: [],
+  read(s, ctx, cells, noColumn) {
+    if (noColumn) return { set: {} }; // 열 자체가 없는 옛 양식은 손 안 댐
+    if (!s) return { set: { [`day_${d}`]: null } };
+    const n = numIn(DAY_TEXT.exec(s)?.[1] ?? s, this.head, 1, CEIL.periods);
+    return n.error ? n : { set: { [`day_${d}`]: n.value } };
+  } });
 
 const gradeOfCells = (cells) => (STRICT_NUM.test(cells.grade ?? '') ? Number(cells.grade) : null);
 
-const SG = 'school.excel_school';
 const RG = 'school.excel_rooms';
 export const gradeSpec = {
   name: 'school',
@@ -48,7 +70,12 @@ export const gradeSpec = {
       read(s) { if (!s) return { set: {} }; const n = numIn(s, this.head, 1, CEIL.periods); return n.error ? n : { set: { periods: n.value } }; } }),
     headed(SG, 'lunch_after', true, { dbcols: [],
       read(s) { if (!s) return { set: {} }; const n = numIn(s, this.head, 0, CEIL.periods); return n.error ? n : { set: { lunch_after: n.value } }; } }),
+    headed(SG, 'lunch', false, { dbcols: [],
+      read(s) { if (!s) return { set: {} }; const v = parseTime(s); return v ? { set: { lunch: v } } : { error: t('school.excel_err.time', { 칸: this.head }) }; } }),
+    ...DAYS.map(dayCol),
   ],
+  // 내려받는 양식 — 요일 열은 그 학교가 쓰는 요일 수만큼(읽을 땐 일곱 열 다 찾고, 없는 열은 손 안 댐)
+  colsFor(ctx) { const n = ctx?.weekdays ?? 5; return this.cols.filter((c) => !/^day_\d$/.test(c.key) || Number(c.key.slice(4)) <= n); },
   context: gradeCtx,
   rows: async (db, orgId, ctx) => {
     const grades = new Set([...ctx.classes.keys(), ...Object.keys(ctx.pc?.grades ?? {}).map(Number).filter((g) => g > 0)]);
@@ -56,7 +83,8 @@ export const gradeSpec = {
       const cfg = ctx.pc?.grades?.[g] ?? {};
       return {
         id: g,
-        text: { grade: String(g), classes: ctx.classes.has(g) ? String(ctx.classes.get(g)) : '', periods: cfg.periods ? String(cfg.periods) : '', lunch_after: cfg.lunchAfter != null ? String(cfg.lunchAfter) : '' },
+        text: { grade: String(g), classes: ctx.classes.has(g) ? String(ctx.classes.get(g)) : '', periods: cfg.periods ? String(cfg.periods) : '', lunch_after: cfg.lunchAfter != null ? String(cfg.lunchAfter) : '', lunch: cfg.lunch ?? '',
+          ...Object.fromEntries(DAYS.map((d) => [`day_${d}`, cfg.byDay?.[d] ? String(cfg.byDay[d]) : ''])) },
         set: {},
       };
     });
@@ -71,14 +99,22 @@ export const gradeSpec = {
       }
     }
     const gradeKnown = (await db.query(`SELECT 1 FROM classroom WHERE org_id = $1 AND term_id = $2 AND grade = $3 AND deleted_at IS NULL LIMIT 1`, [orgId, ctx.term.id, g])).rows[0];
-    const wantPc = x.set.periods != null || x.set.lunch_after != null || (gradeKnown && x.set.classes != null);
-    if (!wantPc) return;
     const was = (await db.query(`SELECT period_config::text AS v FROM org WHERE id = $1`, [orgId])).rows[0]?.v ?? null;
     const pc = JSON.parse(was ?? '{}') ?? {};
     pc.grades = { ...(pc.grades ?? {}) };
     const own = { ...(pc.grades[g] ?? {}) };
+    // 요일 칸: 값이 있으면 그 요일만 다른 교시 수 · 비웠는데 지금 값이 있으면 하루 교시 수를 따르게 지운다 · 비웠고 지금도 없으면 아무 일 없음
+    const dayKeys = DAYS.map((d) => `day_${d}`).filter((k) => k in x.set && (x.set[k] != null || own.byDay?.[k.slice(4)] != null));
+    const wantPc = x.set.periods != null || x.set.lunch_after != null || x.set.lunch != null || dayKeys.length > 0 || (gradeKnown && x.set.classes != null);
+    if (!wantPc) return;
     if (x.set.periods != null) own.periods = x.set.periods;
     if (x.set.lunch_after != null) own.lunchAfter = x.set.lunch_after;
+    if (x.set.lunch != null) own.lunch = x.set.lunch;
+    if (dayKeys.length) {
+      const by = { ...(own.byDay ?? {}) };
+      for (const k of dayKeys) { if (x.set[k] == null) delete by[k.slice(4)]; else by[k.slice(4)] = x.set[k]; }
+      if (Object.keys(by).length) own.byDay = by; else delete own.byDay;
+    }
     if (!own.periods) own.periods = firstPeriodsOf(await loadConfig(db, orgId), g); // 학교에 저장된 처음 값(빠른 시작과 같은 곳)
     pc.grades[g] = own;
     await db.query(`UPDATE org SET period_config = $2 WHERE id = $1`, [orgId, JSON.stringify(pc)]);
