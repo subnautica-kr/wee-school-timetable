@@ -70,7 +70,7 @@ test('경로: features 저장·유지·거부 · 새 기관 1단계', { skip: !H
     assert.equal((await call('GET', P)).json.features.gen, true);
   });
 
-  await t.test('새 기관은 1단계 묶음(시스템관리자가 만든 기관의 저장값)', async () => {
+  await t.test('새 기관은 3단계 묶음(시스템관리자가 만든 기관의 저장값)', async () => {
     await call('POST', '/api/auth/logout');
     cookie = ''; csrf = '';
     await call('GET', '/api/auth/session');
@@ -78,6 +78,6 @@ test('경로: features 저장·유지·거부 · 새 기관 1단계', { skip: !H
     const o = await call('POST', '/api/admin/orgs', { name: `${tag}-new`, kind: '중' });
     assert.equal(o.status, 201);
     const cfg = (await pool.query(`SELECT config FROM org WHERE id = $1`, [o.json.id])).rows[0].config;
-    assert.deepEqual(cfg.features, featuresUpTo(1));
+    assert.deepEqual(cfg.features, featuresUpTo(3));
   });
 });

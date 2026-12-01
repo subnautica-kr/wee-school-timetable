@@ -100,7 +100,7 @@ export default function FeatureBoard({ P, admin, onChanged, onTry }) {
       {admin && (
         <Group gap="xs" className="no-print">
           <Button variant="default" size="compact-sm" disabled={busy} onClick={() => stage(0)}>{t('settings.feature_board.stage_zero')}</Button>
-          {[1, 2, 3, 4, 5, 6].map((n) => <Button key={n} variant="default" size="compact-sm" disabled={busy} onClick={() => stage(n)}>{stageText('settings.feature_board.stage_up_to', n)}</Button>)}
+          {[1, 2, 3, 4, 5, 6].map((n) => <Button key={n} variant="default" size="compact-sm" disabled={busy} onClick={() => stage(n)}>{t(`settings.feature_board.stage_up_to_${n}`)}</Button>)}
         </Group>
       )}
       {featureStages().map(({ stage: s, items }) => (

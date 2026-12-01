@@ -18,13 +18,14 @@ test('안내 다시 보기는 그 사람 키만 지운다', () => {
   assert.equal(clearSeen(st, seenPrefix(1, 2)), 2);
   assert.deepEqual([...m.keys()].sort(), [seenKey(1, 3, 'gen'), 'other'].sort());
 });
-test('메뉴 → 소개 글: 격자는 intro · 켜진 첫 스위치 · 내 정보는 없음 · 모든 소개 키가 PITCH 에 있다', () => {
+test('메뉴 → 소개 글: 격자는 intro · 켜진 첫 스위치 · 내 정보·내 시간표는 없음 · 모든 소개 키가 PITCH 에 있다', () => {
   assert.equal(pitchKeyFor('grid', {}, PITCH), 'intro');
   assert.equal(pitchKeyFor('me', {}, PITCH), null);
+  assert.equal(pitchKeyFor('mine', {}, PITCH), null); // 내 시간표는 어떤 기능에도 안 딸려 소개 글이 없다(T-1367w)
   assert.equal(pitchKeyFor('gen', {}, PITCH), 'gen');
   assert.equal(pitchKeyFor('school', { setup: false }, PITCH), 'loads'); // 첫 스위치가 꺼졌으면 다음 켜진 것
   assert.equal(pitchKeyFor('softset', { soft: false, small: false }, PITCH), null); // 규칙 수위는 학교 기본 안 탭 — 생성 설정 메뉴는 안 열린다(T-1215)
-  for (const m of ['roster', 'mine', 'school', 'gen', 'softset', 'orgcfg', 'out', 'att', 'sub', 'rooms', 'audit']) assert.ok(pitchKeyFor(m, {}, PITCH), m);
+  for (const m of ['roster', 'school', 'gen', 'softset', 'orgcfg', 'out', 'att', 'sub', 'rooms', 'audit']) assert.ok(pitchKeyFor(m, {}, PITCH), m);
 });
 test('순서 안내는 켜진 것만', () => {
   // 학교 자료 넣기 7단계(학교 기본 → 특별실 → 명단 → 시수표 → … → 자동 생성)와 같은 순서(T-1344)

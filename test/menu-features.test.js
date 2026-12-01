@@ -18,11 +18,15 @@ test('전부 켬 · 빠진 키·features 없음은 켬', () => {
 test('1단계: 명단·학교 기본·내 시간표만 더 보임', () => {
   assert.deepEqual(vs(featuresUpTo(1)), ['roster', 'school', 'grid', 'mine', 'me']);
 });
-test('0단계는 격자·내 정보만', () => {
-  assert.deepEqual(vs(featuresUpTo(0)), ['grid', 'me']);
+test('0단계는 격자·내 시간표·내 정보만', () => {
+  assert.deepEqual(vs(featuresUpTo(0)), ['grid', 'mine', 'me']);
 });
 test('한 키만 끄면 그 메뉴만 · 권한 없으면 켜도 안 보임', () => {
   assert.ok(!vs({ sub: false }).includes('sub'));
   assert.equal(vs({ sub: false }).length, ALL.length - 1);
   assert.deepEqual(vs({}, items(false)), []);
+});
+test('내 시간표는 어떤 기능에도 딸리지 않아 다 꺼도 보인다', () => {
+  const allOff = Object.fromEntries(FEATURE_KEYS.map((k) => [k, false]));
+  assert.ok(vs(allOff).includes('mine'));
 });
