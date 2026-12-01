@@ -90,7 +90,8 @@ export function httpError(status, message) {
   return Object.assign(new Error(message), { status, expose: true });
 }
 
-const whereOf = (rel) => [rel.match ?? [rel.col, '= $1'].join(' '), `org_id = $2`, `deleted_at IS NULL`, rel.extra, SCOPE[rel.table]].filter(Boolean).join(' AND ');
+// scoped=false: 지난 학기를 확인받고 비울 때만 — 보관 학기 자료도 대상에 넣는다(T-1371)
+const whereOf = (rel, scoped = true) => [rel.match ?? [rel.col, '= $1'].join(' '), `org_id = $2`, `deleted_at IS NULL`, rel.extra, scoped ? SCOPE[rel.table] : null].filter(Boolean).join(' AND ');
 
 // 지운 시각 = 묶음 시각($3 = 묶음 번호). 되살리기는 이 시각과 같은 것만 푼다.
 const STAMP = `(SELECT created_at FROM delete_batch WHERE id = $3)`;
@@ -157,12 +158,12 @@ async function addItems(db, batchId, table, rows) {
 }
 
 // 관계 줄들을 차례로 적용(지움·칸 비움) — 묶음 번호(batchId)로 적는다. $1 = id(대상 또는 학기)
-async function applyRelations(client, orgId, rels, id, batchId) {
+async function applyRelations(client, orgId, rels, id, batchId, scoped = true) {
   const effects = [];
   for (const rel of rels) {
     let items;
     const { table } = rel;
-    const where = whereOf(rel);
+    const where = whereOf(rel, scoped);
     if (rel.how === 'delete') {
       const { rows } = await client.query(`UPDATE ${table} SET deleted_at = ${STAMP} WHERE ${where} RETURNING id`, [id, orgId, batchId]);
       items = rows.map((r) => ({ id: r.id }));
@@ -187,6 +188,8 @@ async function applyRelations(client, orgId, rels, id, batchId) {
 
 // 묶음 지우기 — 트랜잭션 안에서 부른다(inTx). 대상과 딸린 것을 표시 삭제·칸 비움하고 같은 묶음 번호로 적는다.
 // 돌려줌: null(없음·남의 기관) | { batchId, label, effects }. 보관 학기는 force 가 없으면 409(needConfirm)를 던진다.
+// 지난(보관) 학기를 고치기 전 되묻는 409 — 화면이 force 를 실어 다시 보내면 허용
+const askConfirm = (code) => Object.assign(httpError(409, t(code)), { code, extra: { code, needConfirm: true, archived: true } });
 export async function removeWithCascade(client, orgId, kind, id, userId, force = false) {
   const tg = await findTarget(client, orgId, kind, id, { lock: true });
   if (!tg) return null;
@@ -214,13 +217,13 @@ const CONFLICT = {
 
 // 묶음 되살리기 — 트랜잭션 안에서 부른다. 표시 삭제를 풀고 비운 칸을 되돌린다(그 사이 누가 바꾼 칸은 그대로 둔다).
 // 돌려줌: null(없음·남의 기관) | { batchId, label, restored }. 이미 되살렸거나 같은 것이 있으면 409 를 던진다.
-export async function restoreBatch(client, orgId, batchId) {
+export async function restoreBatch(client, orgId, batchId, force = false) {
   const b = (await client.query(`SELECT id, kind, target_id, label, restored_at FROM delete_batch WHERE id = $1 AND org_id = $2 FOR UPDATE`, [batchId, orgId])).rows[0];
   if (!b) return null;
   if (b.restored_at) throw httpError(409, t('admin.cascade_err.already_restored'));
   const tg = await findTarget(client, orgId, b.kind, b.target_id, { deleted: true });
   if (!tg) return null;
-  if (tg.archived) throw httpError(409, t('admin.cascade_err.archived_restore'));
+  if (tg.archived && !force) throw askConfirm('admin.srv_app.archived_restore_ask'); // 되묻고 force 로 허용(T-1371)
   const c = CONFLICT[b.kind];
   if (c && (await client.query(c[0], [b.target_id])).rows[0]) throw httpError(409, c[1](b.label));
   const items = (await client.query(`SELECT table_name, row_id, column_name, old_value, new_value FROM delete_batch_item WHERE batch_id = $1 ORDER BY id`, [b.id])).rows;
@@ -322,7 +325,7 @@ export async function previewClear(db, orgId, termId, level) {
   const effects = [];
   for (const rel of CLEAR_RELATIONS[level]) {
     const { table } = rel;
-    const where = whereOf(rel);
+    const where = whereOf(rel, !tg.archived);
     const n = (await db.query(`SELECT count(*)::int AS n FROM ${table} WHERE ${where}`, [termId, orgId])).rows[0].n;
     if (n) effects.push({ table: rel.table, label: rel.label, count: n, action: rel.how });
   }
@@ -334,17 +337,17 @@ export async function previewClear(db, orgId, termId, level) {
 }
 
 // 학기 비우기 — 트랜잭션 안에서 부른다. confirm 이 학기 이름과 다르면 400, 보관 학기·비울 것 없음은 409.
-export async function clearTerm(client, orgId, termId, level, confirm, userId) {
+export async function clearTerm(client, orgId, termId, level, confirm, userId, force = false) {
   const rels = CLEAR_RELATIONS[level];
   const tg = rels && await findTarget(client, orgId, 'term_clear', termId, { lock: true });
   if (!tg) return null;
-  if (tg.archived) throw httpError(409, t('admin.cascade_err.archived_clear'));
+  if (tg.archived && !force) throw askConfirm('admin.srv_app.archived_clear_ask'); // 되묻고 force 로 허용(T-1371)
   if (confirm !== tg.label) throw httpError(400, t('admin.cascade_err.confirm_mismatch', { 이름: tg.label }));
   const batchId = (await client.query(
     `INSERT INTO delete_batch (org_id, kind, target_id, label, created_by) VALUES ($1, 'term_clear', $2, $3, $4) RETURNING id`,
     [orgId, termId, t('admin.clear_level.batch_label', { 이름: tg.label, 범위: levelName(level) }), userId ?? null],
   )).rows[0].id;
-  const effects = await applyRelations(client, orgId, rels, termId, batchId);
+  const effects = await applyRelations(client, orgId, rels, termId, batchId, !tg.archived);
   if (!effects.length) throw httpError(409, t('admin.cascade_err.nothing_clear'));
   await client.query(`UPDATE delete_batch SET summary = $2 WHERE id = $1`, [batchId, JSON.stringify(effects)]);
   return { batchId: Number(batchId), label: tg.label, level, effects };

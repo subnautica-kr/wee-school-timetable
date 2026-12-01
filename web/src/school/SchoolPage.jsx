@@ -10,7 +10,6 @@ import { GRADE_CEIL, periodsMax } from '../../../shared/periods.js';
 import { useOrgConfig } from '../orgConfig.js';
 import Term from '../Term.jsx';
 import { SCHOOL_TAB_FEATURE, visibleTabs } from '../features.js';
-import { ClearTermButton } from '../settings/DangerZone.jsx';
 import { MenuIntro } from '../grid/Guide.jsx';
 import { useConfirm } from '../Confirm.jsx';
 import { cascadeOpts, useDelete } from '../DeleteDialog.jsx';
@@ -189,10 +188,7 @@ function Semester({ P, admin, term, classes, onDone }) {
       <Err e={err} />
       <Group>
         {admin && <Button color="red" variant="light" onClick={start}>{t('school.semester.start')}</Button>}
-        {admin && !classes?.length && (terms || []).length > 1 && <Button variant="default" onClick={async () => { setErr(''); try { await api('POST', `${P}/terms/import-previous`, {}); onDone(); } catch (e) { setErr(e.message); } }}>{t('school.semester.import_prev')}</Button>}
-        {admin && classes?.length > 0 && (terms || []).length > 1 && (
-          <Text component="div" size="sm" c="dimmed" data-testid="import-blocked">{t('school.semester.import_blocked', { 개수: classes.length })}{' '}<ClearTermButton P={P} level="classes" label={t('school.semester.clear_button')} variant="light" onDone={onDone} /></Text>
-        )}
+        {admin && (terms || []).length > 1 && <Button variant="default" onClick={async () => { setErr(''); try { await api('POST', `${P}/terms/import-previous`, {}); onDone(); } catch (e) { setErr(e.message); } }}>{t('school.semester.import_prev')}</Button>}
         <Select placeholder={t('school.semester.view_ph')} clearable w={200} onChange={view}
           data={(terms || []).filter((tm) => tm.id !== term?.id).map((tm) => ({ value: String(tm.id), label: t('school.semester.term_label', { 년: tm.year, 학기: tm.semester, 상태: termStatus(tm) }) }))} />
       </Group>

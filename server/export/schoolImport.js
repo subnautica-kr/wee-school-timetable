@@ -1,4 +1,4 @@
-import { CEIL } from '../orgConfig.js';
+import { CEIL, firstPeriodsOf, loadConfig } from '../orgConfig.js';
 import { t } from '../../shared/text/index.js';
 import { headed } from './sheetHead.js';
 
@@ -79,7 +79,7 @@ export const gradeSpec = {
     const own = { ...(pc.grades[g] ?? {}) };
     if (x.set.periods != null) own.periods = x.set.periods;
     if (x.set.lunch_after != null) own.lunchAfter = x.set.lunch_after;
-    if (!own.periods) own.periods = g <= 2 ? 5 : 6; // 빠른 시작과 같은 처음 값
+    if (!own.periods) own.periods = firstPeriodsOf(await loadConfig(db, orgId), g); // 학교에 저장된 처음 값(빠른 시작과 같은 곳)
     pc.grades[g] = own;
     await db.query(`UPDATE org SET period_config = $2 WHERE id = $1`, [orgId, JSON.stringify(pc)]);
     const now = (await db.query(`SELECT period_config::text AS v FROM org WHERE id = $1`, [orgId])).rows[0].v;

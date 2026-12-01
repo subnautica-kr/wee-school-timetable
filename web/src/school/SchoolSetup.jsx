@@ -175,8 +175,8 @@ export default function SchoolSetup({ P, goOld, go }) {
             <Badge color={gen.done ? 'green' : 'gray'} variant={gen.done ? 'filled' : 'light'}>{t(gen.done ? 'school.wizard.done' : 'school.wizard.todo')}</Badge>
           </Group>
           <Text size="sm" c="dimmed"><T k="school.wizard_step.generate" /></Text>
-          {!st.ready && <Text size="sm" c="dimmed">{t('school.wizard_check.not_ready')}</Text>}
-          <Group><Button size="xs" disabled={!st.ready} onClick={() => goOld('generate')}>{t('school.wizard_btn.go_generate')}</Button></Group>
+          {!st.ready && <Text size="sm" c="dimmed">{t('school.wizard_check.not_ready')}</Text>} {/* 알림일 뿐 — 단추는 늘 켠다 */}
+          <Group><Button size="xs" onClick={() => goOld('generate')}>{t('school.wizard_btn.go_generate')}</Button></Group>
         </Stack>
       </Card>
     </Stack>

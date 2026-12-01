@@ -109,8 +109,9 @@ export function schoolSetupRouter(pool) {
     issues.no_homeroom = rooms.filter((c) => !c.homeroom_membership_id).map((c) => ({ id: Number(c.id), grade: c.grade, class_no: c.class_no }));
     const homeIds = new Set(rooms.map((c) => Number(c.homeroom_membership_id)).filter(Boolean));
     issues.no_class = people.filter((p) => p.duty === '담임' && !homeIds.has(Number(p.id))).map((p) => ({ id: Number(p.id), name: p.name })); // 문구-예외: 저장 값
-    const checks = Object.entries(issues).map(([key, items]) => ({ key, label: t(`school.setup_issue.${key}`), count: items.length, items: items.slice(0, ITEM_LIMIT) }));
-    const issueTotal = checks.reduce((a, c) => a + c.count, 0);
+    const NOTICE = new Set(['no_homeroom']); // 알림일 뿐 — 문제 건수에서 뺀다(T-1371)
+    const checks = Object.entries(issues).map(([key, items]) => ({ key, label: t(`school.setup_issue.${key}`), count: items.length, notice: NOTICE.has(key), items: items.slice(0, ITEM_LIMIT) }));
+    const issueTotal = checks.filter((c) => !NOTICE.has(c.key)).reduce((a, c) => a + c.count, 0);
 
     const base = [
       { key: 'school', count: grades.length, extra: { classes: rooms.length } },

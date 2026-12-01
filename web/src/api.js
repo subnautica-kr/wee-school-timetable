@@ -26,8 +26,14 @@ const changed = new Set();
 export const onDataChanged = (fn) => { changed.add(fn); return () => changed.delete(fn); };
 export const notifyDataChanged = () => { for (const fn of [...changed]) { try { fn(); } catch { /* 한 화면 실패가 나머지를 막지 않게 */ } } };
 
-export async function api(method, path, body) {
-  const res = await fetch(`/api${path}`, {
+// 지난 학기 되묻기(409 + needConfirm + archived) — 화면마다 따로 처리하지 않고 여기 한 곳에서 묻는다(T-1371)
+let asker = null;
+export const onNeedConfirm = (fn) => { asker = fn; return () => { if (asker === fn) asker = null; }; };
+export const isArchivedAsk = (status, json) => status === 409 && json?.needConfirm === true && json?.archived === true;
+const withForce = (path) => (/[?&]force=1(&|$)/.test(path) ? path : `${path}${path.includes('?') ? '&' : '?'}force=1`);
+
+export async function api(method, path, body, forced = false) {
+  const res = await fetch(`/api${forced ? withForce(path) : path}`, {
     method,
     credentials: 'same-origin',
     headers: { 'Content-Type': body instanceof Blob ? 'application/octet-stream' : 'application/json', 'X-CSRF-Token': csrf },
@@ -37,6 +43,10 @@ export async function api(method, path, body) {
   if (json.csrf) csrf = json.csrf;
   // 서버의 오류 본문을 버리지 않는다: message 는 사람이 읽을 문장, body 는 통째(재확인 사유 목록 등)
   if (!res.ok && isSessionEnded(path, res.status, json)) await endSession(method, path, body);
+  if (!forced && isArchivedAsk(res.status, json)) {
+    const ok = asker ? await asker(json.error) : (typeof window !== 'undefined' && window.confirm(json.error)); // 확인하면 force 를 실어 한 번 더 보낸다
+    if (ok) return api(method, path, body, true);
+  }
   if (!res.ok) throw Object.assign(new Error(json.error || json.message || t('common.api.fail')), { status: res.status, body: json });
   return json;
 }
