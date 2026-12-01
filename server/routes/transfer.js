@@ -8,6 +8,7 @@ import { moveOut } from '../accounts.js';
 import { linkAccount, unlinkAccount, withTx } from '../link.js';
 import { audit } from '../audit.js';
 import { notify } from '../notify.js';
+import { withOrgWords } from '../words.js';
 import { registerCleanup } from '../cleanup.js';
 import { loadConfig } from '../orgConfig.js';
 
@@ -72,13 +73,14 @@ export async function approveTransfer(c, { id, orgId, byUserId = null, auto = fa
   const fromName = await orgName(c, rq.from_org);
   const toName = await orgName(c, rq.to_org);
   const 이름 = from[0].name ?? '';
-  await notify(c, { orgId: rq.to_org, kind: 'transfer.approved', text: t('roster.transfer_notice.approved', { 학교: fromName, 이름: ln.name ?? '' }) });
+  // 받는 학교로 가는 알림은 그 학교의 낱말로 만든다(T-1364)
+  await withOrgWords(c, rq.to_org, () => notify(c, { orgId: rq.to_org, kind: 'transfer.approved', text: t('roster.transfer_notice.approved', { 학교: fromName, 이름: ln.name ?? '' }) }));
   if (auto) await notify(c, { orgId: rq.from_org, kind: 'transfer.auto_approved', text: t('roster.transfer_notice.auto_approved', { 학교: toName, 이름 }) });
   if (vac.homeroom + vac.classes > 0) {
     const 상태 = 값이름('membership.status', MEMBER_STATUS.TRANSFERRED);
     await notify(c, { orgId: rq.from_org, kind: 'roster_vacated', text: t('roster.notice.vacated', { 이름, 상태, 담임: vac.homeroom, 수업: vac.classes }), link: 'tab:school:vacant' });
   }
-  await notify(c, { userId: rq.user_id, orgId: rq.to_org, kind: 'roster.approve', text: t('roster.approve_notice.in', { 학교: toName }) });
+  await withOrgWords(c, rq.to_org, () => notify(c, { userId: rq.user_id, orgId: rq.to_org, kind: 'roster.approve', text: t('roster.approve_notice.in', { 학교: toName }) }));
   return { ok: true, requestId: Number(rq.id), userId: Number(rq.user_id), membershipId: Number(ln.id), moved: ids, vacant: vac };
 }
 
@@ -109,7 +111,7 @@ registerCleanup('transfer-7d', async (db, now) => {
   for (const d of due) {
     const 학교 = await orgName(db, d.from_org);
     const 이름 = d.to_membership_id ? await lineName(db, d.to_membership_id) : '';
-    await notify(db, { orgId: d.to_org, kind: 'transfer.expired', text: t('roster.transfer_notice.expired', { 학교, 이름 }) });
+    await withOrgWords(db, d.to_org, () => notify(db, { orgId: d.to_org, kind: 'transfer.expired', text: t('roster.transfer_notice.expired', { 학교, 이름 }) }));
   }
   return due.length;
 });
@@ -190,7 +192,7 @@ export function transferRouter(pool) {
         await audit(c, { orgId: req.orgId, userId: req.session.userId, action: 'transfer.reject', table: 'transfer_request', rowId: rq.id });
         const 학교 = await orgName(c, req.orgId);
         const 이름 = rq.to_membership_id ? await lineName(c, rq.to_membership_id) : '';
-        await notify(c, { orgId: rq.to_org, kind: 'transfer.rejected', text: t('roster.transfer_notice.rejected', { 학교, 이름 }) });
+        await withOrgWords(c, rq.to_org, () => notify(c, { orgId: rq.to_org, kind: 'transfer.rejected', text: t('roster.transfer_notice.rejected', { 학교, 이름 }) }));
         return { ok: true, requestId: Number(rq.id) };
       });
       if (out.error) return send(res, out);

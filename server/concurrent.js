@@ -2,6 +2,7 @@
 // 날짜는 전부 한국 시간(KST) 기준 'YYYY-MM-DD' 글자로 다룬다(DATE 칸은 SQL 에서 to_char 로 읽는다 — 시간대 어긋남 방지).
 import { registerCleanup } from './cleanup.js';
 import { notify } from './notify.js';
+import { withOrgWords } from './words.js';
 import { unlinkAccount } from './link.js';
 import { t } from '../shared/text/index.js';
 import { DORMANT_REASON } from '../shared/codes.js';
@@ -52,8 +53,10 @@ export async function notifyConcurrent(db, { key, orgId, userId, name, until, ho
   const home = hs.length ? await orgName(db, hs[0]) : here;
   const kind = `concurrent.${key}`;
   const vars = { 이름: name ?? '', 기한: until };
-  for (const h of hs) await notify(db, { orgId: h, kind, text: t(`roster.concurrent_notice.${key}`, { ...vars, 학교: here }) });
-  await notify(db, { orgId, kind, text: t(`roster.concurrent_notice.${key}`, { ...vars, 학교: home }) });
+  // 각 학교로 가는 소식은 그 학교의 낱말로(T-1364)
+  const send = (to, 학교) => withOrgWords(db, to, () => notify(db, { orgId: to, kind, text: t(`roster.concurrent_notice.${key}`, { ...vars, 학교 }) }));
+  for (const h of hs) await send(h, here);
+  await send(orgId, home);
 }
 
 // 정리 작업 — ① 끝나기 30일 안으로 들어온 겸임에 소식 한 번(concurrent_warned_until 이 기한과 같으면 이미 낸 것)

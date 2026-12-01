@@ -144,3 +144,20 @@ test('경로: 낱말을 바꾼 학교의 서버 응답이 고른 낱말 · 기�
   assert.equal(pa.status, 200);
   assert.deepEqual(pa.json.errors, [], '기본 학교는 지금 그대로');
 });
+
+test('다른 학교로 가는 알림은 받는 학교의 낱말로 만든다(겸임 소식 두 학교)', async () => {
+  const { notifyConcurrent } = await import('../server/concurrent.js');
+  const { currentWords } = await import('../shared/text/index.js');
+  const seen = []; // INSERT 순간 범위에 실린 낱말 — [받는 학교, 낱말]
+  const db = {
+    query: async (sql, p) => {
+      if (/FROM org WHERE id/.test(sql) && /config->'words'/.test(sql)) return { rows: [{ words: p[0] === 2 ? WORDS : null }] };
+      if (/SELECT name FROM org/.test(sql)) return { rows: [{ name: `학교${p[0]}` }] };
+      if (/INSERT INTO notification/.test(sql)) { seen.push([p[1], currentWords()['보결'] ?? '보결']); return { rows: [{ id: 1 }] }; }
+      throw new Error(`예상 밖 질의: ${sql}`);
+    },
+  };
+  // 겸임 학교 = 2(낱말 바꿈) · 본 소속 = 1(기본)
+  await notifyConcurrent(db, { key: 'linked', orgId: 2, userId: 9, name: '가', until: '2026-12-31', homes: [1] });
+  assert.deepEqual(seen, [[1, '보결'], [2, '대강']], '각 알림이 받는 학교의 낱말 범위에서 저장된다');
+});
