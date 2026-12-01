@@ -1,0 +1,115 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Alert, Button, Group, SegmentedControl, Select, Stack, Text } from '@mantine/core';
+import { api, pinsBulk } from '../api.js';
+import { useOrgConfig } from '../orgConfig.js';
+import { t, 값이름 as valueName } from '../../../shared/text/index.js'; // 문구-예외: 함수 이름
+import { PIN_KIND, buildBody, cellExists, cellKey, countsOf, gridShape, pinMap, toggleCell } from './pinGrid.js';
+
+// 읽기 전용 목록 하나를 불러온다(null = 아직)
+function useList(path) {
+  const [data, setData] = useState(null);
+  const [n, setN] = useState(0);
+  useEffect(() => { let live = true; api('GET', path).then((r) => { if (live) setData(r); }).catch(() => { if (live) setData([]); }); return () => { live = false; }; }, [path, n]);
+  return [data, () => setN((x) => x + 1)];
+}
+
+// 고정·금지 격자 — 대상을 고르고, 칸을 눌러 모았다가, 고정·금지·풀기 중 하나를 한 번에 보낸다.
+// 칸 고르기(toggleCell · lineCells)는 pinGrid.js 에 함수로 있어 머리 누르기도 같은 길로 얹는다.
+export default function PinGrid({ P, kind, onChanged }) {
+  const org = useOrgConfig(P);
+  const DAYS = org.weekdays;
+  const [periodCfg] = useList(`${P}/school/periods`);
+  const [people] = useList(`${P}/specialists`);
+  const [classes] = useList(`${P}/classrooms`);
+  const [rooms] = useList(`${P}/special-rooms`);
+  const [subjects] = useList(`${P}/subjects`);
+  const [pins, reloadPins] = useList(`${P}/pins?target_kind=${encodeURIComponent(kind)}`);
+  const [target, setTarget] = useState(null);
+  const [action, setAction] = useState(PIN_KIND.BAN);
+  const [subject, setSubject] = useState(null);
+  const [picked, setPicked] = useState(() => new Set());
+  const [res, setRes] = useState(null);
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const targets = kind === PIN_KIND.CLASS ? (classes || []).map((x) => ({ value: String(x.id), label: `${x.grade}-${x.class_no}`, grade: x.grade })) // 문구-예외: 반 이름 꼴(목록 화면과 같다)
+    : kind === PIN_KIND.TEACHER ? (people || []).map((x) => ({ value: String(x.membership_id), label: x.name }))
+      : (rooms || []).map((x) => ({ value: String(x.id), label: x.name }));
+  const grade = targets.find((x) => x.value === target)?.grade ?? null;
+  const shape = useMemo(() => gridShape(periodCfg, kind, grade, DAYS.length), [periodCfg, kind, grade, DAYS.length]);
+  const mine = useMemo(() => pinMap(pins, target), [pins, target]);
+  const subjectName = (id) => (subjects || []).find((x) => x.id === id)?.name ?? '';
+
+  const pickTarget = (v) => { setTarget(v); setPicked(new Set()); setRes(null); setMsg(''); setErr(''); };
+  const press = (w, p) => setPicked((s) => toggleCell(s, w, p));
+  const send = async () => {
+    setBusy(true); setErr(''); setMsg('');
+    try {
+      const r = await pinsBulk(P, buildBody({ kind, targetId: target, action, picked, subjectId: subject }));
+      setRes(r); setPicked(new Set()); reloadPins(); onChanged?.();
+    } catch (e) { setErr(e.message); } finally { setBusy(false); }
+  };
+  const undo = async () => {
+    setBusy(true); setErr('');
+    try { await api('POST', `${P}/school-setup/undo`, { batchId: res.batchId }); setRes(null); setMsg(t('school.pin.grid_undone')); reloadPins(); onChanged?.(); } catch (e) { setErr(e.message); } finally { setBusy(false); }
+  };
+  const counts = res ? countsOf(res) : null;
+  const actions = [PIN_KIND.FIX, PIN_KIND.BAN, PIN_KIND.RELEASE].map((k) => ({ value: k, label: k === PIN_KIND.RELEASE ? t('school.pin.grid_release') : valueName('pin.kind', k) }));
+
+  return (
+    <Stack gap="xs" data-testid="pin-grid">
+      <Text size="xs" c="dimmed">{t('school.pin.grid_hint')}</Text>
+      <Group align="end">
+        <Select placeholder={valueName('pin.target_kind', kind)} data={targets} value={target} onChange={pickTarget} searchable w={150} />
+        <SegmentedControl size="xs" value={action} onChange={setAction} data={actions} />
+        {action === PIN_KIND.FIX && kind === PIN_KIND.CLASS && <Select placeholder={t('school.pin.subject_ph')} description={t('school.pin.subject_hint')} clearable data={(subjects || []).map((x) => ({ value: String(x.id), label: x.name }))} value={subject} onChange={setSubject} w={140} />}
+      </Group>
+      {!target ? <Text size="sm" c="dimmed">{t('school.pin.grid_pick_target')}</Text> : (
+        <div style={{ overflowX: 'auto', maxWidth: '100%' }} data-testid="pin-grid-scroll">
+          <table style={{ borderCollapse: 'collapse' }}>
+            <thead>
+              <tr>
+                <th style={{ padding: 2 }}><Text size="xs" c="dimmed">{t('school.pin.grid_period_head')}</Text></th>
+                {DAYS.map((d) => <th key={d} style={{ padding: 2 }}><Text size="sm">{d}</Text></th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {Array.from({ length: shape.rows }, (_, i) => i + 1).map((p) => (
+                <tr key={p}>
+                  <th style={{ padding: 2 }}><Text size="sm">{p}</Text></th>
+                  {DAYS.map((d, di) => {
+                    const w = di + 1;
+                    const on = picked.has(cellKey(w, p));
+                    const pin = (mine.get(cellKey(w, p)) || [])[0];
+                    const text = pin ? `${valueName('pin.kind', pin.kind)}${pin.subject_id ? ` ${subjectName(pin.subject_id)}` : ''}` : '';
+                    return (
+                      <td key={d} style={{ padding: 2 }}>
+                        <Button size="compact-sm" w={64} px={2} variant={on ? 'filled' : pin ? 'light' : 'default'} color={pin?.kind === PIN_KIND.FIX ? 'blue' : 'gray'} disabled={!cellExists(shape, w, p)} aria-pressed={on} aria-label={t('school.pin.grid_cell_label', { 요일: d, 교시: p })} data-testid={`pin-cell-${w}-${p}`} onClick={() => press(w, p)}>
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 11 }}>{on ? '✓' : ''}{text}</span>
+                        </Button>
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <Group>
+        <Button disabled={!target || !picked.size || busy} loading={busy} onClick={send} data-testid="pin-send">{t('school.pin.grid_send', { 개수: picked.size })}</Button>
+        <Button variant="subtle" disabled={!picked.size || busy} onClick={() => setPicked(new Set())}>{t('school.pin.grid_clear')}</Button>
+      </Group>
+      {err && <Alert color="red">{err}</Alert>}
+      {msg && <Alert color="green">{msg}</Alert>}
+      {counts && (
+        <Alert color={res.rejected?.length ? 'yellow' : 'green'} data-testid="pin-result">
+          <Text size="sm">{t('school.pin.grid_result', counts)}</Text>
+          {(res.rejected || []).slice(0, 5).map((x, i) => <Text key={i} size="xs">{t('school.pin.grid_rejected_line', { 요일: DAYS[x.weekday - 1] ?? x.weekday, 교시: x.period, 사유: x.reason })}</Text>)}
+          {res.batchId && <Button variant="subtle" size="compact-xs" disabled={busy} onClick={undo}>{t('school.pin.grid_undo')}</Button>}
+        </Alert>
+      )}
+    </Stack>
+  );
+}
