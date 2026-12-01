@@ -41,7 +41,7 @@ const removeRoute = (pool, kind) => guard(async (req, res) => {
   if (!p.success) return notFound(res);
   const out = await inTx(pool, (c) => removeWithCascade(c, req.orgId, kind, p.data, req.session.userId, forced(req)));
   if (!out) return notFound(res);
-  await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: `${kind}.delete`, table: kind, rowId: p.data, after: { name: out.label, batch: out.batchId } });
+  await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: `${kind}.delete`, table: kind, rowId: p.data, after: { name: out.label, batch: out.batchId, ...(forced(req) && { force: true }) } });
   res.json({ ok: true, batchId: out.batchId });
 });
 

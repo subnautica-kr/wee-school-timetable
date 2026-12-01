@@ -8,6 +8,8 @@ import { overHours, periodsMax, periodsOn } from '../../../shared/periods.js';
 import { DEFAULTS, useOrgConfig } from '../orgConfig.js';
 import { featureOn } from '../features.js';
 import { genNoteTexts } from './genNotes.js';
+import { defaultDraftName } from './draftName.js';
+import { todayStr } from '../today.js';
 import { teacherNames } from '../grid/secondTeacher.js';
 import { markedName, vacantText } from '../grid/vacant.js';
 import { hasTeacher } from '../../../shared/cellTeachers.js';
@@ -70,7 +72,7 @@ export default function AutoGen({ P, onGoVacant, onGoLoads }) {
   return (
     <Stack>
       {error && <Alert color="red" withCloseButton onClose={() => setError('')}>{error}</Alert>}
-      <Generator P={P} input={gin} onGoVacant={onGoVacant} onGoLoads={onGoLoads} onSaved={(t) => { loadList(); setTid(t.id); }} />
+      <Generator P={P} input={gin} list={list} onGoVacant={onGoVacant} onGoLoads={onGoLoads} onSaved={(t) => { loadList(); setTid(t.id); }} />
       <Drafts P={P} input={gin} list={list} tid={tid} setTid={setTid} reload={loadList} />
     </Stack>
   );
@@ -88,7 +90,7 @@ export const clampOpt = (o) => ({
   mealGap: o?.mealGap !== false,
 });
 
-function Generator({ P, input, onSaved, onGoVacant, onGoLoads }) {
+function Generator({ P, input, list = [], onSaved, onGoVacant, onGoLoads }) {
   const softOn = featureOn(useOrgConfig(P).features, 'soft'); // 4단계(생성 설정)가 꺼져 있으면 가중을 바꿀 곳이 없다
   const [opt, setOptState] = useState(() => clampOpt(readOpt(P)));
   const setOpt = (o) => { const c = clampOpt({ ...opt, ...o }); setOptState(c); try { localStorage.setItem(optKey(P), JSON.stringify(c)); } catch { /* 기억 못 해도 이번 화면엔 쓴다 */ } };
@@ -133,9 +135,10 @@ function Generator({ P, input, onSaved, onGoVacant, onGoLoads }) {
     w.postMessage({ input: { ...input, hardOff: opt.mealGap ? [] : ['teacherMealGap'] }, k, perMs: Math.round(opt.sec * 1000), init: resume ? saved.candidates[0]?.cells : null });
   };
   const cand = res?.candidates?.[rank];
+  const autoName = defaultDraftName(list.map((x) => x.name), todayStr()); // 이름을 안 적어도 저장된다
   const save = async () => {
     try {
-      const r = await api('POST', `${P}/timetables/generated`, { name: name.trim(), cells: cand.cells, gen_info: { rank, hard: cand.hard, rr: cand.rr, soft: cand.soft, unplaced: cand.unplaced } });
+      const r = await api('POST', `${P}/timetables/generated`, { name: name.trim() || autoName, cells: cand.cells, gen_info: { rank, hard: cand.hard, rr: cand.rr, soft: cand.soft, unplaced: cand.unplaced } });
       setName('');
       const fx = saveFix(input.classrooms, r, { unplaced: cand.unplaced, over });
       setMsg({ color: fx.warn ? 'yellow' : 'green', text: savedText(r), tid: fx.tid, classIds: fx.classIds, at: res.at, rank }); // 못 놓은 수업만 있어도 단추(T-1354)
@@ -200,8 +203,8 @@ function Generator({ P, input, onSaved, onGoVacant, onGoLoads }) {
           {genNoteTexts(cand).map((s) => <Text key={s} size="sm" c="yellow.8">{s}</Text>)}
           {res.skipped > 0 && <Text size="sm" c="yellow.8">{t('generate.gen_cand.skipped', countV(res.skipped))}</Text>}
           <Group align="end">
-            <TextInput label={t('generate.gen_save.name_label')} placeholder={t('generate.gen_save.name_ph')} value={name} onChange={(e) => setName(e.currentTarget.value)} />
-            <Button disabled={!name.trim()} onClick={save}>{t('generate.gen_save.save')}</Button>
+            <TextInput label={t('generate.gen_save.name_label')} placeholder={autoName} value={name} onChange={(e) => setName(e.currentTarget.value)} />
+            <Button onClick={save}>{t('generate.gen_save.save')}</Button>
           </Group>
           <ResultView input={input} cells={cand.cells} />
         </Stack>
@@ -212,7 +215,7 @@ function Generator({ P, input, onSaved, onGoVacant, onGoLoads }) {
 
 function Drafts({ P, input, list, tid, setTid, reload }) {
   const [d, setD] = useState(null);
-  const [date, setDate] = useState('');
+  const [date, setDate] = useState(() => todayStr()); // 확정 날짜는 오늘로 미리 채운다
   const [copyName, setCopyName] = useState('');
   const [msg, setMsg] = useState(null);
   const [info, setInfo] = useState(null); // 그 시안의 생성 정보(못 놓은 수업) — 패널 「격자에서 고치기」의 첫 반(T-1354)
@@ -247,7 +250,7 @@ function Drafts({ P, input, list, tid, setTid, reload }) {
             {tt.status === STATUS.DRAFT ? (
               <>
                 <TextInput type="date" label={t('generate.drafts_confirm.start_label')} value={date} onChange={(e) => setDate(e.currentTarget.value)} />
-                <Button color="green" disabled={!date} onClick={act(async () => {
+                <Button color="green" disabled={!date.trim()} onClick={act(async () => {
                   if (!(await ask(confirmAsk(tt, date), { yes: t('generate.drafts_confirm.confirm') }))) return;
                   const r = await api('POST', `${P}/timetables/${tid}/confirm`, { starts_on: date });
                   setMsg({ color: r.notes?.length ? 'yellow' : 'green', text: `${t('generate.drafts_confirm.confirmed')}${r.notes?.length ? ` ${r.notes.map((n) => n.detail).join(' · ')}` : ''}` });

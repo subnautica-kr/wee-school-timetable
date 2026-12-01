@@ -222,6 +222,8 @@ export default {
     "csrf_bad": "요청을 확인할 수 없어요. 새로고침 해 주세요.",
     "archived_tt": "지난 학기 시간표를 고치는 거예요. 계속할까요?",
     "archived": "지난 학기 자료를 고치는 거예요. 계속할까요?",
+    "archived_restore_ask": "지난 학기 자료를 되살리는 거예요. 계속할까요?",
+    "archived_clear_ask": "지난 학기를 비우는 거예요. 계속할까요?",
     "fail": "처리하지 못했어요"
   },
   "srv_boot": {
@@ -303,7 +305,7 @@ export default {
     "already_restored": "이미 되살린 묶음이에요",
     "archived_restore": "보관된 학기는 되살릴 수 없어요",
     "restore_dup": "같은 것이 이미 있어 되살릴 수 없어요. 지금 있는 같은 이름의 것을 먼저 지우거나 이름을 바꾼 뒤 다시 되살려 주세요",
-    "archived_clear": "보관된 학기는 비울 수 없어요",
+    "archived_clear": "지난 학기를 비워요",
     "confirmed_clear": "확정된 시간표 {수}개가 함께 비워져요",
     "confirm_mismatch": "확인 글자가 달라요. 「{이름}」을 그대로 입력해 주세요",
     "nothing_clear": "비울 것이 없어요"

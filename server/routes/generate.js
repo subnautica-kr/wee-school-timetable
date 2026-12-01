@@ -8,6 +8,7 @@ import { currentTerm } from './school.js';
 import { CEIL, limitWarnings, loadConfig, periodsOf, withWarnings } from '../orgConfig.js';
 import { audit } from '../audit.js';
 import { removeWithCascade } from '../cascade.js';
+import { forced } from '../lastAdmin.js';
 import { expandMaster, inactiveMembers, vacantOf } from './loads.js';
 import { fail } from '../fail.js';
 import { draftParams } from '../draftScope.js';
@@ -194,11 +195,11 @@ export function generateRouter(pool) {
     try {
       const tt = await getTt(req);
       if (!tt) return notFound(res);
-      const out = await tx((c) => removeWithCascade(c, req.orgId, 'timetable', tt.id, req.session.userId));
+      const out = await tx((c) => removeWithCascade(c, req.orgId, 'timetable', tt.id, req.session.userId, forced(req)));
       if (!out) return notFound(res);
-      await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'timetable.delete', table: 'timetable', rowId: tt.id, after: { name: out.label, batch: out.batchId } });
+      await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'timetable.delete', table: 'timetable', rowId: tt.id, after: { name: out.label, batch: out.batchId, ...(forced(req) && { force: true }) } });
       res.json({ ok: true, batchId: out.batchId });
-    } catch (e) { e.expose ? res.status(e.status).json({ error: e.message }) : next(e); }
+    } catch (e) { e.expose ? res.status(e.status).json({ error: e.message, ...e.extra }) : next(e); }
   });
 
   // 확정 — 적용 시작일과 함께. 확정은 여럿이어도 된다. 같은 시작일 확정본이 있으면 알림만 붙인다.

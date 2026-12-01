@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { requireOrgAction } from '../guard.js';
 import { audit } from '../audit.js';
 import { fail } from '../fail.js';
+import { forced } from '../lastAdmin.js';
 import { CLEAR_LEVELS, KINDS, clearTerm, inTx, preview, previewClear, restoreBatch, undoNewSemester, undoNewSemesterCheck } from '../cascade.js';
 
 // 지우기 뼈대 공통 경로(T-1211): 지우기 전 영향 세기 · 휴지통(지운 묶음) 목록 · 묶음 되살리기.
@@ -39,16 +40,16 @@ export function trashRouter(pool) {
     try {
       const bid = id.safeParse(req.params.bid);
       if (!bid.success) return notFound(res);
-      const out = await inTx(pool, (c) => restoreBatch(c, req.orgId, bid.data));
+      const out = await inTx(pool, (c) => restoreBatch(c, req.orgId, bid.data, forced(req)));
       if (!out) return notFound(res);
-      await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'trash.restore', table: 'delete_batch', rowId: out.batchId, after: { name: out.label } });
+      await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'trash.restore', table: 'delete_batch', rowId: out.batchId, after: { name: out.label, ...(forced(req) && { force: true }) } });
       res.json({ ok: true, ...out });
-    } catch (e) { e.expose ? res.status(e.status).json({ error: e.message }) : next(e); }
+    } catch (e) { e.expose ? res.status(e.status).json({ error: e.message, ...e.extra }) : next(e); }
   });
 
   // 학기 비우기(T-1212): 단계 timetable(시간표·칸) / hours(+시수표·고정) / classes(+반)
   const level = z.enum(CLEAR_LEVELS);
-  const failTx = (res, e) => (e.expose ? res.status(e.status).json({ error: e.message }) : null);
+  const failTx = (res, e) => (e.expose ? res.status(e.status).json({ error: e.message, ...e.extra }) : null);
 
   r.get('/terms/:termId/clear-preview', manage, async (req, res, next) => {
     try {
@@ -68,9 +69,9 @@ export function trashRouter(pool) {
       // 본문이 틀려도 남의 기관·없는 학기는 먼저 404(존재를 흘리지 않는다)
       if (!(await pool.query(`SELECT 1 FROM term WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [tid.data, req.orgId])).rows[0]) return notFound(res);
       if (!p.success) return fail(res, 400, 'admin.err.clear_input');
-      const out = await inTx(pool, (c) => clearTerm(c, req.orgId, tid.data, p.data.level, p.data.confirm.trim(), req.session.userId));
+      const out = await inTx(pool, (c) => clearTerm(c, req.orgId, tid.data, p.data.level, p.data.confirm.trim(), req.session.userId, forced(req)));
       if (!out) return notFound(res);
-      await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'term.clear', table: 'term', rowId: tid.data, after: { name: out.label, level: out.level, batch: out.batchId } });
+      await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'term.clear', table: 'term', rowId: tid.data, after: { name: out.label, level: out.level, batch: out.batchId, ...(forced(req) && { force: true }) } });
       res.json({ ok: true, ...out });
     } catch (e) { failTx(res, e) ?? next(e); }
   });

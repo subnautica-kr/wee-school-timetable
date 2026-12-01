@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { clearAllPartial } from './gen/store.js';
 import { memoClear } from './generate/genMemo.js';
 import { Alert, Anchor, Button, Center, Checkbox, Container, Paper, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
-import { api, clearPending, notifyDataChanged, onSessionEnded, readPending } from './api.js';
+import { api, clearPending, notifyDataChanged, onNeedConfirm, onSessionEnded, readPending } from './api.js';
+import { useConfirm } from './Confirm.jsx';
 import AdminScreens from './admin/Screens.jsx';
 import { t, valueName } from './T.jsx';
 import { CodeGate, SignupForm } from './signup/Signup.jsx';
@@ -99,6 +100,8 @@ export default function App() {
   const [noOrg, setNoOrg] = useState(null);
   const [code, setCode] = useState(codeFromUrl); // 로그인 뒤 바로 쓸 코드(쓰고 나면 비운다)
   const [view, setView] = useState(() => (codeFromUrl() ? 'gate' : 'login')); // gate · login · signup
+  const [ask, askBox] = useConfirm(); // 지난 학기 되묻기 창(api.js 가 부른다)
+  useEffect(() => onNeedConfirm(ask), []); // eslint-disable-line react-hooks/exhaustive-deps
   const [ended, setEnded] = useState(false); // 쓰는 중에 세션이 끊겨 로그인 화면으로 돌아온 것
 
   // 세션 응답을 화면 상태로 — 학교 없는 세션이면 noOrg 가 붙어 온다
@@ -130,5 +133,5 @@ export default function App() {
   }
   const codeRun = code ? <CodeDialog initialCode={code} auto onClose={() => setCode('')} onSession={reload} /> : null; // 로그인 뒤 그 코드가 바로 쓰인다
   if (user.orgId == null && noOrg) return <><PendingScreen user={user} onLogout={logout} onSession={reload} />{codeRun}</>;
-  return <><Home user={user} onLogout={logout} onUser={setUser} />{codeRun}</>;
+  return <><Home user={user} onLogout={logout} onUser={setUser} />{codeRun}{askBox}</>;
 }

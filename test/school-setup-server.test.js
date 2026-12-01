@@ -99,7 +99,8 @@ test('학교 자료 넣기 서버: 한 바퀴', { skip: !HAS_DB && 'DATABASE_URL
     assert.equal(c('no_class').count, 1, '담임 줄은 있는데 맡은 반이 없음');
     assert.equal(c('over_teacher').count, 0);
     assert.equal(c('incomplete').count, 0);
-    assert.ok(st.issueTotal >= 7);
+    assert.equal(c('no_homeroom').notice, true, '담임 없는 반은 알림');
+    assert.equal(st.issueTotal, 2, '알림(담임 없는 반)은 문제 건수에서 뺀다');
     assert.equal(stepNo(st, 'check').done, false);
     assert.equal(st.ready, true);
   });
