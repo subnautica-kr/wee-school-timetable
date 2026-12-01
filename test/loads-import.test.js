@@ -100,7 +100,10 @@ test('올리기: 학년 전체·반 목록이 반마다 줄로 · 교사 못 찾
     [`${tag}-s01`, '없는교과', 5, '2', 1, ''], // 교과 못 찾음 — 빈 줄로도 못 받음
   ]);
   const pv = (await call('POST', `${P}/loads/preview`, file)).json;
-  assert.deepEqual([pv.ok, pv.unread, pv.blankTeacher], [3, 2, 1]);
+  // T-1373: 처음 보는 선생님·교과만 걸린 줄은 「새로 만들 이름」으로 읽은 줄에 센다(자료 있는 학교라 반영 때 한 번 묻는다)
+  assert.deepEqual([pv.ok, pv.unread, pv.blankTeacher], [5, 0, 0]);
+  assert.deepEqual([pv.rows[3].ok, pv.rows[3].fill, pv.names.teacher, pv.names.subject], [false, true, ['지어낸이름없음'], ['없는교과']]);
+  assert.deepEqual(pv.ask, ['teacher', 'subject']);
   assert.equal(pv.rows[3].reason, tx('output.load_err.teacher_none')); // 버리지 않고 사유와 함께
   assert.equal(pv.rows[4].blank_teacher_ok, false);
   const pick = (x) => ({ membership_id: x.membership_id, subject_id: x.subject_id, classroom_ids: x.classroom_ids, hours: x.hours, block: x.block });

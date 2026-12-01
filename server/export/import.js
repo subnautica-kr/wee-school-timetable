@@ -4,7 +4,7 @@ import { t, liveText, bothWords } from '../../shared/text/index.js';
 import { dutyFromText, loadConfig } from '../orgConfig.js';
 import { loadsSpec, pinsSpec } from './loadsImport.js';
 import { gradeSpec, roomsSpec } from './schoolImport.js';
-import { headed } from './sheetHead.js';
+import { EXAMPLE_ROW, headed } from './sheetHead.js';
 
 // 담임 과목 취합본 읽기 — 엑셀(.xlsx) · 한글(.hwpx). 못 읽은 줄은 버리지 않고 ok:false 로 돌려 화면이 빨강으로 보인다.
 // 머리 글자는 문구 파일 output.import_head 한 곳 — 올리면 parseRows 가 이 낱말(학년·반·교과·시수)로 열을 다시 찾는다
@@ -241,6 +241,7 @@ export async function planSheet(db, orgId, spec, rows) {
   for (let li = 1; li < rows.length; li++) {
     const r = rows[li] ?? [];
     if (!r.some((c) => c)) continue;
+    if (EXAMPLE_ROW.test(cellAt(r, ci[0]))) continue; // 양식 보기 줄(「예) 가나다」) — 못 읽음으로 세지 않는다
     const line = li + 1;
     const bad = (col, key, msg, unknown) => plan.errors.push({ line, col, key, msg, ...(unknown ? { unknown } : {}) }); // unknown: 처음 보는 이름(T-1369)
     const keyText = cellAt(r, ki);

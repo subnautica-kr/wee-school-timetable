@@ -1,7 +1,7 @@
 import ExcelJS from 'exceljs';
 import { CEIL } from '../orgConfig.js';
 import { t, 값이름, liveText } from '../../shared/text/index.js';
-import { headed } from './sheetHead.js';
+import { EXAMPLE_ROW, headed } from './sheetHead.js';
 
 // 시수표 올리기 — 양식 · 표 읽기. 못 읽은 줄은 버리지 않고 사유와 함께 돌려준다(미리보기가 빨강으로 보인다).
 // 열: 교사(이름 또는 로그인 ID) · 교과 · 학년 · 반 · 주당 시수 · 연강 · 둘째 교사 · 함께 시수. 새 열은 전부 선택 항목 — 연강·둘째 교사 열이 없어도 읽힌다.
@@ -55,12 +55,23 @@ export function parseLoadRows(table, { people, classrooms, subjects }) {
     if (i === hi || !r.some((c) => c)) return;
     if (hi < 0 && i === 0 && !/\d/.test(`${at(r, 'grade')}${at(r, 'hours')}`)) return; // 머리 없는 파일의 제목 줄
     const who = String(at(r, 'who')).trim();
+    if (EXAMPLE_ROW.test(who)) return; // 양식 보기 줄 — 조용히 건너뛴다(못 읽음으로 세지 않음)
     const subName = String(at(r, 'sub')).trim();
     const num = (v) => { const m = /\d+/.exec(String(v ?? '')); return m ? Number(m[0]) : null; };
-    const gradeRaw = String(at(r, 'grade')).trim();
+    let gradeRaw = String(at(r, 'grade')).trim();
+    let clsRaw = String(at(r, 'cls')).trim();
+    // 학년 칸이 비었는데 반 칸에 학년이 든 꼴(「1학년 1반」·「1학년 1·2반」·「1학년 전체」·「3-1」) — 반 칸에서 학년을 뗀다
+    if (!gradeRaw && clsRaw) {
+      const g = /^(\d{1,2})\s*학년\s*(.*)$/.exec(clsRaw) ?? /^(\d{1,2})\s*-\s*(\d{1,3})\s*(?:반)?$/.exec(clsRaw); // 문구-예외: 올린 칸 읽기
+      if (g) { gradeRaw = g[1]; clsRaw = String(g[2] ?? '').replace(/전체/g, '').trim(); } // 문구-예외: 올린 칸 읽기
+    }
     const grade = gradeRaw ? num(gradeRaw) : null;
     const hours = num(at(r, 'hours'));
     const why = [];
+    // 처음 보는 이름(T-1373) — 학교 자료 넣기와 같은 꼴 { kind, value[, grade, class_no] }. 이것만 걸린 줄은 만들어 넣으면 읽힌다.
+    const names = [];
+    const soft = [];
+    const unknown = (u, reason) => { names.push(u); soft.push(reason); };
     let teacherMissing = false;
     let membership_id = null;
     const findPerson = (name) => {
@@ -70,7 +81,7 @@ export function parseLoadRows(table, { people, classrooms, subjects }) {
     if (!who) { why.push(t('output.load_err.teacher_empty')); teacherMissing = true; } else {
       const byName = findPerson(who);
       if (byName.length === 1) membership_id = Number(byName[0].membership_id);
-      else if (byName.length > 1) { why.push(t('output.load_err.teacher_dup')); teacherMissing = true; } else { why.push(t('output.load_err.teacher_none')); teacherMissing = true; }
+      else if (byName.length > 1) { why.push(t('output.load_err.teacher_dup')); teacherMissing = true; } else { unknown({ kind: 'teacher', value: who }, t('output.load_err.teacher_none')); teacherMissing = true; }
     }
     // 둘째 교사(선택 · 명단의 누구나) · 함께 시수(비우면 전부)
     const who2 = String(at(r, 'who2')).trim();
@@ -79,7 +90,9 @@ export function parseLoadRows(table, { people, classrooms, subjects }) {
     if (who2) {
       const p2 = findPerson(who2);
       if (p2.length === 1) second_membership_id = Number(p2[0].membership_id);
-      else why.push(p2.length > 1 ? t('output.load_err.second_dup') : t('output.load_err.second_none'));
+      else if (p2.length > 1) why.push(t('output.load_err.second_dup'));
+      else if (who2 === who) why.push(t('output.load_err.second_same'));
+      else unknown({ kind: 'teacher', value: who2 }, t('output.load_err.second_none'));
       if (second_membership_id && second_membership_id === membership_id) { why.push(t('output.load_err.second_same')); second_membership_id = null; }
       const h2raw = String(at(r, 'hours2')).trim();
       if (h2raw) {
@@ -90,13 +103,14 @@ export function parseLoadRows(table, { people, classrooms, subjects }) {
       }
     }
     const sb = bySub.get(norm(subName));
-    if (!sb) why.push(subName ? t('output.load_err.subject_none') : t('output.load_err.subject_empty'));
+    if (!sb) { if (subName) unknown({ kind: 'subject', value: subName }, t('output.load_err.subject_none')); else why.push(t('output.load_err.subject_empty')); }
     if (!(hours > 0)) why.push(t('output.load_err.hours_bad'));
     else if (hours > CEIL.loadPerWeek) why.push(t('output.load_err.hours_ceil', { 한도: CEIL.loadPerWeek }));
     const blk = parseBlock(at(r, 'block'));
     if (blk.bad) why.push(blk.bad);
     // 반: 학년·반 모두 비움 = 학교 전체(classroom_id 비움) · 학년만 = 그 학년 전체 · 학년+반 목록
-    const pc = parseClassCell(at(r, 'cls'));
+    // 없는 반은 반 칸에 적힌 번호로 만들어 메운다(T-1373). 「그 학년 전체」인데 반이 하나도 없으면 몇 반인지 셀 수 없어 그 줄만 못 읽음.
+    const pc = parseClassCell(clsRaw);
     let classroom_ids = null; // null = 학교 전체
     let target = t('output.load_target.school');
     if (pc.bad) why.push(pc.bad);
@@ -107,17 +121,24 @@ export function parseLoadRows(table, { people, classrooms, subjects }) {
       const inGrade = classrooms.filter((c) => c.grade === grade);
       const picked = pc.all ? inGrade : inGrade.filter((c) => pc.nums.includes(c.class_no));
       const lost = pc.all ? [] : pc.nums.filter((n) => !inGrade.some((c) => c.class_no === n));
-      if (!inGrade.length) why.push(t('output.load_err.grade_empty', { 학년: grade }));
-      else if (lost.length) why.push(t('output.load_err.class_lost', { 학년: grade, 반: lost.join('·') }));
+      const fits = grade >= 1 && grade <= CEIL.grades;
+      if (pc.all && !inGrade.length) why.push(t('output.load_err.grade_empty', { 학년: grade }));
+      else if (lost.length && !fits) why.push(t('output.load_err.class_lost', { 학년: grade, 반: lost.join('·') }));
+      else if (lost.length) {
+        for (const n of lost) names.push({ kind: 'classroom', value: `${grade}-${n}`, grade, class_no: n });
+        soft.push(inGrade.length ? t('output.load_err.class_lost', { 학년: grade, 반: lost.join('·') }) : t('output.load_err.grade_empty', { 학년: grade }));
+      }
       classroom_ids = picked.map((c) => Number(c.id));
       target = pc.all ? t('output.load_target.grade_all', { 학년: grade, 수: picked.length }) : t('output.load_target.grade_cls', { 학년: grade, 반: pc.nums.join('·') });
     }
     // 교사만 못 맞춘 줄(다른 건 다 읽힘)은 「교사 빈 줄로 받기」로 고를 수 있다
-    const onlyTeacher = teacherMissing && why.length === 1;
+    const all = [...why, ...soft];
+    const onlyTeacher = teacherMissing && all.length === 1;
     out.push({
-      line: i + 1, teacher: who, subject: subName, grade, cls: String(at(r, 'cls')).trim(), hours, block: blk.block ?? 1, target,
+      line: i + 1, teacher: who, subject: subName, grade, cls: clsRaw, hours, block: blk.block ?? 1, target,
       membership_id, ...(who2 ? { second_teacher: who2, second_membership_id, second_hours } : {}), subject_id: sb ? Number(sb.id) : null, classroom_ids,
-      ok: !why.length, blank_teacher_ok: onlyTeacher, reason: why.join(' · '),
+      ok: !all.length, blank_teacher_ok: onlyTeacher, reason: all.join(' · '),
+      ...(names.length ? { names, fill: !why.length } : {}), // fill: 처음 보는 이름만 만들면 읽히는 줄
     });
   });
   return out;
@@ -318,6 +339,8 @@ export async function newNames(db, orgId, plan, userId) {
   for (const k of kinds) empty[k] = (await has[k]()) === 0;
   return { term, list: Object.fromEntries(kinds.map((k) => [k, list[k]])), empty, ask: kinds.filter((k) => !empty[k]) };
 }
+// 시수표 탭 미리보기 줄(parseLoadRows) → newNames 가 읽는 꼴. 만들면 읽히는 줄(fill)의 이름만 센다.
+export const rowNames = (rows) => ({ errors: rows.filter((x) => x.fill).flatMap((x) => x.names.map((unknown) => ({ unknown }))) });
 // 이름 목록만(화면·응답용) — { teacher: ['…'], classroom: ['3-1'] }
 export const nameText = (list) => Object.fromEntries(Object.entries(list).map(([k, xs]) => [k, xs.map((x) => x.value)]));
 

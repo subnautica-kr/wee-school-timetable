@@ -4,7 +4,8 @@ import { requireOrgAction } from '../guard.js';
 import { applyLevels, getRuleLevels } from '../rules.js';
 import { currentTerm } from './school.js';
 import { CEIL, limitWarnings, loadConfig, withWarnings } from '../orgConfig.js';
-import { makeLoadTemplate, parseLoadRows } from '../export/loadsImport.js';
+import { addNames, makeLoadTemplate, nameText, newNames, parseLoadRows, rowNames } from '../export/loadsImport.js';
+import { inTx } from '../cascade.js';
 import { readTable } from '../export/import.js';
 import { t } from '../../shared/text/index.js';
 import { teachersOf } from '../../shared/cellTeachers.js';
@@ -163,25 +164,65 @@ export function loadsRouter(pool) {
     } catch (e) { next(e); }
   });
   const raw = express.raw({ type: 'application/octet-stream', limit: '5mb' });
+  // 미리보기·반영이 함께 읽는 목록 — 지금 학기 반 · 교과 · 재직 명단
+  const listsOf = async (db, orgId, termId) => ({
+    classrooms: (await db.query(`SELECT id, grade, class_no FROM classroom WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL`, [orgId, termId])).rows,
+    subjects: (await db.query(`SELECT id, name, short_name FROM subject WHERE org_id = $1 AND deleted_at IS NULL`, [orgId])).rows,
+    people: (await db.query(
+      `SELECT m.id AS membership_id, m.name, u.login_id FROM membership m LEFT JOIN app_user u ON u.id = m.user_id WHERE m.org_id = $1 AND m.deleted_at IS NULL AND m.status = '${MEMBER_STATUS.ACTIVE}'`,
+      [orgId],
+    )).rows,
+  });
+  const tableOf = async (req, res) => {
+    if (!Buffer.isBuffer(req.body) || !req.body.length) { fail(res, 400, 'common.err.bad_file'); return null; }
+    try { return await readTable(req.body); } catch (e) {
+      if (e.status === 400) res.status(400).json({ error: e.message }); else fail(res, 400, 'common.err.file_unreadable');
+      return null;
+    }
+  };
+  const read = (x) => x.ok || x.fill;
+  // 미리보기: 처음 보는 선생님·교과·반만 걸린 줄(fill)은 「새로 만들 이름」으로 읽은 줄에 센다(T-1373 · 학교 자료 넣기와 같은 규칙).
+  // ask: 이미 자료가 있는 종류 — 반영할 때 한 번 묻는다.
   r.post('/loads/preview', edit, raw, async (req, res, next) => {
     try {
-      if (!Buffer.isBuffer(req.body) || !req.body.length) return fail(res, 400, 'common.err.bad_file');
-      let table;
-      try { table = await readTable(req.body); } catch (e) {
-        return (e.status === 400 ? res.status(400).json({ error: e.message }) : fail(res, 400, 'common.err.file_unreadable'));
-      }
-      const t = await currentTerm(pool, req.orgId);
-      const classrooms = (await pool.query(`SELECT id, grade, class_no FROM classroom WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL`, [req.orgId, t.id])).rows;
-      const subjects = (await pool.query(`SELECT id, name, short_name FROM subject WHERE org_id = $1 AND deleted_at IS NULL`, [req.orgId])).rows;
-      const people = (await pool.query(
-        `SELECT m.id AS membership_id, m.name, u.login_id FROM membership m LEFT JOIN app_user u ON u.id = m.user_id WHERE m.org_id = $1 AND m.deleted_at IS NULL AND m.status = '${MEMBER_STATUS.ACTIVE}'`,
-        [req.orgId],
-      )).rows;
-      const rows = parseLoadRows(table, { people, classrooms, subjects });
-      res.json({ rows, ok: rows.filter((x) => x.ok).length, unread: rows.filter((x) => !x.ok).length, blankTeacher: rows.filter((x) => x.blank_teacher_ok).length });
+      const table = await tableOf(req, res);
+      if (!table) return;
+      const term = await currentTerm(pool, req.orgId);
+      const rows = parseLoadRows(table, await listsOf(pool, req.orgId, term.id));
+      const fresh = await newNames(pool, req.orgId, rowNames(rows), req.session.userId);
+      res.json({
+        rows, ok: rows.filter(read).length, unread: rows.filter((x) => !read(x)).length, blankTeacher: rows.filter((x) => !read(x) && x.blank_teacher_ok).length,
+        names: fresh ? nameText(fresh.list) : {}, ask: fresh?.ask ?? [],
+      });
     } catch (e) { next(e); }
   });
-  // 읽힌 줄만 넣는다. 교사·교과·반(학년)이 같은 줄이 이미 있으면 시수·연강만 고친다(같은 파일을 또 올려도 두 배가 되지 않음).
+  // 읽힌 줄을 넣는다. 교사·교과·반(학년)이 같은 줄이 이미 있으면 시수·연강만 고친다(같은 파일을 또 올려도 두 배가 되지 않음).
+  async function writeRows(db, orgId, termId, rows) {
+    const okCls = new Set((await db.query(`SELECT id FROM classroom WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL`, [orgId, termId])).rows.map((x) => Number(x.id)));
+    let created = 0; let updated = 0; let skipped = 0;
+    for (const x of rows) {
+      const mem = x.membership_id ?? null;
+      const sb = (await db.query(`SELECT 1 FROM subject WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [x.subject_id, orgId])).rows[0];
+      const mm = mem ? (await db.query(`SELECT 1 FROM membership WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [mem, orgId])).rows[0] : true;
+      const sec = x.second_membership_id ?? null;
+      const m2 = sec ? (await db.query(`SELECT 1 FROM membership WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [sec, orgId])).rows[0] : true;
+      const h2 = sec ? (x.second_hours ?? null) : null;
+      const targets = x.classroom_ids ?? [null];
+      if (!sb || !mm || !m2 || !targets.length || targets.some((c) => c !== null && !okCls.has(c))) { skipped++; continue; }
+      for (const c of targets) {
+        const up = await db.query(
+          `UPDATE teaching_load SET weekly_hours = $6, block = $7,
+                  second_membership_id = COALESCE($8::bigint, second_membership_id), second_hours = CASE WHEN $8::bigint IS NULL THEN second_hours ELSE $9::int END
+            WHERE org_id = $1 AND term_id = $2 AND classroom_id IS NOT DISTINCT FROM $3::bigint AND subject_id = $4 AND membership_id IS NOT DISTINCT FROM $5::bigint AND deleted_at IS NULL`,
+          [orgId, termId, c, x.subject_id, mem, x.hours, x.block, sec, h2]);
+        if (up.rowCount) { updated++; continue; }
+        await db.query(`INSERT INTO teaching_load (org_id, term_id, membership_id, subject_id, classroom_id, weekly_hours, block, second_membership_id, second_hours) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [orgId, termId, mem, x.subject_id, c, x.hours, x.block, sec, h2]);
+        created++;
+      }
+    }
+    return { created, updated, skipped };
+  }
+  const warnOf = async (orgId, rows) => limitWarnings(await loadConfig(pool, orgId), { loadPerWeek: Math.max(0, ...rows.map((x) => x.hours)), block: Math.max(0, ...rows.map((x) => x.block)) });
   // membership_id 가 null 인 줄은 「교사 빈 줄」 — 화면이 「교사 빈 줄로 받기」를 켰을 때만 보낸다.
   const applyBody = z.object({ rows: z.array(z.object({
     membership_id: ref,
@@ -192,35 +233,44 @@ export function loadsRouter(pool) {
     hours: z.number().int().min(1).max(CEIL.loadPerWeek),
     block: z.number().int().min(1).max(CEIL.block).default(1),
   })).max(500) });
-  r.post('/loads/apply', edit, async (req, res, next) => {
+  // 반영 두 꼴: JSON { rows }(id 로 고른 줄) · 파일 그대로(application/octet-stream — 화면이 쓰는 길)
+  // 파일 꼴은 처음 보는 선생님·교과·반을 만들어 넣는다(T-1373) — 학교 자료 넣기와 같은 newNames·addNames.
+  //   그 종류가 비었으면 묻지 않고 만든다 · 이미 있으면 409 needNames 로 한 번 묻는다 → ?names=add(만들고 반영) | skip(그 줄만 빼고 반영)
+  //   ?blank=1 이면 선생님만 못 맞춘 줄을 선생님 칸을 비운 채 넣는다.
+  r.post('/loads/apply', edit, raw, async (req, res, next) => {
     try {
+      if (Buffer.isBuffer(req.body)) {
+        const table = await tableOf(req, res);
+        if (!table) return;
+        const term = await currentTerm(pool, req.orgId);
+        const pick = ['add', 'skip'].includes(req.query.names) ? req.query.names : null;
+        const blank = req.query.blank === '1';
+        let ask = null;
+        const out = await inTx(pool, async (c) => {
+          let rows = parseLoadRows(table, await listsOf(c, req.orgId, term.id));
+          const fresh = await newNames(c, req.orgId, rowNames(rows), req.session.userId);
+          if (fresh?.ask.length && !pick) { ask = fresh; return null; }
+          const { made, created: madeNames } = await addNames(c, req.orgId, fresh, pick === 'add');
+          if (made.length) rows = parseLoadRows(table, await listsOf(c, req.orgId, term.id)); // 만든 이름으로 다시 읽는다
+          const take = rows.filter((x) => x.ok || (blank && x.blank_teacher_ok)).slice(0, 500)
+            .map((x) => ({ ...x, membership_id: x.ok ? x.membership_id : null }));
+          const done = await writeRows(c, req.orgId, term.id, take);
+          return { ...done, take, made: madeNames, unread: rows.length - take.length };
+        });
+        if (ask) {
+          const names = nameText(Object.fromEntries(ask.ask.map((k) => [k, ask.list[k]])));
+          const all = Object.values(names).flat();
+          const list = all.join(', ');
+          return fail(res, 409, 'school.setup_names.ask', { 개수: all.length, 이름: list }, { needNames: true, names, fill: nameText(ask.list) });
+        }
+        const { take, ...body } = out;
+        return res.json(withWarnings({ applied: out.created + out.updated, ...body }, await warnOf(req.orgId, take)));
+      }
       const p = applyBody.safeParse(req.body);
       if (!p.success) return bad(res, p.error);
       const t = await currentTerm(pool, req.orgId);
-      const okCls = new Set((await pool.query(`SELECT id FROM classroom WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL`, [req.orgId, t.id])).rows.map((x) => Number(x.id)));
-      let created = 0; let updated = 0; let skipped = 0;
-      for (const x of p.data.rows) {
-        const mem = x.membership_id ?? null;
-        const sb = (await pool.query(`SELECT 1 FROM subject WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [x.subject_id, req.orgId])).rows[0];
-        const mm = mem ? (await pool.query(`SELECT 1 FROM membership WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [mem, req.orgId])).rows[0] : true;
-        const sec = x.second_membership_id ?? null;
-        const m2 = sec ? (await pool.query(`SELECT 1 FROM membership WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [sec, req.orgId])).rows[0] : true;
-        const h2 = sec ? (x.second_hours ?? null) : null;
-        const targets = x.classroom_ids ?? [null];
-        if (!sb || !mm || !m2 || !targets.length || targets.some((c) => c !== null && !okCls.has(c))) { skipped++; continue; }
-        for (const c of targets) {
-          const up = await pool.query(
-            `UPDATE teaching_load SET weekly_hours = $6, block = $7,
-                    second_membership_id = COALESCE($8::bigint, second_membership_id), second_hours = CASE WHEN $8::bigint IS NULL THEN second_hours ELSE $9::int END
-              WHERE org_id = $1 AND term_id = $2 AND classroom_id IS NOT DISTINCT FROM $3::bigint AND subject_id = $4 AND membership_id IS NOT DISTINCT FROM $5::bigint AND deleted_at IS NULL`,
-            [req.orgId, t.id, c, x.subject_id, mem, x.hours, x.block, sec, h2]);
-          if (up.rowCount) { updated++; continue; }
-          await pool.query(`INSERT INTO teaching_load (org_id, term_id, membership_id, subject_id, classroom_id, weekly_hours, block, second_membership_id, second_hours) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [req.orgId, t.id, mem, x.subject_id, c, x.hours, x.block, sec, h2]);
-          created++;
-        }
-      }
-      const warnings = limitWarnings(await loadConfig(pool, req.orgId), { loadPerWeek: Math.max(0, ...p.data.rows.map((x) => x.hours)), block: Math.max(0, ...p.data.rows.map((x) => x.block)) });
-      res.json(withWarnings({ applied: created + updated, created, updated, skipped }, warnings));
+      const { created, updated, skipped } = await writeRows(pool, req.orgId, t.id, p.data.rows);
+      res.json(withWarnings({ applied: created + updated, created, updated, skipped }, await warnOf(req.orgId, p.data.rows)));
     } catch (e) { next(e); }
   });
 
