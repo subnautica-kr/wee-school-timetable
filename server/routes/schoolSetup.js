@@ -8,6 +8,7 @@ import { loadConfig } from '../orgConfig.js';
 import { weekPeriods } from '../../shared/periods.js';
 import { applyPlans, makeWorkbook, markErrors, planSheet, readWorkbook, rosterSpec, undoExcel, gradeSpec, roomsSpec } from '../export/import.js';
 import { addNames, loadsSpec, nameText, newNames, pinsSpec, similarMade, similarText } from '../export/loadsImport.js';
+import { applyWide, planWideFile } from '../export/loadsWide.js';
 import { currentTerm } from './school.js';
 import { expandMaster, isIncomplete } from './loads.js';
 import { t } from '../../shared/text/index.js';
@@ -19,6 +20,7 @@ import { t } from '../../shared/text/index.js';
 //   GET  /school-setup/:step/file           지금 값이 든 엑셀 양식(step: school·rooms·roster·loads·pins)
 //   POST /school-setup/:step/preview        올린 파일 읽어 보기(쓰지 않음)
 //   POST /school-setup/:step/apply          올린 파일 바로 저장. 못 읽은 줄은 빼고 넣고 errors 로 알림 · 처음 보는 이름이 자료 있는 종류면 409 needNames → ?names=add|skip
+//   POST /school-setup/loads-wide/preview  시수표 가로표 읽어 보기(쓰지 않음) · /apply 반영(지울 칸이 있으면 409 needDrop → ?drop=ok · 처음 보는 이름 409 needNames → ?names=add|skip)
 //   POST /school-setup/undo  { batchId }    방금 올린 것 되돌리기
 const STEPS = {
   school: { spec: gradeSpec, perm: 'school.manage' },
@@ -132,6 +134,49 @@ export function schoolSetupRouter(pool) {
 
   r.get('/school-setup/status', view, async (req, res, next) => {
     try { res.json(await status(req.orgId)); } catch (e) { next(e); }
+  });
+
+  // ── 시수표 가로표(T-1386w) — 올리기 두 걸음. 일반 단계(:step)보다 먼저 걸어 이름이 겹쳐도 이쪽이 받는다 ──
+  const wideGate = requireOrgAction('timetable.edit');
+  const wideJson = (p) => ({ form: p.form, add: p.add.length, change: p.change.length, remove: p.remove.length, same: p.same.length, drop: p.drop, untouched: p.untouched, errors: p.errors });
+  r.post('/school-setup/loads-wide/preview', wideGate, rawXlsx, async (req, res, next) => {
+    try {
+      if (!Buffer.isBuffer(req.body) || !req.body.length) return fail(res, 400, 'school.excel_err.empty_file');
+      await currentTerm(pool, req.orgId);
+      const p = await planWideFile(pool, req.orgId, req.body);
+      const fresh = await newNames(pool, req.orgId, p, req.session.userId);
+      res.json({ ...wideJson(p), names: fresh ? nameText(fresh.list) : {}, ask: fresh?.ask ?? [], similar: fresh?.similar ?? [] });
+    } catch (e) { excelErr(res, next, e); }
+  });
+  r.post('/school-setup/loads-wide/apply', wideGate, rawXlsx, async (req, res, next) => {
+    try {
+      if (!Buffer.isBuffer(req.body) || !req.body.length) return fail(res, 400, 'school.excel_err.empty_file');
+      await currentTerm(pool, req.orgId);
+      const pick = ['add', 'skip'].includes(req.query.names) ? req.query.names : null;
+      const sure = req.query.drop === 'ok'; // 지울 칸이 있을 때 화면이 한 번 물은 뒤에 붙인다
+      let held = null;
+      const out = await inTx(pool, async (c) => {
+        let p = await planWideFile(c, req.orgId, req.body);
+        const fresh = await newNames(c, req.orgId, p, req.session.userId);
+        if (fresh?.ask.length && !pick) { held = { ask: fresh }; return null; }
+        const { made, created } = await addNames(c, req.orgId, fresh, pick === 'add');
+        if (made.length) p = await planWideFile(c, req.orgId, req.body); // 만든 이름으로 다시 읽는다
+        if (p.drop > 0 && !sure) { held = { drop: p.drop }; throw Object.assign(new Error('drop'), { held }); } // 던져서 만든 이름도 되돌린다
+        const todo = p.add.length + p.change.length + p.remove.length;
+        if (!todo && !made.length) return { batchId: null, added: 0, changed: 0, removed: 0, failed: [], same: p.same.length, errors: p.errors, created: {}, similar: [], untouched: p.untouched, drop: 0 };
+        const done = await applyWide(c, req.orgId, req.session.userId, p, { made });
+        return { ...done, same: p.same.length, errors: p.errors, created, similar: similarMade(fresh, created), untouched: p.untouched, drop: p.drop };
+      }).catch((e) => { if (e.held?.drop) return null; throw e; });
+      if (held?.drop) return fail(res, 409, 'school.wide_up.ask_drop', { 개수: held.drop }, { needDrop: true, drop: held.drop });
+      if (held?.ask) {
+        const names = nameText(Object.fromEntries(held.ask.ask.map((k) => [k, held.ask.list[k]])));
+        const all = Object.values(names).flat();
+        const maybe = held.ask.ask.includes('teacher') ? held.ask.similar : [];
+        return fail(res, 409, 'school.setup_names.ask', { 개수: all.length, 이름: all.join(', '), 뒷말: maybe.length ? ` ${similarText(maybe)}` : '' }, { needNames: true, names, fill: nameText(held.ask.list), similar: maybe });
+      }
+      if (out.batchId) await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'school-setup.loads-wide', table: 'delete_batch', rowId: out.batchId, after: { added: out.added, changed: out.changed, removed: out.removed, failed: out.failed.length, created: out.created } });
+      res.json({ step: 'loads-wide', ...out });
+    } catch (e) { excelErr(res, next, e); }
   });
 
   // ── 단계별 내려받기 ──

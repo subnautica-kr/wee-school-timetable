@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Badge, Button, Card, Group, Stack, Text } from '@mantine/core';
-import { api } from '../api.js';
+import { api, loadsWidePath } from '../api.js';
 import T, { t } from '../T.jsx';
 import { pairText } from '../../../shared/sameName.js';
 
@@ -23,13 +23,123 @@ const itemText = (i) => {
   return i.cap != null ? `${who}(${i.hours}/${i.cap})` : who;
 };
 
-function StepCard({ S, step, onChanged, goOld }) {
+// 시수표 가로표(T-1386w) — 받기(지금 자료 · 빈 양식) → 올리기 → 미리 보기 → 반영 · 지울 칸이 있을 때만 한 번 더 묻는다(0 이면 바로 반영)
+function WidePanel({ S, P, onChanged }) {
+  const [pv, setPv] = useState(null); // 미리 보기 응답
+  const [file, setFile] = useState(null);
+  const [ask, setAsk] = useState(null); // 처음 보는 이름을 묻는 중: 문장
+  const [drop, setDrop] = useState(0); // 서버가 지울 칸을 알려 와 한 번 묻는 중(칸 수)
+  const [err, setErr] = useState('');
+  const [msg, setMsg] = useState('');
+  const [made, setMade] = useState([]);
+  const [batch, setBatch] = useState(null);
+  const [busy, setBusy] = useState(false);
+  async function down(blank) {
+    setErr('');
+    try {
+      const res = await fetch(`/api${loadsWidePath(P, blank)}`, { credentials: 'same-origin' });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || t('school.wide_up.down_fail'));
+      saveBlob(await res.blob(), 'loads-wide.xlsx');
+    } catch (e) { setErr(e.message); }
+  }
+  async function pick(ev) {
+    const f = ev.target.files?.[0];
+    ev.target.value = '';
+    if (!f || busy) return;
+    setErr(''); setMsg(''); setMade([]); setBatch(null); setAsk(null); setDrop(0); setPv(null); setFile(f);
+    try { setPv(await api('POST', `${S}/loads-wide/preview`, f)); } catch (e) { setErr(e.message); }
+  }
+  async function apply(names, sure) {
+    setBusy(true); setErr(''); setAsk(null); setDrop(0);
+    try {
+      const q = [names ? `names=${names}` : '', sure ? 'drop=ok' : ''].filter(Boolean).join('&');
+      const r = await api('POST', `${S}/loads-wide/apply${q ? `?${q}` : ''}`, file);
+      setBatch(r.batchId || null);
+      const done = { 새로: r.added || 0, 고침: r.changed || 0, 지움: r.removed || 0 };
+      setMsg(t('school.wide_up.applied', done));
+      const madeLine = (k, xs) => t(`school.setup_names.${k}`, { 개수: xs.length, 이름: xs.join(', ') }); // 문구-예외: 문구 변수 이름
+      setMade([...Object.entries(r.created || {}).filter(([, xs]) => xs.length).map(([k, xs]) => madeLine(k, xs)), ...(r.similar?.length ? [t('school.setup_names.maybe_same', { 쌍: pairText(r.similar) })] : [])]);
+      setPv(null); setFile(null); onChanged();
+    } catch (e) {
+      if (e.status === 409 && e.body?.needNames) setAsk(e.message);
+      else if (e.status === 409 && e.body?.needDrop) setDrop(e.body.drop);
+      else setErr(e.message);
+    } finally { setBusy(false); }
+  }
+  async function undo() {
+    setBusy(true); setErr('');
+    try { await api('POST', `${S}/undo`, { batchId: batch }); setBatch(null); setMsg(t('school.wizard_msg.undone')); setMade([]); onChanged(); } catch (e) { setErr(t('school.wizard_msg.fail', { 사유: e.message })); } finally { setBusy(false); }
+  }
+  const newNames = Object.values(pv?.names || {}).flat();
+  const readText = pv ? t('school.wide_up.read', { 새로: pv.add, 고침: pv.change, 같음: pv.same }) : '';
+  const unreadText = pv?.errors?.length ? t('school.wide_up.unread', { 개수: pv.errors.length }) : '';
+  const keepText = pv?.untouched?.lines > 0 ? t('school.wide_up.untouched', { 줄: pv.untouched.lines, 칸: pv.untouched.rows }) : '';
+  const dropText = pv?.drop > 0 ? t('school.wide_up.ask_drop', { 개수: pv.drop }) : '';
+  const newText = newNames.length ? t('school.load_upload.new_names', { 개수: newNames.length, 이름: newNames.join(', ') }) : '';
+  const maybeText = pv?.similar?.length ? t('school.setup_names.maybe_same', { 쌍: pairText(pv.similar) }) : '';
+  const errLines = (pv?.errors || []).slice(0, 8).map((x) => t('school.wizard_msg.error_line', { 줄: x.line, 칸: x.col ?? '', 사유: x.msg ?? '' })); // 문구-예외: 문구 변수 이름
+  const goText = t(pv?.drop > 0 ? 'school.wide_up.apply_drop' : 'school.wide_up.apply');
+  const total = pv ? pv.add + pv.change + pv.remove : 0;
+  return (
+    <Stack gap="xs" data-testid="wide-panel">
+      <Group>
+        <Button variant="default" size="xs" onClick={() => down(false)}>{t('school.wide_up.down_filled')}</Button>
+        <Button variant="default" size="xs" onClick={() => down(true)}>{t('school.wide_up.down_blank')}</Button>
+        <Button component="label" size="xs" loading={busy} disabled={busy}>{t('school.wide_up.pick')}<input type="file" hidden accept=".xlsx" onChange={pick} /></Button>
+      </Group>
+      {err && <Alert color="red">{err}</Alert>}
+      {msg && (
+        <Alert color="green" data-testid="wide-done">
+          {msg}{batch && <> <Button variant="subtle" size="compact-xs" disabled={busy} data-testid="wide-undo" onClick={undo}>{t('school.wizard_btn.undo')}</Button></>}
+          {made.map((x, i) => <Text key={i} size="sm">{x}</Text>)}
+        </Alert>
+      )}
+      {pv && (
+        <Stack gap={4} data-testid="wide-preview">
+          <Text size="sm">{readText}</Text>
+          {unreadText && <Text size="sm" c="red">{unreadText}</Text>}
+          {errLines.map((x, i) => <Text key={i} size="xs" c="red">{x}</Text>)}
+          {keepText && <Text size="sm" c="dimmed" data-testid="wide-untouched">{keepText}</Text>}
+          {newText && <Text size="sm" c="blue" data-testid="wide-new-names">{newText}</Text>}
+          {maybeText && <Text size="sm" c="orange">{maybeText}</Text>}
+          {dropText && <Text size="sm" c="orange" data-testid="wide-drop">{dropText}</Text>}
+          <Group>
+            <Button size="xs" loading={busy} disabled={!total || busy || !!ask} onClick={() => apply(null, pv.drop > 0)} data-testid="wide-apply">{goText}</Button>
+            <Button size="xs" variant="subtle" onClick={() => { setPv(null); setFile(null); }}>{t('school.wide_up.cancel')}</Button>
+          </Group>
+        </Stack>
+      )}
+      {ask && (
+        <Alert color="yellow" data-testid="wide-names-ask">
+          <Stack gap={4}>
+            <Text size="sm">{ask}</Text>
+            <Group>
+              <Button size="xs" loading={busy} onClick={() => apply('add', pv?.drop > 0)}>{t('school.setup_names.add')}</Button>
+              <Button size="xs" variant="default" loading={busy} onClick={() => apply('skip', pv?.drop > 0)}>{t('school.setup_names.skip')}</Button>
+            </Group>
+          </Stack>
+        </Alert>
+      )}
+      {drop > 0 && (
+        <Alert color="yellow" data-testid="wide-drop-ask">
+          <Stack gap={4}>
+            <Text size="sm">{t('school.wide_up.ask_drop', { 개수: drop })}</Text>
+            <Group><Button size="xs" loading={busy} onClick={() => apply(null, true)}>{t('school.wide_up.apply_drop')}</Button></Group>
+          </Stack>
+        </Alert>
+      )}
+    </Stack>
+  );
+}
+
+function StepCard({ S, P, step, onChanged, goOld }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
   const [hold, setHold] = useState(null); // 못 읽은 줄 알림(묻지 않음 · T-1369): {errors, marked, markedName}
   const [ask, setAsk] = useState(null); // 처음 보는 이름을 한 번 묻는 중: {file, text}
   const [made, setMade] = useState([]); // 새로 넣은 이름 알림 줄
+  const [notes, setNotes] = useState([]); // 고정·금지 펼침 알림 줄
   const [batch, setBatch] = useState(null);
   const key = step.key;
 
@@ -43,7 +153,7 @@ function StepCard({ S, step, onChanged, goOld }) {
   }
   // names: 처음 보는 이름을 물었을 때 고른 쪽 — 'add'(목록에 넣고 반영) · 'skip'(그 줄만 빼고 반영)
   async function send(file, names) {
-    setBusy(true); setErr(''); setMsg(''); setAsk(null); setHold(null); setMade([]);
+    setBusy(true); setErr(''); setMsg(''); setAsk(null); setHold(null); setMade([]); setNotes([]);
     try {
       const r = await api('POST', `${S}/${key}/apply${names ? `?names=${names}` : ''}`, file);
       setBatch(r.batchId || null);
@@ -51,6 +161,7 @@ function StepCard({ S, step, onChanged, goOld }) {
       setMsg(n ? t('school.wizard_msg.saved', { 추가: r.added || 0, 고침: r.changed || 0, 지움: r.removed || 0 }) : t('school.wizard_msg.same_only')); // 문구-예외: 문구 변수 이름
       const madeLine = (k, xs) => { const names = xs.join(', '); return t(`school.setup_names.${k}`, { 개수: xs.length, 이름: names }); }; // 문구-예외: 문구 변수 이름
       setMade([...Object.entries(r.created || {}).filter(([, xs]) => xs.length).map(([k, xs]) => madeLine(k, xs)), ...(r.similar?.length ? [t('school.setup_names.maybe_same', { 쌍: pairText(r.similar) })] : [])]);
+      setNotes([...(r.pinNotice ? [r.pinNotice] : []), ...(r.pinNotes || [])]); // 고정·금지 줄을 칸으로 편 알림(T-1381w)
       if (r.errors?.length) setHold({ errors: r.errors, marked: r.marked, markedName: r.markedName, note: t('school.setup_names.unread', { 개수: r.unreadLines || r.errors.length }) }); // 문구-예외: 문구 변수 이름
       if (r.failed?.length) setErr(t('school.wizard_msg.failed', { 개수: r.failed.length })); // 문구-예외: 문구 변수 이름
       onChanged();
@@ -92,11 +203,13 @@ function StepCard({ S, step, onChanged, goOld }) {
           <Button component="label" size="xs" loading={busy} disabled={busy}>{t('school.wizard_btn.upload')}<input type="file" hidden accept=".xlsx" onChange={pick} /></Button>
           <Button variant="subtle" size="xs" onClick={() => goOld(key)}>{t('school.wizard_btn.old')}</Button>
         </Group>
+        {key === 'loads' && <WidePanel S={S} P={P} onChanged={onChanged} />}
         {err && <Alert color="red">{err}</Alert>}
         {msg && (
           <Alert color="green">
             {msg}{batch && <> <Button variant="subtle" size="compact-xs" disabled={busy} onClick={undo}>{t('school.wizard_btn.undo')}</Button></>}
             {made.map((x, i) => <Text key={i} size="sm" data-testid="setup-made">{x}</Text>)}
+            {notes.map((x, i) => <Text key={i} size="sm" data-testid="setup-pin-note">{x}</Text>)}
           </Alert>
         )}
         {ask && (
@@ -149,7 +262,7 @@ export default function SchoolSetup({ P, goOld, go }) {
     <Stack gap="sm" data-testid="school-setup">
       <Text size="sm"><T k="school.wizard.lead" /></Text>
       <Text size="xs" c="dimmed">{termText}</Text>
-      {STEPS.map((k) => byKey[k] && <StepCard key={k} S={S} step={byKey[k]} onChanged={load} goOld={goOld} />)}
+      {STEPS.map((k) => byKey[k] && <StepCard key={k} S={S} P={P} step={byKey[k]} onChanged={load} goOld={goOld} />)}
       <Card withBorder padding="sm" data-testid="setup-step-check">
         <Stack gap="xs">
           <Group justify="space-between">
