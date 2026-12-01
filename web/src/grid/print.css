@@ -5,7 +5,13 @@
 .print-only { display: none; }
 .phone-only { display: none; }
 /* 폰 폭: 하루씩 보기 · 아래 탭 */
+/* 윗메뉴 다섯 묶음(T-1406w) — 묶음 이름 줄 · 지금 메뉴는 파란 바탕·굵게 */
+.app-tab-group { padding: 8px 12px 2px; letter-spacing: 0; }
+.app-tab-group:first-child { padding-top: 0; }
+.app-tab-item[data-active] { background: var(--mantine-color-blue-light); color: var(--mantine-color-blue-7); font-weight: 700; }
 @media (max-width: 48em) {
+  .app-tab-group { flex: 0 0 auto; white-space: nowrap; align-self: center; padding: 0 4px 0 10px; border-left: 1px solid var(--mantine-color-gray-3); }
+  .app-tab-group:first-child { border-left: 0; padding-left: 0; }
   .phone-only { display: flex; }
   .tt-grid .day-off { display: none; }
   .tt-grid td { min-width: 0; }
