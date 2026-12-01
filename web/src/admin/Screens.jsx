@@ -24,6 +24,7 @@ import BoardModal from '../board/BoardModal.jsx';
 import { hasNewVersion } from '../changelog.js';
 import { onSeenVersion, readSeenVersion } from '../seenVersion.js';
 import { useSeenOnce } from '../useSeenOnce.js';
+import { useWelcomeState } from '../welcomeState.js';
 import FeatureBoard from '../settings/FeatureBoard.jsx';
 import { HelpModal, MenuIntro, Welcome } from '../grid/Guide.jsx';
 import { orderLine } from '../../../shared/feature-guide.js';
@@ -52,7 +53,8 @@ const ORDER_KEY = 'tt-order-hint-dismissed';
 // 관리자에게만 「처음이면 이 순서로」 — 처음 한 번 보이고 저절로 걷힌다(닫기 단추 없음 · T-1409w)
 function OrderHint({ features }) {
   const shown = useSeenOnce(ORDER_KEY, { hideAfter: 20000 });
-  if (!shown) return null;
+  const welcome = useWelcomeState(); // 환영 줄이 뜨는 중이거나 뜰지 모르는 동안엔 같은 말을 또 하지 않는다(T-1420w)
+  if (!shown || welcome !== 'none') return null;
   return <Text size="sm" c="dimmed" mb="sm" className="no-print">{orderText(features)}</Text>;
 }
 

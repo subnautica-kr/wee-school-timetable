@@ -21,9 +21,9 @@ test('첫 화면: PC 관리자는 명단 · 학교 자료가 비면 학교 자�
 
 test('환영 문구: 시수표는 「학교 자료 › 시수표」 · 메뉴 이름과 어긋난 맨 「시수표 —」 줄이 없다', () => {
   const steps = welcomeSteps({});
-  assert.ok(steps.some((s) => s.startsWith(t('guide.order.s4'))));
+  assert.ok(steps.some((s) => s.startsWith(t('guide.order.s2'))));
   assert.ok(!steps.some((s) => s.startsWith('시수표 —')));
-  assert.ok(orderLine({}).includes(t('guide.order.s4')));
+  assert.ok(orderLine({}).includes(t('guide.order.s2')));
 });
 
 test('환영은 모달이 아니라 첫 화면 위 한 문장 — 닫기 단추 없이 「봤다」를 바로 적고 저절로 걷힌다', () => {
@@ -32,7 +32,7 @@ test('환영은 모달이 아니라 첫 화면 위 한 문장 — 닫기 단추 
   assert.ok(!/<Modal/.test(w), '모달 아님');
   assert.ok(!/grid\.welcome\.start/.test(w), '시작하기 닫기 단추 없음');
   assert.match(w, /\.then\(\(r\) => \{[^]*PUT[^]*done: true/, '처음 뜨는 순간 서버에 봤다를 적는다');
-  assert.match(w, /setTimeout\(\(\) => setOpen\(false\)/, '저절로 걷힌다');
+  assert.match(w, /setTimeout\(\(\) => \{ setOpen\(false\)/, '저절로 걷힌다');
   assert.ok(!/<List|welcome-toggle/.test(w), '목록·접기 단추 없이 한 문장');
   assert.match(w, /writeSeenVersion\(__APP_VERSION__\)/, '첫 로그인은 지금 버전을 본 것으로(새 기능 점 안 뜸 · T-1418w)');
   const lead = t('grid.welcome.lead');

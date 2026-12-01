@@ -46,5 +46,5 @@ test('문구: 필수 규칙 풀이 한 줄 · 메뉴 새 이름', () => {
   assert.ok(t('generate.gen_intro.hard_note').startsWith('필수 규칙:'), '낱말 옆 풀이 한 줄은 문구 키에서 읽는다');
   assert.match(t('generate.gen_intro.notice'), /^필수 규칙\(/);
   assert.match(src('web/src/generate/AutoGen.jsx'), /gen_intro\.hard_note/);
-  assert.ok(t('guide.order.s1') === '학교 자료' && t('guide.order.s2').startsWith('특별실 예약'));
+  assert.equal(t('guide.order.s1'), '학교 자료 › ' + t('school.tabs.basic'));
 });
