@@ -2,7 +2,7 @@
 // input 에서 읽는 것: classrooms · periods · tiers({membership_id: 1|2|3}) · weights(기관 저장값) · levels · small(소규모교) · lines
 // 회피 칸·선택 규칙·숫자 값은 input.avoid/options/params 가 먼저, 없으면 기관 저장값(weights.avoid/options/params), 그것도 없으면 아래 기본.
 import { combinedOf } from './overlap.js';
-import { PIN_TARGET, PIN_FIXED } from './core.js';
+import { PIN_TARGET, PIN_FIXED, separateTeachers } from './core.js';
 import { resolveWeights, softScore as softTotal, SOFT_RULES, DAY_MODE } from './soft.js';
 
 // 숫자 값의 허용 범위 — 밖이면 soft.js 기본값으로 둔다
@@ -41,14 +41,8 @@ export function resolveOptions(src) {
   return Object.fromEntries(Object.keys(SOFT_RULES).filter((k) => SOFT_RULES[k].optional).map((k) => [k, s[k] === true]));
 }
 
-// 「교과별로 따로 모으기」를 켠 선생님 목록이 생성 재료(input)에 실리는 칸 이름 — 다른 판이 만드는 중이라 칸 이름은 여기 한 곳에서만 바꾼다. 없으면 모으는 단위는 선생님(교과 무관).
-// 꼴은 membership_id 배열 또는 {membership_id: true}
-export const SEPARATE_BY_SUBJECT_KEY = 'separate_by_subject';
-export function resolveSeparate(src) {
-  if (Array.isArray(src)) return src.filter((x) => x != null);
-  if (src && typeof src === 'object') return Object.entries(src).filter(([, v]) => v === true).map(([k]) => k);
-  return [];
-}
+// 「교과별로 따로 모으기」 판정은 core.js 한 곳(separateTeachers) — 서버 재료 teachers[].gather_by_subject 와 칸 SEPARATE_BY_SUBJECT_KEY 를 함께 읽어 배치 본체와 같은 단위로 센다(T-1402w)
+export { SEPARATE_BY_SUBJECT_KEY, resolveSeparate } from './core.js';
 
 export function makeSoftScore(input) {
   const weights = resolveWeights(input?.weights);
@@ -62,7 +56,7 @@ export function makeSoftScore(input) {
   const options = resolveOptions(input?.options ?? input?.weights?.options);
   const secondInSoft = input?.secondInSoft === true;
   const gatherLoads = (input?.lines || []).filter((l) => l.gather_singles === true).map((l) => l.id);
-  const separateTeachers = resolveSeparate(input?.[SEPARATE_BY_SUBJECT_KEY]);
+  const separate = separateTeachers(input);
   const params = resolveParams(input?.params ?? input?.weights?.params, input?.lines);
   // 반 금지 칸(교과 고정이 아닌 반 칸) — classGap 이 빈 교시로 안 센다(생성기 classBlock 과 같은 기준)
   const classOff = (input?.pins || []).filter((p) => p.target_kind === PIN_TARGET.CLASS && !(p.kind === PIN_FIXED && p.subject_id)).map((p) => `${p.target_id}|${p.weekday}|${p.period}`);
@@ -96,7 +90,7 @@ export function makeSoftScore(input) {
       secondCells,
       classOff,
       gatherLoads,
-      separateTeachers,
+      separateTeachers: separate,
       avoid,
       options,
       params,

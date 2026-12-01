@@ -49,6 +49,21 @@ export function rng(seed) {
   };
 }
 
+// 낱개 모으기(T-1402w) — 「교과별로 따로 모으기」를 켠 선생님(membership_id 문자열 목록). 배치 본체(prepare)와 권장 규칙(soft-adapter)이 같은 판정을 쓴다.
+// 두 곳에서 읽는다: input.teachers[].gather_by_subject(서버 generate 재료 · 명단 줄 스위치) · input[SEPARATE_BY_SUBJECT_KEY](membership_id 배열 또는 {id:true})
+export const SEPARATE_BY_SUBJECT_KEY = 'separate_by_subject';
+export function resolveSeparate(src) {
+  if (Array.isArray(src)) return src.filter((x) => x != null);
+  if (src && typeof src === 'object') return Object.entries(src).filter(([, v]) => v === true).map(([k]) => k);
+  return [];
+}
+export function separateTeachers(input) {
+  const fromTeachers = (input?.teachers || []).filter((m) => m?.gather_by_subject === true && m.id != null).map((m) => m.id);
+  return [...new Set([...resolveSeparate(input?.[SEPARATE_BY_SUBJECT_KEY]), ...fromTeachers].map(String))];
+}
+// 낱개를 놓을 때 같은 단위 낱개가 이미 있는 요일에 주는 가산점(탐욕 배치 점수에서 뺀다 · 같은 과목 하루 1칸 감점 3 보다 작다)
+const GATHER_BONUS = 2.5;
+
 // 소규모교 설정을 생성 재료에 입힌다(순수). small = { enabled, homeroom_subject_ids, combined:[{classroom_ids}],
 //   homeroom_fill(기본 켬): 담임 교과 줄에 교사가 비면 그 반 담임(classrooms[].homeroom_membership_id)으로 채운다
 //   combined_mode(기본 'same_slot'): 복식 묶음 반들의 같은 교과·같은 교사 줄을 한 칸에 같이 놓는다 · 'separate' 면 따로 }
@@ -241,8 +256,19 @@ export function prepare(input) {
     groups.get(gk).push(L);
     L.g = gk;
   }
+  // 낱개 모으기 단위(T-1402w): gather_singles 켠 줄의 연강 줄 낱개(blk>1 · span 1)만 — 단위 = 선생님, 「교과별로 따로」 켠 선생님은 선생님+교과(soft gatherSingles 와 같은 키)
+  // 켠 줄이 없으면 gatherUnits 가 비고 solve 의 모으기 손질은 아예 안 돈다
+  const gatherUnits = new Map();
+  const sepT = new Set(separateTeachers(input));
+  for (const L of lessons) {
+    if (!(L.blk > 1 && L.span === 1 && L.t >= 0)) continue;
+    if (!(L.lines || [L.line]).some((l) => l.gather_singles === true)) continue;
+    const m = String(L.line.membership_id);
+    L.gk = sepT.has(m) ? `${m}|${L.s}` : m;
+    (gatherUnits.get(L.gk) ?? gatherUnits.set(L.gk, []).get(L.gk)).push(L);
+  }
   const ids = { teachers: [...tIdx.keys()], rooms: [...rIdx.keys()] };
-  return { orig, slotRoom, days: DAYS, small: input.small || null, joint: small.joint.length, classes, lessons, nC, nT, nR, classBlock, teachBlockP, roomBlockC, fixedReq, lunchClocks: lunchClocks.map((s) => [...s]), groups, skipped, ids, warnings };
+  return { orig, slotRoom, days: DAYS, small: input.small || null, joint: small.joint.length, classes, lessons, nC, nT, nR, classBlock, teachBlockP, roomBlockC, fixedReq, lunchClocks: lunchClocks.map((s) => [...s]), groups, gatherUnits, skipped, ids, warnings };
 }
 
 // 한 후보 풀기. 상태는 prep 안 lessons 의 d/p 와 점유 배열.
@@ -370,6 +396,14 @@ export function solve(prep, { seed = 1, strategy = 0, deadline = Date.now() + 30
     }
     return n;
   };
+  // 낱개 모으기(T-1402w): 같은 단위의 다른 낱개가 d 요일에 놓인 수 — 켠 줄이 없으면 gOn=false 라 아래 분기가 하나도 안 돈다(난수도 안 쓴다)
+  const gUnits = prep.gatherUnits;
+  const gOn = !!gUnits && gUnits.size > 0;
+  const unitOn = (L, d) => {
+    let n = 0;
+    for (const o of gUnits.get(L.gk)) if (o !== L && o.d === d) n++;
+    return n;
+  };
 
   // 2-1) 이어 하기: 저장된 최선해(init 칸 목록)의 자리를 먼저 되살린다 — 단일 반 수업만, 안 맞으면 아래 배치가 새로 놓는다
   if (init?.length) {
@@ -403,7 +437,8 @@ export function solve(prep, { seed = 1, strategy = 0, deadline = Date.now() + 30
     let bestScore = Infinity;
     const k = classes[L.c];
     for (let d = 0; d < DAYS; d++) {
-      const sd = sameDay(L, d) * 3;
+      let sd = sameDay(L, d) * 3;
+      if (L.gk && unitOn(L, d) > 0) sd -= GATHER_BONUS; // 같은 단위 낱개가 있는 요일로 끌린다
       for (let p = 1; p <= k.P; p++) { // 복식 수업은 cost 가 반마다 범위를 다시 본다
         if (cost(L, d, p) !== 0) continue;
         const sc = sd + R();
@@ -541,6 +576,65 @@ export function solve(prep, { seed = 1, strategy = 0, deadline = Date.now() + 30
           }
           if (done) moved = true;
         }
+      }
+    }
+    rr = roundRobin(prep);
+  }
+  // 7) 낱개 모으기 다듬기(T-1402w) — 켠 줄의 낱개를 같은 단위 낱개가 더 많은 요일로 옮긴다(많은 요일 먼저).
+  //    tryMove 라 하드 규칙(cost 0)·진도 어긋남은 그대로 지키고, 두 요일 앞쪽 빈 교시가 늘면 되돌린다. 난수를 안 쓴다.
+  //    옮길 때마다 Σ(요일별 낱개 수)² 가 늘어 끝난다.
+  if (gOn && !queue.length) {
+    const twoHoles = (c, d1, d2) => holes(c, d1).length + (d2 !== d1 ? holes(c, d2).length : 0);
+    const rrOf = (X) => (X.g ? groupRR(prep, prep.groups.get(X.g)) : 0);
+    // 맞바꾸기: d·p 에 있는 같은 반 1시간 수업 o(낱개 모으기 대상 아님)를 L 자리로 보내고 L 을 d·p 에 놓는다 — 둘 다 cost 0 · 진도 어긋남·빈 교시가 안 늘 때만
+    const trySwap = (L, o, d, p) => {
+      const od = L.d, op = L.p;
+      const before = twoHoles(L.c, od, d);
+      const rb = rrOf(L) + rrOf(o);
+      remove(L);
+      remove(o);
+      let ok = false;
+      if (cost(L, d, p) === 0) {
+        place(L, d, p);
+        if (cost(o, od, op) === 0) {
+          place(o, od, op);
+          ok = rrOf(L) + rrOf(o) <= rb && twoHoles(L.c, od, d) <= before;
+          if (!ok) remove(o);
+        }
+        if (!ok) remove(L);
+      }
+      if (!ok) { place(L, od, op); place(o, d, p); }
+      return ok;
+    };
+    for (let pass = 0, moved = true; moved && pass < 8; pass++) {
+      moved = false;
+      for (const list of gUnits.values()) for (const L of list) {
+        if (L.d < 0 || !movable(L.id)) continue;
+        const here = unitOn(L, L.d);
+        const days = [];
+        for (let d = 0; d < DAYS; d++) {
+          if (d === L.d) continue;
+          const n = unitOn(L, d);
+          if (n > here) days.push([n, d]);
+        }
+        days.sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+        let done = false;
+        for (const [, d] of days) {
+          const od = L.d, op = L.p;
+          const before = twoHoles(L.c, od, d);
+          for (let p = 1; p <= classes[L.c].PD[d] && !done; p++) {
+            if (slot(L.c, d, p) !== -1 || !tryMove(L, d, p)) continue;
+            if (twoHoles(L.c, od, d) <= before) done = true;
+            else { remove(L); place(L, od, op); }
+          }
+          for (let p = 1; p <= classes[L.c].PD[d] && !done; p++) {
+            const o = slot(L.c, d, p);
+            if (!movable(o) || lessons[o].span !== 1 || lessons[o].gk) continue;
+            done = trySwap(L, lessons[o], d, p);
+          }
+          if (done) break;
+        }
+        if (done) moved = true;
       }
     }
     rr = roundRobin(prep);
