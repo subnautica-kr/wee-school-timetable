@@ -58,3 +58,6 @@ export const appliedMinePath = (P, week) => `${P}/timetables/applied/mine${week 
 // 고정·금지·풀기를 칸 여럿에 한 번에(T-1379w) — 본문은 school/pinGrid.js 의 buildBody 가 만든다
 // 응답: { added, released, same, rejected:[{weekday,period,reason}], batchId, warnings }
 export const pinsBulk = (P, body) => api('POST', `${P}/pins/bulk`, body);
+
+// 시수표 가로표 내려받기 주소(T-1383w) — blank 면 자료 없는 빈 양식 · 화면 단추는 다음 판
+export const loadsWidePath = (P, blank = false) => `${P}/loads/template?shape=wide${blank ? '&blank=1' : ''}`;
