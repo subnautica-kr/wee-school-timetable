@@ -3,6 +3,7 @@ import { Alert, Badge, Button, Group, MultiSelect, NumberInput, Select, Stack, S
 import { api } from '../api.js';
 import { buildTimes, rowsOf } from './periodTimes.js';
 import { numOfText } from './numberText.js';
+import { hasSingles } from './gatherSwitch.js';
 import { onEnterDown } from './enterNext.js';
 import { GRADE_CEIL, periodsMax } from '../../../shared/periods.js';
 
@@ -470,9 +471,10 @@ function Loads({ P, admin, focus, classId, onAllClasses }) {
                 <Group gap="xs" wrap="nowrap">
                   <NumberInput aria-label={t('school.loads.hours')} onKeyDown={onEnterDown} min={0} allowDecimal={false} key={`${l.id}:${l.weekly_hours}`} defaultValue={l.weekly_hours} onBlur={(e) => { const v = numOfText(e.currentTarget.value); if (v !== null && v !== l.weekly_hours) patch(l, { weekly_hours: v }); }} w={70} suffix={t('school.loads.hours')} />
                   <Switch size="xs" label={t('school.loads.block')} checked={l.block === 2} onChange={(e) => patch(l, { block: e.currentTarget.checked ? 2 : 1 })} />
+                  {(hasSingles(l.block, l.weekly_hours) || l.gather_singles) && <Switch size="xs" label={t('school.loads.gather')} checked={!!l.gather_singles} onChange={(e) => patch(l, { gather_singles: e.currentTarget.checked })} />}
                   {l.sync_progress && <Text size="xs" c="dimmed">{t('school.loads.sync')}</Text>}
                 </Group>
-              ) : <>{t('school.loads.hours_n', { 시수: l.weekly_hours })}{l.sync_progress ? t('school.loads.sync_show') : ''}{l.block === 2 ? t('school.loads.block_show') : ''}</>}
+              ) : <>{t('school.loads.hours_n', { 시수: l.weekly_hours })}{l.sync_progress ? t('school.loads.sync_show') : ''}{l.block === 2 ? t('school.loads.block_show') : ''}{l.gather_singles ? t('school.loads.gather_show') : ''}</>}
             </Table.Td>
             <Table.Td>
               {admin ? (
