@@ -7,7 +7,7 @@ import { fail } from '../fail.js';
 import { loadConfig } from '../orgConfig.js';
 import { weekPeriods } from '../../shared/periods.js';
 import { applyPlans, makeWorkbook, markErrors, planSheet, readWorkbook, rosterSpec, undoExcel, gradeSpec, roomsSpec } from '../export/import.js';
-import { loadsSpec, pinsSpec } from '../export/loadsImport.js';
+import { addNames, loadsSpec, nameText, newNames, pinsSpec } from '../export/loadsImport.js';
 import { currentTerm } from './school.js';
 import { expandMaster, isIncomplete } from './loads.js';
 import { t } from '../../shared/text/index.js';
@@ -18,7 +18,7 @@ import { t } from '../../shared/text/index.js';
 //   GET  /school-setup/status               단계별 건수·빈 것 + 점검 항목(넣은 것 확인)
 //   GET  /school-setup/:step/file           지금 값이 든 엑셀 양식(step: school·rooms·roster·loads·pins)
 //   POST /school-setup/:step/preview        올린 파일 읽어 보기(쓰지 않음)
-//   POST /school-setup/:step/apply          올린 파일 바로 저장. 못 읽은 줄이 있으면 409 needConfirm → ?partial=1 로 다시
+//   POST /school-setup/:step/apply          올린 파일 바로 저장. 못 읽은 줄은 빼고 넣고 errors 로 알림 · 처음 보는 이름이 자료 있는 종류면 409 needNames → ?names=add|skip
 //   POST /school-setup/undo  { batchId }    방금 올린 것 되돌리기
 const STEPS = {
   school: { spec: gradeSpec, perm: 'school.manage' },
@@ -158,29 +158,40 @@ export function schoolSetupRouter(pool) {
   });
 
   // ── 올리면 바로 저장 ──
+  // 못 읽은 줄이 있어도 묻지 않는다 — 읽은 줄은 넣고, 못 읽은 줄은 errors·빨간 칸 파일로 돌려준다(T-1369). 읽은 줄이 하나도 없을 때만 400.
+  // 처음 보는 이름(선생님·교과·반): 그 종류가 비었으면 만들어 넣는다 · 이미 있으면 한 번 묻는다(409 needNames) → ?names=add(만들고 반영) | skip(그 줄만 빼고 반영)
   r.post('/school-setup/:step/apply', gate, rawXlsx, async (req, res, next) => {
     try {
       if (!Buffer.isBuffer(req.body) || !req.body.length) return fail(res, 400, 'school.excel_err.empty_file');
       const { spec } = req.step;
       await currentTerm(pool, req.orgId);
-      const partial = req.query.partial === '1';
+      const pick = ['add', 'skip'].includes(req.query.names) ? req.query.names : null;
       let held = null;
       const out = await inTx(pool, async (c) => {
-        const p = await planOf(c, req.orgId, spec, req.body);
+        let p = await planOf(c, req.orgId, spec, req.body);
+        const fresh = await newNames(c, req.orgId, p, req.session.userId);
+        if (fresh?.ask.length && !pick) { held = { ask: fresh }; return null; }
+        const { made, created } = await addNames(c, req.orgId, fresh, pick === 'add');
+        if (made.length) p = await planOf(c, req.orgId, spec, req.body); // 만든 이름으로 다시 읽는다
         const todo = p.add.length + p.change.length + p.remove.length;
-        if (p.errors.length && (!todo || !partial)) { held = { p, todo }; return null; }
-        if (!todo) return { batchId: null, added: 0, changed: 0, removed: 0, failed: [], same: p.same.length, errors: [] };
-        const done = await applyPlans(c, req.orgId, req.session.userId, [p], { remove: true });
-        return { ...done, same: p.same.length, errors: p.errors };
+        if (!todo && !made.length) {
+          if (p.errors.length) { held = { p }; return null; }
+          return { batchId: null, added: 0, changed: 0, removed: 0, failed: [], same: p.same.length, errors: [], created: {} };
+        }
+        const done = await applyPlans(c, req.orgId, req.session.userId, [p], { remove: true, made });
+        return { ...done, same: p.same.length, errors: p.errors, created, p };
       });
-      if (held) {
-        const extra = { errors: held.p.errors, readable: held.todo, marked: (await markErrors(req.body, [held.p])).toString('base64'), markedName: t('school.excel.file_marked') };
-        return held.todo
-          ? fail(res, 409, 'school.setup_err.partial', { 읽은: held.todo, 못읽은: lineCount([held.p]) }, { needConfirm: true, ...extra })
-          : fail(res, 400, 'school.setup_err.unreadable', {}, extra);
+      if (held?.ask) {
+        const names = nameText(Object.fromEntries(held.ask.ask.map((k) => [k, held.ask.list[k]])));
+        const all = Object.values(names).flat();
+        const list = all.join(', ');
+        return fail(res, 409, 'school.setup_names.ask', { 개수: all.length, 이름: list },{ needNames: true, names, fill: nameText(held.ask.list) });
       }
-      if (out.batchId) await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: `school-setup.${req.params.step}`, table: 'delete_batch', rowId: out.batchId, after: { added: out.added, changed: out.changed, removed: out.removed, failed: out.failed.length } });
-      res.json({ step: req.params.step, ...out });
+      if (held) return fail(res, 400, 'school.setup_err.unreadable', {}, { errors: held.p.errors, readable: 0, marked: (await markErrors(req.body, [held.p])).toString('base64'), markedName: t('school.excel.file_marked') });
+      const { p, ...body } = out;
+      if (p?.errors.length) Object.assign(body, { unreadLines: lineCount([p]), marked: (await markErrors(req.body, [p])).toString('base64'), markedName: t('school.excel.file_marked') });
+      if (out.batchId) await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: `school-setup.${req.params.step}`, table: 'delete_batch', rowId: out.batchId, after: { added: out.added, changed: out.changed, removed: out.removed, failed: out.failed.length, created: out.created } });
+      res.json({ step: req.params.step, ...body });
     } catch (e) { excelErr(res, next, e); }
   });
 

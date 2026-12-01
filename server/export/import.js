@@ -242,7 +242,7 @@ export async function planSheet(db, orgId, spec, rows) {
     const r = rows[li] ?? [];
     if (!r.some((c) => c)) continue;
     const line = li + 1;
-    const bad = (col, key, msg) => plan.errors.push({ line, col, key, msg });
+    const bad = (col, key, msg, unknown) => plan.errors.push({ line, col, key, msg, ...(unknown ? { unknown } : {}) }); // unknown: 처음 보는 이름(T-1369)
     const keyText = cellAt(r, ki);
     let old = null;
     if (keyText) {
@@ -267,7 +267,7 @@ export async function planSheet(db, orgId, spec, rows) {
       if (old && s === (old.text[c.key] ?? '')) return; // 손 안 댄 칸 — 다시 읽지 않는다
       if (c.required && !s) return bad(colNo(ci[i]), c.key, t('school.excel_err.required', { 칸: c.head }));
       const got = c.read(s, ctx, cells);
-      if (got.error) return bad(colNo(ci[i]), c.key, got.error);
+      if (got.error) return bad(colNo(ci[i]), c.key, got.error, got.unknown);
       Object.assign(set, got.set);
     });
     if (plan.errors.length > before) continue;
@@ -280,7 +280,8 @@ export async function planSheet(db, orgId, spec, rows) {
 
 // 계획 → DB. 트랜잭션 안의 client 를 받는다(부르는 쪽이 inTx). 줄마다 SAVEPOINT — 유일 색인 위반(23505)은 그 줄만 failed.
 // remove: true(모든 시트) 또는 지울 시트 이름 배열. 되돌리기 기록은 delete_batch(kind='excel') + delete_batch_item(값은 ::text 를 JSON 글자로).
-export async function applyPlans(client, orgId, userId, plans, { remove = false } = {}) {
+// made: 반영 전에 따로 만들어 넣은 줄 [{ table, id, now }](처음 보는 이름 · T-1369) — 같은 묶음에 「넣은 줄」로 적어 함께 되돌린다
+export async function applyPlans(client, orgId, userId, plans, { remove = false, made = [] } = {}) {
   const sheets = plans.map((p) => p.sheet).join(', ');
   const label = t('school.excel.batch_label', { 시트: sheets });
   const summary = plans.map((p) => ({ table: p.spec.table, label: p.sheet, add: p.add.length, change: p.change.length, remove: p.remove.length }));
@@ -293,6 +294,7 @@ export async function applyPlans(client, orgId, userId, plans, { remove = false 
     [batchId, table, rowId, col, oldV, newV],
   );
   const out = { batchId, added: 0, changed: 0, removed: 0, failed: [] };
+  for (const m of made) await item(m.table, m.id, null, null, J(m.now));
   for (const p of plans) {
     const { table } = p.spec;
     const dbcols = [...new Set(p.spec.cols.flatMap((c) => c.dbcols))];

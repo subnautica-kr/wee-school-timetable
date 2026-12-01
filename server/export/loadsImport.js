@@ -155,13 +155,23 @@ async function schoolCtx(db, orgId) {
   const special = (await db.query(`SELECT id, name FROM special_room WHERE org_id = $1 AND deleted_at IS NULL`, [orgId])).rows;
   return { term, people, personText, findPerson, rooms, subjects, special };
 }
-// 이름으로 사람 찾기 → { id } | { error }
+// 이름으로 사람 찾기 → { id } | { error[, unknown] } — unknown 은 「목록에 처음 나온 이름」(T-1369 · 만들어 넣을 후보)
+const notFound = (s, kind, extra = {}) => ({ error: t('school.excel_err.not_found', { 값: s }), unknown: { kind, value: s, ...extra } });
 const pickPerson = (ctx, s) => {
   const hit = ctx.findPerson(s);
   if (hit.length === 1) return { id: hit[0].id };
-  return { error: t(hit.length ? 'school.excel_err.same_name' : 'school.excel_err.not_found', { 값: s }) };
+  return hit.length ? { error: t('school.excel_err.same_name', { 값: s }) } : notFound(s, 'teacher');
 };
-const pickSubject = (ctx, s) => { const h = ctx.subjects.find((x) => x.name === s); return h ? { id: Number(h.id) } : { error: t('school.excel_err.not_found', { 값: s }) }; };
+const pickSubject = (ctx, s) => { const h = ctx.subjects.find((x) => x.name === s); return h ? { id: Number(h.id) } : notFound(s, 'subject'); };
+// 반 「학년-반」 찾기 — 학년·반 번호가 상한 안이면 만들 후보(unknown)
+const pickRoom = (ctx, s) => {
+  const g = parseClass(s);
+  if (!g) return { error: t('school.excel_err.class_cell') };
+  const c = ctx.rooms.find((x) => x.grade === g[0] && x.class_no === g[1]);
+  if (c) return { id: Number(c.id) };
+  const fits = g[0] >= 1 && g[0] <= CEIL.grades && g[1] >= 1 && g[1] <= CEIL.classNo;
+  return fits ? notFound(s, 'classroom', { value: `${g[0]}-${g[1]}`, grade: g[0], class_no: g[1] }) : { error: t('school.excel_err.not_found', { 값: s }) };
+};
 const needTerm = (ctx) => { if (!ctx.term) throw Object.assign(new Error(t('school.excel_err.no_term')), { status: 409, expose: true, code: 'school.excel_err.no_term' }); return ctx.term.id; };
 
 const LG = 'school.excel_loads';
@@ -172,6 +182,7 @@ export const loadsSpec = {
   get help() { return t('school.excel_loads.help'); },
   table: 'teaching_load',
   removable: true,
+  undo: { subject: ['name'] }, // 처음 보는 교과를 만들어 넣은 기록(T-1369) — 명단·반은 명단·학교 기본 스펙이 이미 허용
   cols: [
     headed(LG, 'teacher', true, { dbcols: ['membership_id'], required: true,
       read: (s, ctx) => { const p = pickPerson(ctx, s); return p.error ? p : { set: { membership_id: p.id } }; } }),
@@ -180,10 +191,8 @@ export const loadsSpec = {
     headed(LG, 'classroom', true, { dbcols: ['classroom_id'],
       read: (s, ctx) => {
         if (!s) return { set: { classroom_id: null } };
-        const g = parseClass(s);
-        if (!g) return { error: t('school.excel_err.class_cell') };
-        const c = ctx.rooms.find((x) => x.grade === g[0] && x.class_no === g[1]);
-        return c ? { set: { classroom_id: Number(c.id) } } : { error: t('school.excel_err.not_found', { 값: s }) };
+        const p = pickRoom(ctx, s);
+        return p.error ? p : { set: { classroom_id: p.id } };
       } }),
     headed(LG, 'hours', false, { dbcols: ['weekly_hours'], required: true,
       read(s) { const n = numIn(s, this.head, 0, CEIL.loadPerWeek); return n.error ? n : { set: { weekly_hours: n.value } }; } }),
@@ -227,11 +236,8 @@ const KIND_OF = (word) => TARGET_KINDS.find((k) => 값이름('pin.target_kind', 
 const dayChars = () => [...t('school.excel_pins.weekdays')];
 const pickTarget = (ctx, kind, s) => {
   if (kind === TARGET_KINDS[0]) return pickPerson(ctx, s);
-  if (kind === TARGET_KINDS[1]) {
-    const g = parseClass(s);
-    const c = g && ctx.rooms.find((x) => x.grade === g[0] && x.class_no === g[1]);
-    return c ? { id: Number(c.id) } : { error: g ? t('school.excel_err.not_found', { 값: s }) : t('school.excel_err.class_cell') };
-  }
+  if (kind === TARGET_KINDS[1]) return pickRoom(ctx, s);
+  // 특별실 이름은 만들 후보로 안 올린다(쓰임·정원을 모른다 — 특별실 단계가 맡는다)
   const sp = ctx.special.find((x) => x.name === s);
   return sp ? { id: Number(sp.id) } : { error: t('school.excel_err.not_found', { 값: s }) };
 };
@@ -254,6 +260,7 @@ export const pinsSpec = {
   get help() { return t('school.excel_pins.help'); },
   table: 'pin',
   removable: true,
+  undo: { subject: ['name'] },
   cols: [
     headed(PG, 'target_kind', true, { dbcols: ['target_kind', 'target_id'], required: true, list: () => TARGET_KINDS.map((k) => 값이름('pin.target_kind', k)), read: (s, ctx, cells) => readTarget(cells, ctx) }),
     headed(PG, 'target', true, { dbcols: ['target_kind', 'target_id'], required: true, read: (s, ctx, cells) => readTarget(cells, ctx) }),
@@ -287,3 +294,55 @@ export const pinsSpec = {
     [orgId, needTerm(ctx), set.target_kind, set.target_id, set.weekday, set.period, set.kind, set.subject_id ?? null],
   )).rows[0].id),
 };
+
+// ───────── 처음 보는 이름(T-1369) — 시수표·고정금지에 처음 나온 선생님·교과·반을 만들어 넣는다 ─────────
+// 그 종류가 비었으면 묻지 않고 만든다 · 이미 있으면 오타일 수 있어 한 번 묻는다(ask). 특별실은 안 만든다(pickTarget).
+// 「비었다」를 셀 때 올린 사람 자기 줄(관리자 줄)과 기본 교과(is_default)는 세지 않는다 — 새 학교에도 늘 있다.
+export const NAME_KINDS = ['teacher', 'subject', 'classroom'];
+export async function newNames(db, orgId, plan, userId) {
+  const list = Object.fromEntries(NAME_KINDS.map((k) => [k, []]));
+  for (const e of plan.errors) {
+    const u = e.unknown;
+    if (u && !list[u.kind].some((x) => x.value === u.value)) list[u.kind].push(u);
+  }
+  const kinds = NAME_KINDS.filter((k) => list[k].length);
+  if (!kinds.length) return null;
+  const term = (await db.query(`SELECT id FROM term WHERE org_id = $1 AND status = '진행' AND deleted_at IS NULL ORDER BY year DESC, semester DESC LIMIT 1`, [orgId])).rows[0] ?? null; // 문구-예외: 저장 값
+  const count = async (sql, args) => (await db.query(sql, args)).rows[0].n;
+  const has = {
+    teacher: () => count(`SELECT count(*)::int AS n FROM membership WHERE org_id = $1 AND deleted_at IS NULL AND role <> '시스템관리자' AND user_id IS DISTINCT FROM $2`, [orgId, userId ?? null]), // 문구-예외: 저장 값
+    subject: () => count(`SELECT count(*)::int AS n FROM subject WHERE org_id = $1 AND deleted_at IS NULL AND NOT is_default`, [orgId]),
+    classroom: () => count(`SELECT count(*)::int AS n FROM classroom WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL`, [orgId, term?.id ?? 0]),
+  };
+  const empty = {};
+  for (const k of kinds) empty[k] = (await has[k]()) === 0;
+  return { term, list: Object.fromEntries(kinds.map((k) => [k, list[k]])), empty, ask: kinds.filter((k) => !empty[k]) };
+}
+// 이름 목록만(화면·응답용) — { teacher: ['…'], classroom: ['3-1'] }
+export const nameText = (list) => Object.fromEntries(Object.entries(list).map(([k, xs]) => [k, xs.map((x) => x.value)]));
+
+// 만들어 넣기 — all 이면 물은 종류까지, 아니면 빈 종류만. 되돌리기 기록 거리(made)와 만든 이름(created)을 돌려준다.
+export async function addNames(db, orgId, fresh, all) {
+  const made = [];
+  const created = {};
+  if (!fresh) return { made, created };
+  for (const k of Object.keys(fresh.list)) {
+    if (!fresh.empty[k] && !all) continue;
+    for (const u of fresh.list[k]) {
+      let row = null;
+      if (k === 'teacher') {
+        row = (await db.query(`INSERT INTO membership (org_id, role, name) VALUES ($1, '교직원', $2) RETURNING id`, [orgId, u.value])).rows[0]; // 문구-예외: 저장 값
+        if (row) made.push({ table: 'membership', id: Number(row.id), now: { name: u.value } });
+      } else if (k === 'subject') {
+        row = (await db.query(`INSERT INTO subject (org_id, name) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING id`, [orgId, u.value])).rows[0];
+        if (row) made.push({ table: 'subject', id: Number(row.id), now: { name: u.value } });
+      } else {
+        if (!fresh.term) continue;
+        row = (await db.query(`INSERT INTO classroom (org_id, term_id, grade, class_no) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING id`, [orgId, fresh.term.id, u.grade, u.class_no])).rows[0];
+        if (row) made.push({ table: 'classroom', id: Number(row.id), now: { grade: String(u.grade), class_no: String(u.class_no) } });
+      }
+      if (row) (created[k] ??= []).push(u.value);
+    }
+  }
+  return { made, created };
+}
