@@ -24,8 +24,8 @@ export const DEFAULTS = {
   contact: '', // 기관 관리자 연락처 글(T-1330) — 비면 승인 대기·연결 해제 화면에서 그 줄이 안 보인다
 };
 
-// 새 기관의 시작 묶음 = 1단계(열린 물음 1 초안 권고).
-export const NEW_ORG_FEATURES = featuresUpTo(1);
+// 새 기관의 시작 묶음 = 3단계까지(시수표·출력·엑셀·자동 생성·고정 금지). 4단계 위는 꺼진 채 = 안 쓰는 학교엔 안 보인다.
+export const NEW_ORG_FEATURES = featuresUpTo(3);
 
 // zod 가 거부하는 넓은 안전 천장(이 위는 입력 실수·남용). 기관 limits 는 이 밑에서 경고만 한다.
 export const CEIL = { periods: 30, grades: 20, classNo: 200, students: 300, capacity: 5000, loadPerWeek: 100, block: 12, cells: 50000, rosterRows: 5000 };

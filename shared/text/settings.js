@@ -64,7 +64,12 @@ export default {
     "lead_staff": "우리 학교 시간표 도구에 이런 기능들이 있어요. 켜고 끄는 것은 기관 관리자가 해요.",
     "intro_title": "시간표 격자(늘 켜짐)",
     "stage_zero": "0단계로(다 끔)",
-    "stage_up_to": "{단계}단계까지 켜기",
+    "stage_up_to_1": "학교 꾸리기까지 켜기",
+    "stage_up_to_2": "시수표 넣기까지 켜기",
+    "stage_up_to_3": "시간표 짜기까지 켜기",
+    "stage_up_to_4": "세밀하게 짜기까지 켜기",
+    "stage_up_to_5": "날마다 쓰기까지 켜기",
+    "stage_up_to_6": "전부 켜기",
     "stage_head": "{단계}단계"
   },
   "feature_notice": {

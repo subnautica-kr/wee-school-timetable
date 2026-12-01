@@ -27,9 +27,9 @@ export const FEATURE_KEYS = FEATURES.map((f) => f.key);
 // n 단계까지 켜고 나머지는 끈 { 키: boolean }.
 export const featuresUpTo = (n) => Object.fromEntries(FEATURES.map((f) => [f.key, f.stage <= n]));
 
-// 메뉴(탭 값) → 켜져야 보이는 스위치 키(하나라도 켜지면 보임). 목록에 없는 메뉴(grid·me)는 0단계라 늘 보인다.
+// 메뉴(탭 값) → 켜져야 보이는 스위치 키(하나라도 켜지면 보임). 목록에 없는 메뉴(grid·me·mine)는 0단계라 늘 보인다.
 export const MENU_FEATURES = {
-  roster: ['setup'], mine: ['setup'], school: ['setup', 'loads', 'pins', 'levels'],
+  roster: ['setup'], school: ['setup', 'loads', 'pins', 'levels'],
   gen: ['gen'], softset: ['soft', 'small'], orgcfg: ['orgcfg'], out: ['output', 'import'],
   att: ['att'], sub: ['sub'], rooms: ['rooms'], audit: ['audit'],
 };
