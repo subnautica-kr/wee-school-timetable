@@ -9,6 +9,7 @@ import { Pitch } from '../settings/FeatureBoard.jsx';
 import { featureOn, featureDiff, tryMenu } from '../../../shared/features.js';
 import { PITCH } from '../../../shared/feature-pitch.js';
 import { readSeen, writeSeen } from '../useSeenOnce.js';
+import { writeSeenVersion } from '../seenVersion.js';
 import { SAMPLE_NOTE, WALKTHROUGH, clearSeen, isFirstView, parseDone, pitchKeyFor, seenKey, seenPrefix, stageTarget, toggleDone, walkKey, welcomeSteps } from '../../../shared/feature-guide.js';
 
 const vStage = (n) => ({ 단계: n }); // 문구-예외: 문구 변수 이름
@@ -155,32 +156,24 @@ export function HelpModal({ opened, onClose, admin, P, user, features, onChanged
 }
 
 // 처음 로그인 환영 — 첫 화면 위 한 줄. 모달이 아니라 닫아야 할 것이 없다: 처음 뜨는 순간 서버에 「봤다」를 적고(다음 로그인부터 안 뜸),
-// 이번 화면에서도 20초 뒤 저절로 접힌다(T-1415w · 앞 판 T-1409w 의 「저절로 걷힘」 꼴).
-export function Welcome({ P, admin, features }) {
+// 이번 화면에서도 20초 뒤 저절로 걷힌다(T-1415w · T-1418w 에서 한 문장으로).
+export function Welcome({ P, admin }) {
   const [open, setOpen] = useState(false); // 처음일 때만 true
-  const [more, setMore] = useState(true); // 순서 목록이 펼쳐 있나
   useEffect(() => {
     let live = true;
     api('GET', `${P}/me/guide`).then((r) => {
       if (!live || r.done) return;
       setOpen(true);
+      writeSeenVersion(__APP_VERSION__); // 새 계정 첫 로그인은 지금 버전을 본 것으로 — 볼 새 기능이 없다(T-1418w)
       api('PUT', `${P}/me/guide`, { done: true }).catch(() => {});
     }).catch(() => {});
     return () => { live = false; };
   }, [P]);
   useEffect(() => {
     if (!open) return undefined;
-    const id = setTimeout(() => setMore(false), 20000);
+    const id = setTimeout(() => setOpen(false), 20000);
     return () => clearTimeout(id);
   }, [open]);
   if (!open) return null;
-  return (
-    <Stack gap={4} mb="sm" className="no-print" data-testid="welcome-line">
-      <Group gap="xs" wrap="nowrap" align="flex-start">
-        <Text size="sm" style={{ flex: 1 }}><b>{t('grid.welcome.title')}</b> {admin ? t('grid.welcome.lead') : t('grid.welcome.staff')}</Text>
-        {admin && <Button variant="subtle" size="compact-xs" color="gray" data-testid="welcome-toggle" aria-expanded={more} onClick={() => setMore((m) => !m)}>{more ? t('grid.welcome.fold') : t('grid.welcome.unfold')}</Button>}
-      </Group>
-      {admin && more && <List type="ordered" size="sm">{welcomeSteps(features).map((s) => <List.Item key={s}>{s}</List.Item>)}</List>}
-    </Stack>
-  );
+  return <Text size="sm" mb="sm" className="no-print" data-testid="welcome-line"><b>{t('grid.welcome.title')}</b> {admin ? t('grid.welcome.lead') : t('grid.welcome.staff')}</Text>;
 }

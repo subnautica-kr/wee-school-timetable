@@ -233,7 +233,7 @@ export default function Screens({ user, onLogout, onUser }) {
       </Group>
       {!user.mustChange && <BoardModal opened={board} onClose={() => setBoard(false)} openId={boardOpen} />}
       <AddToHome phone={phone} />
-      {inOrg && <Welcome P={orgP} admin={user.role === ROLE.ORG_ADMIN} features={features} />}
+      {inOrg && <Welcome P={orgP} admin={user.role === ROLE.ORG_ADMIN} />}
       {body}
       {inOrg && <HelpModal opened={help} onClose={() => setHelp(false)} admin={user.role === ROLE.ORG_ADMIN} P={orgP} user={user} features={features} onChanged={setOv} onGo={(v) => { setHelp(false); goTab(v); }} onReset={() => setRev((r) => r + 1)} />}
     </Container>
