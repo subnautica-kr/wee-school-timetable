@@ -104,6 +104,7 @@ function Generator({ P, input, list = [], onSaved, onGoVacant, onGoLoads }) {
   useEffect(() => { memoSet(P, termId, { res, rank, name, msg }); }, [P, termId, res, rank, name, msg]);
   const [relaxUse, setRelaxUse] = useState(allOn); // 이번 생성에 쓸 것 — 기억하지 않는다(다음에 열면 다시 전부 켬)
   const [relaxOpen, setRelaxOpen] = useState(false);
+  const [introOpen, setIntroOpen] = useState(false); // 안내 본문은 처음엔 접힘
   const worker = useRef(null);
   const pkey = genKey(P.split('/')[2], input.term?.id);
   const [saved, setSaved] = useState(null);
@@ -164,8 +165,14 @@ function Generator({ P, input, list = [], onSaved, onGoVacant, onGoLoads }) {
   const noLunch = [...new Set(input.classrooms.map((c) => c.grade))].sort((x, y) => x - y).filter((g) => !(input.periods?.grades?.[g]?.lunchAfter > 0)); // 알림만, 막지 않는다
   return (
     <Stack>
-      <Alert color="blue" title={<T k="generate.gen_intro.title" />}>{softOn ? NOTICE : NOTICE.replace(SOFT_TAB_SENTENCE, t('generate.gen_intro.soft_off'))}<Text size="xs" c="dimmed" mt={4} data-testid="hard-note">{t('generate.gen_intro.hard_note')}</Text></Alert>
-      {slow() && <Text size="sm" c="dimmed">{t('generate.gen_intro.slow_pc')}</Text>}
+      <Alert color="blue" title={<T k="generate.gen_intro.title" />}>
+        <Button variant="subtle" size="compact-xs" data-testid="intro-more" onClick={() => setIntroOpen(!introOpen)}>{t('generate.gen_intro.more')}</Button>
+        <Collapse in={introOpen}>
+          <Text size="sm" data-testid="intro-body">{softOn ? NOTICE : NOTICE.replace(SOFT_TAB_SENTENCE, t('generate.gen_intro.soft_off'))}</Text>
+          <Text size="xs" c="dimmed" mt={4} data-testid="hard-note">{t('generate.gen_intro.hard_note')}</Text>
+          {slow() && <Text size="xs" c="dimmed" mt={4}>{t('generate.gen_intro.slow_pc')}</Text>}
+        </Collapse>
+      </Alert>
       <Group align="end">
         <NumberInput label={t('generate.gen_opt.k_label')} min={1} max={40} w={90} value={opt.k} onChange={(v) => setOpt({ k: Number(v) })} />
         <NumberInput label={t('generate.gen_opt.sec_label')} min={0.5} max={60} step={0.5} decimalScale={1} w={100} value={opt.sec} onChange={(v) => setOpt({ sec: Number(v) })} />
