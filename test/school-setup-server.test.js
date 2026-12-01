@@ -64,21 +64,18 @@ test('학교 자료 넣기 서버: 한 바퀴', { skip: !HAS_DB && 'DATABASE_URL
     assert.equal((await call('POST', `${S}/school/apply`, buf)).status, 200);
   });
 
-  await tt.test('(다) 특별실 · 명단 · 시수표 — 올리면 저장, 못 읽은 줄은 묻고 → partial 로 읽은 줄만', async () => {
+  await tt.test('(다) 특별실 · 명단 · 시수표 — 올리면 저장, 못 읽은 줄은 묻지 않고 빼고 넣은 뒤 알림(T-1369)', async () => {
     const rooms = await call('POST', `${S}/rooms/apply`, await sheetFile(roomsSpec, [['과학실', '수업용', '30'], ['도서관', '예약용', '']]));
     assert.equal(rooms.json.added, 2);
-    const bad = await call('POST', `${S}/rooms/apply`, await sheetFile(roomsSpec, [['음악실', '수업용', ''], ['미술실', '엉뚱', '']]), { expect: 409 });
-    assert.equal(bad.status, 409);
-    assert.equal(bad.json.needConfirm, true);
-    assert.equal(bad.json.readable, 1);
-    assert.ok(bad.json.error.includes('1줄만 저장'), bad.json.error);
-    assert.ok(bad.json.marked);
-    assert.equal((await pool.query(`SELECT count(*)::int AS n FROM special_room WHERE org_id = $1 AND deleted_at IS NULL`, [orgId])).rows[0].n, 2, '묻는 동안은 안 씀');
-    const ok = await call('POST', `${S}/rooms/apply?partial=1`, await sheetFile(roomsSpec, [['음악실', '수업용', ''], ['미술실', '엉뚱', '']]));
+    const ok = await call('POST', `${S}/rooms/apply`, await sheetFile(roomsSpec, [['음악실', '수업용', ''], ['미술실', '엉뚱', '']]));
+    assert.equal(ok.status, 200, '못 읽은 줄이 있어도 묻는 상자 없이 저장');
     assert.equal(ok.json.added, 1);
     assert.equal(ok.json.errors.length, 1);
-    // 읽을 줄이 하나도 없으면 partial 이어도 400
-    assert.equal((await call('POST', `${S}/rooms/apply?partial=1`, await sheetFile(roomsSpec, [['', '엉뚱', '']]), { expect: 400 })).status, 400);
+    assert.equal(ok.json.unreadLines, 1);
+    assert.ok(ok.json.marked, '빨간 칸 표시 파일이 결과에 실림');
+    assert.equal(ok.json.needConfirm, undefined);
+    // 읽을 줄이 하나도 없으면 400
+    assert.equal((await call('POST', `${S}/rooms/apply`, await sheetFile(roomsSpec, [['', '엉뚱', '']]), { expect: 400 })).status, 400);
 
     const people = ['김담임', '이전담', '박교사'];
     assert.equal((await call('POST', `${S}/roster/apply`, await sheetFile(rosterSpec, people.map((n) => [n, n === '김담임' ? '담임' : '', '']))).catch?.(() => null) ?? { status: 0 }).status, 200);

@@ -26,7 +26,9 @@ function StepCard({ S, step, onChanged, goOld }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
-  const [hold, setHold] = useState(null); // 못 읽은 줄이 있어 저장 전에 묻는 중: {file, readable, errors, marked, markedName}
+  const [hold, setHold] = useState(null); // 못 읽은 줄 알림(묻지 않음 · T-1369): {errors, marked, markedName}
+  const [ask, setAsk] = useState(null); // 처음 보는 이름을 한 번 묻는 중: {file, text}
+  const [made, setMade] = useState([]); // 새로 넣은 이름 알림 줄
   const [batch, setBatch] = useState(null);
   const key = step.key;
 
@@ -38,18 +40,22 @@ function StepCard({ S, step, onChanged, goOld }) {
       saveBlob(await res.blob(), t('school.setup_file.name', { 단계: step.label })); // 문구-예외: 문구 변수 이름
     } catch (e) { setErr(t('school.wizard_msg.fail', { 사유: e.message })); } // 문구-예외: 문구 변수 이름
   }
-  async function send(file, partial) {
-    setBusy(true); setErr(''); setMsg('');
+  // names: 처음 보는 이름을 물었을 때 고른 쪽 — 'add'(목록에 넣고 반영) · 'skip'(그 줄만 빼고 반영)
+  async function send(file, names) {
+    setBusy(true); setErr(''); setMsg(''); setAsk(null); setHold(null); setMade([]);
     try {
-      const r = await api('POST', `${S}/${key}/apply${partial ? '?partial=1' : ''}`, file);
-      setHold(null); setBatch(r.batchId || null);
+      const r = await api('POST', `${S}/${key}/apply${names ? `?names=${names}` : ''}`, file);
+      setBatch(r.batchId || null);
       const n = (r.added || 0) + (r.changed || 0) + (r.removed || 0);
       setMsg(n ? t('school.wizard_msg.saved', { 추가: r.added || 0, 고침: r.changed || 0, 지움: r.removed || 0 }) : t('school.wizard_msg.same_only')); // 문구-예외: 문구 변수 이름
+      const madeLine = (k, xs) => { const names = xs.join(', '); return t(`school.setup_names.${k}`, { 개수: xs.length, 이름: names }); }; // 문구-예외: 문구 변수 이름
+      setMade(Object.entries(r.created || {}).filter(([, xs]) => xs.length).map(([k, xs]) => madeLine(k, xs)));
+      if (r.errors?.length) setHold({ errors: r.errors, marked: r.marked, markedName: r.markedName, note: t('school.setup_names.unread', { 개수: r.unreadLines || r.errors.length }) }); // 문구-예외: 문구 변수 이름
       if (r.failed?.length) setErr(t('school.wizard_msg.failed', { 개수: r.failed.length })); // 문구-예외: 문구 변수 이름
       onChanged();
     } catch (e) {
-      if (e.status === 409 && e.body?.needConfirm) setHold({ file, ...e.body });
-      else if (e.body?.errors?.length) { setHold({ file, readable: 0, ...e.body }); setErr(e.message); }
+      if (e.status === 409 && e.body?.needNames) setAsk({ file, text: e.message });
+      else if (e.body?.errors?.length) { setHold({ ...e.body, note: e.message }); }
       else setErr(t('school.wizard_msg.fail', { 사유: e.message })); // 문구-예외: 문구 변수 이름
     } finally { setBusy(false); }
   }
@@ -57,8 +63,8 @@ function StepCard({ S, step, onChanged, goOld }) {
     const f = ev.target.files?.[0];
     ev.target.value = '';
     if (!f || busy) return;
-    setHold(null); setBatch(null);
-    await send(f, false);
+    setBatch(null);
+    await send(f, null);
   }
   async function undo() {
     setBusy(true); setErr('');
@@ -66,7 +72,6 @@ function StepCard({ S, step, onChanged, goOld }) {
   }
   const errs = hold?.errors || [];
   const filledText = step.empty ? t('school.wizard.empty') : t('school.wizard.filled', { 개수: step.count }); // 문구-예외: 문구 변수 이름
-  const askText = hold?.readable ? t('school.wizard_msg.ask_partial', { 읽은: hold.readable, 못읽은: errs.length }) : t('school.setup_err.unreadable'); // 문구-예외: 문구 변수 이름
   const lineText = (x) => t('school.wizard_msg.error_line', { 줄: x.line, 칸: x.col ?? '', 사유: x.msg ?? '' }); // 문구-예외: 문구 변수 이름
   const moreText = t('school.wizard_msg.more_errors', { 개수: errs.length - 8 }); // 문구-예외: 문구 변수 이름
   return (
@@ -87,15 +92,30 @@ function StepCard({ S, step, onChanged, goOld }) {
           <Button variant="subtle" size="xs" onClick={() => goOld(key)}>{t('school.wizard_btn.old')}</Button>
         </Group>
         {err && <Alert color="red">{err}</Alert>}
-        {msg && <Alert color="green">{msg}{batch && <> <Button variant="subtle" size="compact-xs" disabled={busy} onClick={undo}>{t('school.wizard_btn.undo')}</Button></>}</Alert>}
+        {msg && (
+          <Alert color="green">
+            {msg}{batch && <> <Button variant="subtle" size="compact-xs" disabled={busy} onClick={undo}>{t('school.wizard_btn.undo')}</Button></>}
+            {made.map((x, i) => <Text key={i} size="sm" data-testid="setup-made">{x}</Text>)}
+          </Alert>
+        )}
+        {ask && (
+          <Alert color="yellow" data-testid="setup-names-ask">
+            <Stack gap={4}>
+              <Text size="sm">{ask.text}</Text>
+              <Group>
+                <Button size="xs" loading={busy} onClick={() => send(ask.file, 'add')}>{t('school.setup_names.add')}</Button>
+                <Button size="xs" variant="default" loading={busy} onClick={() => send(ask.file, 'skip')}>{t('school.setup_names.skip')}</Button>
+              </Group>
+            </Stack>
+          </Alert>
+        )}
         {hold && (
           <Alert color="orange">
             <Stack gap={4}>
-              <Text size="sm">{askText}</Text>
+              {hold.note && <Text size="sm">{hold.note}</Text>}
               {errs.slice(0, 8).map((x, i) => <Text key={i} size="xs" c="red">{lineText(x)}</Text>)}
               {errs.length > 8 && <Text size="xs" c="dimmed">{moreText}</Text>}
               <Group>
-                {hold.readable > 0 && <Button size="xs" loading={busy} onClick={() => send(hold.file, true)}>{t('school.wizard_btn.save')}</Button>}
                 {hold.marked && <Button size="xs" variant="default" onClick={() => saveBlob(b64Blob(hold.marked), hold.markedName || 'marked.xlsx')}>{t('school.wizard_btn.marked')}</Button>}
                 <Button size="xs" variant="subtle" onClick={() => setHold(null)}>{t('school.wizard_btn.cancel')}</Button>
               </Group>
