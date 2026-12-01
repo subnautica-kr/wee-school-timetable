@@ -1,4 +1,4 @@
-// T-1340 — 특별실 정원 = 한 번에 들어가는 반 수. 예약이 정원을 넘으면 room_capacity · 지난 날짜·기관 교시 초과는 400.
+// T-1340 — 특별실 정원 = 한 번에 들어가는 반 수. 예약이 정원을 넘으면 room_capacity · 지난 날짜·기관 교시 초과는 저장+알림(T-1412w).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { HAS_DB, setup } from './sec-helpers.js';
@@ -7,7 +7,7 @@ import { todayKST } from '../server/applied.js';
 const skip = !HAS_DB && 'DB 없음 — 건너뜀';
 const futureMonday = () => { const d = new Date(`${todayKST()}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 7 + ((8 - d.getUTCDay()) % 7)); return d.toISOString().slice(0, 10); };
 
-test('세 반이 정원 2 방 → room_capacity · 지난 날짜·기관 교시 초과 400', { skip }, async (t) => {
+test('세 반이 정원 2 방 → room_capacity · 지난 날짜·기관 교시 초과는 저장+알림', { skip }, async (t) => {
   const f = await setup(t);
   const P = `/api/orgs/${f.orgA}`;
   const a = await f.as('adminA');
@@ -32,9 +32,15 @@ test('세 반이 정원 2 방 → room_capacity · 지난 날짜·기관 교시 
   assert.ok(!(ok.json.warnings ?? []).some((w) => w.rule === 'room_capacity'));
 
   const past = await a.call('POST', `${P}/bookings`, { special_room_id: Number(room), on_date: '2020-01-06', period: 2 });
-  assert.equal(past.status, 400);
+  assert.equal(past.status, 201, JSON.stringify(past.json)); // 지난 날짜는 거부 대신 저장 + 알림(T-1412w)
+  assert.match(past.json.notice, /지난 날짜/);
   const late = await a.call('POST', `${P}/bookings`, { special_room_id: Number(room), on_date: day, period: 13 });
-  assert.equal(late.status, 400);
+  assert.equal(late.status, 201, JSON.stringify(late.json)); // 학교 교시 초과도 저장 + 알림
+  assert.match(late.json.notice, /학교 기준\(\d+교시\)/);
+  assert.ok(!(ok.json.notice), '정상 예약엔 알림 없음');
+  // 겹침은 그대로 거부(409)
+  const dup = await a.call('POST', `${P}/bookings`, { special_room_id: Number(room), on_date: day, period: 3 });
+  assert.equal(dup.status, 409, JSON.stringify(dup.json));
   // 방이 남의 것이면 여전히 404(검사 순서)
   assert.equal((await a.call('POST', `${P}/bookings`, { special_room_id: Number(f.B.room), on_date: '2020-01-06', period: 2 })).status, 404);
 });

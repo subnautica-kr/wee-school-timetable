@@ -19,6 +19,7 @@ export default function Rooms({ P, admin, onGo }) {
   const [locks, setLocks] = useState([]);
   const [error, setError] = useState('');
   const [warn, setWarn] = useState([]);
+  const [notice, setNotice] = useState('');
   const [f, setF] = useState({ room: '', date: today(), period: '1' });
   const [free, setFree] = useState(null);
   const [lk, setLk] = useState({ weekday: '1', period: '1', note: '' });
@@ -48,6 +49,7 @@ export default function Rooms({ P, admin, onGo }) {
       r = await api('POST', `${P}/bookings`, { ...body, force: true });
     }
     setWarn(r.warnings);
+    setNotice(r.notice ?? '');
   });
   const usedText = (r) => t('school.special.free_used', { 사용: r.used, 정원: r.slots }); // 문구-예외: 문구 변수 이름
   const bookLine = (b) => t('operations.rooms_book.line', { 날짜: b.on_date, 교시: b.period, 특별실: b.room_name }); // 문구-예외: 문구 변수 이름
@@ -78,6 +80,7 @@ export default function Rooms({ P, admin, onGo }) {
           <NativeSelect label={<T k="operations.rooms_book.room_label" />} data={roomOpts} value={f.room} onChange={(e) => setF({ ...f, room: e.target.value })} />
           {dateRow}
           <Button onClick={book} disabled={!f.room}>{t('operations.rooms_book.book_button')}</Button>
+          {notice && <Alert color="yellow" withCloseButton onClose={() => setNotice('')}>{notice}</Alert>}
           {warn.map((w, i) => <Alert key={i} color={w.color} title={w.label}>{w.detail}</Alert>)}
           {rows?.map((b) => (
             <Card key={b.id} withBorder padding="sm">

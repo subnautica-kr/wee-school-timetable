@@ -85,10 +85,12 @@ export function bookingRouter(pool) {
       if (!m) return notFound(res);
       if (!(await pool.query(`SELECT 1 FROM special_room WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [d.special_room_id, req.orgId])).rows[0]) return notFound(res);
       if (d.classroom_id && !(await pool.query(`SELECT 1 FROM classroom WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [d.classroom_id, req.orgId])).rows[0]) return notFound(res);
-      if (d.on_date < todayKST()) return fail(res, 400, 'operations.err.book_past');
       const orgRow = (await pool.query(`SELECT period_config FROM org WHERE id = $1`, [req.orgId])).rows[0];
       const maxPeriod = periodsOf(orgRow?.period_config ?? {}, null, (await loadConfig(pool, req.orgId)).limits.periods);
-      if (d.period > maxPeriod) return fail(res, 400, 'operations.err.book_period', { 교시: maxPeriod });
+      // 지난 날짜·학교 교시 초과는 막지 않고 저장한 뒤 알린다(겹침만 데이터가 깨져 거부)
+      const notices = [];
+      if (d.on_date < todayKST()) notices.push(t('operations.book_notice.past'));
+      if (d.period > maxPeriod) notices.push(t('operations.book_notice.period', { 교시: maxPeriod }));
       const levels = await getRuleLevels(pool, req.orgId);
       if (!force) { // 겹치면 막지 않고 재확인 — 화면이 같은 「그래도 예약」을 띄우고 force 로 다시 보낸다
         const hit = (await warningsFor(req.orgId, d, levels)).filter((w) => w.rule === 'room_overlap');
@@ -99,7 +101,7 @@ export function bookingRouter(pool) {
         [req.orgId, d.special_room_id, d.on_date, d.period, m.id, d.classroom_id ?? null]);
       const warnings = await warningsFor(req.orgId, { id: ins.rows[0].id, ...d }, levels);
       await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'booking.create', table: 'booking', rowId: ins.rows[0].id, after: d });
-      res.status(201).json({ id: ins.rows[0].id, warnings: [...warnings, ...limitWarnings(await loadConfig(pool, req.orgId), { periods: d.period })] });
+      res.status(201).json({ id: ins.rows[0].id, ...(notices.length && { notice: notices.join(' ') }), warnings: [...warnings, ...limitWarnings(await loadConfig(pool, req.orgId), { periods: d.period })] });
     } catch (e) {
       if (e.code === '23505') return fail(res, 409, 'common.err.duplicate');
       next(e);
