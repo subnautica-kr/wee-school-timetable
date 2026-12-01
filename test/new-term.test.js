@@ -17,13 +17,13 @@ test('새 학기: 되묻기 → 지난 학기 보관 · 명단 유지 · 보관 
   assert.equal(ask.json.needConfirm, true);
   assert.equal((await pool.query(`SELECT status FROM term WHERE id = $1`, [A.term])).rows[0].status, '진행'); // 확인 전엔 그대로
 
-  const ok = await c.call('POST', `${P}/terms/new-semester`, { confirm: true });
+  const ok = await c.call('POST', `${P}/terms/new-semester`, { confirm: true, copy: false });
   assert.equal(ok.status, 200);
   assert.equal((await pool.query(`SELECT status FROM term WHERE id = $1`, [A.term])).rows[0].status, '보관');
   const now = (await c.call('GET', `${P}/term`)).json;
   assert.notEqual(Number(now.id), Number(A.term));
   assert.equal(now.year, 2027); // 2026-2학기 다음은 2027-1학기
-  assert.equal((await pool.query(`SELECT count(*)::int AS n FROM classroom WHERE term_id = $1 AND deleted_at IS NULL`, [now.id])).rows[0].n, 0); // 새 학기 반은 비어 있음
+  assert.equal((await pool.query(`SELECT count(*)::int AS n FROM classroom WHERE term_id = $1 AND deleted_at IS NULL`, [now.id])).rows[0].n, 0); // 새 학기 반은 비어 있음(copy:false)
   assert.equal(await members(), before); // 명단 유지
   assert.equal((await pool.query(`SELECT count(*)::int AS n FROM audit_log WHERE org_id = $1 AND action = 'term.new_semester'`, [f.orgA])).rows[0].n, 1);
 

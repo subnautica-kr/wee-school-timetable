@@ -1,3 +1,5 @@
+import { forced } from './lastAdmin.js';
+import { fail } from './fail.js';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -109,12 +111,12 @@ export function createApp(pool, opts = {}) {
   app.use('/api/notifications', notificationsRouter(pool));
   app.use('/api/me', meRouter(pool));
   app.use('/api/board', boardRouter(pool));
-  // 보관 학기의 시간표는 읽기만(데이터 보존). 고치기 요청은 409.
+  // 지난(보관) 학기 자료 고치기는 막지 않고 되묻는다 — 409 needConfirm, 화면이 force 를 실어 다시 보내면 허용(T-1368)
   app.use('/api/orgs/:orgId/timetables/:tid', async (req, res, next) => {
-    if (req.method === 'GET' || req.method === 'HEAD' || !/^\d+$/.test(req.params.tid) || !/^\d+$/.test(req.params.orgId)) return next();
+    if (req.method === 'GET' || req.method === 'HEAD' || forced(req) || !/^\d+$/.test(req.params.tid) || !/^\d+$/.test(req.params.orgId)) return next();
     try {
       const { rows } = await pool.query(`SELECT 1 FROM timetable tt JOIN term t ON t.id = tt.term_id WHERE tt.id = $1 AND tt.org_id = $2 AND t.status = '보관'`, [req.params.tid, req.params.orgId]); // 문구-예외: 저장 값
-      return rows[0] ? res.status(409).json({ error: t('admin.srv_app.archived_tt') }) : next();
+      return rows[0] ? fail(res, 409, 'admin.srv_app.archived_tt', undefined, { needConfirm: true, archived: true }) : next();
     } catch (e) { return next(e); }
   });
   // 보관 학기의 시수·고정 핀·반도 id 로 직접 고치기 거부(같은 409)
@@ -125,10 +127,10 @@ export function createApp(pool, opts = {}) {
   };
   app.use('/api/orgs/:orgId/:kind/:id', async (req, res, next) => {
     const sql = Object.hasOwn(ARCHIVED_SQL, req.params.kind) && ARCHIVED_SQL[req.params.kind];
-    if (!sql || req.method === 'GET' || req.method === 'HEAD' || !/^\d+$/.test(req.params.id) || !/^\d+$/.test(req.params.orgId)) return next();
+    if (!sql || req.method === 'GET' || req.method === 'HEAD' || forced(req) || !/^\d+$/.test(req.params.id) || !/^\d+$/.test(req.params.orgId)) return next();
     try {
       const { rows } = await pool.query(sql, [req.params.id, req.params.orgId]);
-      return rows[0] ? res.status(409).json({ error: t('admin.srv_app.archived') }) : next();
+      return rows[0] ? fail(res, 409, 'admin.srv_app.archived', undefined, { needConfirm: true, archived: true }) : next();
     } catch (e) { return next(e); }
   });
   app.use('/api/orgs/:orgId/roster', rosterRouter(pool));

@@ -186,11 +186,11 @@ async function applyRelations(client, orgId, rels, id, batchId) {
 }
 
 // 묶음 지우기 — 트랜잭션 안에서 부른다(inTx). 대상과 딸린 것을 표시 삭제·칸 비움하고 같은 묶음 번호로 적는다.
-// 돌려줌: null(없음·남의 기관) | { batchId, label, effects }. 보관 학기면 409 를 던진다.
-export async function removeWithCascade(client, orgId, kind, id, userId) {
+// 돌려줌: null(없음·남의 기관) | { batchId, label, effects }. 보관 학기는 force 가 없으면 409(needConfirm)를 던진다.
+export async function removeWithCascade(client, orgId, kind, id, userId, force = false) {
   const tg = await findTarget(client, orgId, kind, id, { lock: true });
   if (!tg) return null;
-  if (tg.archived) throw httpError(409, t('admin.srv_app.archived'));
+  if (tg.archived && !force) throw Object.assign(httpError(409, t('admin.srv_app.archived')), { code: 'admin.srv_app.archived', extra: { code: 'admin.srv_app.archived', needConfirm: true, archived: true } }); // 되묻고 force 로 허용
   const batchId = (await client.query(
     `INSERT INTO delete_batch (org_id, kind, target_id, label, created_by) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
     [orgId, kind, id, tg.label, userId ?? null],

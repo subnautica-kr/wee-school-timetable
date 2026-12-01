@@ -12,7 +12,7 @@ test('새 학기 뒤: 반 목록은 현재 학기만 · termId 로 보관 학기
   const n0 = (await c.call('GET', `${P}/classrooms`)).json.length;
   assert.ok(n0 >= 1);
 
-  assert.equal((await c.call('POST', `${P}/terms/new-semester`, { confirm: true })).status, 200);
+  assert.equal((await c.call('POST', `${P}/terms/new-semester`, { confirm: true, copy: false })).status, 200);
   assert.equal((await c.call('GET', `${P}/classrooms`)).json.length, 0); // 지난 학기 반이 안 섞임
   assert.equal((await c.call('GET', `${P}/timetables`)).json.length, 0);
   const old = (await c.call('GET', `${P}/classrooms?termId=${A.term}`)).json;
@@ -24,7 +24,9 @@ test('새 학기 뒤: 반 목록은 현재 학기만 · termId 로 보관 학기
   assert.equal(imp.status, 200);
   assert.equal(imp.json.classrooms, n0);
   assert.equal((await c.call('GET', `${P}/classrooms`)).json.length, n0);
-  assert.equal((await c.call('POST', `${P}/terms/import-previous`, {})).status, 409); // 두 번은 안 됨
+  const again = await c.call('POST', `${P}/terms/import-previous`, {});
+  assert.equal(again.status, 200); // 두 번 눌러도 거부 없이, 없는 것만 합치니 보탤 것 0
+  assert.equal(again.json.classrooms, 0);
 
   const cls = (await c.call('GET', `${P}/classrooms`)).json[0];
   const sv = await c.call('POST', `${P}/timetables/generated`, { name: '시안1', cells: [{ classroom_id: cls.id, weekday: 1, period: 1 }] });
