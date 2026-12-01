@@ -353,14 +353,24 @@ export async function planSheet(db, orgId, spec, rows) {
 // 계획 → DB. 트랜잭션 안의 client 를 받는다(부르는 쪽이 inTx). 줄마다 SAVEPOINT — 유일 색인 위반(23505)은 그 줄만 failed.
 // remove: true(모든 시트) 또는 지울 시트 이름 배열. 되돌리기 기록은 delete_batch(kind='excel') + delete_batch_item(값은 ::text 를 JSON 글자로).
 // made: 반영 전에 따로 만들어 넣은 줄 [{ table, id, now }](처음 보는 이름 · T-1369) — 같은 묶음에 「넣은 줄」로 적어 함께 되돌린다
-export async function applyPlans(client, orgId, userId, plans, { remove = false, made = [] } = {}) {
+// 되돌리기 묶음 열기·이름 달기 — 한 파일 길(wholeFile.js)은 시트마다 applyPlans 를 부르되 묶음은 하나로 쓴다(batchId 를 넘김)
+const batchText = (plans) => {
   const sheets = plans.map((p) => p.sheet).join(', ');
-  const label = t('school.excel.batch_label', { 시트: sheets });
-  const summary = plans.map((p) => ({ table: p.spec.table, label: p.sheet, add: p.add.length, change: p.change.length, remove: p.remove.length }));
-  const batchId = Number((await client.query(
+  return { label: t('school.excel.batch_label', { 시트: sheets }), summary: JSON.stringify(plans.map((p) => ({ table: p.spec.table, label: p.sheet, add: p.add.length, change: p.change.length, remove: p.remove.length }))) };
+};
+export async function openBatch(client, orgId, userId, plans = []) {
+  const { label, summary } = batchText(plans);
+  return Number((await client.query(
     `INSERT INTO delete_batch (org_id, kind, target_id, label, summary, created_by) VALUES ($1, 'excel', 0, $2, $3, $4) RETURNING id`,
-    [orgId, label, JSON.stringify(summary), userId ?? null],
+    [orgId, label, summary, userId ?? null],
   )).rows[0].id);
+}
+export async function labelBatch(client, batchId, plans) {
+  const { label, summary } = batchText(plans);
+  await client.query(`UPDATE delete_batch SET label = $2, summary = $3 WHERE id = $1`, [batchId, label, summary]);
+}
+export async function applyPlans(client, orgId, userId, plans, { remove = false, made = [], batchId: given = null } = {}) {
+  const batchId = given ?? await openBatch(client, orgId, userId, plans);
   const item = (table, rowId, col, oldV, newV) => client.query(
     `INSERT INTO delete_batch_item (batch_id, table_name, row_id, column_name, old_value, new_value) VALUES ($1, $2, $3, $4, $5, $6)`,
     [batchId, table, rowId, col, oldV, newV],

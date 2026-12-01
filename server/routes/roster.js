@@ -9,7 +9,9 @@ import { getRuleLevels } from '../rules.js';
 import { currentTerm } from './school.js';
 import { audit, killSessions } from '../audit.js';
 import { inTx, removeWithCascade } from '../cascade.js';
-import { EXCEL_SPECS, rosterSpec, applyPlans, makeWorkbook, markErrors, planSheet, readWorkbook, sheetCols, undoExcel } from '../export/import.js';
+import { rosterSpec, markErrors, sheetCols, undoExcel } from '../export/import.js';
+import { applyWhole, heldReply, previewWhole, wholeWorkbook } from '../export/wholeFile.js';
+import { nameText } from '../export/loadsImport.js';
 import { fail, failInput, inputFailer } from '../fail.js';
 import { t, 값이름 } from '../../shared/text/index.js';
 import { MEMBER_STATUS, MEMBER_STATUS_LOGIN, ROLE, USER_STATUS, DORMANT_REASON, TRANSFER_STATUS, UNLINKED_REASON, INVITE_KIND, LOGIN_STATE } from '../../shared/codes.js';
@@ -701,16 +703,6 @@ export function rosterRouter(pool) {
     res.send(buf);
   };
   const excelErr = (res, next, e) => (e.status && e.expose ? res.status(e.status).json({ error: e.message, code: e.code }) : next(e));
-  // 올린 파일에서 시트가 있는 스펙만 계획으로 만든다(시트가 하나도 없으면 400). 명단 아이디 연결용으로 시트 원본도 같이.
-  const plansOf = async (db, orgId, buf) => {
-    const book = await readWorkbook(buf);
-    const specs = EXCEL_SPECS.filter((s) => book[s.sheet]);
-    if (!specs.length) throw Object.assign(new Error(t('school.excel_err.no_sheet', { 시트: EXCEL_SPECS.map((s) => s.sheet).join('·') })), { status: 400, expose: true, code: 'school.excel_err.no_sheet' });
-    const plans = [];
-    for (const spec of specs) plans.push(await planSheet(db, orgId, spec, book[spec.sheet]));
-    return Object.assign(plans, { book });
-  };
-
   // 명단 시트 아이디 칸 → 연결 계획(다시 올리기 규칙 셋 · 11-25 재검)
   //  ① 아이디 칸이 비면 아무것도 안 한다(이미 된 연결도 그대로 — 해제는 줄 메뉴에서만)
   //  ② 줄마다 kind: linked(연결) · pending(다른 학교 재직 → 전출 요청 · 승인 대기) · check(이름·생년월일 다름 → 하나씩 봄)
@@ -778,22 +770,34 @@ export function rosterRouter(pool) {
 
   r.get('/excel', async (req, res, next) => {
     try {
-      const data = {};
-      const ctx = {};
-      for (const spec of EXCEL_SPECS) { ctx[spec.name] = await spec.context(pool, req.orgId); data[spec.name] = await spec.rows(pool, req.orgId, ctx[spec.name]); }
-      sendXlsx(res, t('school.excel.file_school'), await makeWorkbook(EXCEL_SPECS, data, { ctx, path: 'board' }));
+      sendXlsx(res, t('school.excel.file_school'), await wholeWorkbook(pool, req.orgId, { path: 'board' }));
     } catch (e) { next(e); }
   });
 
+  // 한 파일 길(wholeFile.js · T-1394w)을 부른다 — 학교 기본 → 특별실 → 명단 → 시수표 → 고정금지 차례로 앞 시트를 반영한 뒤 뒤 시트를 풀이.
+  // 명단 시트는 반영 전에 아이디 연결을 가르고(before) 반영 뒤 잇는다(after · 반영 때만).
+  const pickNames = (req) => (['add', 'skip'].includes(req.query.names) ? req.query.names : null);
+  const removeOf = (req) => { const rm = String(req.query.remove ?? ''); return rm === 'all' ? true : rm.split(',').filter(Boolean); };
+  const linkHooks = (orgId, userId, run) => ({
+    before: (c, plan, book) => (plan.spec.name === rosterSpec.name ? linkPlan(c, orgId, Object.assign([plan], { book })) : null),
+    after: async (c, plan, book, out, links) => { if (run && links) run.links = await runLinks(c, orgId, userId, [plan], links); },
+  });
   r.post('/excel/preview', rawXlsx, async (req, res, next) => {
     try {
       if (!Buffer.isBuffer(req.body) || !req.body.length) return fail(res, 400, 'school.excel_err.empty_file');
-      const plans = await plansOf(pool, req.orgId, req.body);
+      let links = [];
+      const hooks = linkHooks(req.orgId, req.session.userId, null);
+      const before = hooks.before;
+      hooks.before = async (c, plan, book) => { const l = await before(c, plan, book); if (l) links = l; return l; };
+      const w = await previewWhole(pool, req.orgId, req.session.userId, req.body, { names: pickNames(req), remove: removeOf(req), hooks });
+      const plans = w.sheets.map((s) => s.plan);
       const hasErr = plans.some((p) => p.errors.length);
-      const links = (await linkPlan(pool, req.orgId, plans)).map(hideIds);
       res.json({
         sheets: plans.map((p) => ({ sheet: p.sheet, name: p.spec.name, removable: p.spec.removable, add: p.add.map((x) => x.line), change: p.change.map((x) => ({ line: x.line, id: x.id })), remove: p.remove, same: p.same.length, errors: p.errors })),
-        links,
+        empty: w.empty,
+        links: links.map(hideIds),
+        names: w.fresh ? nameText(w.fresh.list) : {}, ask: w.ask, similar: w.fresh?.similar ?? [],
+        ...(w.drop.rooms ? { dropRooms: w.drop.rooms, dropItems: w.drop.items } : {}),
         ...(links.length ? { undoNote: t('roster.excel.undo_note') } : {}),
         ...(hasErr ? { marked: (await markErrors(req.body, plans)).toString('base64'), markedName: t('school.excel.file_marked') } : {}),
       });
@@ -801,18 +805,14 @@ export function rosterRouter(pool) {
   });
 
   // remove: 「all」 또는 지울 시트 이름을 쉼표로(?remove=시수표,고정·금지). 오류 줄은 건너뛰고 나머지만 넣는다.
+  // 처음 보는 이름이 자료 있는 종류면 409 needNames → ?names=add|skip · 방까지 지우면 409 needDrop → ?drop=ok(단계별 길과 같다)
   r.post('/excel/apply', rawXlsx, async (req, res, next) => {
     try {
       if (!Buffer.isBuffer(req.body) || !req.body.length) return fail(res, 400, 'school.excel_err.empty_file');
-      const rm = String(req.query.remove ?? '');
-      const remove = rm === 'all' ? true : rm.split(',').filter(Boolean);
-      const out = await inTx(pool, async (c) => {
-        const plans = await plansOf(c, req.orgId, req.body);
-        const links = await linkPlan(c, req.orgId, plans); // 반영 전에 가른다(새 줄 이름·생년월일은 시트 값으로 대조)
-        const o = await applyPlans(c, req.orgId, req.session.userId, plans, { remove });
-        o.links = (await runLinks(c, req.orgId, req.session.userId, plans, links)).map(hideIds);
-        return o;
-      });
+      const run = { links: [] };
+      const w = await applyWhole(pool, req.orgId, req.session.userId, req.body, { names: pickNames(req), dropOk: req.query.drop === 'ok', remove: removeOf(req), hooks: linkHooks(req.orgId, req.session.userId, run), alwaysBatch: true });
+      if (w.held) return heldReply(res, w.held);
+      const out = { ...w.total, created: w.created, links: run.links.map(hideIds) };
       await audit(pool, { ...me(req), action: 'roster.excel', table: 'delete_batch', rowId: out.batchId, after: { added: out.added, changed: out.changed, removed: out.removed, failed: out.failed.length, linked: out.links.filter((x) => x.done && x.kind === 'linked').length } });
       res.json(out);
     } catch (e) { excelErr(res, next, e); }
