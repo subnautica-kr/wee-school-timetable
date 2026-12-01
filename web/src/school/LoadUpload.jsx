@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Alert, Badge, Button, Checkbox, Group, Stack, Table, Text } from '@mantine/core';
-import { api } from '../api.js';
+import { api, loadsWidePath } from '../api.js';
 import { t } from '../T.jsx';
 import { pairText } from '../../../shared/sameName.js';
 
@@ -66,6 +66,8 @@ export default function LoadUpload({ P, onDone }) {
       <Group>
         <Button component="label" variant="default">{t('school.load_upload.pick_button')}<input type="file" hidden accept=".xlsx,.hwpx" onChange={pick} /></Button>
         <Button variant="subtle" onClick={() => download(`${P}/loads/template`, 'loads-template.xlsx').catch((e) => setErr(e.message))}>{t('school.load_upload.template_button')}</Button>
+        <Button variant="subtle" onClick={() => download(loadsWidePath(P), 'loads-wide.xlsx').catch((e) => setErr(e.message))}>{t('school.wide_up.down_filled')}</Button>
+        <Button variant="subtle" onClick={() => download(loadsWidePath(P, true), 'loads-wide.xlsx').catch((e) => setErr(e.message))}>{t('school.wide_up.down_blank')}</Button>
       </Group>
       {err && <Alert color="red">{err}</Alert>}
       {msg && (
