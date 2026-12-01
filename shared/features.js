@@ -41,6 +41,27 @@ export const menuOn = (features, v) => !MENU_FEATURES[v] || MENU_FEATURES[v].som
 // 메뉴 목록 [{v, show}] 에서 보일 것만. 권한(show)과 AND.
 export const visibleMenus = (items, features) => items.filter((i) => i.show && menuOn(features, i.v));
 
+// 윗메뉴 다섯 묶음(T-1406w) — 묶음 키 → 안에 든 메뉴(탭 값, 보이는 차례). 주소(#/탭값)는 그대로라 옛 링크가 열린다.
+// 가입 승인은 준비(명단 곁), 기록·내 정보는 설정에 둔다. 묶음 이름은 guide 가 아니라 admin.screens.group_<키>.
+export const MENU_GROUPS = [
+  ['prep', ['school', 'roster', 'approve']],
+  ['make', ['softset', 'gen', 'grid']],
+  ['result', ['out', 'mine']],
+  ['daily', ['sub', 'att', 'rooms']],
+  ['setup', ['feat', 'orgcfg', 'audit', 'me']],
+];
+// 보일 메뉴를 묶음으로 [{g, items}] — 비는 묶음은 안 낸다. 가입 승인(approve)은 승인 대기(pending)가 있을 때만(지금 그 화면에 있으면 current 로 남겨 둔다).
+// 묶음에 없는 메뉴는 마지막(설정) 묶음에 붙여 빠지지 않게 한다.
+export function groupedMenus(items, features, { pending = 0, current = null } = {}) {
+  const vis = visibleMenus(items, features).filter((i) => i.v !== 'approve' || pending > 0 || current === 'approve');
+  const known = new Set(MENU_GROUPS.flatMap(([, vs]) => vs));
+  const last = MENU_GROUPS.length - 1;
+  return MENU_GROUPS.map(([g, vs], n) => ({
+    g,
+    items: [...vs.map((v) => vis.find((i) => i.v === v)).filter(Boolean), ...(n === last ? vis.filter((i) => !known.has(i.v)) : [])],
+  })).filter((x) => x.items.length);
+}
+
 // 화면 안 조각(탭) → 스위치 키. 숨김만 — 서버·자료는 그대로. 목록에 없는 탭은 늘 보임.
 export const SCHOOL_TAB_FEATURE = { basic: 'setup', spec: 'loads', loads: 'loads', pins: 'pins', rules: 'levels' };
 export const OUT_TAB_FEATURE = { down: 'output', lunch: 'output', cmp: 'output', homeroom: 'import' };

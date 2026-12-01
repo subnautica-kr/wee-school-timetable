@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { Fragment, createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Alert, Button, Container, Group, Select, Tabs, Text, Title } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { api } from '../api.js';
@@ -31,7 +31,7 @@ import Substitute from '../operations/Substitute.jsx';
 import Rooms from '../operations/Rooms.jsx';
 import Output from '../export/Output.jsx';
 import { useOrgConfig } from '../orgConfig.js';
-import { visibleMenus, visibleTabs, SCHOOL_TAB_FEATURE } from '../features.js';
+import { groupedMenus, visibleTabs, SCHOOL_TAB_FEATURE } from '../features.js';
 import { pickTab, useRoute } from '../tabRoute.js';
 
 const orderText = (features) => t('admin.screens.order_hint', { 순서: orderLine(features) }); // 문구-예외: 문구 변수 이름
@@ -70,7 +70,7 @@ function OrgTabs({ user, admin, P, phone, tabProps, onUser, onLogout, features, 
   const onSession = () => api('GET', '/auth/session').then((r) => r.user && onUser(r.user));
   const all = [
     { v: 'roster', label: t('admin.screens.tab_roster'), hint: t('admin.screens.hint_roster'), show: admin },
-    { v: 'approve', label: t('roster.approve.tab'), hint: t('roster.approve.lead'), show: admin },
+    { v: 'approve', label: t('roster.approve.tab'), hint: t('roster.approve.lead'), show: admin }, // 승인 대기가 있을 때만 보인다(groupedMenus)
     { v: 'school', label: t('admin.screens.tab_school'), hint: admin ? t('admin.screens.hint_school_admin') : t('admin.screens.hint_school'), show: true },
     { v: 'grid', label: admin ? t('admin.screens.tab_grid_admin') : t('admin.screens.tab_grid'), phoneLabel: t('admin.screens.tab_grid'), hint: admin ? t('admin.screens.hint_grid_admin') : t('admin.screens.hint_grid'), show: true },
     { v: 'gen', label: t('admin.screens.tab_gen'), hint: t('admin.screens.hint_gen'), show: admin },
@@ -93,7 +93,15 @@ function OrgTabs({ user, admin, P, phone, tabProps, onUser, onLogout, features, 
   const dflt = admin && !phone ? 'roster' : admin ? 'grid' : 'mine';
   const want = route[0] || dflt;
   const setTab = (v) => goRoute([v]);
-  const items = visibleMenus(all, features); // 권한(show) AND 기관 스위치. 「기능 고르기」는 MENU_FEATURES 에 없어 늘 보인다
+  const [pending, setPending] = useState(0); // 가입 승인 + 받은 전출 요청 수 — 0 이면 「가입 승인」 메뉴가 안 보인다
+  useEffect(() => {
+    if (!admin) return;
+    const base = `/orgs/${user.orgId}`;
+    Promise.all([api('GET', `${base}/roster/approvals`), api('GET', `${base}/transfers`)])
+      .then(([a, r]) => setPending((a?.length ?? 0) + (r?.received?.length ?? 0))).catch(() => setPending(0));
+  }, [admin, user.orgId]);
+  const groups = groupedMenus(all, features, { pending, current: want }); // 권한(show) AND 기관 스위치 AND 다섯 묶음. 「기능 고르기」는 MENU_FEATURES 에 없어 늘 보인다
+  const items = groups.flatMap((x) => x.items);
   useEffect(() => { if (jump) { setTab(jump.v); if (jump.f) setFocus(Date.now()); } }, [jump]); // eslint-disable-line react-hooks/exhaustive-deps
   // // 도움말 같은 바깥 화면이 시키는 탭 이동
   const tryGo = (v, text) => { setTab(v); setTip(text); setTimeout(() => setTip(null), 12000); };
@@ -121,17 +129,19 @@ function OrgTabs({ user, admin, P, phone, tabProps, onUser, onLogout, features, 
     return () => { el.removeEventListener('scroll', measure); window.removeEventListener('resize', measure); };
   }, [phone, tab, loaded]);
   if (!loaded) return null; // 설정을 받기 전엔 메뉴를 그리지 않는다(꺼진 탭이 잠깐 보였다 사라지는 깜빡임)
-  const bar = items;
   return (
     <IntroCtx.Provider value={{ user, features, admin }}>
     {admin && <OrderHint features={features} />}
     {tip && <Alert className="no-print" color="blue" mb="sm" withCloseButton onClose={() => setTip(null)}>{tip}</Alert>}
     <Tabs value={tab} onChange={setTab} keepMounted={false} {...tabProps}>
       <Tabs.List ref={listRef} mb="md" mr={phone ? 0 : 'md'} className={phone ? 'app-tabs-scroll' : undefined} data-more={phone ? more ?? undefined : undefined}>
-        {bar.map((i) => <Tabs.Tab key={i.v} value={i.v}>{phone && i.phoneLabel ? i.phoneLabel : i.label}{i.v === 'me' && isNew && <span data-testid="new-dot" aria-label={t('admin.screens.new_feature')} style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: 'var(--mantine-color-red-6)', marginLeft: 6 }} />}</Tabs.Tab>)}
+        {groups.map((x) => <Fragment key={x.g}>
+          <Text size="xs" fw={700} c="dimmed" className="no-print app-tab-group" data-group={x.g}>{t(`admin.screens.group_${x.g}`)}</Text>
+          {x.items.map((i) => <Tabs.Tab key={i.v} value={i.v} className="app-tab-item">{phone && i.phoneLabel ? i.phoneLabel : i.label}{i.v === 'me' && isNew && <span data-testid="new-dot" aria-label={t('admin.screens.new_feature')} style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: 'var(--mantine-color-red-6)', marginLeft: 6 }} />}</Tabs.Tab>)}
+        </Fragment>)}
       </Tabs.List>
       {on('roster') && <Panel v="roster" hint={H.roster}><Roster orgId={user.orgId} onGoSetup={admin ? goSetup : undefined} /></Panel>}
-      {on('approve') && <Panel v="approve" hint={H.approve}><Approve orgId={user.orgId} /></Panel>}
+      {on('approve') && <Panel v="approve" hint={H.approve}><Approve orgId={user.orgId} onCount={setPending} /></Panel>}
       {on('school') && <Panel v="school" hint={H.school}><SchoolPage user={user} goTab={setTab} focus={focus} setupGo={setupGo} /></Panel>}
       <Panel v="grid" hint={H.grid}><Grid P={P} admin={admin} /></Panel>
       {on('gen') && <Panel v="gen"><AutoGen P={P} onGoVacant={() => { setFocus(Date.now()); setTab('school'); }} onGoLoads={on('school') && visibleTabs(SCHOOL_TAB_FEATURE, features, ['loads']).includes('loads') ? (classId) => goRoute(['school', 'loads', String(classId)]) : undefined} /></Panel>}
