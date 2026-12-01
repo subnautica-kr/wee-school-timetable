@@ -49,7 +49,9 @@ export default function LoadUpload({ P, onDone }) {
       const madeLine = (k, xs) => { const names = xs.join(', '); return ` ${t(`school.setup_names.${k}`, { 개수: xs.length, 이름: names })}`; };
       setMade([...Object.entries(r.made || {}).filter(([, xs]) => xs.length).map(([k, xs]) => madeLine(k, xs).trim()), ...(r.similar?.length ? [maybeText(r.similar)] : [])]);
       setBatch(r.batchId || null);
-      setMsg(t('school.load_upload.applied', { 줄수: r.applied, 새로: r.created, 고침: r.updated, 건너뜀: r.skipped ? t('school.load_upload.applied_skipped', { 건너뜀: r.skipped }) : '' }) + (r.warnings || []).map((w) => t('school.load_upload.applied_warn', { 내용: w.detail })).join('') );
+      const shown = (r.notTaken || []).slice(0, 5).map((n) => t('school.load_upload.not_taken_item', { 줄: n.line, 이유: n.reason })).join(', ');
+      const notTaken = shown ? t('school.load_upload.not_taken', { 목록: shown }) + ((r.notTaken || []).length > 5 ? t('school.load_upload.not_taken_more') : '') : '';
+      setMsg(t('school.load_upload.applied', { 줄수: r.applied, 새로: r.created, 고침: r.updated, 건너뜀: r.skipped ? t('school.load_upload.applied_skipped', { 건너뜀: r.skipped }) : '' }) + notTaken + (r.warnings || []).map((w) => t('school.load_upload.applied_warn', { 내용: w.detail })).join('') );
       setPv(null); setFile(null); onDone?.();
     } catch (x) {
       if (x.status === 409 && x.body?.needNames) setAsk(x.message);

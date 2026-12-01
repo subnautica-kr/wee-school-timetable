@@ -140,7 +140,10 @@ test('경로: 생성 시안 저장 · 복제 · 확정(여럿 허용) · 지우�
   assert.equal(g.status, 201);
   assert.ok(g.json.violations.some((v) => v.rule === 'teacher_overlap'));
   assert.equal((await call('POST', `${P}/timetables/generated`, { name: '생성 1', cells: [] })).status, 409, '같은 이름 둘');
-  assert.equal((await call('POST', `${P}/timetables/generated`, { name: '생성 2', cells: [cells[0], cells[0]] })).status, 409, '같은 칸 둘');
+  const dupSave = await call('POST', `${P}/timetables/generated`, { name: '생성 겹침', cells: [cells[0], cells[0]] }); // 같은 칸 둘 — 거부 대신 하나만 넣고 알림(T-1411w)
+  assert.equal(dupSave.status, 201, '같은 칸 둘');
+  assert.equal(dupSave.json.dropped.count, 1);
+  await call('DELETE', `${P}/timetables/${dupSave.json.id}`);
   const cp = await call('POST', `${P}/timetables/${g.json.id}/copy`, { name: '생성 1 사본' });
   assert.equal(cp.status, 201);
   assert.equal((await call('GET', `${P}/timetables/${cp.json.id}`)).json.cells.length, 2);

@@ -13,6 +13,7 @@ import { expandMaster, inactiveMembers, mergeRuleRooms, roomRulesOf, vacantOf } 
 import { fail } from '../fail.js';
 import { draftParams } from '../draftScope.js';
 import { t } from '../../shared/text/index.js';
+import { DEFAULT_WEEKDAYS } from '../../shared/sheetCalc.js';
 import { TIMETABLE_STATUS, PIN_TARGET, PIN_KIND, LEVEL, ROLE, MEMBER_STATUS } from '../../shared/codes.js';
 
 // 자동 생성 짝 — 생성 자체는 브라우저 웹 워커가 한다. 서버는 재료 내주기 · 시안 저장 · 복제 · 삭제 · 확정만.
@@ -71,6 +72,14 @@ export async function externalBlockPins(pool, orgId, periods, date) {
   return [...out.values()];
 }
 
+// 뺀 칸이 어디인지 글로(반 · 요일 · 교시). 많으면 앞 5곳만
+async function droppedText(pool, orgId, dropped) {
+  const ids = [...new Set(dropped.map((d) => d.classroom_id))];
+  const rows = (await pool.query(`SELECT id, grade, class_no FROM classroom WHERE org_id = $1 AND id = ANY($2::bigint[])`, [orgId, ids])).rows;
+  const name = new Map(rows.map((r) => [Number(r.id), t('generate.gen_save.dropped_class', { 학년: r.grade, 반: r.class_no })]));
+  const where = dropped.slice(0, 5).map((d) => t('generate.gen_save.dropped_at', { 반: name.get(Number(d.classroom_id)) ?? '', 요일: DEFAULT_WEEKDAYS[d.weekday - 1] ?? d.weekday, 교시: d.period })).join(', ');
+  return t('generate.gen_save.dropped', { 개수: dropped.length, 위치: where + (dropped.length > 5 ? t('generate.gen_save.dropped_more') : '') });
+}
 export function generateRouter(pool) {
   const r = express.Router({ mergeParams: true });
   const view = requireOrgAction('timetable.view');
@@ -170,14 +179,23 @@ export function generateRouter(pool) {
     const p = genIn.safeParse(req.body);
     if (!p.success) return bad(res);
     try {
-      const keys = new Set(p.data.cells.map((c) => `${c.classroom_id}:${c.weekday}:${c.period}`));
-      if (keys.size !== p.data.cells.length) return fail(res, 409, 'generate.err.dup_cells');
-      if (!(await refsOk(req.orgId, p.data.cells))) return notFound(res);
-      const tt = await tx((c) => newTimetable(req, c, p.data.name, p.data.cells, p.data.gen_info ?? null));
-      await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'timetable.save', table: 'timetable', rowId: tt.id, after: { name: tt.name, cells: p.data.cells.length } });
+      // 같은 칸이 둘이면 통째 거부 대신 앞의 것만 넣고, 뺀 칸을 응답에 돌려 준다(거부는 가장 좁게)
+      const seen = new Set();
+      const cells = [];
+      const dropped = [];
+      for (const c of p.data.cells) {
+        const k = `${c.classroom_id}:${c.weekday}:${c.period}`;
+        if (seen.has(k)) dropped.push({ classroom_id: c.classroom_id, weekday: c.weekday, period: c.period });
+        else { seen.add(k); cells.push(c); }
+      }
+      if (!(await refsOk(req.orgId, cells))) return notFound(res);
+      const tt = await tx((c) => newTimetable(req, c, p.data.name, cells, p.data.gen_info ?? null));
+      await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'timetable.save', table: 'timetable', rowId: tt.id, after: { name: tt.name, cells: cells.length, ...(dropped.length && { dropped: dropped.length }) } });
       const levels = await getRuleLevels(pool, req.orgId);
-      const w = limitWarnings(await loadConfig(pool, req.orgId), { cells: p.data.cells.length, periods: Math.max(0, ...p.data.cells.map((c) => c.period)) });
-      res.status(201).json(withWarnings({ ...tt, violations: applyLevels(levels, await findOverlapsFor(pool, req.orgId, p.data.cells)) }, w));
+      const w = limitWarnings(await loadConfig(pool, req.orgId), { cells: cells.length, periods: Math.max(0, ...cells.map((c) => c.period)) });
+      const body = { ...tt, violations: applyLevels(levels, await findOverlapsFor(pool, req.orgId, cells)) };
+      if (dropped.length) body.dropped = { count: dropped.length, text: await droppedText(pool, req.orgId, dropped) };
+      res.status(201).json(withWarnings(body, w));
     } catch (e) { dupOr(res, next)(e); }
   });
 
