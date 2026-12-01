@@ -18,6 +18,7 @@ import { findPerson, withCurrent, markedName, vacantText } from '../grid/vacant.
 import SpecialRooms, { warnTexts } from './SpecialRooms.jsx';
 import SchoolSetup from './SchoolSetup.jsx';
 import SetupLink from './SetupLink.jsx';
+import PinGrid from './PinGrid.jsx';
 import { useRoute } from '../tabRoute.js';
 import { loadsOfClass } from '../grid/unplaced.js';
 import LoadsFilter from './LoadsFilter.jsx';
@@ -516,6 +517,7 @@ function Pins({ P, admin, kind }) {
   const [subjects] = useLoad(`${P}/subjects`);
   const [f, setF] = useState({ kind: PIN.BAN, weekday: '1', period: 1 });
   const [error, setError] = useState('');
+  const [gridOpen, setGridOpen] = useState(false);
   const [ask, box] = useConfirm();
   const add = () => api('POST', `${P}/pins`, { target_kind: kind, target_id: Number(f.t), weekday: Number(f.weekday), period: f.period, kind: f.kind, subject_id: kind === PIN.CLASS && f.kind === PIN.FIX && f.s ? Number(f.s) : null }).then(reload).catch((e) => setError(e.message));
   const label = (id) => targets.find((x) => x.value === String(id))?.label ?? id;
@@ -524,6 +526,8 @@ function Pins({ P, admin, kind }) {
     <Stack>
       {box}
       <Err e={err || error} />
+      {admin && <Group><Button variant="light" size="xs" onClick={() => setGridOpen((v) => !v)} data-testid="pin-grid-toggle">{t(gridOpen ? 'school.pin.grid_close' : 'school.pin.grid_open')}</Button></Group>}
+      {admin && gridOpen && <PinGrid P={P} kind={kind} onChanged={reload} />}
       {(pins || []).map((p) => (
         <Group key={p.id}>
           <Badge color={p.kind === PIN.FIX ? 'blue' : 'gray'}>{valueName('pin.kind', p.kind)}</Badge>

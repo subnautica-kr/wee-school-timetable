@@ -54,3 +54,7 @@ export async function api(method, path, body, forced = false) {
 // 오늘 적용 중인 확정본의 내 칸 — 적용 시작일이 미래인 확정본은 서버가 걸러 준다
 // week = { from, to }(YYYY-MM-DD)를 주면 그 주의 보결을 받는다(다음·지난 주로 넘겨 볼 때) · date 는 그 주에 적용 중인 확정본을 고른다
 export const appliedMinePath = (P, week) => `${P}/timetables/applied/mine${week ? `?weekFrom=${week.from}&weekTo=${week.to}${week.date ? `&date=${week.date}` : ''}` : ''}`;
+
+// 고정·금지·풀기를 칸 여럿에 한 번에(T-1379w) — 본문은 school/pinGrid.js 의 buildBody 가 만든다
+// 응답: { added, released, same, rejected:[{weekday,period,reason}], batchId, warnings }
+export const pinsBulk = (P, body) => api('POST', `${P}/pins/bulk`, body);
