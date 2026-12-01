@@ -12,6 +12,7 @@ import { readTable } from '../export/import.js';
 import { t } from '../../shared/text/index.js';
 import { teachersOf } from '../../shared/cellTeachers.js';
 import { MEMBER_STATUS, ROLE } from '../../shared/codes.js';
+import { roomForLine } from '../../shared/roomRules.js';
 import { fail, inputFailer } from '../fail.js';
 
 // 시수표. 거부하지 않는다 — 덜 채운 줄(교사·교과·시수가 빈 줄)도 그대로 보관하고 목록으로 알린다.
@@ -62,6 +63,60 @@ export function expandMaster(lines, classrooms) {
     }
   }
   return out;
+}
+
+// ── 특별실 규칙을 읽을 때 합친다(T-1390w · 설계 2절 나) — 줄에 써 넣지 않고, 줄을 읽는 세 자리(생성기 입력·시수표 목록·넣은 것 확인)가 부른다 ──
+// 살아 있는 방·교과의 규칙만(school.js 규칙 목록과 같은 거름). 규칙이 없는 학교는 빈 목록 → 아무 변화 없음
+export async function roomRulesOf(db, orgId) {
+  return (await db.query(
+    `SELECT r.id, r.special_room_id, r.subject_id, r.grade, r.classes, r.hours FROM special_room_rule r
+     JOIN special_room s ON s.id = r.special_room_id AND s.org_id = r.org_id AND s.deleted_at IS NULL
+     JOIN subject j ON j.id = r.subject_id AND j.org_id = r.org_id AND j.deleted_at IS NULL
+     WHERE r.org_id = $1 AND r.deleted_at IS NULL ORDER BY r.id`,
+    [orgId],
+  )).rows.map((x) => ({ ...x, id: Number(x.id), special_room_id: Number(x.special_room_id), subject_id: Number(x.subject_id), classes: x.classes?.length ? x.classes.map(Number) : null }));
+}
+
+// 순수 함수: 줄 하나를 roomForLine 재료 꼴로(반 번호 → 학년·반). 「전체」 줄은 학년·반이 비어 전 학년 규칙만 맞는다
+const classMap = (classrooms) => new Map((classrooms || []).map((c) => [Number(c.id), c]));
+const ruleLine = (l, byId) => {
+  const c = l.classroom_id == null ? null : byId.get(Number(l.classroom_id));
+  return { ...l, grade: c?.grade ?? null, class_no: c?.class_no ?? null };
+};
+const ruled = (got) => got.source === 'rule' || got.source === 'rules';
+
+// 순수 함수(시수표 목록용): 줄 자체는 그대로 두고 규칙으로 붙는 방을 딴 칸으로 싣는다 — 화면이 흐리게 보인다.
+//   rule_source 'rule'(방 하나 · rule_room) · 'rules'(맞는 방 둘 이상 · rule_rooms) · null(붙는 방 없음 또는 줄에서 직접 고름)
+//   rule_hours: 규칙이 정한 쓰는 시수(비면 전부)
+export function withRuleRooms(lines, rules, classrooms) {
+  const byId = classMap(classrooms);
+  return lines.map((l) => {
+    const got = roomForLine(ruleLine(l, byId), rules);
+    const on = ruled(got);
+    return {
+      ...l,
+      rule_source: on ? got.source : null,
+      rule_room: got.source === 'rule' ? got.special_room_id : null,
+      rule_rooms: got.source === 'rules' ? got.temp_group.room_ids : null,
+      rule_hours: on ? got.room_hours : null,
+    };
+  });
+}
+
+// 순수 함수(생성기 입력·넣은 것 확인용): 펼친 줄(expandMaster 뒤)에 규칙 방을 합친다. 줄에서 직접 고른 방·묶음이 이긴다.
+//   방 하나 → special_room_id · 둘 이상 → 저장 없는 임시 묶음 id 를 room_group_id 로, 묶음은 temp_groups 로 돌려준다(room_groups 에 더한다)
+//   합친 줄에는 room_rule('rule'·'rules')을 남겨 어디서 온 방인지 보인다. 규칙이 없으면 줄 그대로
+export function mergeRuleRooms(lines, rules, classrooms) {
+  if (!rules?.length) return { lines, temp_groups: [] };
+  const byId = classMap(classrooms);
+  const groups = new Map();
+  const out = lines.map((l) => {
+    const got = roomForLine(ruleLine(l, byId), rules);
+    if (!ruled(got)) return l;
+    if (got.temp_group) groups.set(got.temp_group.id, got.temp_group);
+    return { ...l, special_room_id: got.special_room_id, room_group_id: got.room_group_id, room_hours: got.room_hours, room_rule: got.source };
+  });
+  return { lines: out, temp_groups: [...groups.values()] };
 }
 
 // 순수 함수: 빠진 교사 — 명단에 있는 담임/전담 교사가 시수표에 한 줄도 없다
@@ -123,6 +178,7 @@ export function loadsRouter(pool) {
     return true;
   }
   const loadWarn = async (req, d, row = null) => [...limitWarnings(await loadConfig(pool, req.orgId), { loadPerWeek: d.weekly_hours ?? 0, block: d.block ?? 0 }), ...roomWarnings(row ?? d, d)];
+  const classesOf = async (termId, orgId) => (await pool.query(`SELECT id, grade, class_no FROM classroom WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL ORDER BY grade, class_no`, [orgId, termId])).rows;
   async function snapshot(req) {
     const t = await currentTerm(pool, req.orgId);
     const lines = (await pool.query(`SELECT ${COLS} FROM teaching_load WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL ORDER BY id`, [req.orgId, t.id])).rows;
@@ -136,11 +192,14 @@ export function loadsRouter(pool) {
     const grouped = miss.length ? [{ rule: 'load_missing_teacher', detail: { count: miss.length, people: miss.map((x) => x.detail) } }] : [];
     const alerts = applyLevels(levels, grouped);
     const v = await vacantOf(pool, req.orgId, t.id);
-    return { term: t, lines: lines.map((l) => ({ ...l, incomplete: isIncomplete(l) })), alerts, vacant: { count: v.count, homerooms: v.homerooms.length }, inactive_teachers: await inactiveMembers(pool, req.orgId) }; // 담당 빈 n건 · 재직 아닌 소속(이름·상태)
+    // 규칙으로 붙는 방은 딴 칸(rule_*)으로만 — 줄의 special_room_id·room_group_id 는 그대로(T-1390w)
+    const cls = await classesOf(t.id, req.orgId);
+    const rules = await roomRulesOf(pool, req.orgId);
+    return { term: t, cls, lines: withRuleRooms(lines, rules, cls).map((l) => ({ ...l, incomplete: isIncomplete(l) })), rules, alerts, vacant: { count: v.count, homerooms: v.homerooms.length }, inactive_teachers: await inactiveMembers(pool, req.orgId) }; // 담당 빈 n건 · 재직 아닌 소속(이름·상태)
   }
 
   r.get('/loads', view, async (req, res, next) => {
-    try { res.json(await snapshot(req)); } catch (e) { next(e); }
+    try { const s = await snapshot(req); delete s.cls; delete s.rules; res.json(s); } catch (e) { next(e); } // 반·규칙 재료는 안 내린다
   });
 
   // 담당 빈 담임·수업 목록(재직 아닌 담당)
@@ -152,8 +211,8 @@ export function loadsRouter(pool) {
   r.get('/loads/effective', view, async (req, res, next) => {
     try {
       const s = await snapshot(req);
-      const cls = (await pool.query(`SELECT id, grade, class_no FROM classroom WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL ORDER BY grade, class_no`, [req.orgId, s.term.id])).rows;
-      res.json({ term: s.term, lines: expandMaster(s.lines, cls) });
+      // 펼친 반 줄로 규칙을 다시 맞댄다(「전체」 줄의 학년 규칙은 펼친 뒤에야 맞는다)
+      res.json({ term: s.term, lines: withRuleRooms(expandMaster(s.lines, s.cls), s.rules, s.cls) });
     } catch (e) { next(e); }
   });
 

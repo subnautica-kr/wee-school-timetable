@@ -9,7 +9,7 @@ import { CEIL, limitWarnings, loadConfig, periodsOf, withWarnings } from '../org
 import { audit } from '../audit.js';
 import { removeWithCascade } from '../cascade.js';
 import { forced } from '../lastAdmin.js';
-import { expandMaster, inactiveMembers, vacantOf } from './loads.js';
+import { expandMaster, inactiveMembers, mergeRuleRooms, roomRulesOf, vacantOf } from './loads.js';
 import { fail } from '../fail.js';
 import { draftParams } from '../draftScope.js';
 import { t } from '../../shared/text/index.js';
@@ -135,6 +135,10 @@ export function generateRouter(pool) {
       const org = (await q(`SELECT soft_weights, small_school FROM org WHERE id = $1`))[0] ?? {};
       const periodCfg = (await q(`SELECT period_config FROM org WHERE id = $1`))[0]?.period_config ?? {};
       const tierRows = await q(`SELECT id, tier FROM membership WHERE org_id = $1 AND deleted_at IS NULL AND tier IS NOT NULL`);
+      // 특별실 규칙은 펼친 뒤에 맞댄다(T-1390w) — 줄에서 고른 방이 이기고, 맞는 방 둘 이상이면 저장 없는 임시 묶음을 room_groups 에 더한다.
+      // 「특별실 규칙 끔」(relaxInput rooms)은 줄의 방 칸을 비우므로 규칙으로 실은 방도 같이 빠진다
+      const merged = mergeRuleRooms(expandMaster(lines, classrooms), await roomRulesOf(pool, o), classrooms);
+      const savedGroups = await q(`SELECT g.id, COALESCE((SELECT array_agg(s.id ORDER BY s.id) FROM special_room s WHERE s.id = ANY(g.room_ids) AND s.org_id = g.org_id AND s.deleted_at IS NULL), '{}') AS room_ids FROM special_room_group g WHERE g.org_id = $1 AND g.deleted_at IS NULL ORDER BY g.id`);
       res.json({
         term: t,
         weights: org.soft_weights ?? {}, // 권장 17 가중(바꾼 것만 · 비면 soft.js 기본값)
@@ -146,7 +150,7 @@ export function generateRouter(pool) {
         tiers: Object.fromEntries(tierRows.map((r) => [Number(r.id), r.tier])),
         small: org.small_school ?? {}, // 소규모교 설정
         classrooms,
-        lines: expandMaster(lines, classrooms),
+        lines: merged.lines,
         pins: [...await q(`SELECT target_kind, target_id, weekday, period, kind, subject_id FROM pin WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL`, [o, t.id]), ...await externalBlockPins(pool, o, periodCfg, req.query.date)],
         periods: periodCfg,
         subjects: await q(`SELECT id, name, short_name FROM subject WHERE org_id = $1 AND deleted_at IS NULL ORDER BY is_default DESC, id`),
@@ -155,7 +159,7 @@ export function generateRouter(pool) {
         vacant: { count: (await vacantOf(pool, o, t.id)).count }, // 생성 전 점검: 담당이 빈 수업 n건
         rooms: await q(`SELECT id, name, purpose, capacity FROM special_room WHERE org_id = $1 AND deleted_at IS NULL ORDER BY id`),
         // 특별실 묶음(T-1312): 구성원은 살아 있는 같은 기관 방만
-        room_groups: await q(`SELECT g.id, COALESCE((SELECT array_agg(s.id ORDER BY s.id) FROM special_room s WHERE s.id = ANY(g.room_ids) AND s.org_id = g.org_id AND s.deleted_at IS NULL), '{}') AS room_ids FROM special_room_group g WHERE g.org_id = $1 AND g.deleted_at IS NULL ORDER BY g.id`),
+        room_groups: [...savedGroups, ...merged.temp_groups],
         levels: await getRuleLevels(pool, o),
       });
     } catch (e) { next(e); }
