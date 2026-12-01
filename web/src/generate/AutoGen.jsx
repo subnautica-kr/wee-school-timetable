@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Badge, Button, Group, NumberInput, Progress, Select, Stack, Switch, Table, Text, TextInput } from '@mantine/core';
+import { Alert, Badge, Button, Checkbox, Collapse, Group, NumberInput, Progress, Select, Stack, Switch, Table, Text, TextInput } from '@mantine/core';
 import { api } from '../api.js';
 import { currentConflicts, moveConflicts } from '../gen/core.js';
 import { dropPartial, genKey, loadPartial, savePartial } from '../gen/store.js';
@@ -9,6 +9,7 @@ import { DEFAULTS, useOrgConfig } from '../orgConfig.js';
 import { featureOn } from '../features.js';
 import { genNoteTexts } from './genNotes.js';
 import { defaultDraftName } from './draftName.js';
+import { allOff, allOn, relaxInput, RELAX_KEYS } from './relaxInput.js';
 import { todayStr } from '../today.js';
 import { teacherNames } from '../grid/secondTeacher.js';
 import { markedName, vacantText } from '../grid/vacant.js';
@@ -101,18 +102,21 @@ function Generator({ P, input, list = [], onSaved, onGoVacant, onGoLoads }) {
   const [name, setName] = useState(() => memoGet(P, termId)?.name ?? '');
   const [msg, setMsg] = useState(() => memoGet(P, termId)?.msg ?? null);
   useEffect(() => { memoSet(P, termId, { res, rank, name, msg }); }, [P, termId, res, rank, name, msg]);
+  const [relaxUse, setRelaxUse] = useState(allOn); // 이번 생성에 쓸 것 — 기억하지 않는다(다음에 열면 다시 전부 켬)
+  const [relaxOpen, setRelaxOpen] = useState(false);
   const worker = useRef(null);
   const pkey = genKey(P.split('/')[2], input.term?.id);
   const [saved, setSaved] = useState(null);
   useEffect(() => { loadPartial(pkey).then(setSaved); }, [pkey]);
   useEffect(() => () => worker.current?.terminate(), []);
 
-  const start = (resume) => {
+  const start = (resume, use = relaxUse) => {
     setMsg(null);
     const prev = resume ? saved.candidates : [];
     const k = resume ? Math.max(1, saved.k - saved.done) : opt.k;
     if (!resume) { setSaved(null); dropPartial(pkey); }
     worker.current?.terminate();
+    const relaxedNow = resume ? (saved.relaxed ?? []) : RELAX_KEYS.filter((k) => use[k] === false); // 이번 생성에서 뺀 것(결과에 붙는다)
     const w = new Worker(new URL('../gen/worker.js', import.meta.url), { type: 'module' });
     worker.current = w;
     setRun({ done: 0, k });
@@ -121,21 +125,23 @@ function Generator({ P, input, list = [], onSaved, onGoVacant, onGoLoads }) {
       if (m.type === 'progress') {
         setRun({ done: m.done, k: m.k });
         const cs = prev.length ? [...prev, ...m.candidates].sort((a, b) => a.hard - b.hard || a.rr - b.rr || a.soft - b.soft).map((c, rank) => ({ ...c, rank })) : m.candidates;
-        savePartial(pkey, { done: (resume ? saved.done : 0) + m.done, k: resume ? saved.k : m.k, candidates: cs });
+        savePartial(pkey, { relaxed: relaxedNow, done: (resume ? saved.done : 0) + m.done, k: resume ? saved.k : m.k, candidates: cs });
       }
       if (m.type === 'error') { setRun(null); setMsg({ color: 'red', text: m.message }); }
       if (m.type === 'done') {
-        const out = { at: new Date().toISOString(), skipped: m.skipped, ms: m.ms, candidates: [...prev, ...m.candidates].sort((a, b) => a.hard - b.hard || a.rr - b.rr || a.soft - b.soft).map((c, rank) => ({ ...c, rank }))
+        const out = { at: new Date().toISOString(), relaxed: relaxedNow, skipped: m.skipped, ms: m.ms, candidates: [...prev, ...m.candidates].sort((a, b) => a.hard - b.hard || a.rr - b.rr || a.soft - b.soft).map((c, rank) => ({ ...c, rank }))
           .map((c) => ({ rank: c.rank, hard: c.hard, rr: c.rr, gaps: c.gaps, soft: c.soft, cells: c.cells, unplaced: c.unplaced, warnings: c.warnings })) };
         setRes(out); setRank(0); setRun(null); setSaved(null); dropPartial(pkey);
         try { localStorage.setItem(storeKey(P, input.term?.id), JSON.stringify(out)); } catch { /* 저장 공간이 모자라면 이번 화면에만 둔다 */ }
         w.terminate();
       }
     };
-    w.postMessage({ input: { ...input, hardOff: opt.mealGap ? [] : ['teacherMealGap'] }, k, perMs: Math.round(opt.sec * 1000), init: resume ? saved.candidates[0]?.cells : null });
+    // 빼는 자리는 여기 한 곳 — 워커에 넘기는 사본에서만 뺀다(저장된 설정·원본 input 은 그대로)
+    const resumeUse = resume ? Object.fromEntries(RELAX_KEYS.map((k) => [k, !relaxedNow.includes(k)])) : use;
+    w.postMessage({ input: relaxInput(input, { ...resumeUse, meal: resumeUse.meal && opt.mealGap }), k, perMs: Math.round(opt.sec * 1000), init: resume ? saved.candidates[0]?.cells : null });
   };
   const cand = res?.candidates?.[rank];
-  const autoName = defaultDraftName(list.map((x) => x.name), todayStr()); // 이름을 안 적어도 저장된다
+  const autoName = defaultDraftName(list.map((x) => x.name), todayStr(), res?.relaxed?.length > 0); // 이름을 안 적어도 저장된다
   const save = async () => {
     try {
       const r = await api('POST', `${P}/timetables/generated`, { name: name.trim() || autoName, cells: cand.cells, gen_info: { rank, hard: cand.hard, rr: cand.rr, soft: cand.soft, unplaced: cand.unplaced } });
@@ -177,8 +183,17 @@ function Generator({ P, input, list = [], onSaved, onGoVacant, onGoLoads }) {
       {!opt.mealGap && <Text size="sm" c="yellow.8">{t('generate.gen_opt.meal_off')}</Text>}
       <Group align="end">
         <Button onClick={() => start(false)} loading={!!run} disabled={!input.classrooms.length}>{startText(opt)}</Button>
+        <Button variant="light" data-testid="rough-gen" onClick={() => start(false, allOff())} loading={!!run} disabled={!input.classrooms.length}>{t('generate.gen_relax.rough')}</Button>
         {res && <Button variant="default" disabled={!!run || rank + 1 >= res.candidates.length} onClick={() => setRank(rank + 1)}>{t('generate.gen_run.next')}</Button>}
       </Group>
+      <Text size="xs" c="dimmed">{t('generate.gen_relax.rough_desc')}</Text>
+      <Button variant="subtle" size="compact-xs" w="fit-content" data-testid="relax-toggle" onClick={() => setRelaxOpen(!relaxOpen)}>{t('generate.gen_relax.open')}</Button>
+      <Collapse in={relaxOpen}>
+        <Stack gap={4} data-testid="relax-box">
+          <Group>{RELAX_KEYS.map((k) => <Checkbox key={k} label={t(`generate.gen_relax.${k}`)} checked={relaxUse[k]} onChange={(e) => setRelaxUse({ ...relaxUse, [k]: e.currentTarget.checked })} />)}</Group>
+          <Text size="xs" c="dimmed">{t('generate.gen_relax.hint')}</Text>
+        </Stack>
+      </Collapse>
       {saved && !run && (
         <Alert color="yellow" title={t('generate.gen_run.paused_title')}>
           <Text size="sm">{pausedText(saved)}</Text>
@@ -198,6 +213,7 @@ function Generator({ P, input, list = [], onSaved, onGoVacant, onGoLoads }) {
             <Badge size="lg" color="gray">{t('generate.gen_cand.soft', numV(cand.soft))}</Badge>
             <Text size="xs" c="dimmed">{elapsedText(res)}</Text>
           </Group>
+          {res.relaxed?.length > 0 && <Text size="sm" c="yellow.8" data-testid="relaxed-note">{t('generate.gen_relax.result_note', { 목록: res.relaxed.map((k) => t(`generate.gen_relax.${k}`)).join(' · ') })}</Text>}
           {cand.unplaced?.length > 0 && <Text size="sm" c="red">{t('generate.gen_cand.unplaced', countV(cand.unplaced.length))}</Text>}
           {fixAtUnplaced && fixButtons(msg)}
           {genNoteTexts(cand).map((s) => <Text key={s} size="sm" c="yellow.8">{s}</Text>)}
