@@ -187,7 +187,7 @@ const pickPerson = (ctx, s) => {
   if (hit.length === 1) return { id: hit[0].id };
   return hit.length ? { error: t('school.excel_err.same_name', { 값: s }) } : notFound(s, 'teacher');
 };
-const pickSubject = (ctx, s) => { const h = ctx.subjects.find((x) => x.name === s); return h ? { id: Number(h.id) } : notFound(s, 'subject'); };
+export const pickSubject = (ctx, s) => { const h = ctx.subjects.find((x) => x.name === s); return h ? { id: Number(h.id) } : notFound(s, 'subject'); };
 // 반 「학년-반」 찾기 — 학년·반 번호가 상한 안이면 만들 후보(unknown)
 const pickRoom = (ctx, s) => {
   const g = parseClass(s);

@@ -210,7 +210,8 @@ export function schoolSetupRouter(pool) {
       await currentTerm(pool, req.orgId);
       const p = await planOf(pool, req.orgId, req.step.spec, req.body);
       const fresh = await newNames(pool, req.orgId, p, req.session.userId); // 새로 만들 이름 목록(T-1378w) — 시수표·고정 금지만 처음 보는 이름이 나온다
-      res.json({ ...sheetJson(p), names: fresh ? nameText(fresh.list) : {}, ask: fresh?.ask ?? [], similar: fresh?.similar ?? [], ...(p.errors.length ? { marked: (await markErrors(req.body, [p])).toString('base64'), markedName: t('school.excel.file_marked') } : {}) });
+      const drop = req.step.spec.dropCount ? await req.step.spec.dropCount(pool, req.orgId, p) : null; // 같이 지워질 방(T-1391w · 특별실 시트)
+      res.json({ ...sheetJson(p), ...(drop ? { dropRooms: drop.rooms, dropItems: drop.items } : {}), names: fresh ? nameText(fresh.list) : {}, ask: fresh?.ask ?? [], similar: fresh?.similar ?? [], ...(p.errors.length ? { marked: (await markErrors(req.body, [p])).toString('base64'), markedName: t('school.excel.file_marked') } : {}) });
     } catch (e) { excelErr(res, next, e); }
   });
 
@@ -230,6 +231,8 @@ export function schoolSetupRouter(pool) {
         if (fresh?.ask.length && !pick) { held = { ask: fresh }; return null; }
         const { made, created } = await addNames(c, req.orgId, fresh, pick === 'add');
         if (made.length) p = await planOf(c, req.orgId, spec, req.body); // 만든 이름으로 다시 읽는다
+        const drop = spec.dropCount ? await spec.dropCount(c, req.orgId, p) : null; // 방까지 지우는 파일은 한 번 묻는다(T-1391w)
+        if (drop?.rooms > 0 && req.query.drop !== 'ok') { held = { drop }; throw Object.assign(new Error('drop'), { held }); } // 던져서 만든 이름도 되돌린다
         const todo = p.add.length + p.change.length + p.remove.length;
         if (!todo && !made.length) {
           if (p.errors.length) { held = { p }; return null; }
@@ -237,7 +240,8 @@ export function schoolSetupRouter(pool) {
         }
         const done = await applyPlans(c, req.orgId, req.session.userId, [p], { remove: true, made });
         return { ...done, same: p.same.length, errors: p.errors, created, similar: similarMade(fresh, created), p };
-      });
+      }).catch((e) => { if (e.held?.drop) return null; throw e; });
+      if (held?.drop) { const { rooms: 방, items: 건 } = held.drop; return fail(res, 409, 'school.excel_rooms.ask_drop', { 방, 건 }, { needDrop: true, dropRooms: 방, dropItems: 건 }); }
       if (held?.ask) return askNames(res, held.ask);
       if (held) return fail(res, 400, 'school.setup_err.unreadable', {}, { errors: held.p.errors, readable: 0, marked: (await markErrors(req.body, [held.p])).toString('base64'), markedName: t('school.excel.file_marked') });
       const { p, ...body } = out;

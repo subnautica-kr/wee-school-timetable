@@ -119,7 +119,7 @@ function WidePanel({ S, P, onChanged }) {
           {maybeText && <Text size="sm" c="orange">{maybeText}</Text>}
           {dropText && <Text size="sm" c="orange" data-testid="wide-drop">{dropText}</Text>}
           <Group>
-            <Button size="xs" loading={busy} disabled={!total || busy || !!ask} onClick={() => apply(null, pv.drop > 0)} data-testid="wide-apply">{goText}</Button>
+            <Button size="xs" loading={busy} disabled={!(total || newNames.length) || busy || !!ask} onClick={() => apply(null, pv.drop > 0)} data-testid="wide-apply">{goText}</Button>
             <Button size="xs" variant="subtle" onClick={() => { setPv(null); setFile(null); }}>{t('school.wide_up.cancel')}</Button>
           </Group>
         </Stack>
@@ -140,6 +140,7 @@ function StepCard({ S, P, step, onChanged, goOld }) {
   const [msg, setMsg] = useState('');
   const [hold, setHold] = useState(null); // 못 읽은 줄 알림(묻지 않음 · T-1369): {errors, marked, markedName}
   const [ask, setAsk] = useState(null); // 처음 보는 이름을 한 번 묻는 중: {file, text}
+  const [dropAsk, setDropAsk] = useState(null); // 방까지 지우는 파일을 한 번 묻는 중(T-1391w): {file, names, text}
   const [made, setMade] = useState([]); // 새로 넣은 이름 알림 줄
   const [notes, setNotes] = useState([]); // 고정·금지 펼침 알림 줄
   const [batch, setBatch] = useState(null);
@@ -153,22 +154,24 @@ function StepCard({ S, P, step, onChanged, goOld }) {
       saveBlob(await res.blob(), t('school.setup_file.name', { 단계: step.label })); // 문구-예외: 문구 변수 이름
     } catch (e) { setErr(t('school.wizard_msg.fail', { 사유: e.message })); } // 문구-예외: 문구 변수 이름
   }
-  // names: 처음 보는 이름을 물었을 때 고른 쪽 — 'add'(목록에 넣고 반영) · 'skip'(그 줄만 빼고 반영)
-  async function send(file, names) {
-    setBusy(true); setErr(''); setMsg(''); setAsk(null); setHold(null); setMade([]); setNotes([]);
+  // names: 처음 보는 이름을 물었을 때 고른 쪽 — 'add'(목록에 넣고 반영) · 'skip'(그 줄만 빼고 반영) · sure: 방까지 지우는 파일을 한 번 물은 뒤(drop=ok)
+  async function send(file, names, sure) {
+    setBusy(true); setErr(''); setMsg(''); setAsk(null); setDropAsk(null); setHold(null); setMade([]); setNotes([]);
     try {
-      const r = await api('POST', `${S}/${key}/apply${names ? `?names=${names}` : ''}`, file);
+      const q = [names ? `names=${names}` : '', sure ? 'drop=ok' : ''].filter(Boolean).join('&');
+      const r = await api('POST', `${S}/${key}/apply${q ? `?${q}` : ''}`, file);
       setBatch(r.batchId || null);
       const n = (r.added || 0) + (r.changed || 0) + (r.removed || 0);
       setMsg(n ? t('school.wizard_msg.saved', { 추가: r.added || 0, 고침: r.changed || 0, 지움: r.removed || 0 }) : t('school.wizard_msg.same_only')); // 문구-예외: 문구 변수 이름
       const madeLine = (k, xs) => { const names = xs.join(', '); return t(`school.setup_names.${k}`, { 개수: xs.length, 이름: names }); }; // 문구-예외: 문구 변수 이름
       setMade([...Object.entries(r.created || {}).filter(([, xs]) => xs.length).map(([k, xs]) => madeLine(k, xs)), ...(r.similar?.length ? [t('school.setup_names.maybe_same', { 쌍: pairText(r.similar) })] : [])]);
-      setNotes([...(r.pinNotice ? [r.pinNotice] : []), ...(r.pinNotes || [])]); // 고정·금지 줄을 칸으로 편 알림(T-1381w)
+      setNotes([...(r.pinNotice ? [r.pinNotice] : []), ...(r.pinNotes || []), ...(r.note ? [r.note] : [])]); // 고정·금지 줄을 칸으로 편 알림(T-1381w) · 지운 방은 휴지통에서(T-1391w)
       if (r.errors?.length) setHold({ errors: r.errors, marked: r.marked, markedName: r.markedName, note: t('school.setup_names.unread', { 개수: r.unreadLines || r.errors.length }) }); // 문구-예외: 문구 변수 이름
       if (r.failed?.length) setErr(t('school.wizard_msg.failed', { 개수: r.failed.length })); // 문구-예외: 문구 변수 이름
       onChanged();
     } catch (e) {
       if (e.status === 409 && e.body?.needNames) setAsk({ file, text: e.message });
+      else if (e.status === 409 && e.body?.needDrop) setDropAsk({ file, names, text: e.message });
       else if (e.body?.errors?.length) { setHold({ ...e.body, note: e.message }); }
       else setErr(t('school.wizard_msg.fail', { 사유: e.message })); // 문구-예외: 문구 변수 이름
     } finally { setBusy(false); }
@@ -216,6 +219,9 @@ function StepCard({ S, P, step, onChanged, goOld }) {
         )}
         {ask && (
           <AskBox testid="setup-names-ask" text={ask.text} busy={busy} onAdd={() => send(ask.file, 'add')} onSkip={() => send(ask.file, 'skip')} />
+        )}
+        {dropAsk && (
+          <AskBox testid="setup-drop-ask" text={dropAsk.text} busy={busy} onAdd={() => send(dropAsk.file, dropAsk.names, true)} addText={t('school.wide_up.apply_drop')} />
         )}
         {hold && (
           <Alert color="orange">
