@@ -381,7 +381,9 @@ export const pinsSpec = {
     out.changed -= gone; out.removed += gone;
     const lines = [...p.add, ...p.change].filter((x) => x.pin);
     if (!lines.length) return;
-    out.pinNotice = t('school.excel_pins.expanded', { 줄: lines.length, 칸: lines.reduce((a, x) => a + x.pin.cells, 0), 그대로: lines.reduce((a, x) => a + x.pin.same, 0) });
+    const cells = lines.reduce((a, x) => a + x.pin.cells, 0);
+    const same = lines.reduce((a, x) => a + x.pin.same, 0);
+    out.pinNotice = t('school.excel_pins.expanded', { 줄: lines.length, 칸: cells, 그대로: same });
     const notes = lines.filter((x) => x.pin.cut.length || x.pin.cutNum).map((x) => t('school.excel_pins.cut', { 줄: x.line, 개수: x.pin.cut.length + (x.pin.cutNum ?? 0) }));
     if (notes.length) out.pinNotes = notes;
   },
