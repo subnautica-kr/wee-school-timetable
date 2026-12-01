@@ -5,9 +5,10 @@ import { fail } from '../fail.js';
 import { t } from '../../shared/text/index.js';
 import { VISIBLE_SQL, NEWS_KEEP_DAYS } from '../notify.js';
 import { ROLE, MEMBER_STATUS } from '../../shared/codes.js';
+import { badgeCount } from '../../shared/notify-badge.js';
 
 // 알림(종) — 로그인한 사람 본인의 것만. 기관 경로가 아니다(총괄관리자도 종이 있다).
-// GET /     → { badge, unread, todos: [{ kind, count, text, tab }], items: [{ id, kind, text, link, createdAt, read }] }
+// GET /     → { badge(할 일 숫자), unread(안 읽은 소식 전부),  todos: [{ kind, count, text, tab }], items: [{ id, kind, text, link, createdAt, read }] }
 // POST /read → { ids: [...] } 또는 { all: true } — 내가 볼 수 있는 소식만 읽음 표시. 남의 것이 하나라도 끼면 404.
 // 할 일은 소식이 아니라 지금 기다리는 건수다(누가 처리하면 모두에게서 사라진다 · 읽음 없음).
 const readBody = z.union([z.object({ all: z.literal(true) }), z.object({ ids: z.array(z.coerce.number().int().positive()).min(1).max(200) })]);
@@ -26,9 +27,11 @@ export function notificationsRouter(pool) {
         `SELECT n.id, n.kind, n.text, n.link, n.created_at, (nr.user_id IS NOT NULL) AS read
            FROM notification n LEFT JOIN notification_read nr ON nr.notification_id = n.id AND nr.user_id = $1
           WHERE ${where} ORDER BY n.created_at DESC, n.id DESC LIMIT 50`, me)).rows;
-      const unread = (await pool.query(
-        `SELECT count(*)::int AS n FROM notification n
-          WHERE ${where} AND NOT EXISTS (SELECT 1 FROM notification_read nr WHERE nr.notification_id = n.id AND nr.user_id = $1)`, me)).rows[0].n;
+      const unreadRows = (await pool.query(
+        `SELECT n.kind, count(*)::int AS n FROM notification n
+          WHERE ${where} AND NOT EXISTS (SELECT 1 FROM notification_read nr WHERE nr.notification_id = n.id AND nr.user_id = $1) GROUP BY n.kind`, me)).rows;
+      const unread = unreadRows.reduce((a, x) => a + x.n, 0);
+      const unreadByKind = Object.fromEntries(unreadRows.map((x) => [x.kind, x.n]));
       const todos = [];
       if (req.session.role === ROLE.ORG_ADMIN && req.session.orgId) {
         const org = req.session.orgId;
@@ -39,9 +42,8 @@ export function notificationsRouter(pool) {
         if (signup) todos.push({ kind: 'signup', count: signup, text: t('notify.todo.signup', { 건수: signup }), tab: 'approve' });
         if (move) todos.push({ kind: 'transfer', count: move, text: t('notify.todo.transfer', { 건수: move }), tab: 'roster' });
       }
-      const todoSum = todos.reduce((a, x) => a + x.count, 0);
       res.json({
-        badge: unread + todoSum, unread, todos,
+        badge: badgeCount(unreadByKind, todos), unread, todos, // 배지는 「내가 할 일」만 — 안내성 소식은 목록에만(T-1409w)
         items: items.map((x) => ({ id: Number(x.id), kind: x.kind, text: x.text, link: x.link, createdAt: x.created_at, read: x.read })),
       });
     } catch (e) { next(e); }

@@ -199,7 +199,8 @@ export default {
   },
   "intro": {
     "_자리": "메뉴 처음 열 때 소개 카드 › 카드 안 단추·머리 › 소개 카드가 뜰 때",
-    "close": "닫기",
+    "unfold": "소개 펴기",
+    "fold_card": "소개 접기",
     "for_schools": "이런 학교에",
     "relief": "이렇게 풀려요",
     "fold": "접기",

@@ -3,7 +3,7 @@ import { ActionIcon, Badge, Button, Divider, Group, Indicator, Popover, Stack, T
 import { api } from '../api.js';
 import { t } from '../T.jsx';
 import { hasNewVersion } from '../changelog.js';
-import { readSeenVersion } from '../seenVersion.js';
+import { readSeenVersion, writeSeenVersion } from '../seenVersion.js';
 
 // 알림 종(T-1323) — 안 읽은 수 배지 · 할 일(건수) / 소식(사람별 읽음) 두 묶음 · 「새 기능」 점도 소식 안 한 줄로.
 const POLL_MS = 60_000;
@@ -19,8 +19,9 @@ export default function Bell({ onGoTab, onGoMe, onOpenBoard }) {
     const id = setInterval(load, POLL_MS);
     return () => clearInterval(id);
   }, [load]);
-  const isNew = hasNewVersion(readSeenVersion(), __APP_VERSION__);
-  const badge = (data?.badge ?? 0) + (isNew ? 1 : 0);
+  const [isNew, setIsNew] = useState(() => hasNewVersion(readSeenVersion(), __APP_VERSION__)); // 「새」 한 줄은 종을 한 번 열어 보면 저절로 걷힌다(T-1409w)
+  useEffect(() => { if (open && isNew) writeSeenVersion(__APP_VERSION__); else if (!open) setIsNew(hasNewVersion(readSeenVersion(), __APP_VERSION__)); }, [open, isNew]);
+  const badge = data?.badge ?? 0; // 배지는 「내가 할 일」만 — 서버가 센 숫자 그대로. 새 기능 소식은 목록에만(T-1409w)
   const readAll = () => api('POST', '/notifications/read', { all: true }).then(load).catch(() => setFailed(true));
   const readOne = (n) => (n.read ? null : api('POST', '/notifications/read', { ids: [n.id] }).then(load).catch(() => {}));
   const toggle = () => { if (!open) load(); setOpen(!open); };

@@ -83,7 +83,11 @@ test('알림 길목 — DB', { skip: !HAS_DB && 'DB 없음' }, async (t) => {
         const d = (await a.call('GET', '/api/notifications')).json;
         assert.deepEqual(d.todos.map((x) => [x.kind, x.count]), [['signup', 1], ['transfer', 1]]);
         assert.match(d.todos[0].text, /1건/);
-        assert.equal(d.badge, d.unread + 2);
+        assert.equal(d.badge, 2, '배지는 할 일(가입 승인·전출)만 — 안내성 소식 t1323 은 숫자에서 뺀다(T-1409w)');
+        const act = (await notify(pool, { orgId: f.orgA, kind: 'roster_vacated', text: `${tag}-빈자리`, link: 'tab:school:vacant' })).id; made.push(act);
+        const d2 = (await a.call('GET', '/api/notifications')).json;
+        assert.equal(d2.badge, 3, '내가 할 일 종류 소식(빈 자리)은 숫자에 더한다');
+        assert.equal(d2.unread, d.unread + 1);
         const b = f.client(); await b.login('adminB');
         assert.deepEqual((await b.call('GET', '/api/notifications')).json.todos, []);
         const s = f.client(); await s.login('staffA');

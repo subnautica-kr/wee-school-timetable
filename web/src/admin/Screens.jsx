@@ -22,7 +22,8 @@ import VersionHistory from './VersionHistory.jsx';
 import Bell, { HelpRequestButton } from './Bell.jsx';
 import BoardModal from '../board/BoardModal.jsx';
 import { hasNewVersion } from '../changelog.js';
-import { readSeenVersion, writeSeenVersion } from '../seenVersion.js';
+import { onSeenVersion, readSeenVersion } from '../seenVersion.js';
+import { useSeenOnce } from '../useSeenOnce.js';
 import FeatureBoard from '../settings/FeatureBoard.jsx';
 import { HelpModal, MenuIntro, Welcome } from '../grid/Guide.jsx';
 import { orderLine } from '../../../shared/feature-guide.js';
@@ -39,29 +40,28 @@ const orderText = (features) => t('admin.screens.order_hint', { 순서: orderLin
 const userTitle = (u, school) => (school ? t('admin.screens.user_title_org', { 학교: school, 이름: u.name }) : t('admin.screens.user_title', { 이름: u.name })); // 문구-예외: 문구 변수 이름
 // 화면 묶음 — 첫 로그인 비번 변경 · 시스템 관리자(기관 관리) · 기관 관리자(명단 · 내 정보)
 const A2HS_KEY = 'tt-a2hs-dismissed';
-// 「홈 화면에 추가」 안내 — 폰 폭에서 한 번만, 닫으면 다시 안 뜬다
+// 「홈 화면에 추가」 안내 — 폰 폭에서 처음 한 번만 보이고 저절로 걷힌다(닫기 단추 없음 · T-1409w)
 function AddToHome({ phone }) {
-  const [shown, setShown] = useState(() => { try { return !localStorage.getItem(A2HS_KEY); } catch { return false; } });
   const standalone = window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone;
-  if (!phone || !shown || standalone) return null;
-  const close = () => { try { localStorage.setItem(A2HS_KEY, '1'); } catch { /* 저장 못 해도 이번엔 닫힌다 */ } setShown(false); };
-  return <Alert className="no-print" color="blue" mb="md" withCloseButton onClose={close}>{t('admin.screens.a2hs')}</Alert>;
+  const shown = useSeenOnce(A2HS_KEY, { enabled: !!phone && !standalone, hideAfter: 15000 });
+  if (!shown) return null;
+  return <Alert className="no-print" color="blue" mb="md">{t('admin.screens.a2hs')}</Alert>;
 }
 
 const ORDER_KEY = 'tt-order-hint-dismissed';
-// 관리자에게만 「처음이면 이 순서로」 — 닫으면 다시 안 뜬다
+// 관리자에게만 「처음이면 이 순서로」 — 처음 한 번 보이고 저절로 걷힌다(닫기 단추 없음 · T-1409w)
 function OrderHint({ features }) {
-  const [shown, setShown] = useState(() => { try { return !localStorage.getItem(ORDER_KEY); } catch { return false; } });
+  const shown = useSeenOnce(ORDER_KEY, { hideAfter: 20000 });
   if (!shown) return null;
-  const close = () => { try { localStorage.setItem(ORDER_KEY, '1'); } catch { /* 저장 못 해도 이번엔 닫힌다 */ } setShown(false); };
-  return <Group gap="xs" mb="sm" className="no-print" wrap="nowrap" align="flex-start"><Text size="sm" c="dimmed" style={{ flex: 1 }}>{orderText(features)}</Text><Button variant="subtle" size="compact-xs" color="gray" onClick={close}>{t('admin.screens.close')}</Button></Group>;
+  return <Text size="sm" c="dimmed" mb="sm" className="no-print">{orderText(features)}</Text>;
 }
 
 const IntroCtx = createContext(null); // 첫 방문 안내 카드에 필요한 {user, features}
 function Panel({ v, hint, children }) {
   const ctx = useContext(IntroCtx);
   // 기능 소개 카드는 기능을 켜고 끄는 관리자에게만 — 교직원 첫 화면은 내 시간표가 맨 위(T-1342)
-  return <Tabs.Panel value={v}>{hint && <Text size="sm" c="dimmed" mb="sm" className="no-print">{hint}</Text>}{ctx?.admin && <MenuIntro menu={v} user={ctx.user} features={ctx.features} />}{children}</Tabs.Panel>;
+  // 화면마다 설명은 한 줄(hint) — 소개 상자는 그 줄 곁 단추로 펴고 접는다(처음 한 번만 펼쳐 있다 · T-1409w)
+  return <Tabs.Panel value={v}>{ctx?.admin ? <MenuIntro menu={v} user={ctx.user} features={ctx.features} hint={hint} /> : hint && <Text size="sm" c="dimmed" mb="sm" className="no-print">{hint}</Text>}{children}</Tabs.Panel>;
 }
 
 // 기관 화면 탭 — 폰도 위쪽 탭 한 줄을 그대로 두고 가로로 밀어 넘긴다. 메뉴를 보여 주는 곳은 이 한 줄뿐(「내 정보」 안 나머지 메뉴 카드는 같은 메뉴를 두 번 보여 줘서 뺐다, T-1215)
@@ -112,7 +112,7 @@ function OrgTabs({ user, admin, P, phone, tabProps, onUser, onLogout, features, 
   const listRef = useRef(null);
   const [seen, setSeen] = useState(readSeenVersion);
   const isNew = hasNewVersion(seen, __APP_VERSION__);
-  const markSeen = () => { writeSeenVersion(__APP_VERSION__); setSeen(__APP_VERSION__); };
+  useEffect(() => onSeenVersion(() => setSeen(readSeenVersion())), []); // 내 정보를 열거나 종을 보면 점이 저절로 꺼진다(T-1409w)
   const [more, setMore] = useState(null); // 위 탭 줄이 넘칠 때 어느 쪽에 더 있나: null · right · left · both
   useEffect(() => { // 지금 탭이 가로 스크롤 밖에 있으면 보이게(가운데로 — 이웃 탭이 비쳐 더 있다는 걸 안다)
     if (!phone) return;
@@ -159,7 +159,7 @@ function OrgTabs({ user, admin, P, phone, tabProps, onUser, onLogout, features, 
         <MyOrg onSession={onSession} onLogout={onLogout} />
         {admin && <BackupButton orgId={user.orgId} />}
         {admin && <TrashBox orgId={user.orgId} />}
-        <VersionHistory isNew={isNew} onSeen={markSeen} />
+        <VersionHistory isNew={isNew} />
       </Panel>
     </Tabs>
     </IntroCtx.Provider>
@@ -183,7 +183,7 @@ export default function Screens({ user, onLogout, onUser }) {
   const [rev, setRev] = useState(0); // 「안내 다시 보기」 — 메뉴 화면을 새로 그려 카드를 다시 띄운다
   const [sysSeen, setSysSeen] = useState(readSeenVersion); // 시스템 관리자 「내 정보」 의 새 기능 점
   const sysNew = hasNewVersion(sysSeen, __APP_VERSION__);
-  const sysMarkSeen = () => { writeSeenVersion(__APP_VERSION__); setSysSeen(__APP_VERSION__); };
+  useEffect(() => onSeenVersion(() => setSysSeen(readSeenVersion())), []);
   useEffect(() => {
     if (!user.mustChange) api('GET', '/auth/memberships').then((r) => setMems(r.items)).catch(() => setMems([]));
   }, [user.mustChange, user.orgId]);
@@ -206,7 +206,7 @@ export default function Screens({ user, onLogout, onUser }) {
         </Tabs.List>
         <Tabs.Panel value="orgs"><AdminOrgs /></Tabs.Panel>
         <Tabs.Panel value="audit"><AuditLog /></Tabs.Panel>
-        <Tabs.Panel value="me"><ChangePassword onDone={onUser} /><VersionHistory isNew={sysNew} onSeen={sysMarkSeen} /></Tabs.Panel>
+        <Tabs.Panel value="me"><ChangePassword onDone={onUser} /><VersionHistory isNew={sysNew} /></Tabs.Panel>
       </Tabs>
     );
   } else {

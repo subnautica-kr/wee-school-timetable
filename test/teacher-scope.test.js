@@ -81,7 +81,7 @@ test('세션 끊김 응답 꼴 — 로그인 안 한 요청은 401, 세션 없�
 
 test('화면 약속: 소개 카드는 관리자에게만 · 위 탭 줄 넘김 표시 · 끊기면 입력을 세션스토리지에 보관', () => {
   const s = src('web/src/admin/Screens.jsx');
-  assert.match(s, /ctx\?\.admin && <MenuIntro/);
+  assert.match(s, /ctx\?\.admin \? <MenuIntro/);
   assert.match(s, /data-more=/);
   assert.match(src('web/src/grid/print.css'), /app-tabs-scroll\[data-more="right"\]/);
   assert.match(src('web/src/api.js'), /sessionStorage\.setItem\(PENDING_KEY/);

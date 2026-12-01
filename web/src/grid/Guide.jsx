@@ -8,7 +8,8 @@ import { configPath, mergeConfig } from '../orgConfig.js';
 import { Pitch } from '../settings/FeatureBoard.jsx';
 import { featureOn, featureDiff, tryMenu } from '../../../shared/features.js';
 import { PITCH } from '../../../shared/feature-pitch.js';
-import { SAMPLE_NOTE, WALKTHROUGH, clearSeen, parseDone, pitchKeyFor, seenKey, seenPrefix, stageTarget, toggleDone, walkKey, welcomeSteps } from '../../../shared/feature-guide.js';
+import { readSeen, writeSeen } from '../useSeenOnce.js';
+import { SAMPLE_NOTE, WALKTHROUGH, clearSeen, isFirstView, parseDone, pitchKeyFor, seenKey, seenPrefix, stageTarget, toggleDone, walkKey, welcomeSteps } from '../../../shared/feature-guide.js';
 
 const vStage = (n) => ({ 단계: n }); // 문구-예외: 문구 변수 이름
 const vReason = (s) => ({ 사유: s }); // 문구-예외: 문구 변수 이름
@@ -33,26 +34,34 @@ export function EmptyHint({ title, body }) {
   );
 }
 
-// 메뉴를 처음 열 때 한 번 — 그 메뉴 기능의 소개 한 장. 닫으면 이 사람·이 기관에선 다시 안 뜬다(localStorage).
-export function MenuIntro({ menu, user, features, pitchKey }) {
+// 화면 설명 한 줄(hint) + 그 메뉴 기능의 소개 상자. 소개 상자는 이 사람·이 기관이 그 메뉴를 처음 열 때 한 번만 펼쳐 있고(「봤다」를 바로 localStorage 에 적는다),
+// 다음부터는 접힌 채 「소개 펴기」 단추만 있다 — 닫기를 눌러야 사라지는 것 없음(T-1409w). 설명이 없는 하위 탭은 소개 첫 줄(p.line)이 그 한 줄이다.
+export function MenuIntro({ menu, user, features, pitchKey, hint }) {
   const key = seenKey(user.orgId, user.id, menu);
-  const [shown, setShown] = useState(() => { try { return !localStorage.getItem(key); } catch { return false; } });
+  const [first] = useState(() => isFirstView(readSeen(key)));
+  const [open, setOpen] = useState(first);
   const [more, setMore] = useState(false);
   const k = pitchKey && PITCH[pitchKey] ? pitchKey : pitchKeyFor(menu, features, PITCH);
-  if (!shown || !k) return null;
+  useEffect(() => { if (first && k) writeSeen(key); }, [first, k, key]);
+  const hintLine = hint || (k ? PITCH[k].line : null);
+  if (!k) return hint ? <Text size="sm" c="dimmed" mb="sm" className="no-print">{hint}</Text> : null;
   const p = PITCH[k];
-  const close = () => { try { localStorage.setItem(key, '1'); } catch { /* 저장 못 해도 이번엔 닫힌다 */ } setShown(false); };
   return (
-    <Paper withBorder p="sm" mb="sm" className="no-print" data-testid="menu-intro">
-      <Group justify="space-between" align="flex-start" wrap="nowrap">
-        <Text fw={600} size="sm">{p.line}</Text>
-        <Button variant="subtle" size="compact-xs" color="gray" onClick={close}>{t('grid.intro.close')}</Button>
+    <Stack gap={4} mb="sm" className="no-print">
+      <Group gap="xs" wrap="nowrap" align="flex-start">
+        {hintLine && <Text size="sm" c="dimmed" style={{ flex: 1 }}>{hintLine}</Text>}
+        <Button variant="subtle" size="compact-xs" color="gray" data-testid="menu-intro-toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>{open ? t('grid.intro.fold_card') : t('grid.intro.unfold')}</Button>
       </Group>
-      <Text size="sm" mt={4}><b>{t('grid.intro.for_schools')}</b> {p.forSchools}</Text>
-      <Text size="sm" mt={4}><b>{t('grid.intro.relief')}</b> {p.relief}</Text>
-      <Button variant="subtle" size="compact-xs" mt={4} onClick={() => setMore((o) => !o)}>{more ? t('grid.intro.fold') : t('grid.intro.more')}</Button>
-      <Collapse in={more}><Pitch k={k} /></Collapse>
-    </Paper>
+      {open && (
+        <Paper withBorder p="sm" data-testid="menu-intro">
+          <Text fw={600} size="sm">{p.line}</Text>
+          <Text size="sm" mt={4}><b>{t('grid.intro.for_schools')}</b> {p.forSchools}</Text>
+          <Text size="sm" mt={4}><b>{t('grid.intro.relief')}</b> {p.relief}</Text>
+          <Button variant="subtle" size="compact-xs" mt={4} onClick={() => setMore((m) => !m)}>{more ? t('grid.intro.fold') : t('grid.intro.more')}</Button>
+          <Collapse in={more}><Pitch k={k} /></Collapse>
+        </Paper>
+      )}
+    </Stack>
   );
 }
 
