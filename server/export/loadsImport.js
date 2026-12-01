@@ -1,11 +1,11 @@
 import ExcelJS from 'exceljs';
 import { CEIL } from '../orgConfig.js';
-import { t, 값이름 } from '../../shared/text/index.js';
+import { t, 값이름, liveText } from '../../shared/text/index.js';
 
 // 시수표 올리기 — 양식 · 표 읽기. 못 읽은 줄은 버리지 않고 사유와 함께 돌려준다(미리보기가 빨강으로 보인다).
 // 열: 교사(이름 또는 로그인 ID) · 교과 · 학년 · 반 · 주당 시수 · 연강 · 둘째 교사 · 함께 시수. 새 열은 전부 선택 항목 — 연강·둘째 교사 열이 없어도 읽힌다.
 // 머리 글자는 문구 파일 output.load_head 한 곳 — 올리면 parseLoadRows 가 이 낱말(교사·교과·학년·반·시수·연강·둘째·함께)로 열을 다시 찾는다
-export const LOAD_TEMPLATE_HEADER = ['teacher', 'subject', 'grade', 'cls', 'hours', 'block', 'teacher2', 'hours2'].map((k) => t(`output.load_head.${k}`));
+export const LOAD_TEMPLATE_HEADER = liveText(() => ['teacher', 'subject', 'grade', 'cls', 'hours', 'block', 'teacher2', 'hours2'].map((k) => t(`output.load_head.${k}`))); // 요청 학교의 낱말로(T-1364)
 
 // 반 칸 풀이: '' → 전체(null) · '1,3,5' · '1~4' · '1-4'. 읽지 못하면 { bad }.
 export function parseClassCell(raw) {
@@ -125,7 +125,7 @@ export function parseLoadRows(table, { people, classrooms, subjects }) {
 export async function makeLoadTemplate() {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet(t('output.load_head.sheet'));
-  ws.addRow(LOAD_TEMPLATE_HEADER).font = { bold: true };
+  ws.addRow([...LOAD_TEMPLATE_HEADER]).font = { bold: true };
   const h = (k) => t(`output.load_head.${k}`);
   ws.addRow([h('ex_teacher_a'), h('ex_subject_a'), 3, '1~4', 2, '○', '', '']);
   ws.addRow([h('ex_teacher_a'), h('ex_subject_b'), 4, '', 2, '', '', '']);

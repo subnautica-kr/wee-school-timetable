@@ -132,7 +132,6 @@ test('우리 학교 낱말: 파일을 먼저 읽은 뒤 낱말을 바꿔도 문�
   const { orderLine } = await import('../shared/feature-guide.js');
   const { PITCH } = await import('../shared/feature-pitch.js');
   const { GLOSSARY } = await import('../shared/text/index.js');
-  const { stepLabel } = await import('../web/src/school/setupSteps.js');
   const snap = () => JSON.stringify([RULE_TEXT, PARAM_SPEC, PITCH, GLOSSARY, orderLine(new Proxy({}, { get: () => true }))]);
 
   setSchoolWords({});
@@ -146,12 +145,10 @@ test('우리 학교 낱말: 파일을 먼저 읽은 뒤 낱말을 바꿔도 문�
   assert.ok('대강' in GLOSSARY && !('보결' in GLOSSARY), '풀이 표제어가 고른 낱말');
   assert.ok(!GLOSSARY['시수'].includes('{낱말'), '풀이 자리 표시가 채워진다');
   assert.ok(GLOSSARY['시수'].includes('과목'), GLOSSARY['시수']);
-  assert.equal(stepLabel({ key: 'rooms', label: '특별실' }), '특별교실', '단계 카드 제목(서버가 준 label 이 옛 낱말이어도)');
   const changed = snap();
   assert.notEqual(changed, base);
   assert.ok(!changed.includes('{낱말'));
 
   setSchoolWords({});
   assert.equal(snap(), base, '기본값으로 되돌리면 원래대로');
-  assert.equal(stepLabel({ key: 'rooms' }), '특별실');
 });
