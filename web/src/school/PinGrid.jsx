@@ -3,7 +3,7 @@ import { Alert, Button, Group, SegmentedControl, Select, Stack, Text } from '@ma
 import { api, pinsBulk } from '../api.js';
 import { useOrgConfig } from '../orgConfig.js';
 import { t, 값이름 as valueName } from '../../../shared/text/index.js'; // 문구-예외: 함수 이름
-import { PIN_KIND, buildBody, cellExists, cellKey, countsOf, gridShape, pinMap, toggleCell } from './pinGrid.js';
+import { PIN_KIND, buildBody, cellExists, cellKey, countsOf, gridShape, pinMap, planHead, toggleCell } from './pinGrid.js';
 
 // 읽기 전용 목록 하나를 불러온다(null = 아직)
 function useList(path) {
@@ -14,7 +14,7 @@ function useList(path) {
 }
 
 // 고정·금지 격자 — 대상을 고르고, 칸을 눌러 모았다가, 고정·금지·풀기 중 하나를 한 번에 보낸다.
-// 칸 고르기(toggleCell · lineCells)는 pinGrid.js 에 함수로 있어 머리 누르기도 같은 길로 얹는다.
+// 머리(요일·교시)를 누르면 그 줄 전체를 planHead 계획대로 한 번에 보낸다.
 export default function PinGrid({ P, kind, onChanged }) {
   const org = useOrgConfig(P);
   const DAYS = org.weekdays;
@@ -50,6 +50,20 @@ export default function PinGrid({ P, kind, onChanged }) {
       setRes(r); setPicked(new Set()); reloadPins(); onChanged?.();
     } catch (e) { setErr(e.message); } finally { setBusy(false); }
   };
+  // 머리 누르기 — 줄 전체를 계획대로 한 번에 보낸다(칸마다 요청 아님)
+  const pressHead = async (line) => {
+    const plan = planHead(shape, line, mine, action);
+    if (!plan.cells.length) return;
+    setBusy(true); setErr(''); setMsg('');
+    try {
+      const r = await pinsBulk(P, buildBody({ kind, targetId: target, action: plan.action, picked: new Set(plan.cells), subjectId: subject }));
+      setRes(r); reloadPins(); onChanged?.();
+    } catch (e) { setErr(e.message); } finally { setBusy(false); }
+  };
+  const headTitle = (line, d, p) => {
+    const rel = planHead(shape, line, mine, action).action === PIN_KIND.RELEASE && action !== PIN_KIND.RELEASE;
+    return line.weekday != null ? t(rel ? 'school.pin.grid_head_day_release' : 'school.pin.grid_head_day', { 요일: d }) : t(rel ? 'school.pin.grid_head_period_release' : 'school.pin.grid_head_period', { 교시: p });
+  };
   const undo = async () => {
     setBusy(true); setErr('');
     try { await api('POST', `${P}/school-setup/undo`, { batchId: res.batchId }); setRes(null); setMsg(t('school.pin.grid_undone')); reloadPins(); onChanged?.(); } catch (e) { setErr(e.message); } finally { setBusy(false); }
@@ -71,13 +85,13 @@ export default function PinGrid({ P, kind, onChanged }) {
             <thead>
               <tr>
                 <th style={{ padding: 2 }}><Text size="xs" c="dimmed">{t('school.pin.grid_period_head')}</Text></th>
-                {DAYS.map((d) => <th key={d} style={{ padding: 2 }}><Text size="sm">{d}</Text></th>)}
+                {DAYS.map((d, di) => <th key={d} style={{ padding: 2 }}><Button variant="subtle" size="compact-sm" color="gray" disabled={busy} title={headTitle({ weekday: di + 1 }, d)} data-testid={`pin-head-day-${di + 1}`} onClick={() => pressHead({ weekday: di + 1 })}>{d}</Button></th>)}
               </tr>
             </thead>
             <tbody>
               {Array.from({ length: shape.rows }, (_, i) => i + 1).map((p) => (
                 <tr key={p}>
-                  <th style={{ padding: 2 }}><Text size="sm">{p}</Text></th>
+                  <th style={{ padding: 2 }}><Button variant="subtle" size="compact-sm" color="gray" disabled={busy} title={headTitle({ period: p }, null, p)} data-testid={`pin-head-period-${p}`} onClick={() => pressHead({ period: p })}>{p}</Button></th>
                   {DAYS.map((d, di) => {
                     const w = di + 1;
                     const on = picked.has(cellKey(w, p));
@@ -85,7 +99,7 @@ export default function PinGrid({ P, kind, onChanged }) {
                     const text = pin ? `${valueName('pin.kind', pin.kind)}${pin.subject_id ? ` ${subjectName(pin.subject_id)}` : ''}` : '';
                     return (
                       <td key={d} style={{ padding: 2 }}>
-                        <Button size="compact-sm" w={64} px={2} variant={on ? 'filled' : pin ? 'light' : 'default'} color={pin?.kind === PIN_KIND.FIX ? 'blue' : 'gray'} disabled={!cellExists(shape, w, p)} aria-pressed={on} aria-label={t('school.pin.grid_cell_label', { 요일: d, 교시: p })} data-testid={`pin-cell-${w}-${p}`} onClick={() => press(w, p)}>
+                        <Button size="compact-sm" w={64} px={2} variant={on ? 'filled' : pin ? 'light' : 'default'} color={pin?.kind === PIN_KIND.FIX ? 'blue' : 'gray'} disabled={!cellExists(shape, w, p)} title={text || undefined} aria-pressed={on} aria-label={t('school.pin.grid_cell_label', { 요일: d, 교시: p })} data-testid={`pin-cell-${w}-${p}`} onClick={() => press(w, p)}>
                           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 11 }}>{on ? '✓' : ''}{text}</span>
                         </Button>
                       </td>
