@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Badge, Button, Checkbox, FileButton, Group, Modal, Paper, Select, Stack, Table, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Badge, Button, Checkbox, FileButton, Group, Modal, Paper, Select, Stack, Switch, Table, Text, TextInput, Title } from '@mantine/core';
 import { api } from '../api.js';
 import { downloadTemp } from './csv.js';
 import { t } from '../T.jsx';
@@ -44,6 +44,7 @@ export default function Roster({ orgId, onGoSetup }) {
   const [result, setResult] = useState(null);
 
   const [classes, setClasses] = useState([]);
+  const [gatherOn, setGatherOn] = useState(false); // 낱개 모으기를 켠 학교에만 「교과별로 따로 모으기」 스위치가 보인다(서버가 센 값)
   const [unlinked, setUnlinked] = useState([]); // 「연결 안 된 계정」 묶음
   const [linkLine, setLinkLine] = useState(null); // 「계정 연결」 창 대상 줄
   const [unlinkAsk, setUnlinkAsk] = useState(null); // 「연결 해제」 확인 대상 줄
@@ -53,6 +54,7 @@ export default function Roster({ orgId, onGoSetup }) {
   const load = () => {
     api('GET', `${base}/unlinked`).then(setUnlinked).catch(() => setUnlinked([]));
     api('GET', `/orgs/${orgId}/classrooms`).then(setClasses).catch(() => setClasses([])); // 반 열·담임 빠짐 상자용 — 못 받아도 명단은 그린다
+    api('GET', `${base}/gather-on`).then((r) => setGatherOn(!!r.gatherOn)).catch(() => setGatherOn(false)); // 못 받으면 스위치만 숨는다
     return api('GET', base).then(setRows).catch((e) => setErr(e.message));
   };
   useEffect(() => { load(); }, [orgId]);
@@ -169,6 +171,7 @@ export default function Roster({ orgId, onGoSetup }) {
   const stateBadge = (m) => <Badge color={m.state === USER_STATUS.LOCKED ? 'red' : m.state === STATE_USING ? 'green' : m.hasAccount ? 'yellow' : 'gray'}>{m.state}</Badge>;
   const concText = (m) => (m.isConcurrent ? (m.concurrentUntil ? t('roster.concurrent_ui.badge', { 기한: m.concurrentUntil }) : t('roster.concurrent_ui.badge_open')) : ''); // 문구-예외: 문구 변수 이름
   const loginCell = (m) => (m.hasAccount ? m.loginId : t('roster.col.no_account'));
+  const gatherSw = (m) => <Switch size="xs" aria-label={t('roster.gather_ui.switch')} title={t('roster.gather_ui.hint')} checked={!!m.gatherBySubject} onChange={(e) => patch(m, { gatherBySubject: e.currentTarget.checked })} disabled={busy} />;
   const accountCell = (m) => (
     <Group gap={6} wrap="nowrap">
       <span>{loginCell(m)}</span>
@@ -238,13 +241,13 @@ export default function Roster({ orgId, onGoSetup }) {
               <div>{stateBadge(m)}</div>
             </Group>
             <Text size="xs" c="dimmed" mb={4}>{showAccount && `${t('roster.account.col')} ${loginCell(m)}${m.isConcurrent ? ` (${concText(m)})` : ''} · `}{m.birthDate && `${m.birthDate} · `}{t('roster.col.classes')} {hv.byMember[m.id] || '-'} · {t('roster.col.last')} {m.lastLogin ? new Date(m.lastLogin).toLocaleString('ko-KR') : '-'}</Text>
-            <Stack gap={6}>{roleSel(m)}{statusSel(m)}{actions(m, 'wrap')}</Stack>
+            <Stack gap={6}>{roleSel(m)}{statusSel(m)}{gatherOn && <Group gap="xs">{gatherSw(m)}<Text size="xs">{t('roster.gather_ui.switch')}</Text></Group>}{actions(m, 'wrap')}</Stack>
           </Paper>
         ))}
       </Stack>
       <Table.ScrollContainer minWidth={700} visibleFrom="sm">
         <Table striped>
-          <Table.Thead><Table.Tr><Table.Th w={36}><Checkbox aria-label={t('roster.bulk.pick_all')} checked={rows.length > 0 && sel.size === rows.length} indeterminate={sel.size > 0 && sel.size < rows.length} onChange={() => setSel(sel.size === rows.length ? new Set() : new Set(rows.map((m) => m.id)))} /></Table.Th><Table.Th>{t('roster.col.name')}</Table.Th><Table.Th>{t('roster.col.birth')}</Table.Th>{showAccount && <Table.Th>{t('roster.account.col')}</Table.Th>}<Table.Th>{t('roster.col.classes')}</Table.Th><Table.Th>{t('roster.col.role')}</Table.Th><Table.Th>{t('roster.col.status')}</Table.Th><Table.Th /><Table.Th>{t('roster.col.last')}</Table.Th><Table.Th /></Table.Tr></Table.Thead>
+          <Table.Thead><Table.Tr><Table.Th w={36}><Checkbox aria-label={t('roster.bulk.pick_all')} checked={rows.length > 0 && sel.size === rows.length} indeterminate={sel.size > 0 && sel.size < rows.length} onChange={() => setSel(sel.size === rows.length ? new Set() : new Set(rows.map((m) => m.id)))} /></Table.Th><Table.Th>{t('roster.col.name')}</Table.Th><Table.Th>{t('roster.col.birth')}</Table.Th>{showAccount && <Table.Th>{t('roster.account.col')}</Table.Th>}<Table.Th>{t('roster.col.classes')}</Table.Th><Table.Th>{t('roster.col.role')}</Table.Th><Table.Th>{t('roster.col.status')}</Table.Th>{gatherOn && <Table.Th>{t('roster.col.gather')}</Table.Th>}<Table.Th /><Table.Th>{t('roster.col.last')}</Table.Th><Table.Th /></Table.Tr></Table.Thead>
           <Table.Tbody>
             {rows.map((m) => (
               <Table.Tr key={m.id} opacity={off(m) ? 0.5 : 1}>
@@ -255,6 +258,7 @@ export default function Roster({ orgId, onGoSetup }) {
                 <Table.Td>{hv.byMember[m.id] || '-'}</Table.Td>
                 <Table.Td>{roleSel(m)}</Table.Td>
                 <Table.Td>{statusSel(m)}</Table.Td>
+                {gatherOn && <Table.Td>{gatherSw(m)}</Table.Td>}
                 <Table.Td>{stateBadge(m)}</Table.Td>
                 <Table.Td>{m.lastLogin ? new Date(m.lastLogin).toLocaleString('ko-KR') : '-'}</Table.Td>
                 <Table.Td>{actions(m)}</Table.Td>

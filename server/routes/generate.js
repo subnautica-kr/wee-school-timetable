@@ -154,7 +154,7 @@ export function generateRouter(pool) {
         pins: [...await q(`SELECT target_kind, target_id, weekday, period, kind, subject_id FROM pin WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL`, [o, t.id]), ...await externalBlockPins(pool, o, periodCfg, req.query.date)],
         periods: periodCfg,
         subjects: await q(`SELECT id, name, short_name FROM subject WHERE org_id = $1 AND deleted_at IS NULL ORDER BY is_default DESC, id`),
-        teachers: await q(`SELECT m.id, m.name FROM membership m WHERE m.org_id = $1 AND m.deleted_at IS NULL AND m.status = '${MEMBER_STATUS.ACTIVE}' AND m.role <> '${ROLE.SYSADMIN}' ORDER BY m.name`),
+        teachers: await q(`SELECT m.id, m.name, m.gather_by_subject FROM membership m WHERE m.org_id = $1 AND m.deleted_at IS NULL AND m.status = '${MEMBER_STATUS.ACTIVE}' AND m.role <> '${ROLE.SYSADMIN}' ORDER BY m.name`),
         inactive_teachers: await inactiveMembers(pool, o), // 재직 아닌 소속(이름·상태)
         vacant: { count: (await vacantOf(pool, o, t.id)).count }, // 생성 전 점검: 담당이 빈 수업 n건
         rooms: await q(`SELECT id, name, purpose, capacity FROM special_room WHERE org_id = $1 AND deleted_at IS NULL ORDER BY id`),

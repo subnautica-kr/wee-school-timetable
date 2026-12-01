@@ -9,7 +9,7 @@ import { getRuleLevels } from '../rules.js';
 import { currentTerm } from './school.js';
 import { audit, killSessions } from '../audit.js';
 import { inTx, removeWithCascade } from '../cascade.js';
-import { rosterSpec, markErrors, sheetCols, undoExcel } from '../export/import.js';
+import { gatherOn, rosterSpec, markErrors, sheetCols, undoExcel } from '../export/import.js';
 import { applyWhole, heldReply, previewWhole, wholeWorkbook } from '../export/wholeFile.js';
 import { nameText } from '../export/loadsImport.js';
 import { fail, failInput, inputFailer } from '../fail.js';
@@ -52,6 +52,7 @@ const patchBody = z.object({
   hidden: z.boolean().optional(), // 옛 요청 — true = 퇴직, false = 재직
   status: z.enum(STATUSES).optional(), // 재직 상태 저장 값(MEMBER_STATUS)
   birthDate: birthIn,
+  gatherBySubject: z.boolean().optional(), // 교과별로 따로 모으기(T-1400w) — 안 보내면 값 그대로
 });
 const bulkStatusBody = z.object({ ids: z.array(idParam).min(1).max(CEIL.rosterRows), status: z.enum(STATUSES) });
 
@@ -87,7 +88,7 @@ export function rosterRouter(pool) {
     try {
       const { rows } = await pool.query(
         `SELECT m.id, m.name, u.login_id AS "loginId", m.role, m.duty, m.status AS "listStatus",
-                to_char(m.birth_date, 'YYYY-MM-DD') AS "birthDate", (m.user_id IS NOT NULL) AS "hasAccount",
+                to_char(m.birth_date, 'YYYY-MM-DD') AS "birthDate", m.gather_by_subject AS "gatherBySubject", (m.user_id IS NOT NULL) AS "hasAccount",
                 CASE WHEN m.user_id IS NULL THEN $2::text
                      WHEN u.status = $5::text OR (u.locked_until IS NOT NULL AND u.locked_until > now()) THEN $5::text
                      WHEN u.last_login_at IS NULL THEN $6::text ELSE $7::text END AS "state",
@@ -102,6 +103,11 @@ export function rosterRouter(pool) {
     } catch (e) {
       next(e);
     }
+  });
+
+  // 「교과별로 따로 모으기」 스위치·열을 보일 학교인가(낱개 모으기를 한 줄이라도 켠 학교) — 서버가 한 번 세서 넘긴다
+  r.get('/gather-on', async (req, res, next) => {
+    try { res.json({ gatherOn: await gatherOn(pool, req.orgId) }); } catch (e) { next(e); }
   });
 
   r.post('/', async (req, res, next) => {
@@ -214,8 +220,9 @@ export function rosterRouter(pool) {
       if (d.loginId && !st?.unlinked) await pool.query(`UPDATE app_user SET login_id = $2 WHERE id = $1`, [ln.user_id, d.loginId]);
       await pool.query(
         `UPDATE membership SET role = CASE WHEN $7::boolean THEN role ELSE COALESCE($2, role) END, duty = CASE WHEN $3::boolean THEN $4 ELSE duty END,
-                name = COALESCE($5, name), birth_date = CASE WHEN $6::boolean THEN $8::date ELSE birth_date END WHERE id = $1`,
-        [ln.id, d.role ?? null, 'duty' in d, d.duty ?? null, d.name || null, 'birthDate' in d, !!st?.unlinked, d.birthDate ?? null],
+                name = COALESCE($5, name), birth_date = CASE WHEN $6::boolean THEN $8::date ELSE birth_date END,
+                gather_by_subject = COALESCE($9::boolean, gather_by_subject) WHERE id = $1`,
+        [ln.id, d.role ?? null, 'duty' in d, d.duty ?? null, d.name || null, 'birthDate' in d, !!st?.unlinked, d.birthDate ?? null, d.gatherBySubject ?? null],
       );
       if (ln.user_id && d.role && d.role !== ln.role && ROLES.indexOf(d.role) > ROLES.indexOf(ln.role)) await killSessions(pool, ln.user_id); // 역할이 내려가면 세션 끊기
       await audit(pool, { ...me(req), action: 'roster.update', table: 'membership', rowId: ln.id, before: { role: ln.role, loginId: ln.login_id }, after: d });
