@@ -56,7 +56,7 @@ export async function makeLoadsWide(db, orgId, { blank = false } = {}) {
   const maxNo = Math.max(0, ...[...roomOf.values()].map((c) => c.no));
   const nos = Array.from({ length: maxNo || BLANK_CLASSES }, (_, i) => i + 1);
   const cur = blank || !ctx.term ? [] : (await db.query(
-    `SELECT id, membership_id, subject_id, classroom_id, ${DB.join(', ')} FROM teaching_load WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL ORDER BY id`,
+    `SELECT id, membership_id, subject_id, classroom_id, weekly_hours, block, second_membership_id, second_hours, special_room_id, room_group_id, room_hours FROM teaching_load WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL ORDER BY id`,
     [orgId, ctx.term.id],
   )).rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v == null ? null : Number(v)])));
 

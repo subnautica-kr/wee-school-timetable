@@ -23,6 +23,21 @@ const itemText = (i) => {
   return i.cap != null ? `${who}(${i.hours}/${i.cap})` : who;
 };
 
+// 되묻는 노란 상자는 이 하나다(화면마다 상자를 따로 만들지 않는다) — 이름 묻기(넣고 반영 | 그 줄만 빼고)·지울 칸 묻기가 같이 쓴다
+function AskBox({ testid, text, busy, onAdd, onSkip, addText }) {
+  return (
+    <Alert color="yellow" data-testid={testid}>
+      <Stack gap={4}>
+        <Text size="sm">{text}</Text>
+        <Group>
+          <Button size="xs" loading={busy} onClick={onAdd}>{addText ?? t('school.setup_names.add')}</Button>
+          {onSkip && <Button size="xs" variant="default" loading={busy} onClick={onSkip}>{t('school.setup_names.skip')}</Button>}
+        </Group>
+      </Stack>
+    </Alert>
+  );
+}
+
 // 시수표 가로표(T-1386w) — 받기(지금 자료 · 빈 양식) → 올리기 → 미리 보기 → 반영 · 지울 칸이 있을 때만 한 번 더 묻는다(0 이면 바로 반영)
 function WidePanel({ S, P, onChanged }) {
   const [pv, setPv] = useState(null); // 미리 보기 응답
@@ -110,23 +125,10 @@ function WidePanel({ S, P, onChanged }) {
         </Stack>
       )}
       {ask && (
-        <Alert color="yellow" data-testid="wide-names-ask">
-          <Stack gap={4}>
-            <Text size="sm">{ask}</Text>
-            <Group>
-              <Button size="xs" loading={busy} onClick={() => apply('add', pv?.drop > 0)}>{t('school.setup_names.add')}</Button>
-              <Button size="xs" variant="default" loading={busy} onClick={() => apply('skip', pv?.drop > 0)}>{t('school.setup_names.skip')}</Button>
-            </Group>
-          </Stack>
-        </Alert>
+        <AskBox testid="wide-names-ask" text={ask} busy={busy} onAdd={() => apply('add', pv?.drop > 0)} onSkip={() => apply('skip', pv?.drop > 0)} />
       )}
       {drop > 0 && (
-        <Alert color="yellow" data-testid="wide-drop-ask">
-          <Stack gap={4}>
-            <Text size="sm">{t('school.wide_up.ask_drop', { 개수: drop })}</Text>
-            <Group><Button size="xs" loading={busy} onClick={() => apply(null, true)}>{t('school.wide_up.apply_drop')}</Button></Group>
-          </Stack>
-        </Alert>
+        <AskBox testid="wide-drop-ask" text={t('school.wide_up.ask_drop', { 개수: drop })} busy={busy} onAdd={() => apply(null, true)} addText={t('school.wide_up.apply_drop')} />
       )}
     </Stack>
   );
@@ -213,15 +215,7 @@ function StepCard({ S, P, step, onChanged, goOld }) {
           </Alert>
         )}
         {ask && (
-          <Alert color="yellow" data-testid="setup-names-ask">
-            <Stack gap={4}>
-              <Text size="sm">{ask.text}</Text>
-              <Group>
-                <Button size="xs" loading={busy} onClick={() => send(ask.file, 'add')}>{t('school.setup_names.add')}</Button>
-                <Button size="xs" variant="default" loading={busy} onClick={() => send(ask.file, 'skip')}>{t('school.setup_names.skip')}</Button>
-              </Group>
-            </Stack>
-          </Alert>
+          <AskBox testid="setup-names-ask" text={ask.text} busy={busy} onAdd={() => send(ask.file, 'add')} onSkip={() => send(ask.file, 'skip')} />
         )}
         {hold && (
           <Alert color="orange">
