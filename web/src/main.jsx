@@ -5,9 +5,10 @@ import '@mantine/core/styles.css';
 import App from './App.jsx';
 import ErrorGate from './ErrorBoundary.jsx';
 import './grid/print.css';
+import { cssVariablesResolver } from './theme.js';
 
 createRoot(document.getElementById('root')).render(
-  <MantineProvider defaultColorScheme="light">
+  <MantineProvider defaultColorScheme="light" cssVariablesResolver={cssVariablesResolver}>
     <ErrorGate>
       <App />
     </ErrorGate>
