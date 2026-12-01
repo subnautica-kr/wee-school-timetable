@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, Badge, Button, Group, MultiSelect, NumberInput, Select, Stack, Text, TextInput } from '@mantine/core';
-import { api } from '../api.js';
+import { api, roomRulesGet, roomRuleAdd, roomRulePatch, roomRuleDelete } from '../api.js';
+import { ruleBody, ruleChange, classesText } from './roomRuleInput.js';
 import { numOfText } from './numberText.js';
 import { cascadeOpts, useDelete } from '../DeleteDialog.jsx';
 import { useConfirm } from '../Confirm.jsx';
@@ -10,6 +11,70 @@ const PURPOSES = ['수업용', '예약용']; // 문구-예외: 저장 값
 
 // 서버가 저장하면서 돌려준 알림({key,msg}) 글만 뽑는다
 export const warnTexts = (r) => (r?.warnings || []).map((w) => w.msg);
+
+const RULE_KEYS = { room: 'rule_room', subject: 'rule_subject', grade: 'rule_grade', classes: 'rule_classes', hours: 'rule_hours' };
+
+// 특별실 규칙 — 방마다 「교과 · 학년 · 반 · 쓰는 시수」 줄 더하기·고치기·지우기. 규칙이 없고 고칠 권한도 없으면 아무것도 안 그린다.
+function RoomRules({ P, admin, rooms }) {
+  const [rules, setRules] = useState(null);
+  const [subjects, setSubjects] = useState([]);
+  const [nw, setNw] = useState({ room: '', subject: '', grade: '', classes: '', hours: '' });
+  const [notes, setNotes] = useState([]);
+  const [error, setError] = useState('');
+  const load = () => Promise.all([roomRulesGet(P).then(setRules), api('GET', `${P}/subjects`).then(setSubjects)]).catch((e) => setError(e.message));
+  useEffect(() => { load(); }, [P]); // eslint-disable-line
+  const run = (fn) => async () => { setError(''); setNotes([]); try { setNotes(warnTexts(await fn())); await load(); } catch (e) { setError(e.message); } };
+  const badNote = (key) => { const 칸 = t(`school.room.${RULE_KEYS[key]}`); setNotes([t('school.room.rule_bad', { 칸 })]); }; // 문구-예외: 문구 변수 이름
+  if (!rules || (!rules.length && !admin)) return null;
+  const subjOpts = (subjects || []).map((x) => ({ value: String(x.id), label: x.name }));
+  const roomOpts = (rooms || []).map((r) => ({ value: String(r.id), label: r.name }));
+  const subjName = (id) => (subjects || []).find((x) => x.id === id)?.name ?? `#${id}`;
+  const roomName = (id) => (rooms || []).find((r) => r.id === id)?.name ?? `#${id}`;
+  const edit = (r, key, text) => {
+    const c = ruleChange(r, key, text);
+    if (c.bad) { badNote(c.bad); return; }
+    if (c.body) run(() => roomRulePatch(P, r.id, c.body))();
+  };
+  const add = () => {
+    const b = ruleBody(nw);
+    if (b.bad === 'room' || b.bad === 'subject') { setNotes([t('school.room.rule_need')]); return; }
+    if (b.bad) { badNote(b.bad); return; }
+    run(async () => { const r = await roomRuleAdd(P, b.body); setNw({ ...nw, grade: '', classes: '', hours: '' }); return r; })();
+  };
+  const ruleLabel = (r, k) => `${roomName(r.special_room_id)} ${t(`school.room.${RULE_KEYS[k]}`)}`; // 문구-예외: 문구 변수 이름
+  return (
+    <Stack gap="xs" data-testid="room-rules">
+      <Text fw={600} mt="sm">{t('school.room.rule_title')}</Text>
+      <Text size="xs" c="dimmed">{t('school.room.rule_lead')}</Text>
+      {error && <Alert color="red">{error}</Alert>}
+      {notes.map((m, i) => <Alert key={i} color="yellow">{m}</Alert>)}
+      {rules.map((r) => (
+        <Group key={r.id} gap="xs" align="end" data-testid={`room-rule-${r.id}`}>
+          <Text size="sm" w={110}>{roomName(r.special_room_id)}</Text>
+          {admin ? (
+            <>
+              <Select aria-label={ruleLabel(r, 'subject')} data={subjOpts} value={String(r.subject_id)} allowDeselect={false} onChange={(v) => v && Number(v) !== r.subject_id && run(() => roomRulePatch(P, r.id, { subject_id: Number(v) }))()} w={120} />
+              <TextInput aria-label={ruleLabel(r, 'grade')} placeholder={t('school.room.rule_grade_ph')} key={`${r.id}:g:${r.grade ?? ''}`} defaultValue={r.grade ?? ''} onBlur={(e) => edit(r, 'grade', e.currentTarget.value)} w={80} />
+              <TextInput aria-label={ruleLabel(r, 'classes')} placeholder={t('school.room.rule_classes_ph')} key={`${r.id}:c:${classesText(r.classes)}`} defaultValue={classesText(r.classes)} onBlur={(e) => edit(r, 'classes', e.currentTarget.value)} w={150} />
+              <TextInput aria-label={ruleLabel(r, 'hours')} placeholder={t('school.room.rule_hours_ph')} key={`${r.id}:h:${r.hours ?? ''}`} defaultValue={r.hours ?? ''} onBlur={(e) => edit(r, 'hours', e.currentTarget.value)} w={80} />
+              <Button size="compact-xs" variant="subtle" color="red" onClick={run(() => roomRuleDelete(P, r.id))}>{t('school.room.rule_delete')}</Button>
+            </>
+          ) : <Text size="sm">{subjName(r.subject_id)} · {r.grade ? `${r.grade}` : t('school.room.rule_grade_ph')} · {r.classes?.length ? classesText(r.classes) : t('school.room.rule_classes_ph')}</Text>}
+        </Group>
+      ))}
+      {admin && (
+        <Group align="end">
+          <Select aria-label={t('school.room.rule_room')} placeholder={t('school.room.rule_room')} data={roomOpts} value={nw.room || null} onChange={(v) => setNw({ ...nw, room: v || '' })} w={110} />
+          <Select aria-label={t('school.room.rule_subject')} placeholder={t('school.room.rule_subject')} data={subjOpts} value={nw.subject || null} onChange={(v) => setNw({ ...nw, subject: v || '' })} w={120} />
+          <TextInput aria-label={t('school.room.rule_grade')} placeholder={t('school.room.rule_grade_ph')} value={nw.grade} onChange={(e) => setNw({ ...nw, grade: e.currentTarget.value })} w={80} />
+          <TextInput aria-label={t('school.room.rule_classes')} placeholder={t('school.room.rule_classes_ph')} value={nw.classes} onChange={(e) => setNw({ ...nw, classes: e.currentTarget.value })} w={150} />
+          <TextInput aria-label={t('school.room.rule_hours')} placeholder={t('school.room.rule_hours_ph')} value={nw.hours} onChange={(e) => setNw({ ...nw, hours: e.currentTarget.value })} w={80} />
+          <Button onClick={add}>{t('school.room.rule_add')}</Button>
+        </Group>
+      )}
+    </Stack>
+  );
+}
 
 // 학교 기본 › 특별실(정원 고치기) · 특별실 묶음(만들기·이름·방 고르기·지우기)
 export default function SpecialRooms({ P, admin }) {
@@ -80,6 +145,7 @@ export default function SpecialRooms({ P, admin }) {
           <Button disabled={!grp.name.trim()} onClick={run(async () => { const r = await api('POST', `${P}/special-room-groups`, { name: grp.name.trim(), room_ids: grp.room_ids.map(Number) }); setGrp({ name: '', room_ids: [] }); return r; })}>{t('school.room.group_add')}</Button>
         </Group>
       )}
+      <RoomRules P={P} admin={admin} rooms={rooms} />
     </Stack>
   );
 }

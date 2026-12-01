@@ -22,6 +22,7 @@ import PinGrid from './PinGrid.jsx';
 import { useRoute } from '../tabRoute.js';
 import { loadsOfClass } from '../grid/unplaced.js';
 import LoadsFilter from './LoadsFilter.jsx';
+import { ruleRoomName } from './roomRuleInput.js';
 import { t, 값이름 as valueName } from '../../../shared/text/index.js'; // 문구-예외: 함수 이름
 import { ROLE } from '../../../shared/codes.js';
 const termStatus = (tm) => valueName('term.status', tm.status);
@@ -391,6 +392,7 @@ function Loads({ P, admin, focus, classId, onAllClasses }) {
   const [rooms] = useLoad(`${P}/special-rooms`);
   const [roomGroups] = useLoad(`${P}/special-room-groups`);
   const [row, setRow] = useState({});
+  const [picking, setPicking] = useState(null); // 규칙으로 붙은 방을 눌러 직접 고르는 중인 줄
   const [ask, box] = useConfirm();
   const [fail, setFail] = useState('');
   const [notes, setNotes] = useState([]); // 저장하며 서버가 돌려준 알림(노랑)
@@ -475,10 +477,12 @@ function Loads({ P, admin, focus, classId, onAllClasses }) {
             <Table.Td>
               {admin ? (
                 <Group gap="xs" wrap="nowrap">
-                  <Select aria-label={t('school.room.load_room_label')} placeholder={t('school.room.load_room_ph')} clearable searchable data={roomData} value={roomVal(l)} onChange={(v) => patch(l, roomBody(v))} w={150} />
+                  {ruleRoomName(l, rooms) && picking !== l.id
+                    ? <Text size="sm" c="dimmed" fs="italic" style={{ cursor: 'pointer' }} title={t('school.room.rule_by_rule')} data-testid={`rule-room-${l.id}`} onClick={() => setPicking(l.id)}>{ruleRoomName(l, rooms)}</Text>
+                    : <Select aria-label={t('school.room.load_room_label')} placeholder={t('school.room.load_room_ph')} clearable searchable data={roomData} value={roomVal(l)} defaultDropdownOpened={picking === l.id} onBlur={() => setPicking(null)} onChange={(v) => { setPicking(null); if (v || roomVal(l)) patch(l, roomBody(v)); }} w={150} />}
                   {roomVal(l) && <NumberInput aria-label={t('school.room.load_hours_label')} onKeyDown={onEnterDown} placeholder={t('school.room.load_hours_ph')} min={0} allowDecimal={false} key={`${l.id}:rh:${l.room_hours}`} defaultValue={l.room_hours ?? ''} onBlur={(e) => { const v = numOfText(e.currentTarget.value); if (v !== (l.room_hours ?? null)) patch(l, { room_hours: v }); }} w={110} suffix={t('school.room.load_hours_suffix')} />}
                 </Group>
-              ) : roomShow(l)}
+              ) : (roomShow(l) ?? (ruleRoomName(l, rooms) && <Text size="sm" c="dimmed" fs="italic" title={t('school.room.rule_by_rule')}>{ruleRoomName(l, rooms)}</Text>))}
             </Table.Td>
             <Table.Td>{admin && <Button size="xs" variant="subtle" color="red" onClick={() => remove(l)}>{t('school.page_common.delete')}</Button>}</Table.Td>
           </Table.Tr>
