@@ -11,3 +11,6 @@ export function headed(group, key, short, col, word = key) {
     note: { get: () => t(`${group}.${word}_note`), enumerable: true },
   });
 }
+
+// 양식의 보기 줄 — 선생님(첫) 칸이 「예)」로 시작하는 줄은 조용히 건너뛴다(못 읽음으로 세지 않는다 · 시수표 탭·학교 자료 넣기 두 길 같이)
+export const EXAMPLE_ROW = /^\s*예\s*\)/; // 문구-예외: 양식 보기 줄 표식(output.load_head.ex_*)

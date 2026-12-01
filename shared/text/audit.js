@@ -95,7 +95,8 @@ export default {
     "timetable_save": "시안 저장",
     "timetable_delete": "시간표 지움",
     "timetable_excel": "시간표 엑셀 반영",
-    "timetable_excel_undo": "시간표 엑셀 되돌림"
+    "timetable_excel_undo": "시간표 엑셀 되돌림",
+    "archived_force_edit": "지난 학기 확인 후 고침"
   },
   "table": {
     "_자리": "기록 탭 › 대상 칸 › 어느 표를 고쳤는지 보일 때",

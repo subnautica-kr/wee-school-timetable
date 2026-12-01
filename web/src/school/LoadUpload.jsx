@@ -5,6 +5,8 @@ import { t } from '../T.jsx';
 
 // 시수표 엑셀 올리기 — 양식 받기 → 올리기 → 미리보기(읽음 초록 · 못 읽음 빨강) → 읽힌 줄만 반영.
 // 교사를 못 찾은 줄은 버리지 않고 사유를 보이고, 「교사 빈 줄로 받기」(기본 꺼짐)를 켜면 교사 칸만 비운 채 받는다.
+// 처음 보는 선생님·교과·반만 걸린 줄은 「새로 만들 이름」으로 읽은 줄에 세고, 반영하면 만들어 넣는다(T-1373 · 학교 자료 넣기와 같은 규칙).
+// 반영은 올린 파일을 그대로 다시 보낸다 — 이미 자료가 있는 종류면 서버가 한 번 묻는다(409 needNames → 넣고 반영 | 그 줄만 빼고).
 async function download(path, fallback) {
   const res = await fetch(`/api${path}`, { credentials: 'same-origin' });
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || t('school.load_upload.download_fail'));
@@ -17,6 +19,8 @@ async function download(path, fallback) {
 
 export default function LoadUpload({ P, onDone }) {
   const [pv, setPv] = useState(null);
+  const [file, setFile] = useState(null);
+  const [ask, setAsk] = useState(null);
   const [blank, setBlank] = useState(false);
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
@@ -24,16 +28,27 @@ export default function LoadUpload({ P, onDone }) {
     const f = e.target.files?.[0];
     e.target.value = '';
     if (!f) return;
-    setErr(''); setMsg(''); setPv(null); setBlank(false);
+    setErr(''); setMsg(''); setPv(null); setBlank(false); setAsk(null); setFile(f);
     try { setPv(await api('POST', `${P}/loads/preview`, f)); } catch (x) { setErr(x.message); }
   }
-  const take = pv ? pv.rows.filter((x) => x.ok || (blank && x.blank_teacher_ok)) : [];
-  async function apply() {
+  const take = pv ? pv.rows.filter((x) => x.ok || x.fill || (blank && x.blank_teacher_ok)) : [];
+  const newNames = Object.values(pv?.names || {}).flat();
+  const newList = newNames.join(', ');
+  const rowNames = (x) => x.names.map((n) => n.value).join(', ');
+  // names: 처음 보는 이름을 물었을 때 고른 쪽 — 'add' | 'skip'
+  async function apply(names) {
+    setErr(''); setAsk(null);
     try {
-      const r = await api('POST', `${P}/loads/apply`, { rows: take.map((x) => ({ membership_id: x.ok ? x.membership_id : null, subject_id: x.subject_id, classroom_ids: x.classroom_ids, hours: x.hours, block: x.block, ...(x.second_membership_id ? { second_membership_id: x.second_membership_id, second_hours: x.second_hours ?? null } : {}) })) });
-      setMsg(t('school.load_upload.applied', { 줄수: r.applied, 새로: r.created, 고침: r.updated, 건너뜀: r.skipped ? t('school.load_upload.applied_skipped', { 건너뜀: r.skipped }) : '' }) + (r.warnings || []).map((w) => t('school.load_upload.applied_warn', { 내용: w.detail })).join(''));
-      setPv(null); onDone?.();
-    } catch (x) { setErr(x.message); }
+      const q = [blank ? 'blank=1' : '', names ? `names=${names}` : ''].filter(Boolean).join('&');
+      const r = await api('POST', `${P}/loads/apply${q ? `?${q}` : ''}`, file);
+      const madeLine = (k, xs) => { const names = xs.join(', '); return ` ${t(`school.setup_names.${k}`, { 개수: xs.length, 이름: names })}`; };
+      const madeText = Object.entries(r.made || {}).filter(([, xs]) => xs.length).map(([k, xs]) => madeLine(k, xs)).join('');
+      setMsg(t('school.load_upload.applied', { 줄수: r.applied, 새로: r.created, 고침: r.updated, 건너뜀: r.skipped ? t('school.load_upload.applied_skipped', { 건너뜀: r.skipped }) : '' }) + (r.warnings || []).map((w) => t('school.load_upload.applied_warn', { 내용: w.detail })).join('') + madeText);
+      setPv(null); setFile(null); onDone?.();
+    } catch (x) {
+      if (x.status === 409 && x.body?.needNames) setAsk(x.message);
+      else setErr(x.message);
+    }
   }
   return (
     <Stack gap="xs">
@@ -47,18 +62,30 @@ export default function LoadUpload({ P, onDone }) {
       {pv && (
         <>
           <Group><Badge color="green">{t('school.load_upload.read_badge', { 개수: pv.ok })}</Badge><Badge color="red">{t('school.load_upload.unread_badge', { 개수: pv.unread })}</Badge></Group>
+          {newNames.length > 0 && <Text size="sm" c="blue" data-testid="load-new-names">{t('school.load_upload.new_names', { 개수: newNames.length, 이름: newList })}</Text>}
           <Table withTableBorder>
             <Table.Thead><Table.Tr><Table.Th>{t('school.load_upload.col_line')}</Table.Th><Table.Th>{t('school.load_upload.col_teacher')}</Table.Th><Table.Th>{t('school.load_upload.col_subject')}</Table.Th><Table.Th>{t('school.load_upload.col_class')}</Table.Th><Table.Th>{t('school.load_upload.col_hours')}</Table.Th><Table.Th>{t('school.load_upload.col_block')}</Table.Th><Table.Th>{t('school.load_upload.col_second')}</Table.Th><Table.Th>{t('school.load_upload.col_note')}</Table.Th></Table.Tr></Table.Thead>
             <Table.Tbody>
               {pv.rows.map((x) => (
-                <Table.Tr key={x.line} style={x.ok ? undefined : { color: 'var(--mantine-color-red-7)', background: 'var(--mantine-color-red-0)' }}>
-                  <Table.Td>{x.line}</Table.Td><Table.Td>{x.teacher || '?'}</Table.Td><Table.Td>{x.subject || '?'}</Table.Td><Table.Td>{x.target}</Table.Td><Table.Td>{x.hours ?? '?'}</Table.Td><Table.Td>{x.block > 1 ? t('school.load_upload.block_cell', { 연강: x.block }) : ''}</Table.Td><Table.Td>{x.second_teacher ? `${x.second_teacher}${x.second_hours != null ? t('school.load_upload.second_with', { 시수: x.second_hours }) : ''}` : ''}</Table.Td><Table.Td>{x.reason}</Table.Td>
+                <Table.Tr key={x.line} style={x.ok ? undefined : x.fill ? { background: 'var(--mantine-color-blue-0)' } : { color: 'var(--mantine-color-red-7)', background: 'var(--mantine-color-red-0)' }}>
+                  <Table.Td>{x.line}</Table.Td><Table.Td>{x.teacher || '?'}</Table.Td><Table.Td>{x.subject || '?'}</Table.Td><Table.Td>{x.target}</Table.Td><Table.Td>{x.hours ?? '?'}</Table.Td><Table.Td>{x.block > 1 ? t('school.load_upload.block_cell', { 연강: x.block }) : ''}</Table.Td><Table.Td>{x.second_teacher ? `${x.second_teacher}${x.second_hours != null ? t('school.load_upload.second_with', { 시수: x.second_hours }) : ''}` : ''}</Table.Td><Table.Td>{x.fill ? t('school.load_upload.fill_note', { 이름: rowNames(x) }) : x.reason}</Table.Td>
                 </Table.Tr>
               ))}
             </Table.Tbody>
           </Table>
           {pv.blankTeacher > 0 && <Checkbox checked={blank} onChange={(e) => setBlank(e.currentTarget.checked)} label={t('school.load_upload.blank_label', { 개수: pv.blankTeacher })} />}
-          <Group><Button disabled={!take.length} onClick={apply}>{t('school.load_upload.apply_button', { 개수: take.length })}</Button>{pv.unread - (blank ? pv.blankTeacher : 0) > 0 && <Text size="sm" c="red">{t('school.load_upload.red_note')}</Text>}</Group>
+          {ask && (
+            <Alert color="yellow" data-testid="load-names-ask">
+              <Stack gap={4}>
+                <Text size="sm">{ask}</Text>
+                <Group>
+                  <Button size="xs" onClick={() => apply('add')}>{t('school.setup_names.add')}</Button>
+                  <Button size="xs" variant="default" onClick={() => apply('skip')}>{t('school.setup_names.skip')}</Button>
+                </Group>
+              </Stack>
+            </Alert>
+          )}
+          <Group><Button disabled={!take.length || !!ask} onClick={() => apply(null)}>{t('school.load_upload.apply_button', { 개수: take.length })}</Button>{pv.unread - (blank ? pv.blankTeacher : 0) > 0 && <Text size="sm" c="red">{t('school.load_upload.red_note')}</Text>}</Group>
         </>
       )}
     </Stack>
