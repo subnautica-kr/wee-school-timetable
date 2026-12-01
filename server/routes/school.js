@@ -7,7 +7,7 @@ import { inTx, removeWithCascade } from '../cascade.js';
 import { forced } from '../lastAdmin.js';
 import { periodsMax } from '../../shared/periods.js';
 import { t } from '../../shared/text/index.js';
-import { CEIL, dutyWarnings, limitWarnings, loadConfig, semesterOf, withWarnings } from '../orgConfig.js';
+import { CEIL, dutyWarnings, firstPeriodsOf, semesterCount, limitWarnings, loadConfig, semesterOf, withWarnings } from '../orgConfig.js';
 import { fail, inputFailer } from '../fail.js';
 import { draftParams } from '../draftScope.js';
 import { TERM_STATUS, PIN_TARGET, ROOM_PURPOSE, MEMBER_STATUS, DUTY_HOMEROOM, ROLE, DEFAULT_DRAFT_NAME } from '../../shared/codes.js';
@@ -160,10 +160,11 @@ export function schoolRouter(pool) {
   // 새 학기 시작: 지난 학기는 '보관', 새 학기는 반·시수표·고정금지를 지난 학기에서 같이 복사해 시작(시간표 칸은 빈 채 · body.copy=false 면 전부 빈 채). 명단(계정·소속)은 학기와 무관해 그대로.
   // 되돌릴 수 없어 confirm 없이는 409 로 되묻는다. 다음 학기 값(연·학기)은 body 로 바꿀 수 있다.
   r.post('/terms/new-semester', manage, guard(async (req, res) => {
-    const p = z.object({ confirm: z.boolean().optional(), year: z.number().int().min(2000).max(2200).optional(), semester: z.number().int().min(1).max(2).optional(), copy: z.boolean().optional() }).safeParse(req.body ?? {});
+    const p = z.object({ confirm: z.boolean().optional(), year: z.number().int().min(2000).max(2200).optional(), semester: z.number().int().min(1).max(12).optional(), copy: z.boolean().optional() }).safeParse(req.body ?? {});
     if (!p.success) return bad(res);
     const cur = await currentTerm(pool, req.orgId);
-    const next = p.data.year && p.data.semester ? { year: p.data.year, semester: p.data.semester } : cur.semester === 1 ? { year: cur.year, semester: 2 } : { year: cur.year + 1, semester: 1 };
+    const semN = semesterCount(await loadConfig(pool, req.orgId)); // 학기 수는 기관 설정(학기 시작 달 개수)
+    const next = p.data.year && p.data.semester ? { year: p.data.year, semester: p.data.semester } : cur.semester < semN ? { year: cur.year, semester: cur.semester + 1 } : { year: cur.year + 1, semester: 1 };
     if (!p.data.confirm) {
       return fail(res, 409, 'school.err.new_semester_confirm', { 현재연도: cur.year, 현재학기: cur.semester, 다음연도: next.year, 다음학기: next.semester }, { needConfirm: true, current: cur, next });
     }
@@ -198,7 +199,7 @@ export function schoolRouter(pool) {
 
   // 빠른 시작: 학기(없으면) · 학년별 반 · 학년별 교시 수 · 빈 시안 하나를 한 번에. 이미 반이 있으면 409(아무것도 안 바꿈).
   r.post('/quick-start', manage, guard(async (req, res) => {
-    const gk = z.string().regex(/^[1-6]$/);
+    const gk = z.string().regex(/^\d+$/).refine((g) => Number(g) >= 1 && Number(g) <= CEIL.grades); // 학년은 1~물리 천장(학교마다 다름)
     const p = z.object({
       classes: z.record(gk, z.number().int().min(0).max(CEIL.classNo)).optional(),
       periods: z.record(gk, z.number().int().min(1).max(CEIL.periods)).optional(),
@@ -216,7 +217,7 @@ export function schoolRouter(pool) {
     const grades = Object.entries(p.data.classes ?? {}).filter(([, n]) => n > 0).map(([g, n]) => [Number(g), n]);
     const cfg = (await pool.query(`SELECT period_config FROM org WHERE id = $1`, [req.orgId])).rows[0]?.period_config ?? {};
     const pc = { ...cfg, grades: { ...(cfg.grades ?? {}) } };
-    for (const [g] of grades) pc.grades[g] = { ...(pc.grades[g] ?? {}), periods: pc.grades[g]?.periods ?? p.data.periods?.[g] ?? (g <= 2 ? 5 : 6) }; // 학교에 저장된 기본이 먼저 — 있는 값은 안 덮는다
+    for (const [g] of grades) pc.grades[g] = { ...(pc.grades[g] ?? {}), periods: pc.grades[g]?.periods ?? p.data.periods?.[g] ?? firstPeriodsOf(await loadConfig(pool, req.orgId), g) }; // 학교에 저장된 기본이 먼저 — 있는 값은 안 덮는다
     const c = await pool.connect();
     let tt;
     try {

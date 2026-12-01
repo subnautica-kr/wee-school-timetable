@@ -10,7 +10,7 @@ import { adminAccounts } from '../adminAccounts.js';
 import { isLastAdmin, forced } from '../lastAdmin.js';
 import { t } from '../../shared/text/index.js';
 import { fail } from '../fail.js';
-import { ROLE, ORG_STATUS, ORG_KIND, MEMBER_STATUS, SCHOOL_KIND, DELETED_LOGIN_MARK } from '../../shared/codes.js';
+import { ROLE, ORG_STATUS, ORG_KIND, MEMBER_STATUS, DELETED_LOGIN_MARK } from '../../shared/codes.js';
 
 // 시스템 관리자(상위 기관) — 기관 관리 넷뿐: 기관 등록 · 기관 상태 · 첫 관리자 만들기 · 관리자 비밀번호 초기화.
 // 기관 안 데이터(시간표·보결·근태·명단)는 못 본다. 명단·시간표 경로는 하나도 없고,
@@ -20,7 +20,7 @@ const orgBody = z.object({
   name: z.string().trim().min(1).max(100),
   ilgoaName: z.string().trim().max(100).optional().nullable(),
   orgCode: z.string().trim().max(50).optional().nullable(),
-  kind: z.enum(Object.values(SCHOOL_KIND)),
+  kind: z.string().trim().min(1).max(20).refine((k) => k !== ORG_KIND.TOP), // 글자 자유(초·중·고·특수…) — 막는 건 상위 기관 이름뿐(보안: 시스템 관리자 기관은 새로 못 만든다)
 });
 const firstAdminBody = z.object({ name: z.string().trim().min(1).max(50), loginId: z.string().trim().regex(ID_RE) });
 

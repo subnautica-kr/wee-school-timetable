@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Badge, Button, Code, Group, Modal, Select, Stack, Table, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Autocomplete, Badge, Button, Code, Group, Modal, Select, Stack, Table, Text, TextInput, Title } from '@mantine/core';
 import { api } from '../api.js';
 import { t, 값이름 as valueName } from '../../../shared/text/index.js'; // 문구-예외: 함수 이름
 import { ORG_STATUS, ROLE } from '../../../shared/codes.js';
@@ -10,8 +10,11 @@ import AdminAccounts from './AdminAccounts.jsx';
 import { useLastAdmin } from './LastAdminAsk.jsx';
 import { forcePath } from './forceView.js';
 
-const KINDS = ['초', '중']; // 문구-예외: 저장 값
+const KINDS = ['초', '중', '고']; // 문구-예외: 저장 값 — 자주 쓰는 구분(글자는 자유)
 const KIND_TOP = '상위 기관'; // 문구-예외: 저장 값
+// 알려진 구분은 화면 낱말(초 → 초등학교)로, 그 밖 글자는 그대로. 입력 칸에서 낱말을 고르면 저장 값으로 되돌린다.
+const kindName = (k) => (KINDS.includes(k) || k === KIND_TOP ? valueName('org.kind', k) : k);
+const kindValue = (v) => KINDS.concat(KIND_TOP).find((k) => kindName(k) === v) ?? v;
 const ROLES = [ROLE.ORG_ADMIN, ROLE.STAFF, ROLE.VIEWER];
 // 제목·안내에 기관·사람 이름을 끼우는 글 — 변수 이름이 한글이라 한 줄씩 모았다
 const orgTitle = (k, o) => t(`admin.orgs.${k}`, { 기관: o?.name ?? '' }); // 문구-예외: 문구 변수 이름
@@ -103,7 +106,7 @@ export default function AdminOrgs() {
           <TextInput label={t('admin.orgs.name_label')} value={form.name} onChange={(e) => setForm({ ...form, name: e.currentTarget.value })} required />
           <TextInput label={t('admin.orgs.ilgoa_label')} description={t('admin.orgs.ilgoa_hint')} value={form.ilgoaName} onChange={(e) => setForm({ ...form, ilgoaName: e.currentTarget.value })} />
           <TextInput label={t('admin.orgs.code_label')} value={form.orgCode} onChange={(e) => setForm({ ...form, orgCode: e.currentTarget.value })} w={140} />
-          <Select label={t('admin.orgs.kind_label')} data={KINDS.map((k) => ({ value: k, label: valueName('org.kind', k) }))} value={form.kind} onChange={(v) => setForm({ ...form, kind: v })} allowDeselect={false} w={90} />
+          <Autocomplete label={t('admin.orgs.kind_label')} data={KINDS.map((k) => kindName(k))} value={kindName(form.kind)} onChange={(v) => setForm({ ...form, kind: kindValue(v) })} maxLength={20} w={130} />
           <Button type="submit">{t('admin.orgs.register')}</Button>
         </Group>
       </form>
@@ -113,7 +116,7 @@ export default function AdminOrgs() {
           <Table.Tbody>
             {orgs.map((o) => (
               <Table.Tr key={o.id}>
-                <Table.Td>{o.name} <Text span size="xs" c="dimmed">{valueName('org.kind', o.kind)}</Text></Table.Td>
+                <Table.Td>{o.name} <Text span size="xs" c="dimmed">{kindName(o.kind)}</Text></Table.Td>
                 <Table.Td>{o.admins}</Table.Td>
                 <Table.Td>{o.users}</Table.Td>
                 <Table.Td>{o.lastActive ? new Date(o.lastActive).toLocaleString('ko-KR') : '-'}</Table.Td>
