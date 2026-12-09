@@ -57,6 +57,17 @@ function plainOf(r, ctx, roomOf) {
 
 // 가로표 엑셀. blank=true 면 지금 자료를 안 싣고 보기 줄만 둔 빈 양식(자료가 없는 학교도 같다).
 export async function makeLoadsWide(db, orgId, { blank = false } = {}) {
+  const wb = new ExcelJS.Workbook();
+  await fillLoadsWide(wb, db, orgId, { blank });
+  return Buffer.from(await wb.xlsx.writeBuffer());
+}
+
+// 도움말 줄(공통 줄 빼고) — 한 파일(wholeFile)은 이 줄들을 자기 도움말 시트에 잇는다
+export const wideHelpLines = () => ['help_what', 'help_hours', 'help_gather', 'help_all', 'help_example'].map((k) => t(`${W}.${k}`));
+
+// 통합문서 wb 에 가로표 시트(+둘째 참고 시트·고르기 목록)를 단다. help=false 면 도움말 시트는 안 단다(한 파일이 이미 가짐).
+// 목록 시트 이름은 한 파일의 다른 목록 시트와 안 겹치게 따로 둔다(listSheet).
+export async function fillLoadsWide(wb, db, orgId, { blank = false, help: withHelp = true, listSheet = t('school.excel.list_sheet') } = {}) {
   const ctx = await wideSpec.context(db, orgId);
   const roomOf = new Map(ctx.rooms.map((c) => [Number(c.id), { grade: Number(c.grade), no: Number(c.class_no) }]));
   const has = new Set([...roomOf.values()].map((c) => `${c.grade}-${c.no}`));
@@ -86,13 +97,13 @@ export async function makeLoadsWide(db, orgId, { blank = false } = {}) {
     lines.set(lk, ln);
   }
 
-  const wb = new ExcelJS.Workbook();
   const hd = (k) => t(`${W}.${k}`);
   const yes = t('school.excel.yes_mark');
-  const help = wb.addWorksheet(t('school.excel.help_sheet'));
-  [t('school.excel.help_common'), ...['help_what', 'help_hours', 'help_gather', 'help_all', 'help_example'].map(hd)]
-    .forEach((x, i) => { help.addRow([x]).font = { bold: i === 0 }; });
-  help.getColumn(1).width = 120;
+  if (withHelp) {
+    const help = wb.addWorksheet(t('school.excel.help_sheet'));
+    [t('school.excel.help_common'), ...wideHelpLines()].forEach((x, i) => { help.addRow([x]).font = { bold: i === 0 }; });
+    help.getColumn(1).width = 120;
+  }
   const ws = wb.addWorksheet(t(`${W}.sheet`));
   const heads = [
     ['teacher', hd('teacher_head')], ['subject', hd('subject_head')], ['grade', hd('grade_head')], ['hours', hd('hours_head')], ['block', hd('block_head')],
@@ -109,7 +120,7 @@ export async function makeLoadsWide(db, orgId, { blank = false } = {}) {
   const listRef = (items) => {
     const inline = items.join(',');
     if (inline.length <= INLINE_MAX && !items.some((x) => /[,"]/.test(x))) return `"${inline}"`;
-    listWs ??= Object.assign(wb.addWorksheet(t('school.excel.list_sheet')), { state: 'hidden' });
+    listWs ??= Object.assign(wb.addWorksheet(listSheet), { state: 'hidden' });
     const c = listWs.columnCount + 1;
     items.forEach((x, i) => { listWs.getCell(i + 1, c).value = x; });
     return `'${listWs.name.replace(/'/g, "''")}'!$${colName(c)}$1:$${colName(c)}$${items.length}`;
@@ -171,5 +182,4 @@ export async function makeLoadsWide(db, orgId, { blank = false } = {}) {
     }
     rs.columns.forEach((c) => { c.width = 16; });
   }
-  return Buffer.from(await wb.xlsx.writeBuffer());
 }

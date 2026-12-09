@@ -238,12 +238,13 @@ const colName = (n) => { let s = ''; for (let x = n; x > 0; x = Math.floor((x - 
 // specs·data → 엑셀. data[spec.name] = spec.rows() 결과 · ctx[spec.name] = spec.context() 결과(드롭다운 목록용 · 없으면 그 목록만 빠진다).
 // path: 'setup'(학교 자료 넣기 — 올리면 바로 저장) · 'board'(명단 탭 — 미리 보기 → 반영). 도움말 셋째 줄이 길마다 다르다.
 // 열: 스펙 열 → (지울 수 있으면 「지움」) → 맨 끝 「관리 번호」(회색 · 머리 메모만 — 잠그지 않는다).
-export async function makeWorkbook(specs, data, { ctx = {}, path = 'board' } = {}) {
+// custom: { 스펙 이름: { help: 도움말 줄[] , fill: async (wb) => 그 스펙의 시트를 직접 단다 } } — 한 파일의 시수표 시트를 반 고르기 꼴로(T-1451)
+export async function makeWorkbook(specs, data, { ctx = {}, path = 'board', custom = {} } = {}) {
   const wb = new ExcelJS.Workbook();
   const help = wb.addWorksheet(t('school.excel.help_sheet'));
   const setup = path === 'setup';
   const rmLine = specs.some((s) => s.removable) ? [t(setup ? 'school.excel.help_remove_setup' : 'school.excel.help_remove_board')] : [];
-  [t('school.excel.help_common'), ...specs.map((s) => `${s.sheet} — ${s.help}`), [t(setup ? 'school.excel.help_setup' : 'school.excel.help_board'), ...rmLine].join(' ')]
+  [t('school.excel.help_common'), ...specs.flatMap((s) => custom[s.name]?.help ?? [`${s.sheet} — ${s.help}`]), [t(setup ? 'school.excel.help_setup' : 'school.excel.help_board'), ...rmLine].join(' ')]
     .forEach((s, i) => { help.addRow([s]).font = { bold: i === 0 }; });
   help.getColumn(1).width = 120;
   let listWs = null;
@@ -263,6 +264,7 @@ export async function makeWorkbook(specs, data, { ctx = {}, path = 'board' } = {
     });
   };
   for (const spec of specs) {
+    if (custom[spec.name]) { await custom[spec.name].fill(wb); continue; }
     const ws = wb.addWorksheet(spec.sheet);
     const cols = spec.colsFor?.(ctx[spec.name]) ?? spec.cols; // 학교마다 열 수가 갈리는 양식(요일 열)
     const n = cols.length;

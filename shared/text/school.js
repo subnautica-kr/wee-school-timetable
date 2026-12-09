@@ -330,6 +330,7 @@ export default {
   "excel_wide": {
     "_자리": "학교 자료 화면 › 시수표 가로표 올리기 › 줄을 읽고 반영할 때",
     "sheet": "시수표",
+    "list_sheet": "목록(시수표)",
     "teacher_head": "선생님",
     "subject_head": "{낱말:교과}",
     "grade_head": "학년",
