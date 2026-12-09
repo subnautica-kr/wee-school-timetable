@@ -68,18 +68,18 @@ export function installErrorHandlers() {
   window.addEventListener('unhandledrejection', (e) => noticeFrom(e.reason instanceof Error ? e.reason : new Error(String(e.reason ?? ''))));
 }
 
-// 글을 쓸 수 있는 계정인가 — 소속 없는 계정·총괄관리자엔 단추를 숨긴다(기록 번호만 보인다)
-async function canWrite() {
+// 글을 쓸 수 있는 계정이면 그 계정을, 아니면 null — 소속 없는 계정·총괄관리자엔 단추를 숨긴다(기록 번호만 보인다)
+async function writerUser() {
   try {
     const r = await api('GET', '/auth/session');
-    return !!r.user && r.user.orgId != null && r.user.role !== ROLE.SYSADMIN;
-  } catch { return false; }
+    return r.user && r.user.orgId != null && r.user.role !== ROLE.SYSADMIN ? r.user : null;
+  } catch { return null; }
 }
 
 function Notice({ id, onClose, head, hint, reload }) {
   const [write, setWrite] = useState(false);
-  const [ok, setOk] = useState(false);
-  useEffect(() => { if (id) canWrite().then(setOk); }, [id]);
+  const [writer, setWriter] = useState(null);
+  useEffect(() => { if (id) writerUser().then(setWriter); }, [id]);
   return (
     <Alert color="red" title={head} withCloseButton={!!onClose} onClose={onClose} data-testid="error-notice">
       <Stack gap="xs">
@@ -87,10 +87,10 @@ function Notice({ id, onClose, head, hint, reload }) {
         {hint && <Text size="sm">{hint}</Text>}
         <Group>
           {reload && <Button variant="default" onClick={() => window.location.reload()}>{t('board.errlog.reload')}</Button>}
-          {id && ok && <Button onClick={() => setWrite(true)} data-testid="error-write-btn">{t('board.errlog.help_button')}</Button>}
+          {id && writer && <Button onClick={() => setWrite(true)} data-testid="error-write-btn">{t('board.errlog.help_button')}</Button>}
         </Group>
       </Stack>
-      {write && <BoardModal opened onClose={() => setWrite(false)} prefill={{ errorReportId: id, title: t('board.errlog.post_title', { 번호: id }) }} />} // 문구-예외: 문구 변수 이름
+      {write && <BoardModal opened user={writer} onClose={() => setWrite(false)} prefill={{ errorReportId: id, title: t('board.errlog.post_title', { 번호: id }) }} />} // 문구-예외: 문구 변수 이름
     </Alert>
   );
 }

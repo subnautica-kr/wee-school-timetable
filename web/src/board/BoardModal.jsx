@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, Badge, Button, Checkbox, Collapse, FileButton, Group, Modal, Radio, Select, Stack, Tabs, Text, TextInput, Textarea, UnstyledButton } from '@mantine/core';
 import { api } from '../api.js';
 import { t } from '../T.jsx';
-import { canWriteBoard } from './canWrite.js';
+import { boardWriteBlock } from './canWrite.js';
 import { LABELS, makeValueName } from '../../../shared/text/index.js';
 
 const valueName = makeValueName(LABELS);
@@ -252,6 +252,7 @@ export default function BoardModal({ opened, onClose, openId, prefill, user }) {
   const [rev, setRev] = useState(0);
   useEffect(() => { if (openId) { setPostId(openId.id); setTab('list'); } }, [openId]);
   const open = (id) => { setPostId(id); setTab('list'); };
+  const writeBlock = boardWriteBlock(user);
   return (
     <Modal opened={opened} onClose={onClose} title={t('board.win.title')} size="lg" centered>
       <Tabs value={tab} onChange={(v) => { setTab(v); setPostId(null); }} keepMounted={false}>
@@ -261,7 +262,7 @@ export default function BoardModal({ opened, onClose, openId, prefill, user }) {
           <Tabs.Tab value="guide">{t('board.win.tab_guide')}</Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="list">{postId ? <Detail id={postId} onBack={() => { setPostId(null); setRev((r) => r + 1); }} /> : <List key={rev} onOpen={setPostId} />}</Tabs.Panel>
-        <Tabs.Panel value="write">{canWriteBoard(user) ? <Write onDone={open} prefill={prefill} /> : <Text size="sm" c="dimmed" data-testid="board-write-blocked">{t('board.err.no_school')}</Text>}</Tabs.Panel>
+        <Tabs.Panel value="write">{writeBlock === null ? <Write onDone={open} prefill={prefill} /> : <Text size="sm" c="dimmed" data-testid="board-write-blocked">{t(writeBlock === 'sysadmin' ? 'board.err.sysadmin_no_write' : 'board.err.no_school')}</Text>}</Tabs.Panel>
         <Tabs.Panel value="guide"><Guide /></Tabs.Panel>
       </Tabs>
     </Modal>

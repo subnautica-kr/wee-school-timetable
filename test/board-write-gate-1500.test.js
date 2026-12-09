@@ -17,3 +17,29 @@ test('학교 소속 관리자·선생님·보기만은 쓴다', () => {
 test('세션을 모르는 자리(user 없음)는 막지 않는다 — 서버가 방어선', () => {
   assert.equal(canWriteBoard(undefined), true);
 });
+
+import { boardWriteBlock } from '../web/src/board/canWrite.js';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+
+test('T-1502 왜 못 쓰나 — 총괄은 sysadmin, 소속 없음·권한 없음은 no_school, 쓸 수 있으면 null', () => {
+  assert.equal(boardWriteBlock({ role: ROLE.SYSADMIN, orgId: null }), 'sysadmin');
+  assert.equal(boardWriteBlock({ role: ROLE.SYSADMIN, orgId: 3 }), 'sysadmin');
+  assert.equal(boardWriteBlock({ role: ROLE.ORG_ADMIN, orgId: null }), 'no_school');
+  assert.equal(boardWriteBlock({ role: ROLE.STAFF, orgId: 3 }), null);
+  assert.equal(boardWriteBlock(undefined), null);
+});
+
+test('T-1502 웹 소스는 server/ 를 들여오지 않는다(도커 웹 빌드는 shared·web 만 복사)', () => {
+  const bad = [];
+  const walk = (d) => {
+    for (const n of readdirSync(d)) {
+      const p = join(d, n);
+      if (n === 'node_modules') continue;
+      if (statSync(p).isDirectory()) walk(p);
+      else if (/\.(jsx?|mjs)$/.test(n) && /(from|import)\s*\(?\s*['"][^'"]*\/server\//.test(readFileSync(p, 'utf8'))) bad.push(p);
+    }
+  };
+  walk(new URL('../web/src', import.meta.url).pathname);
+  assert.deepEqual(bad, []);
+});
