@@ -53,5 +53,8 @@ test('기피 칸 교시는 학교 교시 한도(30)까지 · 복식 묶음 반�
   assert.equal(g.status, 200);
   const put = await c.call('PUT', `${P}/soft-weights`, { weights: { avoid: { 1: [{ weekday: 1, period: 15 }] } } });
   assert.equal(put.status, 200);
-  assert.equal((await c.call('PUT', `${P}/soft-weights`, { weights: { avoid: { 1: [{ weekday: 1, period: 31 }] } } })).status, 400);
+  // T-1461: 옛 회피 칸(avoid)은 저장 길에서 버린다 — 범위 밖 값이어도 거부 말고 무시(피하기 핀으로 옮겼다 · avoid-move.test.js)
+  const put2 = await c.call('PUT', `${P}/soft-weights`, { weights: { avoid: { 1: [{ weekday: 1, period: 31 }] } } });
+  assert.equal(put2.status, 200);
+  assert.ok(!('avoid' in put2.json.weights));
 });
