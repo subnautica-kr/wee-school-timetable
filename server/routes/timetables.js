@@ -59,6 +59,9 @@ const REFS = {
   special_room_id: `SELECT 1 FROM special_room WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`,
 };
 
+// 칸이 가리키는 값이 이 기관 것인가 — 반은 시안의 학기 것만(T-1476 · 런15)
+const refOk = async (db, k, id, orgId, tt) => (await db.query(k === 'classroom_id' ? `${REFS[k]} AND term_id = $3` : REFS[k], k === 'classroom_id' ? [id, orgId, tt.term_id] : [id, orgId])).rows[0];
+
 export function timetablesRouter(pool) {
   const r = express.Router({ mergeParams: true });
   const view = requireOrgAction('timetable.view');
@@ -191,7 +194,7 @@ export function timetablesRouter(pool) {
       if (!p.success) return fail(res, 400, 'common.err.bad_input');
       const d = p.data;
       for (const k of Object.keys(REFS)) {
-        if (d[k] && !(await pool.query(REFS[k], [d[k], req.orgId])).rows[0]) return notFound(res);
+        if (d[k] && !(await refOk(pool, k, d[k], req.orgId, tt))) return notFound(res);
       }
       await saveCell(pool, req.orgId, tt.id, d);
       if (tt.status === TIMETABLE_STATUS.CONFIRMED) await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'timetable.edit_confirmed', table: 'timetable', rowId: tt.id, after: { name: tt.name, classroom_id: d.classroom_id, weekday: d.weekday, period: d.period } });
@@ -212,7 +215,7 @@ export function timetablesRouter(pool) {
       if (!p.success) return fail(res, 400, 'common.err.bad_input');
       const { from, to } = p.data;
       for (const x of [from, to]) {
-        if (!(await pool.query(REFS.classroom_id, [x.classroom_id, req.orgId])).rows[0]) return notFound(res);
+        if (!(await refOk(pool, 'classroom_id', x.classroom_id, req.orgId, tt))) return notFound(res);
       }
       const db = await pool.connect();
       try {

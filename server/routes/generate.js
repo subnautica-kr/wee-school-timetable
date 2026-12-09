@@ -103,8 +103,16 @@ async function droppedText(pool, orgId, dropped) {
   const ids = [...new Set(dropped.map((d) => d.classroom_id))];
   const rows = (await pool.query(`SELECT id, grade, class_no FROM classroom WHERE org_id = $1 AND id = ANY($2::bigint[])`, [orgId, ids])).rows;
   const name = new Map(rows.map((r) => [Number(r.id), t('generate.gen_save.dropped_class', { 학년: r.grade, 반: r.class_no })]));
-  const where = dropped.slice(0, 5).map((d) => t('generate.gen_save.dropped_at', { 반: name.get(Number(d.classroom_id)) ?? '', 요일: DEFAULT_WEEKDAYS[d.weekday - 1] ?? d.weekday, 교시: d.period })).join(', ');
-  return t('generate.gen_save.dropped', { 개수: dropped.length, 위치: where + (dropped.length > 5 ? t('generate.gen_save.dropped_more') : '') });
+  const one = (list, key) => {
+    const where = list.slice(0, 5).map((d) => t('generate.gen_save.dropped_at', { 반: name.get(Number(d.classroom_id)) ?? '', 요일: DEFAULT_WEEKDAYS[d.weekday - 1] ?? d.weekday, 교시: d.period })).join(', ');
+    return t(key, { 개수: list.length, 위치: where + (list.length > 5 ? t('generate.gen_save.dropped_more') : '') });
+  };
+  const parts = [];
+  const dup = dropped.filter((d) => d.why !== 'ref');
+  const ref = dropped.filter((d) => d.why === 'ref');
+  if (dup.length) parts.push(one(dup, 'generate.gen_save.dropped'));
+  if (ref.length) parts.push(one(ref, 'generate.gen_save.dropped_ref'));
+  return parts.join(' · ');
 }
 export function generateRouter(pool) {
   const r = express.Router({ mergeParams: true });
@@ -116,15 +124,17 @@ export function generateRouter(pool) {
     return (await pool.query(`SELECT id, term_id, name, status, starts_on FROM timetable WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL AND ($3::boolean OR status = $4)`, [tid.data, req.orgId, ...draftParams(req)])).rows[0] ?? null;
   };
   const myMembership = async (req) => (await pool.query(`SELECT id FROM membership WHERE org_id = $1 AND user_id = $2 AND deleted_at IS NULL`, [req.orgId, req.session.userId])).rows[0];
-  // 칸들이 가리키는 id 가 전부 이 기관 것인가(하나라도 남의 것이면 404)
-  async function refsOk(orgId, cells) {
+  // 칸들이 가리키는 id 중 이 기관 것이 아닌(반은 이 학기 것이 아닌) 칸을 가려낸다 — 틀린 칸만 빼고 저장(T-1476 · 런8·15)
+  async function badRefCells(orgId, termId, cells) {
+    const bad = new Set();
     for (const [col, table] of Object.entries(REF_TABLE)) {
       const ids = [...new Set(cells.map((c) => c[col]).filter(Boolean).map(Number))];
       if (!ids.length) continue;
-      const { rows } = await pool.query(`SELECT count(*)::int AS n FROM ${table} WHERE id = ANY($1::bigint[]) AND org_id = $2 AND deleted_at IS NULL`, [ids, orgId]);
-      if (rows[0].n !== ids.length) return false;
+      const { rows } = await pool.query(`SELECT id FROM ${table} WHERE id = ANY($1::bigint[]) AND org_id = $2 AND deleted_at IS NULL${col === 'classroom_id' ? ' AND term_id = $3' : ''}`, col === 'classroom_id' ? [ids, orgId, termId] : [ids, orgId]);
+      const ok = new Set(rows.map((x) => Number(x.id)));
+      for (const c of cells) if (c[col] && !ok.has(Number(c[col]))) bad.add(c);
     }
-    return true;
+    return bad;
   }
   async function insertCells(client, orgId, ttId, cells) {
     if (!cells.length) return;
@@ -215,10 +225,15 @@ export function generateRouter(pool) {
       const dropped = [];
       for (const c of p.data.cells) {
         const k = `${c.classroom_id}:${c.weekday}:${c.period}`;
-        if (seen.has(k)) dropped.push({ classroom_id: c.classroom_id, weekday: c.weekday, period: c.period });
+        if (seen.has(k)) dropped.push({ classroom_id: c.classroom_id, weekday: c.weekday, period: c.period, why: 'dup' });
         else { seen.add(k); cells.push(c); }
       }
-      if (!(await refsOk(req.orgId, cells))) return notFound(res);
+      // 참조가 틀린 칸(남의 기관 것 · 지난 학기 반 · 지운 것)도 통째 거부 대신 그 칸만 뺀다
+      const badSet = await badRefCells(req.orgId, (await currentTerm(pool, req.orgId)).id, cells);
+      if (badSet.size) {
+        for (const c of badSet) dropped.push({ classroom_id: c.classroom_id, weekday: c.weekday, period: c.period, why: 'ref' });
+        cells.splice(0, cells.length, ...cells.filter((c) => !badSet.has(c)));
+      }
       const tt = await tx((c) => newTimetable(req, c, p.data.name, cells, p.data.gen_info ?? null));
       await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'timetable.save', table: 'timetable', rowId: tt.id, after: { name: tt.name, cells: cells.length, ...(dropped.length && { dropped: dropped.length }) } });
       const levels = await getRuleLevels(pool, req.orgId);
