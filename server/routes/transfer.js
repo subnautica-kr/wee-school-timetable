@@ -11,6 +11,8 @@ import { notify } from '../notify.js';
 import { withOrgWords } from '../words.js';
 import { registerCleanup } from '../cleanup.js';
 import { loadConfig } from '../orgConfig.js';
+import { matchPerson } from '../match.js';
+import { isLastAdmin, forced } from '../lastAdmin.js';
 
 // 전출 요청(T-1322b①) — 받는 학교가 「아이디로 연결」에서 다른 학교 재직 계정을 고르면 그 학교(보내는 학교)에 요청이 선다.
 // 보내는 학교 기관 관리자가 승인하면: 앞 학교 줄 「전출」(moveOut) → 공용 「해제」(unlinkAccount) → 받는 학교 줄에 「연결」(linkAccount).
@@ -47,8 +49,26 @@ async function vacancy(db, orgId, mids) {
   return { homeroom: h, classes: l };
 }
 
+// 자동 승인을 멈출 까닭(런11-다·라 · T-1435) — 없으면 null. 자동 승인은 「이름이 맞고 경고 없는 요청」만 받는다.
+//   'warn'       : 요청한 학교가 경고(이름·생년월일 다름 · 같은 사람 계정이 또 있음)를 넘기고 보냈다(warned)
+//   'name'       : 받는 학교 줄의 이름이 계정 이름과 다르거나(빈 이름 포함) 생년월일이 다르다고 확인됐다 — 부른 길과 상관없이 여기서 다시 잰다
+//   'last_admin' : 이분이 나가면 보내는 학교에 로그인할 수 있는 기관 관리자가 0명이 된다
+// 가로채기 사슬(다른 학교 관리자가 아이디만 치고 경고를 넘겨 데려가 비번 초기화) 을 첫 고리에서 끊는다. 사람 승인은 그대로 된다.
+export async function autoHold(c, { fromOrg, userId, toMembershipId, warned = false }) {
+  if (warned) return 'warn';
+  const ln = (await c.query(`SELECT name, birth_date FROM membership WHERE id = $1`, [toMembershipId])).rows[0];
+  const m = await matchPerson(c, { name: ln?.name ?? '', birthDate: ln?.birth_date ?? null, userId });
+  if (m.check?.name !== true || m.check?.birth === false) return 'name';
+  if (await isLastAdmin(c, fromOrg, { userId })) return 'last_admin';
+  return null;
+}
+
+// 마지막 관리자 되묻기 본문(409 needConfirm) — 화면이 「그래도 보낼까요?」를 묻고 force 로 다시 보낸다
+const lastAsk = () => ({ needConfirm: true, lastAdmin: true, warnings: [{ text: t('roster.err.transfer_last_admin') }] });
+
 // 승인(거래 안). orgId = 보내는 학교(세션 기관 또는 자동 승인 때 요청의 from_org). 반환 { ok, ... } | { error, status }
-export async function approveTransfer(c, { id, orgId, byUserId = null, auto = false }) {
+// 사람 승인(auto 아님)인데 마지막 기관 관리자를 보내게 되면 force 가 없을 때 409 needConfirm(런11-라 · 막지는 않는다)
+export async function approveTransfer(c, { id, orgId, byUserId = null, auto = false, force = false }) {
   const rq = (await c.query(
     `SELECT id, from_org, to_org, user_id, to_membership_id, expires_at <= now() AS expired FROM transfer_request
       WHERE id = $1 AND from_org = $2 AND status = $3 FOR UPDATE`, [id, orgId, TRANSFER_STATUS.WAITING])).rows[0];
@@ -59,6 +79,7 @@ export async function approveTransfer(c, { id, orgId, byUserId = null, auto = fa
   if (!ln || ln.user_id != null) return { error: 'roster.err.transfer_line_gone', status: 409 };
   const from = await homeLines(c, rq.user_id, rq.from_org);
   if (!from.length) return { error: 'roster.err.transfer_not_found', status: 409 }; // 그사이 그 학교를 떠남
+  if (!auto && !force && (await isLastAdmin(c, rq.from_org, { userId: rq.user_id }))) return { error: 'roster.err.transfer_last_admin', status: 409, extra: lastAsk() };
   const ids = from.map((x) => Number(x.id));
   const vac = await vacancy(c, rq.from_org, ids);
   // ① 앞 학교 줄 「전출」 → ② 공용 해제(권한 교직원으로·세션 끊기) → ③ 받는 학교 줄에 본 소속으로 연결
@@ -85,9 +106,11 @@ export async function approveTransfer(c, { id, orgId, byUserId = null, auto = fa
 }
 
 // 보내기(거래 안) — 받는 학교(toOrg)의 줄 toMembershipId 에 계정 userId 를 잇고 싶다고 보내는 학교(fromOrg)에 청한다.
-// 같은 계정·같은 받는 학교로 기다리는 요청이 있으면 그것을 돌려준다. 보내는 학교가 자동 승인을 켰으면 그 자리에서 승인.
-// 반환 { requested, requestId, expiresAt } | { ok, autoApproved, ... } | { error, status }
-export async function requestTransfer(c, { fromOrg, toOrg, userId, toMembershipId, byUserId }) {
+// 같은 계정·같은 받는 학교로 기다리는 요청이 있으면 그것을 돌려준다. 보내는 학교가 자동 승인을 켰으면 그 자리에서 승인 —
+// 단 autoHold 가 까닭을 내면(경고 넘김·이름 다름·마지막 관리자) 자동 승인하지 않고 사람 승인 대기로 둔다(held).
+// warned: 요청한 학교가 대조 경고를 보고도 「그래도 연결」로 넘겼는가
+// 반환 { requested, requestId, expiresAt, held? } | { ok, autoApproved, ... } | { error, status }
+export async function requestTransfer(c, { fromOrg, toOrg, userId, toMembershipId, byUserId, warned = false }) {
   const has = (await c.query(
     `SELECT id, expires_at FROM transfer_request WHERE user_id = $1 AND to_org = $2 AND status = $3 AND expires_at > now() ORDER BY id DESC LIMIT 1`,
     [userId, toOrg, TRANSFER_STATUS.WAITING])).rows[0];
@@ -97,6 +120,8 @@ export async function requestTransfer(c, { fromOrg, toOrg, userId, toMembershipI
     [fromOrg, toOrg, userId, toMembershipId, byUserId])).rows[0];
   await audit(c, { orgId: toOrg, userId: byUserId, action: 'transfer.request', table: 'transfer_request', rowId: ins.id, after: { userId: Number(userId), membershipId: Number(toMembershipId) } });
   if ((await loadConfig(c, fromOrg)).transferAutoApprove) {
+    const held = await autoHold(c, { fromOrg, userId, toMembershipId, warned });
+    if (held) return { requested: true, requestId: Number(ins.id), expiresAt: ins.expires_at, held };
     const a = await approveTransfer(c, { id: ins.id, orgId: fromOrg, auto: true });
     return a.error ? a : { ...a, autoApproved: true };
   }
@@ -120,7 +145,7 @@ export function transferRouter(pool) {
   const r = express.Router({ mergeParams: true });
   const gate = requireOrgAction('member.transfer');
   const nf = (res) => res.status(404).json({ error: 'admin.err.not_found' });
-  const send = (res, out) => (out.status === 404 ? nf(res) : fail(res, out.status ?? 409, out.error));
+  const send = (res, out) => (out.status === 404 ? nf(res) : fail(res, out.status ?? 409, out.error, undefined, out.extra));
 
   // 목록 — { received:[{ id, toOrg, membershipId, name, birthDate, loginId, vacant:{homeroom,classes}, createdAt, expiresAt, text }],
   //          sent:[{ id, fromOrg, membershipId, name, status, createdAt, expiresAt, decidedAt }], autoApprove }
@@ -164,12 +189,13 @@ export function transferRouter(pool) {
     }
   });
 
-  // 전출 승인 — 보내는 학교 기관 관리자 → { ok, requestId, userId, membershipId, moved:[앞 줄 id], vacant }
+  // 전출 승인 — 보내는 학교 기관 관리자 { force? } → { ok, requestId, userId, membershipId, moved:[앞 줄 id], vacant }
+  //   이분이 우리 학교 마지막 기관 관리자면 force 없이는 409 { needConfirm, lastAdmin }(런11-라)
   r.post('/transfers/:id/approve', gate, async (req, res, next) => {
     try {
       const p = idParam.safeParse(req.params.id);
       if (!p.success) return nf(res);
-      const out = await withTx(pool, (c) => approveTransfer(c, { id: p.data, orgId: req.orgId, byUserId: req.session.userId }));
+      const out = await withTx(pool, (c) => approveTransfer(c, { id: p.data, orgId: req.orgId, byUserId: req.session.userId, force: forced(req) }));
       if (out.error) return send(res, out);
       res.json(out);
     } catch (e) {

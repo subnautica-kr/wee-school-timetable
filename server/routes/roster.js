@@ -296,9 +296,11 @@ export function rosterRouter(pool) {
   const linkIn = z.object({ loginId: z.string().trim().regex(ID_RE), force: z.boolean().optional(), concurrent: z.boolean().optional(), until: z.string().trim().optional() });
 
   // 대조 경고 둘(이름·생년월일 다름 / 같은 사람 계정이 또 있음) — 막지 않고 알린다. 경고가 있으면 409 needConfirm, force 면 그대로 잇는다.
+  // force 여도 경고는 잰다 — 경고를 넘긴 전출 요청은 보내는 학교가 자동 승인을 켰어도 사람 승인으로 돌린다(런11-다 · T-1435)
   const linkChecked = async (req, res, ln, user, force, concurrent = false, until = null) => {
     if (ln.user_id != null) return fail(res, 409, Number(ln.user_id) === Number(user.id) ? 'roster.err.already_linked' : 'roster.err.line_taken');
-    if (!force) {
+    let warned = false;
+    {
       const m = await matchPerson(pool, { name: ln.name, birthDate: ln.birth_date, userId: user.id });
       const warnings = [];
       if (m.check?.name === false) warnings.push({ code: 'name', text: t('roster.link_warn.name', { 계정이름: user.name ?? '' }) });
@@ -311,7 +313,8 @@ export function rosterRouter(pool) {
           accounts: others.map((x) => ({ loginId: x.loginId, linkedCount: x.linkedCount })),
         });
       }
-      if (warnings.length) return fail(res, 409, 'roster.err.need_confirm', undefined, { needConfirm: true, warnings });
+      if (warnings.length && !force) return fail(res, 409, 'roster.err.need_confirm', undefined, { needConfirm: true, warnings });
+      warned = warnings.length > 0;
     }
     // 다른 학교 재직(본 소속) 계정 — 「겸임으로 연결」이 아니면 그 학교에 전출 요청(T-1322b①). 겸임 여부는 여기서 직접 넣는다.
     const by = req.session.userId;
@@ -321,7 +324,7 @@ export function rosterRouter(pool) {
     if (inOrg) return fail(res, 409, 'roster.err.account_in_org');
     const home = await homeOrgOf(pool, user.id, req.orgId);
     if (home != null && !concurrent) {
-      const out = await withTx(pool, (c) => requestTransfer(c, { fromOrg: home, toOrg: req.orgId, userId: user.id, toMembershipId: ln.id, byUserId: by }));
+      const out = await withTx(pool, (c) => requestTransfer(c, { fromOrg: home, toOrg: req.orgId, userId: user.id, toMembershipId: ln.id, byUserId: by, warned }));
       if (out.error) return fail(res, out.status === 404 ? 409 : out.status ?? 409, out.error);
       if (out.autoApproved) return res.json({ ok: true, membershipId: out.membershipId, userId: out.userId, isConcurrent: false, loginId: user.login_id, autoApproved: true });
       return res.status(202).json({ transferRequested: true, requestId: out.requestId, expiresAt: out.expiresAt, loginId: user.login_id });
@@ -687,13 +690,24 @@ export function rosterRouter(pool) {
     }
   });
 
+  // 전출로 막 들어온 계정인가(T-1435 · 런11-다 ②) — 이 학교로 승인된 전출이 있는데 본인이 그 뒤로 한 번도 로그인하지 않았다.
+  // 전출 승인 때 앞 학교 세션은 끊기므로 승인 뒤 로그인 = 새 학교에서 한 로그인. 새 칸 없이 transfer_request.decided_at 과 last_login_at 으로 잰다.
+  const freshTransfer = async (t) =>
+    !!(await pool.query(
+      `SELECT 1 FROM transfer_request tr JOIN app_user u ON u.id = tr.user_id
+        WHERE tr.user_id = $1 AND tr.to_org = $2 AND tr.status = $3
+          AND (u.last_login_at IS NULL OR u.last_login_at < tr.decided_at) LIMIT 1`,
+      [t.user_id, t.org_id, TRANSFER_STATUS.APPROVED])).rows[0];
+
   // 비밀번호 초기화 — 임시 비밀번호는 응답에 한 번만 나온다(저장 안 함)
+  //   전출로 막 들어와 아직 본인이 로그인하지 않은 계정은 409(가로채기 사슬 끊기 · 총괄관리자 초기화는 그대로)
   r.post('/:mid/reset-password', async (req, res, next) => {
     try {
       const t = await target(req);
       if (!t?.user_id) return nf(res); // 계정 없는 줄엔 비밀번호가 없다
       if (t.user_id === req.session.userId) return fail(res, 409, 'roster.err.self_password');
       if (await sharedElsewhere(t)) return fail(res, 409, 'roster.err.shared_account');
+      if (await freshTransfer(t)) return fail(res, 409, 'roster.err.fresh_transfer_password');
       const temp = await resetPassword(pool, t.user_id);
       await killSessions(pool, t.user_id);
       await audit(pool, { ...me(req), action: 'roster.reset-password', table: 'app_user', rowId: t.user_id });
