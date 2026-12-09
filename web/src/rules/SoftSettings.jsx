@@ -1,19 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Button, Card, Group, MultiSelect, NumberInput, Select, Stack, Switch, Table, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Anchor, Button, Card, Group, MultiSelect, NumberInput, Select, Stack, Switch, Table, Text, TextInput, Title } from '@mantine/core';
 import { api } from '../api.js';
 import { BAND, BANDS, DAY_MODE, SOFT_RULES, resolveWeights } from '../gen/soft.js';
 import { diffFromDefault } from './diff.js';
 import { RULE_TEXT } from './ruleText.js';
-import { OPTION_SPEC, PARAM_SPEC, avoidKey, avoidParse, extraFrom, extraToWeights } from './extra.js';
+import { OPTION_SPEC, PARAM_SPEC, extraFrom, extraToWeights } from './extra.js';
 
-// 자동 생성 설정(기관 관리자) — 권장 규칙 세기 · 규칙별 세기 · 교사 티어 배수 · 사람 티어 · 소규모교.
+// 자동 생성 설정(기관 관리자) — 권장 규칙 세기 · 규칙별 세기 · 세부값 · 소규모교. 사람마다 다른 값(회피 칸·교사 티어)은 고정·금지 화면과 명단에서 고친다.
 // 기본값은 soft.js 상수다. 여기서 바꾼 것만 서버(org.soft_weights)에 저장한다.
 import { useOrgConfig } from '../orgConfig.js';
 import T, { t } from '../T.jsx';
 import { featureOn } from '../features.js';
-const avoidCells = (DAY) => DAY.flatMap((_d, wi) => Array.from({ length: 8 }, (_p, pi) => `${wi + 1}-${pi + 1}`));
-const avoidLabelOf = (DAY) => (v) => { const a = avoidParse(v); return t('rules.detail.avoid_cell', { 요일: DAY[a.weekday - 1] ?? a.weekday, 교시: a.period }); }; // 문구-예외: 문구 변수 이름
-const TIER_LABEL = { 1: t('rules.tier.t1'), 2: t('rules.tier.t2'), 3: t('rules.tier.t3') };
+import { routeHash } from '../tabRoute.js';
 // 묶음·요일 배치 고르개: 값은 저장 값(soft.js 상수), 보이는 글은 문구 키
 const BAND_LABEL = { [BAND.MUST]: t('rules.band.must'), [BAND.IMPORTANT]: t('rules.band.important'), [BAND.PREFER]: t('rules.band.prefer') };
 const BAND_OPTS = BANDS.map((b) => ({ value: b, label: BAND_LABEL[b] }));
@@ -29,16 +27,16 @@ export function BandBar({ band }) {
 const renderBandOption = ({ option }) => <Group gap={6} wrap="nowrap"><BandBar band={option.value} /><span>{option.label}</span></Group>;
 const defaultPh = (v) => t('rules.detail.default_ph', { 값: v }); // 문구-예외: 문구 변수 이름
 const newGroupName = (n) => t('rules.small.new_name', { 번호: n }); // 문구-예외: 문구 변수 이름
+const PER_TEACHER_PARAM = new Set(['maxConsec', 'maxPerDay']); // 선생님마다 다르게 둘 수 있는 값 — 명단 「선생님별 설정」
+const PER_TEACHER_OPTION = new Set(['oneSubjectDay']);
+const RouteLink = ({ to, k }) => <Anchor size="xs" href={routeHash(to)}>{t(k)}</Anchor>;
+const PerTeacherHint = () => <Text component="span" size="xs" c="dimmed">{t('rules.detail.per_teacher_pre')}<RouteLink to={['roster']} k="rules.detail.per_teacher_link" /></Text>;
 const DAY_MODE_OPTS = [{ value: DAY_MODE.SPREAD, label: t('rules.day_mode.spread') }, { value: DAY_MODE.PACK, label: t('rules.day_mode.pack') }];
 
 export default function SoftSettings({ P }) {
-  const { weekdays: DAY, features } = useOrgConfig(P);
+  const { features } = useOrgConfig(P);
   const softOn = featureOn(features, 'soft'), smallOn = featureOn(features, 'small'); // 꺼진 구획은 숨기기만(자료·저장값 그대로)
-  const AVOID_CELLS = avoidCells(DAY);
-  const avoidLabel = avoidLabelOf(DAY);
   const [w, setW] = useState(null);
-  const [tiers, setTiers] = useState({});
-  const [people, setPeople] = useState([]);
   const [subjects, setSubjects] = useState([]);
   const [classes, setClasses] = useState([]);
   const [small, setSmall] = useState(null);
@@ -46,11 +44,10 @@ export default function SoftSettings({ P }) {
   const [msg, setMsg] = useState(null);
   const load = useCallback(async () => {
     try {
-      const [sw, pe, su, cl, sm] = await Promise.all([api('GET', `${P}/soft-weights`), api('GET', `${P}/specialists`), api('GET', `${P}/subjects`), api('GET', `${P}/classrooms`), api('GET', `${P}/small-school`)]);
+      const [sw, su, cl, sm] = await Promise.all([api('GET', `${P}/soft-weights`), api('GET', `${P}/subjects`), api('GET', `${P}/classrooms`), api('GET', `${P}/small-school`)]);
       setW(resolveWeights(sw.weights));
       setExtra(extraFrom(sw.weights));
-      setTiers(Object.fromEntries(sw.tiers.map((t) => [t.membership_id, t.tier])));
-      setPeople(pe); setSubjects(su); setClasses(cl); setSmall(sm);
+      setSubjects(su); setClasses(cl); setSmall(sm);
     } catch (e) { setMsg({ color: 'red', text: e.message }); }
   }, [P]);
   useEffect(() => { load(); }, [load]);
@@ -60,10 +57,6 @@ export default function SoftSettings({ P }) {
   const setParam = (k, v) => setExtra({ ...extra, params: { ...extra.params, [k]: v } });
   const saveW = run(async () => { await api('PUT', `${P}/soft-weights`, { weights: { ...diffFromDefault(w), ...extraToWeights(extra) } }); }, t('rules.weights.saved'));
   const resetW = run(async () => { await api('PUT', `${P}/soft-weights`, { weights: extraToWeights(extra) }); setW(resolveWeights({})); }, t('rules.weights.reset_done'));
-  const setTier = (mid) => async (v) => {
-    const tier = v ? Number(v) : null;
-    try { await api('PUT', `${P}/soft-weights/tier`, { membership_id: mid, tier }); setTiers({ ...tiers, [mid]: tier }); } catch (e) { setMsg({ color: 'red', text: e.message }); }
-  };
   const saveSmall = run(async () => { setSmall(await api('PUT', `${P}/small-school`, { ...small, combined: combined.filter((c) => c.classroom_ids.length >= 2) })); }, t('rules.small.saved'));
   const subjOpt = subjects.map((s) => ({ value: String(s.id), label: s.name }));
   const classOpt = classes.map((c) => ({ value: String(c.id), label: `${c.grade}-${c.class_no}` }));
@@ -93,36 +86,19 @@ export default function SoftSettings({ P }) {
         <Text size="sm" c="dimmed" mb="xs">{t('rules.detail.lead')}</Text>
         <Group align="start">
           {Object.entries(PARAM_SPEC).map(([k, m]) => (
-            <NumberInput key={k} label={m.label} description={m.hint} placeholder={defaultPh(m.def)} min={m.min} max={m.max} allowDecimal={false} value={extra.params[k] ?? ''} onChange={(v) => setParam(k, typeof v === 'number' ? v : undefined)} w={200} />
+            <NumberInput key={k} label={m.label} description={PER_TEACHER_PARAM.has(k) ? <>{m.hint}<br /><PerTeacherHint /></> : m.hint} placeholder={defaultPh(m.def)} min={m.min} max={m.max} allowDecimal={false} value={extra.params[k] ?? ''} onChange={(v) => setParam(k, typeof v === 'number' ? v : undefined)} w={200} />
           ))}
         </Group>
-        <Select mt="sm" label={t('rules.detail.day_mode_label')} description={t('rules.detail.day_mode_desc')} clearable placeholder={t('rules.detail.day_mode_ph')} data={DAY_MODE_OPTS} value={extra.params.teacherDayMode ?? null} onChange={(v) => setParam('teacherDayMode', v || undefined)} w={200} />
+        <Select mt="sm" label={t('rules.detail.day_mode_label')} description={<>{t('rules.detail.day_mode_desc')}<br /><PerTeacherHint /></>} clearable placeholder={t('rules.detail.day_mode_ph')} data={DAY_MODE_OPTS} value={extra.params.teacherDayMode ?? null} onChange={(v) => setParam('teacherDayMode', v || undefined)} w={200} />
         <MultiSelect mt="sm" label={t('rules.detail.round_label')} description={t('rules.detail.round_desc')} data={subjOpt} value={(extra.params.roundSubjects || []).map(String)} onChange={(v) => setParam('roundSubjects', v.map(Number))} />
         {Object.entries(OPTION_SPEC).map(([k, m]) => (
-          <Switch key={k} mt="sm" label={m.label} description={m.hint} checked={extra.options[k] === true} onChange={(e) => setExtra({ ...extra, options: { ...extra.options, [k]: e.currentTarget.checked } })} />
+          <Switch key={k} mt="sm" label={m.label} description={PER_TEACHER_OPTION.has(k) ? <>{m.hint}<br /><PerTeacherHint /></> : m.hint} checked={extra.options[k] === true} onChange={(e) => setExtra({ ...extra, options: { ...extra.options, [k]: e.currentTarget.checked } })} />
         ))}
-        <Text size="sm" mt="md" fw={600}>{t('rules.detail.avoid_title')}</Text>
-        <Text size="xs" c="dimmed" mb="xs">{t('rules.detail.avoid_lead')}</Text>
-        {people.map((p) => {
-          const cur = extra.avoid[p.membership_id] || [];
-          const opts = [...new Set([...AVOID_CELLS, ...cur.map(avoidKey)])].map((v) => ({ value: v, label: avoidLabel(v) }));
-          return <MultiSelect key={p.membership_id} mt="xs" label={p.name} placeholder={t('rules.detail.avoid_none')} data={opts} value={cur.map(avoidKey)} onChange={(v) => setExtra({ ...extra, avoid: { ...extra.avoid, [p.membership_id]: v.map(avoidParse) } })} searchable />;
-        })}
+        <Text size="sm" mt="md" data-testid="soft-avoid-moved">{t('rules.detail.avoid_moved_pre')}<RouteLink to={['school', 'pins']} k="rules.detail.avoid_moved_link" /></Text>
+        <Text size="sm" mt="xs" data-testid="soft-tier-moved">{t('rules.detail.tier_moved_pre')}<RouteLink to={['roster']} k="rules.detail.tier_moved_link" /></Text>
         <Group mt="sm"><Button onClick={saveW}>{t('rules.detail.save')}</Button></Group>
       </Card>
 
-      <Card withBorder>
-        <Title order={4}><T k="rules.tier.title" /></Title>
-        <Text size="sm" c="dimmed" mb="xs">{t('rules.tier.lead')}</Text>
-        <Table><Table.Tbody>
-          {people.map((p) => (
-            <Table.Tr key={p.membership_id}>
-              <Table.Td>{p.name}</Table.Td>
-              <Table.Td><Select clearable placeholder={t('rules.tier.none')} data={[1, 2, 3].map((t) => ({ value: String(t), label: TIER_LABEL[t] }))} value={tiers[p.membership_id] ? String(tiers[p.membership_id]) : null} onChange={setTier(p.membership_id)} w={160} /></Table.Td>
-            </Table.Tr>
-          ))}
-        </Table.Tbody></Table>
-      </Card>
       </>}
 
       {smallOn && <Card withBorder>
