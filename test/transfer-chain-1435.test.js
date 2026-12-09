@@ -79,9 +79,8 @@ test('런11-다 ①: 이름이 다른 줄에 경고를 넘기고(force) 보낸 �
   const u = await f.user(`진짜${f.tag}`);
   const LF = await f.line(F, `진짜${f.tag}`, null, u.id);
   const LT = await f.line(T, `가짜${f.tag}`);
-  const r = await aT('POST', `/api/orgs/${T}/roster/${LT}/link`, { loginId: u.login });
-  assert.equal(r.status, 409, '경고 먼저');
-  const go = await aT('POST', `/api/orgs/${T}/roster/${LT}/link`, { loginId: u.login, force: true });
+  // T-1440: 경고 단계가 없다 — 이름이 다른 줄은 서버가 스스로 경고로 잼(보내는 학교가 자동 승인이어도 사람 승인 대기)
+  const go = await aT('POST', `/api/orgs/${T}/roster/${LT}/link`, { loginId: u.login });
   assert.equal(go.status, 202, JSON.stringify(go.json));
   assert.equal(go.json.transferRequested, true);
   assert.equal(await f.lineUser(LT), null);
@@ -99,10 +98,8 @@ test('런11-다 ①: 이름은 맞아도 다른 경고(같은 사람 계정이 �
   await f.user(nm); // 같은 이름 계정이 하나 더 → 「같은 사람 계정이 또 있어요」 경고
   await f.line(F, nm, null, u.id);
   const LT = await f.line(T, nm);
-  const r = await aT('POST', `/api/orgs/${T}/roster/${LT}/link`, { loginId: u.login });
-  assert.equal(r.status, 409);
-  assert.ok(r.json.warnings.some((w) => w.code === 'other'));
-  const go = await aT('POST', `/api/orgs/${T}/roster/${LT}/link`, { loginId: u.login, force: true });
+  // T-1440: 경고 단계 없이 바로 요청 — 같은 사람 계정이 또 있어도 보내는 학교 자동 승인으로 새지 않는다
+  const go = await aT('POST', `/api/orgs/${T}/roster/${LT}/link`, { loginId: u.login });
   assert.equal(go.status, 202, JSON.stringify(go.json));
   assert.equal(await f.lineUser(LT), null);
 });

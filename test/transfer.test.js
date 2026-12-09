@@ -146,7 +146,7 @@ test('전출 요청: 7일 지나면 승인·거절 409 · 정리 작업이 expir
   assert.equal((await s.lineUser(s.LT)).user_id, null);
 });
 
-test('전출 요청: 휴면 계정을 아이디로 연결하면 요청 없이 바로 200', { skip: !HAS_DB && 'DB 없음 — 건너뜀' }, async (t) => {
+test('전출 요청: 휴면 계정을 아이디로 연결하면 전출 요청 없이 연결 요청(202) → 주인이 승낙하면 연결 · 휴면 풀림', { skip: !HAS_DB && 'DB 없음 — 건너뜀' }, async (t) => {
   const f = await boot(t);
   const T = await f.mkOrg('받는학교');
   const aT = await f.admin(T);
@@ -154,8 +154,13 @@ test('전출 요청: 휴면 계정을 아이디로 연결하면 요청 없이 �
   const u = await f.user(nm);
   await f.pool.query(`UPDATE app_user SET dormant_at = now(), dormant_reason = 'retired' WHERE id = $1`, [u.id]);
   const LT = await f.line(T, nm);
-  const r = await aT.call('POST', `/api/orgs/${T}/roster/${LT}/link`, { loginId: u.login, force: true });
-  assert.equal(r.status, 200, JSON.stringify(r.json));
+  const r = await aT.call('POST', `/api/orgs/${T}/roster/${LT}/link`, { loginId: u.login });
+  assert.equal(r.status, 202, JSON.stringify(r.json)); // T-1440: 주인 승낙 전엔 연결 안 됨
+  assert.equal(r.json.requested, true);
+  assert.equal((await f.lineUser(LT)).user_id, null);
+  const { acceptRequest } = await import('./fixtures/link-accept.js');
+  const ok = await acceptRequest(f.pool, r.json.requestId);
+  assert.ok(!ok.error, JSON.stringify(ok));
   assert.equal(Number((await f.lineUser(LT)).user_id), u.id);
   assert.equal((await f.pool.query(`SELECT count(*)::int AS n FROM transfer_request WHERE user_id = $1`, [u.id])).rows[0].n, 0);
   assert.equal((await f.pool.query(`SELECT dormant_at FROM app_user WHERE id = $1`, [u.id])).rows[0].dormant_at, null);
