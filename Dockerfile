@@ -3,6 +3,9 @@ WORKDIR /web
 COPY web/package*.json ./
 RUN npm ci --no-audit --no-fund
 COPY shared /shared
+COPY package.json /package.json
+COPY CHANGELOG.md /CHANGELOG.md
+COPY scripts/precompress.js /scripts/precompress.js
 COPY web/ ./
 RUN npm run build
 
