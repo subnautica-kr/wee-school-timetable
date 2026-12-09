@@ -37,6 +37,23 @@ export function resolveParams(src, lines = []) {
   return out;
 }
 
+// 선생님 세부값(T-1462) — 생성 재료 teachers[] 의 gen_* 칸(서버 teacherPrefsOf 가 값 있는 것만 싣는다)을 soft.js 의 params 키 이름으로.
+// 형식이 틀린 값은 버려 학교 값으로 돌아간다. 값이 하나도 없는 선생님은 안 싣는다. → {teacher_id: {maxConsec?, maxPerDay?, teacherDayMode?, oneSubjectDay?}}
+const PREF_INT = (v) => Number.isInteger(v) && v >= 1 && v <= 30;
+export function resolveTeacherPrefs(teachers) {
+  const out = {};
+  for (const m of Array.isArray(teachers) ? teachers : []) {
+    if (m?.id == null) continue;
+    const p = {};
+    if (PREF_INT(m.gen_max_consec)) p.maxConsec = m.gen_max_consec;
+    if (PREF_INT(m.gen_max_per_day)) p.maxPerDay = m.gen_max_per_day;
+    if (DAY_MODES.includes(m.gen_day_mode)) p.teacherDayMode = m.gen_day_mode;
+    if (typeof m.gen_one_subject_day === 'boolean') p.oneSubjectDay = m.gen_one_subject_day;
+    if (Object.keys(p).length) out[String(m.id)] = p;
+  }
+  return out;
+}
+
 // 기본 끔인 선택 규칙 둘(roomClassSplit · oneSubjectDay) — true 일 때만 켠다
 export function resolveOptions(src) {
   const s = src && typeof src === 'object' ? src : {};
@@ -60,6 +77,7 @@ export function makeSoftScore(input) {
   const gatherLoads = (input?.lines || []).filter((l) => l.gather_singles === true).map((l) => l.id);
   const separate = separateTeachers(input);
   const params = resolveParams(input?.params ?? input?.weights?.params, input?.lines);
+  const teacherPrefs = resolveTeacherPrefs(input?.teachers);
   // 반 금지 칸(교과 고정이 아닌 반 칸) — 방어: 피하기는 막기로 읽지 않는다(T-1458) — classGap 이 빈 교시로 안 센다(생성기 classBlock 과 같은 기준)
   const classOff = (input?.pins || []).filter((p) => p?.kind !== PIN_KIND.AVOID && p.target_kind === PIN_TARGET.CLASS && !(p.kind === PIN_FIXED && p.subject_id)).map((p) => `${p.target_id}|${p.weekday}|${p.period}`);
   // 복식 묶음: 같은 묶음 반들의 같은 교사·교과·요일·교시 칸은 한 수업 — 교사 기준 규칙에선 한 번만 센다(dup 표시)
@@ -96,6 +114,7 @@ export function makeSoftScore(input) {
       avoid,
       options,
       params,
+      teacherPrefs,
     };
     state.teachers = [...ids].map((id) => ({ id, tier: Number(tiers[id]) || 2 }));
     return softTotal(state, levels, weights).total;
