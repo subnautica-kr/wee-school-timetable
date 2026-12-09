@@ -13,6 +13,7 @@
 //   gatherLoads: [load_id]                        「낱개 모으기」를 켠 시수표 줄 · cells 의 load_id·single(연강 줄의 낱개)과 맞춘다
 //   separateTeachers: [teacher_id]                「교과별로 따로 모으기」를 켠 선생님(모으는 단위 선생님+교과)
 //   params:     {earlyTiers=[1,2], maxConsec=6, dailySubjectCap=6, amTolerance=3, teacherDayMode='분산'|'몰기', roundSubjects:[subject_id]}
+//   teacherPrefs: {teacher_id: {maxConsec?, maxPerDay?, teacherDayMode?, oneSubjectDay?}}  선생님 세부값(명단 칸 · T-1462) — 있으면 params·options 보다 먼저 읽는다
 
 import { t } from '../../../shared/text/index.js';
 import { LEVEL } from '../../../shared/codes.js';
@@ -57,6 +58,12 @@ export const SOFT_RULES = {
 
 // ── 도우미 ──
 const P = (state, k, d) => state.params?.[k] ?? d;
+// 선생님 세부값 → 학교 값(params) → 기본 차례로 하나를 고른다(T-1462). k 는 params 의 키 이름과 같다.
+export const teacherParam = (state, tid, k, d) => state.teacherPrefs?.[String(tid)]?.[k] ?? P(state, k, d);
+// 「하루 한 학년·교과」를 이 선생님에게 세나 — 선생님 값(true·false) → 학교 스위치(options) 차례
+export const oneSubjectDayOn = (state, tid) => state.teacherPrefs?.[String(tid)]?.oneSubjectDay ?? !!state.options?.oneSubjectDay; // 학교 문(ruleScore)과 같은 참거짓 판정
+// 학교가 꺼 두어도 한 선생님이라도 켰으면 규칙 문을 연다
+const anyTeacherOneSubject = (state) => Object.values(state.teacherPrefs || {}).some((x) => x?.oneSubjectDay === true);
 const lunchOf = (state, grade) => state.lunchAfter?.[grade] ?? 4;
 const gradeMap = (state) => new Map((state.classrooms || []).map((c) => [c.id, c.grade]));
 const cellsOf = (state) => (state.cells || []).filter((c) => c.teacher_id != null || c.subject_id != null);
@@ -121,6 +128,7 @@ export const rules = {
     const g = gradeMap(state);
     const out = [];
     for (const td of teacherDays(state)) {
+      if (!oneSubjectDayOn(state, td.teacher_id)) continue;
       const n = new Set(td.cells.map((c) => `${g.get(c.classroom_id)}|${c.subject_id}`)).size;
       if (n > 1) out.push({ teacher_id: td.teacher_id, weekday: td.weekday, n: n - 1 });
     }
@@ -141,9 +149,9 @@ export const rules = {
   },
   // 연속 maxConsec 교시 넘김 — 넘은 교시 수만큼
   consecutive(state) {
-    const max = P(state, 'maxConsec', 6);
     const out = [];
     for (const td of teacherDays(state)) {
+      const max = teacherParam(state, td.teacher_id, 'maxConsec', 6);
       for (const len of runs(td.cells.map((c) => c.period))) if (len > max) out.push({ teacher_id: td.teacher_id, weekday: td.weekday, n: len - max });
     }
     return out;
@@ -262,13 +270,12 @@ export const rules = {
   },
   // 교사 요일 배치 — '몰기': 가능한 최소 요일 수보다 더 쓴 날 / '분산': 한 날에 몰린 만큼
   teacherDayCompact(state) {
-    const mode = P(state, 'teacherDayMode', DAY_MODE.SPREAD);
     const out = [];
     for (const [t, list] of groupBy(taughtCells(state), (c) => c.teacher_id)) {
-      const perDay = [...groupBy(list, (c) => c.weekday).values()].map((x) => x.length);
-      const days = perDay.length;
-      const per = P(state, 'maxPerDay', 6);
+      const mode = teacherParam(state, t, 'teacherDayMode', DAY_MODE.SPREAD);
+      const days = groupBy(list, (c) => c.weekday).size;
       if (mode === DAY_MODE.PACK) {
+        const per = teacherParam(state, t, 'maxPerDay', 6); // 하루 수업 상한은 「몰기」일 때만 읽힌다
         const extra = days - Math.ceil(list.length / per);
         if (extra > 0) out.push({ teacher_id: t, n: extra });
       } else {
@@ -337,7 +344,7 @@ export function resolveWeights(stored) {
 export function ruleScore(code, state, levels = {}, weights = DEFAULT_WEIGHTS) {
   const meta = SOFT_RULES[code];
   if (!meta || levels?.[code] === LEVEL_OFF) return { count: 0, score: 0, violations: [] };
-  if (meta.optional && !state.options?.[code]) return { count: 0, score: 0, violations: [] };
+  if (meta.optional && !state.options?.[code] && !(code === 'oneSubjectDay' && anyTeacherOneSubject(state))) return { count: 0, score: 0, violations: [] };
   const w = resolveWeights(weights);
   const band = w.ruleBand[code] || meta.band;
   const tier = new Map((state.teachers || []).map((t) => [t.id, t.tier]));
