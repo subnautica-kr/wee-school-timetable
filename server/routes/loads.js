@@ -177,6 +177,11 @@ export function loadsRouter(pool) {
         if (!rows[0]) return false;
       }
     }
+    // 반은 지금 학기 것만 — 지난 학기의 같은 이름 반을 잇지 않는다(T-1476 · 런15)
+    if (data.classroom_id) {
+      const t = await currentTerm(pool, req.orgId);
+      if (!(await pool.query(`SELECT 1 FROM classroom WHERE id = $1 AND org_id = $2 AND term_id = $3 AND deleted_at IS NULL`, [data.classroom_id, req.orgId, t.id])).rows[0]) return false;
+    }
     return true;
   }
   const loadWarn = async (req, d, row = null) => [...limitWarnings(await loadConfig(pool, req.orgId), { loadPerWeek: d.weekly_hours ?? 0, block: d.block ?? 0 }), ...roomWarnings(row ?? d, d)];
