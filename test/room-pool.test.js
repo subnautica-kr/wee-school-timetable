@@ -4,11 +4,11 @@ import assert from 'node:assert/strict';
 import { HAS_DB, PW, setup } from './sec-helpers.js';
 import { generate } from '../web/src/gen/core.js';
 
-test('같은 종류 특별실(과학1실·과학2실): 두 반이 같은 시각에 다른 방으로, 방이 모자라면 못 놓고 경고', () => {
+test('학교가 만든 특별실 묶음(과학1실·과학2실): 두 반이 같은 시각에 다른 방으로, 방이 모자라면 못 놓고 경고', () => {
   const classrooms = [1, 2, 3].map((id) => ({ id, grade: 3, class_no: id }));
   const rooms = [{ id: 10, name: '과학1실' }, { id: 11, name: '과학2실' }, { id: 12, name: '강당' }];
-  const mk = (n, hours) => ({ classrooms: classrooms.slice(0, n), periods: { grades: { 3: { periods: 1, lunchAfter: 0 } } }, days: 1, rooms,
-    lines: classrooms.slice(0, n).map((c) => ({ classroom_id: c.id, membership_id: 100 + c.id, subject_id: 1, special_room_id: 10, weekly_hours: hours })), pins: [] });
+  const mk = (n, hours) => ({ classrooms: classrooms.slice(0, n), periods: { grades: { 3: { periods: 1, lunchAfter: 0 } } }, days: 1, rooms, room_groups: [{ id: 20, room_ids: [10, 11] }],
+    lines: classrooms.slice(0, n).map((c) => ({ classroom_id: c.id, membership_id: 100 + c.id, subject_id: 1, room_group_id: 20, weekly_hours: hours })), pins: [] });
   const ok = generate(mk(2, 1), { k: 1, perMs: 300 });
   assert.equal(ok.candidates[0].unplaced.length, 0);
   assert.deepEqual(ok.candidates[0].cells.map((c) => c.special_room_id).sort(), [10, 11]); // 한 교시 하루 — 같은 칸이라 방이 갈려야 한다
