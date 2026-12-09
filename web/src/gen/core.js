@@ -765,9 +765,12 @@ export function generate(input, { k = 8, perMs = 3000, seed = 1, softScore = () 
     const r = solve(prep, { seed: seed + i * 7919, strategy: i, deadline: s0 + perMs, init });
     let soft = 0;
     try { soft = Number(softScore({ cells: r.cells, input })) || 0; } catch { soft = 0; }
-    out.push({ ...r, soft, strategy: i, ms: Date.now() - s0 });
+    // 특별실 날·교실 날 갈래별 수(T-1469) — 규칙이 꺼져 있으면 필드 자체를 안 싣는다(점수·배치와 무관한 세기)
+    let roomDayKinds = null;
+    try { roomDayKinds = softScore.kindCounts?.({ cells: r.cells, input }) ?? null; } catch { roomDayKinds = null; }
+    out.push({ ...r, soft, ...(roomDayKinds ? { roomDayKinds } : {}), strategy: i, ms: Date.now() - s0 });
     // candidates: 지금까지 만든 것을 줄 세운 중간 결과(탭을 닫아도 이어 쓰도록 메인 스레드가 저장한다)
-    onProgress?.({ done: i + 1, k, hard: r.hard, rr: r.rr, candidates: [...out].sort((a, b) => a.hard - b.hard || a.rr - b.rr || a.soft - b.soft).map((c, rank) => ({ rank, hard: c.hard, rr: c.rr, gaps: c.gaps, soft: c.soft, cells: c.cells, unplaced: c.unplaced, warnings: c.warnings })) });
+    onProgress?.({ done: i + 1, k, hard: r.hard, rr: r.rr, candidates: [...out].sort((a, b) => a.hard - b.hard || a.rr - b.rr || a.soft - b.soft).map((c, rank) => ({ rank, hard: c.hard, rr: c.rr, gaps: c.gaps, soft: c.soft, ...(c.roomDayKinds ? { roomDayKinds: c.roomDayKinds } : {}), cells: c.cells, unplaced: c.unplaced, warnings: c.warnings })) });
   }
   out.sort((a, b) => a.hard - b.hard || a.rr - b.rr || a.soft - b.soft);
   return { candidates: out.map((c, rank) => ({ ...c, rank })), skipped: prep.skipped.length, ms: Date.now() - t0 };

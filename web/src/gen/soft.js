@@ -407,6 +407,14 @@ export function ruleScore(code, state, levels = {}, weights = DEFAULT_WEIGHTS) {
   return { count, score, violations };
 }
 
+// roomDaySplit 갈래별 수(T-1469) — 화면용 세기만(점수와 무관). 규칙이 꺼져 있으면(options·수위 끔) null.
+// 돌려주는 값: { mixedDays: 섞인 날 수, scatteredRoomDays: 흩어진 특별실 날 수, sharedRoomDays: 방을 나눠 쓴 날 수 }
+export function roomDayKindCounts(state, levels = {}) {
+  if (levels?.roomDaySplit === LEVEL_OFF || !state.options?.roomDaySplit) return null;
+  const sum = (kind) => rules.roomDaySplit(state).filter((v) => v.kind === kind).reduce((a, v) => a + (v.n ?? 1), 0);
+  return { mixedDays: sum(ROOM_DAY_KIND.MIXED), scatteredRoomDays: sum(ROOM_DAY_KIND.SCATTERED), sharedRoomDays: sum(ROOM_DAY_KIND.SHARED) };
+}
+
 // 전체 점수 — 낮을수록 좋다. { total, byRule: {code: {count, score}} }
 export function softScore(state, levels = {}, weights = DEFAULT_WEIGHTS) {
   const byRule = {};

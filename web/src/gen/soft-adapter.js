@@ -5,7 +5,7 @@ import { combinedOf } from './overlap.js';
 import { PIN_TARGET, PIN_FIXED, separateTeachers } from './core.js';
 import { PIN_KIND } from '../../../shared/codes.js';
 import { periodsMax } from '../../../shared/periods.js';
-import { resolveWeights, softScore as softTotal, SOFT_RULES } from './soft.js';
+import { resolveWeights, softScore as softTotal, roomDayKindCounts, SOFT_RULES } from './soft.js';
 
 // 재료 해석 셋(회피 칸·숫자 값·선생님 세부값)은 생성기 배치 점수(core.js)도 같이 읽어 resolve.js 에 둔다(T-1463) — 여기선 그대로 내보낸다
 export { resolveAvoid, resolveParams, resolveTeacherPrefs } from './resolve.js';
@@ -46,7 +46,7 @@ export function makeSoftScore(input) {
   // 복식 묶음: 같은 묶음 반들의 같은 교사·교과·요일·교시 칸은 한 수업 — 교사 기준 규칙에선 한 번만 센다(dup 표시)
   const groupOf = new Map();
   combinedOf(input?.small).forEach((g, i) => g.forEach((id) => groupOf.set(String(id), i)));
-  return ({ cells }) => {
+  const buildState = ({ cells }) => {
     const ids = new Set();
     const seen = new Set();
     const secondCells = [];
@@ -82,6 +82,10 @@ export function makeSoftScore(input) {
       roomCap,
     };
     state.teachers = [...ids].map((id) => ({ id, tier: Number(tiers[id]) || 2 }));
-    return softTotal(state, levels, weights).total;
+    return state;
   };
+  const fn = (arg) => softTotal(buildState(arg), levels, weights).total;
+  // 갈래별 수(T-1469) — 규칙이 꺼져 있으면 null. 점수 함수와 같은 재료로 센다
+  fn.kindCounts = (arg) => roomDayKindCounts(buildState(arg), levels);
+  return fn;
 }
