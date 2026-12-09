@@ -3,7 +3,7 @@ import { Alert, Button, Group, SegmentedControl, Select, Stack, Text } from '@ma
 import { api, pinsBulk } from '../api.js';
 import { useOrgConfig } from '../orgConfig.js';
 import { t, 값이름 as valueName } from '../../../shared/text/index.js'; // 문구-예외: 함수 이름
-import { PIN_KIND, buildBody, cellExists, cellKey, countsOf, gridShape, pinMap, planHead, toggleCell } from './pinGrid.js';
+import { PIN_KIND, actionsFor, buildBody, cellExists, cellLook, cellKey, countsOf, gridShape, pinMap, planHead, toggleCell } from './pinGrid.js';
 
 // 읽기 전용 목록 하나를 불러온다(null = 아직)
 function useList(path) {
@@ -41,7 +41,7 @@ export default function PinGrid({ P, kind, onChanged }) {
   const mine = useMemo(() => pinMap(pins, target), [pins, target]);
   const subjectName = (id) => (subjects || []).find((x) => x.id === id)?.name ?? '';
 
-  const pickTarget = (v) => { setTarget(v); setPicked(new Set()); setRes(null); setMsg(''); setErr(''); };
+  const pickTarget = (v) => { setTarget(v); if (!actionsFor(kind).includes(action)) setAction(PIN_KIND.BAN); setPicked(new Set()); setRes(null); setMsg(''); setErr(''); };
   const press = (w, p) => setPicked((s) => toggleCell(s, w, p));
   const send = async () => {
     setBusy(true); setErr(''); setMsg('');
@@ -69,14 +69,15 @@ export default function PinGrid({ P, kind, onChanged }) {
     try { await api('POST', `${P}/school-setup/undo`, { batchId: res.batchId }); setRes(null); setMsg(t('school.pin.grid_undone')); reloadPins(); onChanged?.(); } catch (e) { setErr(e.message); } finally { setBusy(false); }
   };
   const counts = res ? countsOf(res) : null;
-  const actions = [PIN_KIND.FIX, PIN_KIND.BAN, PIN_KIND.RELEASE].map((k) => ({ value: k, label: k === PIN_KIND.RELEASE ? t('school.pin.grid_release') : valueName('pin.kind', k) }));
+  const actions = actionsFor(kind).map((k) => ({ value: k, label: k === PIN_KIND.RELEASE ? t('school.pin.grid_release') : valueName('pin.kind', k) }));
 
   return (
     <Stack gap="xs" data-testid="pin-grid">
       <Text size="xs" c="dimmed">{t('school.pin.grid_hint')}</Text>
-      <Group align="end">
+      {actions.some((a) => a.value === PIN_KIND.AVOID) && <Text size="xs" c="dimmed" data-testid="pin-avoid-hint">{t('school.pin.grid_avoid_hint')}</Text>}
+      <Group align="end" gap="xs">
         <Select placeholder={valueName('pin.target_kind', kind)} data={targets} value={target} onChange={pickTarget} searchable w={150} />
-        <SegmentedControl size="xs" value={action} onChange={setAction} data={actions} />
+        <SegmentedControl size="xs" style={{ maxWidth: '100%' }} value={action} onChange={setAction} data={actions} />
         {action === PIN_KIND.FIX && kind === PIN_KIND.CLASS && <Select placeholder={t('school.pin.subject_ph')} description={t('school.pin.subject_hint')} clearable data={(subjects || []).map((x) => ({ value: String(x.id), label: x.name }))} value={subject} onChange={setSubject} w={140} />}
       </Group>
       {!target ? <Text size="sm" c="dimmed">{t('school.pin.grid_pick_target')}</Text> : (
@@ -95,12 +96,14 @@ export default function PinGrid({ P, kind, onChanged }) {
                   {DAYS.map((d, di) => {
                     const w = di + 1;
                     const on = picked.has(cellKey(w, p));
-                    const pin = (mine.get(cellKey(w, p)) || [])[0];
-                    const text = pin ? `${valueName('pin.kind', pin.kind)}${pin.subject_id ? ` ${subjectName(pin.subject_id)}` : ''}` : '';
+                    const { main: pin, corner } = cellLook(mine.get(cellKey(w, p)));
+                    const avoidOnly = pin?.kind === PIN_KIND.AVOID;
+                    const text = pin ? `${avoidOnly ? t('school.pin.grid_avoid_mark') : valueName('pin.kind', pin.kind)}${pin.subject_id ? ` ${subjectName(pin.subject_id)}` : ''}` : '';
                     return (
                       <td key={d} style={{ padding: 2 }}>
-                        <Button size="compact-sm" w={64} px={2} variant={on ? 'filled' : pin ? 'light' : 'default'} color={pin?.kind === PIN_KIND.FIX ? 'blue' : 'gray'} disabled={!cellExists(shape, w, p)} title={text || undefined} aria-pressed={on} aria-label={t('school.pin.grid_cell_label', { 요일: d, 교시: p })} data-testid={`pin-cell-${w}-${p}`} onClick={() => press(w, p)}>
+                        <Button size="compact-sm" w={64} px={2} variant={on ? 'filled' : pin ? (avoidOnly ? 'outline' : 'light') : 'default'} color={pin?.kind === PIN_KIND.FIX ? 'blue' : avoidOnly ? 'yellow' : 'gray'} style={{ position: 'relative' }} data-pin-kind={pin?.kind} disabled={!cellExists(shape, w, p)} title={pin ? `${valueName('pin.kind', pin.kind)}${pin.subject_id ? ` ${subjectName(pin.subject_id)}` : ''}${corner ? ` · ${t('school.pin.grid_avoid_corner_title')}` : ''}` : undefined} aria-pressed={on} aria-label={t('school.pin.grid_cell_label', { 요일: d, 교시: p })} data-testid={`pin-cell-${w}-${p}`} onClick={() => press(w, p)}>
                           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 11 }}>{on ? '✓' : ''}{text}</span>
+                          {corner && <span data-testid={`pin-corner-${w}-${p}`} style={{ position: 'absolute', top: 0, right: 2, fontSize: 9, lineHeight: 1 }}>{t('school.pin.grid_avoid_mark')}</span>}
                         </Button>
                       </td>
                     );
