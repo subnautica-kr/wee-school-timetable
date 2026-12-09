@@ -26,8 +26,13 @@ test('2·3. 겸임 실패 응답이 같고 · 예약 겹침은 409+목록, force
   const url = `/api/orgs/${f.orgB}/roster/concurrent`;
   const none = await b.call('POST', url, { loginId: 'no-such-id-zz' });
   const dup = await b.call('POST', url, { loginId: f.users.adminB.loginId }); // 이미 이 기관 소속
-  assert.equal(none.status, dup.status);
-  assert.deepEqual(none.json, dup.json);
+  // T-1440: 이미 이 학교 소속은 409 account_in_org · 없는 아이디는 202 — 남의 학교 계정과 구별되지 않는다(있는지 못 캠)
+  assert.equal(dup.status, 409);
+  assert.equal(dup.json.code ?? dup.json.error, 'roster.err.account_in_org');
+  assert.equal(none.status, 202);
+  const other = await b.call('POST', url, { loginId: f.users.staffA.loginId });
+  assert.equal(other.status, 202);
+  assert.deepEqual(Object.keys(none.json).sort(), Object.keys(other.json).sort());
 
   const a = await f.as('adminA');
   const P = `/api/orgs/${f.orgA}`;

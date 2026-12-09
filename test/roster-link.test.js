@@ -6,6 +6,7 @@ import { setupSchoolEnv, HAS_DB } from './fixtures/school-env.js';
 import { runCleanups, DAY_MS } from '../server/cleanup.js';
 import { INVITE_RE } from '../server/invite.js';
 import { t } from '../shared/text/index.js';
+import { acceptRequest } from './fixtures/link-accept.js';
 
 const skip = !HAS_DB && 'DATABASE_URL 없음';
 
@@ -27,11 +28,15 @@ test('명단 계정 연결: 세 갈래 · 해제 · 묶음 · 30일 · 초대 �
     const lLee = await line(`${tag}이`, '1981-02-03');
     const lMiss = await line(`${tag}박`, '1990-05-05');
 
-    await tt.test('갈래 ① 아이디로 연결 — 경고가 없으면 바로 연결', async () => {
-      const r = await call('POST', `${P}/roster/${lKim}/link`, { loginId: `${tag}-kim` });
-      assert.equal(r.status, 200, JSON.stringify(r.json));
-      assert.equal(r.json.userId, kim);
-      assert.equal(r.json.loginId, `${tag}-kim`);
+    await tt.test('갈래 ① 아이디로 연결 — 연결 요청(202) → 계정 주인이 승낙하면 연결(T-1440)', async () => {
+      const q = await call('POST', `${P}/roster/${lKim}/link`, { loginId: `${tag}-kim` });
+      assert.equal(q.status, 202, JSON.stringify(q.json));
+      assert.equal(q.json.requested, true);
+      assert.equal(q.json.loginId, `${tag}-kim`);
+      assert.equal((await one(`SELECT user_id FROM membership WHERE id = $1`, [lKim])).user_id, null, '승낙 전엔 안 잇는다');
+      const r = await acceptRequest(pool, q.json.requestId);
+      assert.equal(r.ok, true, JSON.stringify(r));
+      assert.equal(r.membershipId, lKim);
       const row = (await call('GET', `${P}/roster`)).json.find((x) => x.id == lKim);
       assert.equal(row.hasAccount, true);
       // 이미 연결된 줄에 또
@@ -39,22 +44,20 @@ test('명단 계정 연결: 세 갈래 · 해제 · 묶음 · 30일 · 초대 �
       assert.equal(again.json.code, 'roster.err.line_taken');
     });
 
-    await tt.test('갈래 ① 경고 둘 — 이름·생년월일 다름 / 같은 사람 계정이 또 있음 → 「그래도 연결」', async () => {
-      const diff = await call('POST', `${P}/roster/${lMiss}/link`, { loginId: `${tag}-lee` }, { expect: 409 });
-      assert.equal(diff.json.needConfirm, true);
-      assert.deepEqual(diff.json.warnings.map((w) => w.code).sort(), ['birth', 'name']);
-      const dup = await call('POST', `${P}/roster/${lLee}/link`, { loginId: `${tag}-lee` }, { expect: 409 });
-      assert.equal(dup.json.needConfirm, true);
-      const other = dup.json.warnings.find((w) => w.code === 'other');
-      assert.ok(other, JSON.stringify(dup.json));
-      assert.deepEqual(other.accounts.map((a) => a.loginId), [`${tag}-lee2`]);
-      assert.equal(other.text, t('roster.link_warn.other', { 아이디: `${tag}-lee2` }));
-      assert.equal((await one(`SELECT user_id FROM membership WHERE id = $1`, [lLee])).user_id, null); // 경고 단계에선 안 잇는다
-      const ok = await call('POST', `${P}/roster/${lLee}/link`, { loginId: `${tag}-lee`, force: true });
-      assert.equal(ok.status, 200);
+    await tt.test('갈래 ① 경고 단계 없음 — 이름·생년월일이 달라도 · 같은 사람 계정이 또 있어도 · 없는 아이디도 같은 202(T-1440)', async () => {
+      const diff = await call('POST', `${P}/roster/${lMiss}/link`, { loginId: `${tag}-lee` });
+      assert.equal(diff.status, 202, JSON.stringify(diff.json));
+      assert.equal(diff.json.needConfirm, undefined);
+      const dup = await call('POST', `${P}/roster/${lLee}/link`, { loginId: `${tag}-lee` });
+      assert.equal(dup.status, 202);
+      assert.equal(dup.json.warnings, undefined);
+      assert.equal((await one(`SELECT user_id FROM membership WHERE id = $1`, [lLee])).user_id, null); // 요청 단계에선 안 잇는다
+      const ok = await acceptRequest(pool, dup.json.requestId);
+      assert.equal(ok.ok, true, JSON.stringify(ok));
       assert.equal(Number((await one(`SELECT user_id FROM membership WHERE id = $1`, [lLee])).user_id), lee);
-      const none = await call('POST', `${P}/roster/${lMiss}/link`, { loginId: `${tag}-nobody` }, { expect: 404 });
-      assert.equal(none.json.code, 'roster.err.account_not_found');
+      const none = await call('POST', `${P}/roster/${lMiss}/link`, { loginId: `${tag}-nobody` });
+      assert.equal(none.status, 202);
+      assert.deepEqual(Object.keys(none.json).sort(), Object.keys(diff.json).sort());
     });
 
     await tt.test('갈래 ② 계정 만들어 주기 — 임시 비밀번호 한 번 · 줄 이름·생년월일로 계정', async () => {
@@ -89,7 +92,9 @@ test('명단 계정 연결: 세 갈래 · 해제 · 묶음 · 30일 · 초대 �
       assert.equal(exp.d.days, 7);
       // 연결(아이디로)되면 살아 있던 코드도 무효
       const jung = await user('jung', `${tag}정`); userIds.push(jung);
-      assert.equal((await call('POST', `${P}/roster/${lc}/link`, { loginId: `${tag}-jung` })).status, 200);
+      const qj = await call('POST', `${P}/roster/${lc}/link`, { loginId: `${tag}-jung` });
+      assert.equal(qj.status, 202);
+      assert.equal((await acceptRequest(pool, qj.json.requestId)).ok, true);
       const live = await one(`SELECT count(*)::int AS n FROM invite_code WHERE membership_id = $1 AND used_at IS NULL AND revoked_at IS NULL`, [lc]);
       assert.equal(live.n, 0);
       const no = await call('POST', `${P}/roster/${lc}/invite`, undefined, { expect: 409 });
@@ -128,8 +133,10 @@ test('명단 계정 연결: 세 갈래 · 해제 · 묶음 · 30일 · 초대 �
       assert.equal(r.json.dormant, true);
       assert.ok((await one(`SELECT dormant_at FROM app_user WHERE id = $1`, [lee])).dormant_at);
       assert.equal((await call('GET', `${P}/roster/unlinked`)).json.some((x) => x.userId === lee), false);
-      // 내보낸 계정도 아이디로 다시 연결된다(휴면 풀림)
-      assert.equal((await call('POST', `${P}/roster/${lLee}/link`, { loginId: `${tag}-lee`, force: true })).status, 200);
+      // 내보낸 계정도 아이디로 다시 연결된다(휴면 풀림) — 연결 요청을 승낙하면
+      const ql = await call('POST', `${P}/roster/${lLee}/link`, { loginId: `${tag}-lee`, force: true });
+      assert.equal(ql.status, 202);
+      assert.equal((await acceptRequest(pool, ql.json.requestId)).ok, true);
       assert.equal((await one(`SELECT dormant_at FROM app_user WHERE id = $1`, [lee])).dormant_at, null);
     });
 

@@ -135,6 +135,7 @@ registerCleanup('signup.unapproved', async (db, now) => {
         AND signed_up_at < $1::timestamptz - make_interval(days => $2)
         AND NOT EXISTS (SELECT 1 FROM membership m WHERE m.user_id = u.id AND m.deleted_at IS NULL)
         AND NOT EXISTS (SELECT 1 FROM unlinked_account x WHERE x.user_id = u.id AND x.resolved_at IS NULL AND x.expires_at > $1)
+        AND NOT EXISTS (SELECT 1 FROM link_request lr WHERE lr.user_id = u.id AND lr.status = 'open') -- keep while a link request is open (T-1440)
       RETURNING id`,
     [now, PENDING_DAYS],
   )).rows;

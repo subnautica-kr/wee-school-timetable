@@ -44,10 +44,19 @@ test('겸임: 아이디·비번만으로 로그인 → 소속 하나면 바로, 
 
   // 기관 관리자(B)가 다른 기관 사람(staffA)을 ID 로 데려온다
   const b = await f.as('adminB');
+  // T-1440: 데려오기는 계정 주인에게 가는 요청(202) — 주인이 승낙해야 겸임이 선다
   const add = await b.call('POST', `/api/orgs/${f.orgB}/roster/concurrent`, { loginId: f.users.staffA.loginId, role: '교직원' });
-  assert.equal(add.status, 201);
-  assert.equal((await b.call('POST', `/api/orgs/${f.orgB}/roster/concurrent`, { loginId: f.users.staffA.loginId })).status, 404); // 이미 소속도 「없음」과 같은 응답
-  assert.equal((await b.call('POST', `/api/orgs/${f.orgB}/roster/concurrent`, { loginId: 'no-such-id-zz' })).status, 404);
+  assert.equal(add.status, 202, JSON.stringify(add.json));
+  assert.equal(add.json.requested, true);
+  const { acceptRequest } = await import('./fixtures/link-accept.js');
+  const acc = await acceptRequest(f.pool, add.json.requestId);
+  assert.ok(!acc.error, JSON.stringify(acc));
+  assert.equal(acc.isConcurrent, true);
+  // 이미 이 학교 명단에 있는 계정은 409 account_in_org · 없는 아이디는 남의 학교 계정과 같은 202(있는지 못 캔다)
+  const dup = await b.call('POST', `/api/orgs/${f.orgB}/roster/concurrent`, { loginId: f.users.staffA.loginId });
+  assert.equal(dup.status, 409);
+  const none = await b.call('POST', `/api/orgs/${f.orgB}/roster/concurrent`, { loginId: 'no-such-id-zz' });
+  assert.equal(none.status, 202);
   const n = (await f.pool.query(`SELECT count(*)::int AS n FROM audit_log WHERE org_id = $1 AND action = 'roster.concurrent-add'`, [f.orgB])).rows[0].n;
   assert.equal(n, 1);
   const s = await f.as('staffA');

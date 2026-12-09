@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { setupSchoolEnv, HAS_DB } from './fixtures/school-env.js';
 import { MEMBER_STATUS } from '../shared/codes.js';
 import { t } from '../shared/text/index.js';
+import { acceptRequest } from './fixtures/link-accept.js';
 
 const skip = !HAS_DB && 'DATABASE_URL 없음';
 
@@ -41,14 +42,20 @@ test('명단 일괄 연결: 셋으로 나눔 · 겸임 · 자동 승인 · 줄�
     { loginId: `${tag}-kim` },
   ]);
   assert.equal(r.status, 200, JSON.stringify(r.json));
-  await tt.test('줄마다 linked·pending·check 로 나뉜다', async () => {
+  await tt.test('줄마다 linked·pending·check 로 나뉜다 — 소속 없는 계정·없는 아이디는 연결 요청(pending · 경고 없이 같은 꼴, T-1440)', async () => {
     const g = r.json.results.map((x) => x.group);
-    assert.deepEqual(g, ['linked', 'pending', 'check', 'check', 'check', 'check', 'check']);
-    assert.deepEqual(r.json.results.slice(2).map((x) => x.code), ['name', 'line_not_found', 'line_ambiguous', 'account_not_found', 'bad_input']);
+    assert.deepEqual(g, ['pending', 'pending', 'pending', 'check', 'check', 'pending', 'check']);
+    assert.deepEqual(r.json.results.filter((x) => x.group === 'check').map((x) => x.code), ['line_not_found', 'line_ambiguous', 'bad_input']);
     assert.ok(r.json.results.every((x) => x.msg));
-    assert.deepEqual(r.json.counts, { linked: 1, pending: 1, check: 5 });
-    assert.equal(Number(await userOf(lKim)), kim);
+    assert.deepEqual(r.json.counts, { linked: 0, pending: 4, check: 3 });
+    for (const i of [0, 2, 5]) {
+      assert.equal(r.json.results[i].requested, true);
+      assert.equal(r.json.results[i].msg, t('roster.bulk_link.requested'));
+    }
+    assert.equal(await userOf(lKim), null, '승낙 전엔 안 잇는다');
     assert.equal(await userOf(lDiff), null);
+    assert.equal((await acceptRequest(pool, r.json.results[0].requestId)).ok, true);
+    assert.equal(Number(await userOf(lKim)), kim);
   });
   await tt.test('승인 대기 줄은 전출 요청을 남기고 줄은 아직 안 잇는다', async () => {
     const p = r.json.results[1];
@@ -57,10 +64,13 @@ test('명단 일괄 연결: 셋으로 나눔 · 겸임 · 자동 승인 · 줄�
     assert.equal((await one(`SELECT count(*)::int AS n FROM transfer_request WHERE user_id = $1 AND to_org = $2 AND status = 'waiting'`, [park, orgId])).n, 1);
     assert.ok(await one(`SELECT 1 FROM transfer_request WHERE id = $1 AND from_org = $2`, [p.requestId, o1]));
   });
-  await tt.test('겸임 표시면 요청 없이 겸임으로 잇는다', async () => {
+  await tt.test('겸임 표시면 전출 요청 대신 연결 요청 — 승낙하면 겸임으로 잇는다(T-1440)', async () => {
     const c = await bulk([{ membershipId: lConc, loginId: `${tag}-conc` }], { concurrent: true });
-    assert.equal(c.json.results[0].group, 'linked');
-    assert.equal(c.json.results[0].isConcurrent, true);
+    assert.equal(c.json.results[0].group, 'pending');
+    assert.equal(c.json.results[0].requested, true);
+    assert.equal(await userOf(lConc), null);
+    const a = await acceptRequest(pool, c.json.results[0].requestId);
+    assert.equal(a.isConcurrent, true);
     assert.equal(Number(await userOf(lConc)), conc);
   });
   await tt.test('보내는 학교가 자동 승인이면 그 자리에서 연결', async () => {
