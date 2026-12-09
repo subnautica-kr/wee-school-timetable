@@ -5,6 +5,7 @@ import { applyPlans, labelBatch, makeWorkbook, openBatch, planSheet, readWorkboo
 import { addNames, loadsSpec, nameText, newNames, NAME_KINDS, pinsSpec, similarText } from './loadsImport.js';
 import { gradeSpec, roomsSpec, dropAny, dropAsk } from './schoolImport.js';
 import { isWideRows, planWide } from './loadsWide.js';
+import { fillLoadsWide, wideHelpLines } from './loadsWideTemplate.js';
 
 // 한 파일 길(T-1394w) — 다섯 시트(학교 기본·특별실·명단·시수표·고정금지)를 한 파일·한 트랜잭션·한 되돌리기 묶음으로.
 // 받기(wholeWorkbook) · 미리 보기(previewWhole — 반영해 보고 되감음) · 반영(applyWhole). 명단 탭 길(/roster/excel*)과
@@ -29,7 +30,9 @@ export async function wholeWorkbook(db, orgId, { path = 'setup' } = {}) {
   const data = {};
   const ctx = {};
   for (const spec of WHOLE_ORDER) { ctx[spec.name] = await spec.context(db, orgId); data[spec.name] = await spec.rows(db, orgId, ctx[spec.name]); }
-  return makeWorkbook(WHOLE_ORDER, data, { ctx, path });
+  // 시수표 시트는 반 고르기(가로표) 꼴로 — 올릴 땐 planOne 이 가로표 꼴을 알아본다(T-1451)
+  const custom = { loads: { help: wideHelpLines(), fill: (wb) => fillLoadsWide(wb, db, orgId, { help: false, listSheet: t('school.excel_wide.list_sheet') }) } };
+  return makeWorkbook(WHOLE_ORDER, data, { ctx, path, custom });
 }
 
 // 여러 시트의 처음 보는 이름을 한 덩이로(묻는 상자 하나)
