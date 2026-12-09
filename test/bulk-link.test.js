@@ -59,7 +59,8 @@ test('명단 일괄 연결: 셋으로 나눔 · 겸임 · 자동 승인 · 줄�
   });
   await tt.test('승인 대기 줄은 전출 요청을 남기고 줄은 아직 안 잇는다', async () => {
     const p = r.json.results[1];
-    assert.ok(p.requestId && p.expiresAt && p.msg === t('roster.bulk_link.pending'));
+    // T-1442: 새 전출 요청은 만료 없이 기다린다 — expiresAt 은 비어(null) 온다
+    assert.ok(p.requestId && p.expiresAt === null && p.msg === t('roster.bulk_link.pending'));
     assert.equal(await userOf(lPark), null);
     assert.equal((await one(`SELECT count(*)::int AS n FROM transfer_request WHERE user_id = $1 AND to_org = $2 AND status = 'waiting'`, [park, orgId])).n, 1);
     assert.ok(await one(`SELECT 1 FROM transfer_request WHERE id = $1 AND from_org = $2`, [p.requestId, o1]));

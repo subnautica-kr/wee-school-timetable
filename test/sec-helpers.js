@@ -102,6 +102,8 @@ export async function setup(t, appOpts = {}) {
   B.booking = await q(`INSERT INTO booking (org_id, special_room_id, on_date, period, membership_id) VALUES ($1, $2, '2026-11-16', 1, $3) RETURNING id`, [f.orgB, B.room, B.mem]);
   B.lock = await q(`INSERT INTO room_lock (org_id, special_room_id, weekday, period) VALUES ($1, $2, 2, 2) RETURNING id`, [f.orgB, B.room]);
   B.att = await q(`INSERT INTO attendance (org_id, term_id, membership_id, on_date, hours) VALUES ($1,$2,$3,'2026-11-03',1) RETURNING id`, [f.orgB, B.term, B.mem]);
+  // T-1440 연결 요청 — B 학교가 낸 것(거두기 DELETE 를 A 세션이 두드려도 404 · 상태 그대로)
+  B.linkReq = await q(`INSERT INTO link_request (org_id, login_id, kind, created_by) VALUES ($1, 'b-someone', 'link', $2) RETURNING id`, [f.orgB, f.users.adminB.uid]);
   f.B = B;
   const A = {};
   A.term = await q(`INSERT INTO term (org_id, year, semester) VALUES ($1, 2026, 2) RETURNING id`, [f.orgA]);
