@@ -90,7 +90,7 @@ export default function AdminOrgs() {
   });
   const askDeleteUser = (a) => del({
     title: delUserTitle(a), danger: true, typeLabel: t('admin.orgs.delete_user_type'), expect: a.loginId, yes: t('admin.orgs.delete_user_yes'),
-    lead: delUserLead(a),
+    lead: delUserLead(a), previewPath: `/admin/users/${a.userId}/delete-preview`,
     run: (typed) => guarded((force) => api('DELETE', `/admin/users/${a.userId}`, force ? { confirm: typed, force: true } : { confirm: typed })),
     onDone: () => openReset(reset.org),
   });

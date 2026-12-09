@@ -69,6 +69,18 @@ export function createApp(pool, opts = {}) {
         : v && typeof v === 'object' ? Object.entries(v).some(([k, x]) => k.includes('\u0000') || hasNul(x, depth + 1)) : false;
   app.use((req, res, next) => (hasNul(req.body) || hasNul(req.query) ? res.status(400).json({ error: t('admin.err.bad_input') }) : next()));
 
+  // 건강 확인(런6) — `/` 는 서버만 본다(Render 가 보는 주소라 그대로 둔다). 이 주소는 DB 에 짧은 쿼리를 날려 실패·시간 초과면 503.
+  app.get('/healthz/db', async (req, res) => {
+    let timer;
+    try {
+      await Promise.race([
+        pool.query('SELECT 1'),
+        new Promise((_, no) => { timer = setTimeout(() => no(new Error('timeout')), opts.dbCheckMs ?? 2000); }),
+      ]);
+      res.set('Cache-Control', 'no-store').json({ ok: true });
+    } catch { res.set('Cache-Control', 'no-store').status(503).json({ ok: false }); } finally { clearTimeout(timer); }
+  });
+
   const sessionSecret = secret('SESSION_SECRET') || (opts.testMode ? 'test-secret' : null);
   if (!sessionSecret) throw new Error(t('admin.srv_boot.no_session_secret'));
   app.use(
