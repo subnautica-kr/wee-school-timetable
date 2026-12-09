@@ -14,6 +14,7 @@ import { SCHOOL_TAB_FEATURE, visibleTabs } from '../features.js';
 import { MenuIntro } from '../grid/Guide.jsx';
 import { useConfirm } from '../Confirm.jsx';
 import { cascadeOpts, useDelete } from '../DeleteDialog.jsx';
+import { pickerRows } from '../admin/teacherSettingsView.js';
 import LoadUpload from './LoadUpload.jsx';
 import { findPerson, withCurrent, markedName, vacantText } from '../grid/vacant.js';
 import SpecialRooms, { warnTexts } from './SpecialRooms.jsx';
@@ -517,11 +518,13 @@ function Pins({ P, admin, kind }) {
   const [people] = useLoad(`${P}/specialists`);
   const [classes] = useLoad(`${P}/classrooms`);
   const [rooms] = useLoad(`${P}/special-rooms`);
-  const targets = kind === PIN.TEACHER ? (people || []).map((x) => ({ value: String(x.membership_id), label: x.name }))
+  const [f, setF] = useState({ kind: PIN.BAN, weekday: '1', period: 1 });
+  const [showAll, setShowAll] = useState(false); // 수업 없는 사람도 보기
+  const { shown: pickPeople, hidden: pickHidden } = pickerRows(people || [], showAll, f.t);
+  const targets = kind === PIN.TEACHER ? pickPeople.map((x) => ({ value: String(x.membership_id), label: x.name }))
     : kind === PIN.CLASS ? (classes || []).map((x) => ({ value: String(x.id), label: `${x.grade}-${x.class_no}` }))
     : (rooms || []).map((x) => ({ value: String(x.id), label: x.name }));
   const [subjects] = useLoad(`${P}/subjects`);
-  const [f, setF] = useState({ kind: PIN.BAN, weekday: '1', period: 1 });
   const [error, setError] = useState('');
   const [gridOpen, setGridOpen] = useState(false);
   const [ask, box] = useConfirm();
@@ -544,6 +547,8 @@ function Pins({ P, admin, kind }) {
       {admin && (
         <Group align="end">
           <Select placeholder={valueName('pin.target_kind', kind)} data={targets} value={f.t ?? null} onChange={(v) => setF({ ...f, t: v })} w={130} />
+          {kind === PIN.TEACHER && <Switch size="xs" label={t('roster.teacher_set.show_all')} checked={showAll} onChange={(e) => setShowAll(e.currentTarget.checked)} />}
+          {kind === PIN.TEACHER && !showAll && pickHidden > 0 && <Text size="xs" c="dimmed">{t('roster.teacher_set.hidden', { 수: pickHidden })}</Text>}
           <Select data={DAYS.map((d, i) => ({ value: String(i + 1), label: d }))} value={f.weekday} onChange={(v) => setF({ ...f, weekday: v })} w={80} />
           <NumberInput min={1} description={t('school.pin.org_limit', { 값: org.limits.periods })} value={f.period} onChange={(v) => setF({ ...f, period: v })} w={80} suffix={t('school.basics.suffix_period')} />
           <Select data={[PIN.FIX, PIN.BAN].map((k) => ({ value: k, label: valueName('pin.kind', k) }))} value={f.kind} onChange={(v) => setF({ ...f, kind: v })} w={90} />

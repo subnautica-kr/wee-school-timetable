@@ -10,6 +10,7 @@ import { t } from '../../shared/text/index.js';
 import { CEIL, dutyWarnings, firstPeriodsOf, semesterCount, limitWarnings, loadConfig, schoolYearOf, semesterOf, withWarnings } from '../orgConfig.js';
 import { fail, inputFailer } from '../fail.js';
 import { draftParams } from '../draftScope.js';
+import { HAS_LOAD_SQL } from '../hasLoadSql.js';
 import { TERM_STATUS, PIN_KIND, PIN_TARGET, ROOM_PURPOSE, MEMBER_STATUS, DUTY_HOMEROOM, ROLE, DEFAULT_DRAFT_NAME } from '../../shared/codes.js';
 
 // 학교 기본: 학기 · 반 · 학년별 교시·점심 · 기본 교과 14 · 특별실 · 전담·비교과
@@ -533,7 +534,7 @@ export function schoolRouter(pool) {
   // ── 「전담·비교과」 탭: 담당 구분이 전담·비교과인 소속 ──
   r.get('/specialists', view, guard(async (req, res) => {
     const { rows } = await pool.query(
-      `SELECT m.id AS membership_id, m.name, m.duty FROM membership m
+      `SELECT m.id AS membership_id, m.name, m.duty, ${HAS_LOAD_SQL} AS "hasLoad" FROM membership m
        WHERE m.org_id = $1 AND m.deleted_at IS NULL AND m.status = '${MEMBER_STATUS.ACTIVE}' AND m.role IN ('${ROLE.ORG_ADMIN}','${ROLE.STAFF}') ORDER BY (m.duty IS NOT NULL AND m.duty <> '${DUTY_HOMEROOM}') DESC, m.name`,
       [req.orgId],
     );

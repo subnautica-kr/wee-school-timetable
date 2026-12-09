@@ -16,6 +16,8 @@ const SAFE = new Set(['COLS', 'CELL_COLS', 'SEL', 'BSEL', 'table', 'where', "set
   // 되살리기가 DB 에서 읽은 표·칸 이름은 TABLES·COLUMNS 허용 집합에 든 것만 여기까지 온다(밖이면 continue).
   // loadsWide.js(T-1446): 모듈 상단 DBCOLS 상수 배열에서 join 으로 만든 열 이름·자리표($n) 목록
   'DBCOLS_SQL', 'DBMARKS_SQL',
+  // hasLoadSql.js(T-1467): 모듈 상수 — 코드 상수(TERM_STATUS)만 박은 고정 조각
+  'HAS_LOAD_SQL',
   'STAMP', 'nameSql', 'termSql', 'guard', 'col', 'colType', 'pickCols']);
 const SAFE_RE = /^Number\([\w.]+\)$/;
 
