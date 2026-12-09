@@ -16,7 +16,7 @@ test('화면 키: 소개 글이 있는 키는 그대로 · 모르는 키·빈 �
 
 test('도움말 창: 화면별 소개 구획이 소개 자료·부품을 재사용하고 화면 키를 받는다', () => {
   const g = src('web/src/grid/Guide.jsx');
-  assert.ok(/function ScreenIntros\(\{ screen \}\)/.test(g) && /<ScreenIntros screen=\{screen\} \/>/.test(g));
+  assert.ok(/function ScreenIntros\(\{ screen(, features)? \}\)/.test(g) && /<ScreenIntros screen=\{screen\}[^>]*\/>/.test(g));
   assert.ok(/screenIntroKey\(screen, PITCH\)/.test(g) && /<Pitch k=\{sel\}/.test(g));
   assert.ok(/export function HelpModal\(\{[^}]*\bscreen\b/.test(g));
 });

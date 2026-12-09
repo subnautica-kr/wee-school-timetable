@@ -224,3 +224,24 @@ test('text-guard: 화면 문구에 과목·학급·교사(교사 티어·복식 
   }
   assert.deepEqual(bad, [], '화면 낱말은 교과·반·선생님으로 쓴다(교사 티어·복식 학급만 예외)');
 });
+
+// 순서 안내(T-1481 · 설계 「4차 요청·런칭 설계」 5번): 명단·특별실·고정·금지는 시수표·자동 생성의 앞 단계가 아니다 — 선결 조건처럼 읽히는 꼴 둘을 막는다.
+// 「시수표를 다 넣었으면」은 시수표 하나뿐인 조건이라 허용. 한 문장 안(마침표 전)에서만 본다.
+export const PREREQ_FORMS = [
+  { 꼴: '「명단을/명단과 … 먼저」', re: /명단(?:을|과)[^.!?。]*먼저/ },
+  { 꼴: '「명단과 시수표를 다」', re: /명단과 시수표를 다/ },
+];
+// 자동 생성 화면에서 소개 상자를 걷는 옆 판(T-1480)이 이 문구를 지울 때까지만 봐준다 — 메인이 합칠 때 이 줄을 지운다
+const PREREQ_UNTIL_T1480 = new Set(['generate.gen_intro.title']);
+test('text-guard: 명단·고정·금지를 시수표·자동 생성의 앞 단계로 읽히게 하는 문구가 없다', () => {
+  const hits = allPhrases().filter((p) => typeof p.s === 'string' && !PREREQ_UNTIL_T1480.has(p.key)).flatMap((p) => PREREQ_FORMS.filter((f) => f.re.test(p.s)).map((f) => `${p.key}: ${f.꼴}`));
+  assert.deepEqual(hits, [], '「시수표 → 자동 생성 → (필요하면) 명단·고정·금지」 순서를 거스르는 말');
+});
+test('text-guard: 금지 꼴 검사가 두 꼴을 잡고 허용 꼴은 놓아 준다', () => {
+  const hit = (s) => PREREQ_FORMS.filter((f) => f.re.test(s)).length;
+  assert.equal(hit('명단을 먼저 채워요'), 1);
+  assert.equal(hit('명단과 반을 넣고 먼저 확인해요'), 1);
+  assert.equal(hit('명단과 시수표를 다 넣었으면 만들어요'), 1);
+  assert.equal(hit('시수표를 다 넣었으면 만들어요'), 0);
+  assert.equal(hit('명단을 내려받아 고쳐요. 올리면 먼저 미리 보기가 나와요'), 0, '문장이 다르면 짚지 않는다');
+});

@@ -95,8 +95,21 @@ function Glossary() {
   );
 }
 
+// 자동 생성 소개에 이어 붙는 본문 — 화면 위 소개 상자가 걷힌 자리(T-1481). 글은 자동 생성 화면이 쓰던 문구 키를 그대로 읽는다
+function GenIntroMore({ features }) {
+  const softOn = featureOn(features, 'soft');
+  const notice = t('generate.gen_intro.notice');
+  return (
+    <Stack gap={4} mt="xs" data-testid="help-gen-more">
+      <Text size="sm" fw={600}>{t('guide.help_gen.title')}</Text>
+      <Text size="sm">{softOn ? notice : notice.replace(t('generate.gen_intro.soft_tab'), t('generate.gen_intro.soft_off'))}</Text>
+      <Text size="xs" c="dimmed">{t('generate.gen_intro.hard_note')}</Text>
+    </Stack>
+  );
+}
+
 // 화면별 소개 — 화면 목록 → 고르면 그 소개(자료 PITCH · 부품 Pitch 그대로). screen 이 소개 키면 그 자리로 열려 펼쳐진다.
-function ScreenIntros({ screen }) {
+function ScreenIntros({ screen, features }) {
   const want = screenIntroKey(screen, PITCH);
   const [sel, setSel] = useState(want);
   const ref = useRef(null);
@@ -110,7 +123,7 @@ function ScreenIntros({ screen }) {
           <Button key={k} size="compact-xs" variant={sel === k ? 'filled' : 'default'} data-testid={`help-screen-${k}`} aria-expanded={sel === k} onClick={() => setSel(sel === k ? null : k)}>{FEATURES.find((f) => f.key === k)?.name ?? PITCH[k].line}</Button>
         ))}
       </Group>
-      {sel && <Paper withBorder p="sm" data-testid="help-screen-body"><Text fw={600} size="sm">{PITCH[sel].line}</Text><Pitch k={sel} /></Paper>}
+      {sel && <Paper withBorder p="sm" data-testid="help-screen-body"><Text fw={600} size="sm">{PITCH[sel].line}</Text><Pitch k={sel} />{sel === 'gen' && <GenIntroMore features={features} />}</Paper>}
     </Stack>
   );
 }
@@ -136,7 +149,7 @@ export function HelpModal({ opened, onClose, admin, P, user, features, onChanged
         )}
         {admin && <><Divider /><Walkthrough P={P} user={user} onChanged={onChanged} onGo={onGo} /></>}
         <Divider />
-        <ScreenIntros screen={screen} />
+        <ScreenIntros screen={screen} features={features} />
         <Divider />
         <Group gap="xs"><Button variant="default" size="compact-sm" onClick={again}>{t('grid.help.again')}</Button>{reset && <Text size="sm" c="dimmed">{reset}</Text>}</Group>
         <Divider />

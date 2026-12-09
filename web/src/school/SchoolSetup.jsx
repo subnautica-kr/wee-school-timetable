@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Badge, Button, Card, Collapse, Group, Stack, Text } from '@mantine/core';
 import { api, apiFile, loadsWidePath } from '../api.js';
 import T, { t } from '../T.jsx';
@@ -260,7 +260,7 @@ function WholePanel({ S, onChanged }) {
   );
 }
 
-function StepCard({ S, P, step, onChanged, goOld }) {
+function StepCard({ S, P, step, onChanged, goOld, wideAbove }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
@@ -334,11 +334,14 @@ function StepCard({ S, P, step, onChanged, goOld }) {
           <Button component="label" size="xs" loading={busy} disabled={busy}>{t('school.wizard_btn.upload')}<input type="file" hidden accept=".xlsx" onChange={pick} /></Button>
           <Button variant="subtle" size="xs" onClick={() => goOld(key)}>{t('school.wizard_btn.old')}</Button>
         </Group>}
-        {key === 'loads' && <WidePanel S={S} P={P} onChanged={onChanged} others={<>
-          <Button variant="default" size="xs" onClick={down}>{t('school.wizard_btn.download')}</Button>
-          <Button component="label" size="xs" loading={busy} disabled={busy}>{t('school.wizard_btn.upload')}<input type="file" hidden accept=".xlsx" onChange={pick} /></Button>
-          <Button variant="subtle" size="xs" onClick={() => goOld(key)}>{t('school.wizard_btn.old')}</Button>
-        </>} />}
+        {key === 'loads' && (() => {
+          const others = <>
+            <Button variant="default" size="xs" onClick={down}>{t('school.wizard_btn.download')}</Button>
+            <Button component="label" size="xs" loading={busy} disabled={busy}>{t('school.wizard_btn.upload')}<input type="file" hidden accept=".xlsx" onChange={pick} /></Button>
+            <Button variant="subtle" size="xs" onClick={() => goOld(key)}>{t('school.wizard_btn.old')}</Button>
+          </>;
+          return wideAbove ? <Group>{others}</Group> : <WidePanel S={S} P={P} onChanged={onChanged} others={others} />; // 맨 위 시작 카드가 받기·올리기를 맡는 동안은 다른 양식 단추만(T-1481)
+        })()}
         {err && <Alert color="red">{err}</Alert>}
         {msg && (
           <Alert color="green">
@@ -377,6 +380,7 @@ export default function SchoolSetup({ P, goOld, go, onMakeGroup, onHelp }) {
   const load = refresh;
   const [actErr, setErr] = useState('');
   const ready = !!st;
+  const startCard = useRef(null); // 처음 상태가 「반 없음」이면 true(런4)
   useEffect(() => { if (go?.k && ready) document.querySelector(`[data-testid="setup-step-${go.k}"]`)?.scrollIntoView({ block: 'start' }); }, [go, ready]); // 옛 올리기 자리의 링크가 오면 그 단계 카드로
   if (err && !st) return <Alert color="red">{err}</Alert>;
   if (!st) return <Text size="sm" c="dimmed">{t('school.wizard.loading')}</Text>;
@@ -387,14 +391,25 @@ export default function SchoolSetup({ P, goOld, go, onMakeGroup, onHelp }) {
   const moreItems = (c) => ` ${t('school.wizard_check.more', { 개수: c.count - c.items.length })}`; // 문구-예외: 문구 변수 이름
   const gen = byKey.generate;
   const chk = byKey.check;
+  if (startCard.current === null) startCard.current = (byKey.school?.extra?.classes ?? 0) === 0; // 반이 없던 학교만 — 올린 뒤 카드가 사라지면 결과·되돌리기도 같이 사라지니 이 화면을 여는 동안은 그대로 둔다
   return (
     <Stack gap="sm" data-testid="school-setup">
       <OneLine text={t(schoolOneLineKey(st))} onHelp={onHelp} testid="school-one-line" />
       {actErr && <Alert color="red">{actErr}</Alert>}
       <Text size="sm"><T k="school.wizard.lead" /></Text>
       <Text size="xs" c="dimmed">{termText}</Text>
+      {startCard.current && (
+        <Card withBorder padding="sm" data-testid="start-card">
+          <Stack gap="xs">
+            <Text fw={600}>{t('school.start.title')}</Text>
+            <Text size="sm" c="dimmed">{t('school.start.lead')}</Text>
+            <WidePanel S={S} P={P} onChanged={load} />
+          </Stack>
+        </Card>
+      )}
+      {startCard.current && <Text size="sm" fw={600} data-testid="start-more">{t('school.start.more')}</Text>}
       <WholePanel S={S} onChanged={load} />
-      {STEPS.map((k) => byKey[k] && <StepCard key={k} S={S} P={P} step={byKey[k]} onChanged={load} goOld={goOld} />)}
+      {STEPS.map((k) => byKey[k] && <StepCard key={k} S={S} P={P} step={byKey[k]} onChanged={load} goOld={goOld} wideAbove={startCard.current} />)}
       <Card withBorder padding="sm" data-testid="setup-step-check">
         <Stack gap="xs">
           <Group justify="space-between">

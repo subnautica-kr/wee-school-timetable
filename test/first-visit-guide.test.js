@@ -30,12 +30,12 @@ test('메뉴 → 소개 글: 격자는 intro · 켜진 첫 스위치 · 내 정�
   for (const m of ['roster', 'school', 'gen', 'softset', 'orgcfg', 'out', 'att', 'sub', 'rooms', 'audit']) assert.ok(pitchKeyFor(m, {}, PITCH), m);
 });
 test('순서 안내는 켜진 것만', () => {
-  // 환영 줄과 같은 순서: 학교 기본 → 시수표 → 명단 → 자동 생성 · 특별실 예약은 날마다 메뉴라 없다(T-1420w)
-  assert.equal(orderLine({}), '학교 자료 › 학교 기본 → 학교 자료 › 시수표 → 명단 → 자동 생성 → 시안 저장 → 확정 → 출력');
-  assert.equal(orderLine(featuresUpTo(0)), tx('guide.order.s5'));
+  // 환영 줄과 같은 순서: 시수표 → 자동 생성 → (필요하면) 명단·고정·금지 · 특별실 예약은 날마다 메뉴라 없다(T-1420w · T-1481)
+  assert.equal(orderLine({}), '학교 자료 › 시수표 → 자동 생성 → (필요하면) 명단·고정·금지 → 시안 저장 → 확정 → 출력');
+  assert.equal(orderLine(featuresUpTo(0)), tx('guide.order.s4'));
   assert.ok(!orderLine(featuresUpTo(2)).includes('자동 생성'));
   assert.equal(welcomeSteps(featuresUpTo(0)).length, 1);
-  assert.equal(welcomeSteps(featuresUpTo(1)).length, 3);
+  assert.equal(welcomeSteps(featuresUpTo(1)).length, 2);
   assert.equal(welcomeSteps({}).length, 4);
 });
 test('대본은 1~6단계 각 2~4줄이고 단계 키는 그 단계 스위치뿐', () => {

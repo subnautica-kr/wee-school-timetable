@@ -33,22 +33,21 @@ export const screenIntroKey = (key, pitch) => (key && Object.prototype.hasOwnPro
 
 const anyOn = (features, keys) => !keys.length || keys.some((k) => featureOn(features, k));
 
-// 「처음이면 이 순서로」 — 켜진 것만. keys 가 비면 늘 있음. 순서는 환영 줄(grid.welcome.lead)과 같다: 학교 기본 → 시수표 → 명단 → 자동 생성. 특별실 예약은 날마다 메뉴라 뺀다(T-1420w).
+// 「처음이면 이 순서로」 — 켜진 것만. keys 가 비면 늘 있음. 순서는 환영 줄(grid.welcome.lead)과 같다: 시수표 → 자동 생성 → (필요하면) 명단·고정·금지(T-1481). 특별실 예약은 날마다 메뉴라 뺀다(T-1420w).
 const ORDER = liveText(() => [
-  { keys: MENU_FEATURES.school, t: t('guide.order.s1') },
-  { keys: ['loads'], t: t('guide.order.s2') },
+  { keys: ['loads'], t: t('guide.order.s1') },
+  { keys: ['gen'], t: t('guide.order.s2') },
   { keys: ['setup'], t: t('guide.order.s3') },
-  { keys: ['gen'], t: t('guide.order.s4') },
-  { keys: [], t: t('guide.order.s5') },
-  { keys: ['output', 'import'], t: t('guide.order.s6') },
+  { keys: [], t: t('guide.order.s4') },
+  { keys: ['output', 'import'], t: t('guide.order.s5') },
 ]);
 export const orderLine = (features) => ORDER.filter((o) => anyOn(features, o.keys)).map((o) => o.t).join(' → ');
 
 // 환영 창 목록 — 켜진 것만
 const WELCOME = liveText(() => [
-  { keys: ['setup'], t: t('guide.welcome.s1') },
-  { keys: ['setup'], t: t('guide.welcome.s2') },
-  { keys: ['loads'], t: t('guide.welcome.s3') },
+  { keys: ['loads'], t: t('guide.welcome.s1') },
+  { keys: ['gen'], t: t('guide.welcome.s2') },
+  { keys: ['setup'], t: t('guide.welcome.s3') },
   { keys: [], t: t('guide.welcome.s4') },
 ]);
 export const welcomeSteps = (features) => WELCOME.filter((o) => anyOn(features, o.keys)).map((o) => o.t);
