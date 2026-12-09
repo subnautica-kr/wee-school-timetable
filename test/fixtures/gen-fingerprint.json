@@ -1,0 +1,144 @@
+{
+  "version": "0.3.15",
+  "opts": {
+    "k": 8,
+    "perMs": 600000
+  },
+  "seeds": [
+    1,
+    7,
+    42,
+    1234,
+    98765
+  ],
+  "schools": {
+    "plain": {
+      "1": {
+        "hash": "f26e20d7124f88d67bf4edb4958aabcc81d4ac66d75bd1469c72d66d8a948f4a",
+        "cells": 150,
+        "hard": 0,
+        "rr": 0
+      },
+      "7": {
+        "hash": "22b0b95c8f546e3975e14656578c79e7950b94d2824fb4e79e6e8bae41b2894e",
+        "cells": 150,
+        "hard": 0,
+        "rr": 0
+      },
+      "42": {
+        "hash": "ec9169e21dfe06be4e9869778df11731a3717fdb00f9d33bcd5169d80352535a",
+        "cells": 150,
+        "hard": 0,
+        "rr": 0
+      },
+      "1234": {
+        "hash": "6fc87adcf4c9d4cf74bb7033a8a2e749bbbbea3dcd31540ef04e90546484b2a6",
+        "cells": 150,
+        "hard": 0,
+        "rr": 0
+      },
+      "98765": {
+        "hash": "023a0b965da927e34eac7585d1011eaece73a122c401a4d8a24c93c43a38c0c2",
+        "cells": 150,
+        "hard": 0,
+        "rr": 0
+      }
+    },
+    "avoid": {
+      "1": {
+        "hash": "908c684767eb896f919ab1cd0c2cff5387cb9876cbf9cf86daa7d4a9603d01b8",
+        "cells": 150,
+        "hard": 0,
+        "rr": 0
+      },
+      "7": {
+        "hash": "bbc443a1857eecd1cf1af28c02c9372fb015fc380d93e627802e371c3e3b27a9",
+        "cells": 150,
+        "hard": 0,
+        "rr": 0
+      },
+      "42": {
+        "hash": "8ed891c71a7da2fb630d917c67c8fed646a83782524e91ea838e0840df18b31c",
+        "cells": 150,
+        "hard": 0,
+        "rr": 0
+      },
+      "1234": {
+        "hash": "a171130f6be0e29bb95651beade23d70c3b3e84ff92a7ffec3a4f60138737521",
+        "cells": 150,
+        "hard": 0,
+        "rr": 0
+      },
+      "98765": {
+        "hash": "4846e679c2010cbe975a541d083f6b19cbd1a16d3cc77c1bef477975b890a430",
+        "cells": 150,
+        "hard": 0,
+        "rr": 0
+      }
+    },
+    "tiers": {
+      "1": {
+        "hash": "dc933fd04b30a9f2e205c189a579448840fe00177be6af7c1c83086c9a5b3aeb",
+        "cells": 120,
+        "hard": 0,
+        "rr": 0
+      },
+      "7": {
+        "hash": "f818ad31787d0993826b2aeb4a51abf0e4e1c0fe146e9efff6313dd84b086a8c",
+        "cells": 120,
+        "hard": 0,
+        "rr": 0
+      },
+      "42": {
+        "hash": "32737dbdc2e160806e76a3e6513648be4d08b6164d5ad4947654ebde9e513987",
+        "cells": 120,
+        "hard": 0,
+        "rr": 0
+      },
+      "1234": {
+        "hash": "6f4d4f0afd67caaea29f862387bf79f0be7270672d88eb37beb42ef3bc65976a",
+        "cells": 120,
+        "hard": 0,
+        "rr": 0
+      },
+      "98765": {
+        "hash": "2c2b724e844f54435b3e93288aad1f03ab5ed8ce05256b5f963bd410382ee41d",
+        "cells": 120,
+        "hard": 0,
+        "rr": 0
+      }
+    },
+    "rooms": {
+      "1": {
+        "hash": "abab9d170ee3ff4ccd2c10568e2794446d5b4dfeb5138c92defbc1f57301863b",
+        "cells": 180,
+        "hard": 0,
+        "rr": 0
+      },
+      "7": {
+        "hash": "9208f828dd0344d9c7c6890de33e7fae74666d7d840a4d9fc79179bbfe4045e1",
+        "cells": 180,
+        "hard": 0,
+        "rr": 0
+      },
+      "42": {
+        "hash": "c24e2208d90b388b7cba6f2c8400f3ef7d14b20ffdf4b2f1947d6d15c5a90c14",
+        "cells": 180,
+        "hard": 0,
+        "rr": 0
+      },
+      "1234": {
+        "hash": "659368ede63a53ddcb8de31a8983a484006ed750e6ca13da41eb83c328742e77",
+        "cells": 180,
+        "hard": 0,
+        "rr": 0
+      },
+      "98765": {
+        "hash": "8d440b33561efc3c41b73d82895628cee890a5954d401eb0dc7d607608c8aff7",
+        "cells": 180,
+        "hard": 0,
+        "rr": 0
+      }
+    }
+  }
+}
