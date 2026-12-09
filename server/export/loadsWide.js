@@ -167,7 +167,7 @@ export async function planWide(db, orgId, rows) {
     attr('second_hours', (s) => { if (!s) return { set: { second_hours: null } }; const n = numIn(s, head('second_hours'), 0, CEIL.loadPerWeek); return n.error ? n : { set: { second_hours: n.value } }; });
     attr('room', (s) => pickSpecial(ctx, s));
     // 낱개 모으기(T-1446 · 가로표만) — ○ = 그 가로줄의 반 줄 모두 켬 · 비움 = 모두 끔 · 「일부」 = 손 안 댐 · 그 밖은 그 칸만 오류(시수는 들인다)
-    if (wide) attr('gather', (s) => (!s ? { set: { gather_singles: false } } : MARK.test(s) ? { set: { gather_singles: true } } : s === t(`${W}.gather_some`) ? { set: {} } : { error: t(`${W}.gather_bad`, { 값: s }) }));
+    if (wide) attr('gather', (s) => (!s ? { set: { gather_singles: false } } : MARK.test(s) ? { set: { gather_singles: true } } : s === t(`${W}.some_mark`) ? { set: {} } : { error: t(`${W}.gather_bad`, { 값: s }) }));
     attr('room_hours', (s) => { if (!s) return { set: { room_hours: null } }; const n = numIn(s, head('room_hours'), 0, CEIL.loadPerWeek); return n.error ? n : { set: { room_hours: n.value } }; });
     const hoursOf = (s, at, hd) => { const n = numIn(s, hd, 0, CEIL.loadPerWeek); if (n.error) bad(line, at, 'hours', n.error); return n.error ? null : n.value; };
     const gradeText = cellOf(r, ci.grade);
@@ -189,7 +189,7 @@ export async function planWide(db, orgId, rows) {
       }
       if (mid && sid && grade !== undefined) shown.add(`${mid}|${sid}|${grade ?? '-'}`);
       // 반 칸이 다 빈 새 가로줄 — 넣을 것이 없으니 알림 한 줄(있는 줄이면 지금처럼 빈칸 = 지움)
-      if (base != null && grade != null && !hard && !cellOf(r, ci.all) && classCols.every(({ at }) => !cellOf(r, at))
+      if (base != null && grade != null && !hard && classCols.every(({ at }) => !cellOf(r, at))
         && !cur.some((o) => o.membership_id === mid && o.subject_id === sid && gradeOf.get(o.classroom_id)?.grade === grade)) {
         plan.notes.push({ line, col: ci.hours + 1, key: 'cell', msg: t(`${W}.no_class`) });
       }
@@ -203,6 +203,12 @@ export async function planWide(db, orgId, rows) {
         const h = MARK.test(s) ? base : hoursOf(s, at, cellOf(rows[hi], at));
         if (h == null) { touched.add(keyOf(mid, sid, room.id)); continue; }
         put(line, at, mid, sid, room.id, h, attrs);
+      }
+      // 학교 전체 줄(반 없음) — 반 고르기 양식(「주당 시수」 열 있음)은 학년 빈 가로줄의 「주당 시수」로 읽고 「전체 시수」는 보기용이라 안 읽는다(T-1446)
+      //   · 옛 숫자 가로표(「주당 시수」 열 없음)는 지금처럼 「전체 시수」 칸으로 읽는다
+      if (ci.hours >= 0) {
+        if (grade === null && !hard && hs) { if (base == null) touched.add(keyOf(mid, sid, null)); else put(line, ci.hours, mid, sid, null, base, attrs); }
+        continue;
       }
       const all = cellOf(r, ci.all);
       if (all && !hard) {
@@ -270,7 +276,7 @@ export async function planWide(db, orgId, rows) {
         gone = !!c && shown.has(line) && fileNos.has(c.no);
       } else if (wide) {
         line = `${r.membership_id}|${r.subject_id}|-`;
-        gone = ci.all >= 0 && shown.has(line);
+        gone = (ci.hours >= 0 || ci.all >= 0) && shown.has(line);
       }
     }
     if (k && dropKeys.has(k)) gone = true;

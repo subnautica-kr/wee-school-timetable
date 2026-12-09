@@ -4,7 +4,8 @@
 // · 반 칸이 다 빈 새 가로줄은 넣지 않고 알림 한 줄 · 옛 숫자 가로표(주당 시수·낱개 모으기 열 없음)는 그대로 읽힌다. 이름은 모두 지어낸 것.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { planWide, applyWide, MARK } from '../server/export/loadsWide.js';
+import { planWide, planWideFile, applyWide, MARK } from '../server/export/loadsWide.js';
+import { makeLoadsWide } from '../server/export/loadsWideTemplate.js';
 import { t } from '../shared/text/index.js';
 import { setupSchoolEnv, HAS_DB } from './fixtures/school-env.js';
 
@@ -44,7 +45,7 @@ test('반 고르기 양식 반영', { skip: !HAS_DB && 'DATABASE_URL 없음' }, 
     for (const m of ['O', 'o', '◯', '●', 'V', 'v', '✓']) {
       const rows = [PICK_HEAD(),
         ['가나다', '별보기', '1', '2', '', '', '○', m, '2', ''],
-        ['라마바', '물놀이', '2', '3', '', H('gather_some'), m, '○', '', ''],
+        ['라마바', '물놀이', '2', '3', '', H('some_mark'), m, '○', '', ''],
         ['사아자', '흙빚기', '1', '1', '', '', m, m, '', '']];
       const p = await planWide(pool, orgId, rows);
       assert.deepEqual([p.errors, p.add.length, p.change.length, p.remove.length, p.drop], [[], 0, 0, 0, 0], m);
@@ -64,7 +65,7 @@ test('반 고르기 양식 반영', { skip: !HAS_DB && 'DATABASE_URL 없음' }, 
   await tt.test('(다) 낱개 모으기: 비움 = 모두 끔 · 「일부」 = 그대로 · 그 밖 = 그 칸만 오류(시수는 들인다)', async () => {
     let p = await planWide(pool, orgId, [PICK_HEAD(), ['라마바', '물놀이', '2', '3', '', '', '○', '○', '', '']]);
     assert.deepEqual(p.change.map((x) => [x.id, x.set]), [[B1, { gather_singles: false }]]);
-    p = await planWide(pool, orgId, [PICK_HEAD(), ['라마바', '물놀이', '2', '5', '', H('gather_some'), '○', '○', '', '']]);
+    p = await planWide(pool, orgId, [PICK_HEAD(), ['라마바', '물놀이', '2', '5', '', H('some_mark'), '○', '○', '', '']]);
     assert.deepEqual(p.change.map((x) => [x.id, x.set]), [[B1, { weekly_hours: 5 }], [B2, { weekly_hours: 5 }]]);
     p = await planWide(pool, orgId, [PICK_HEAD(), ['라마바', '물놀이', '2', '5', '', '반쯤', '○', '○', '', '']]);
     assert.deepEqual(p.errors.map((e) => [e.line, e.col, e.key]), [[2, 6, 'gather']]);
@@ -120,6 +121,17 @@ test('반 고르기 양식 반영', { skip: !HAS_DB && 'DATABASE_URL 없음' }, 
     assert.deepEqual(p.notes, []);
     const q = await planWide(pool, orgId, [old, ['라마바', '물놀이', '2', '', '', '', '', '', '○', '', '', '']]);
     assert.deepEqual([q.errors.length, q.change.length, q.remove.length], [1, 0, 0]);
+  });
+
+  await tt.test('(자) 내려받은 파일(makeLoadsWide) 그대로 올리면 바뀜 0 · 지움 0 · 「전체 시수」(보기용)는 안 읽고 학교 전체 줄은 「주당 시수」로 읽는다', async () => {
+    const E = await load('차카타', '물놀이', null, 4, true); // 학교 전체 줄
+    const p = await planWideFile(pool, orgId, await makeLoadsWide(pool, orgId));
+    assert.deepEqual([p.errors, p.notes, p.add.length, p.change.length, p.remove.length, p.drop], [[], [], 0, 0, 0, 0]);
+    assert.deepEqual(p.same.sort((a, b) => a - b), [A1, A2, A3, B1, B2, S1, S2, E]);
+    // 학교 전체 줄의 「주당 시수」를 비우면 그 줄만 지움으로 센다(「전체 시수」 칸 값은 안 읽는다)
+    const q = await planWide(pool, orgId, [PICK_HEAD(), ['차카타', '물놀이', '', '', '', '', '', '', '', '4']]);
+    assert.deepEqual([q.errors, q.add.length, q.remove.map((x) => x.id)], [[], 0, [E]]);
+    await pool.query(`UPDATE teaching_load SET deleted_at = now() WHERE id = $1`, [E]);
   });
 
   await tt.test('(아) 지금까지 시험이 자료를 바꾸지 않았다', async () => {
