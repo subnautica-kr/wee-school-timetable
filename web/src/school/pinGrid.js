@@ -1,7 +1,9 @@
 // 고정·금지 격자의 순수 함수 — 칸 모으기 · 본문 만들기 · 결과 세기. 화면(PinGrid.jsx)은 이것만 부른다.
 import { periodsOn } from '../../../shared/periods.js';
+import { PIN_TARGET, PIN_KIND as PIN_CODE, PIN_RELEASE } from '../../../shared/codes.js';
 
-export const PIN_KIND = { TEACHER: '교사', CLASS: '반', FIX: '고정', BAN: '금지', RELEASE: '풀기' }; // 문구-예외: 서버가 주고받는 고정·금지 값
+// 서버가 주고받는 대상·종류 값 — 값은 shared/codes.js 한 곳에서 꺼낸다(T-1456)
+export const PIN_KIND = Object.freeze({ TEACHER: PIN_TARGET.TEACHER, CLASS: PIN_TARGET.CLASS, FIX: PIN_CODE.FIXED, BAN: PIN_CODE.BAN, RELEASE: PIN_RELEASE });
 
 export const cellKey = (weekday, period) => `${weekday}-${period}`;
 const parseKey = (k) => { const [weekday, period] = k.split('-').map(Number); return { weekday, period }; };
