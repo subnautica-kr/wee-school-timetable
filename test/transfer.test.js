@@ -227,3 +227,48 @@ test('전출 승인: 보내는 학교의 「담당 비었음」 소식에 시수
   assert.equal(n.length, 1);
   assert.equal(n[0].link, 'tab:school:vacant');
 });
+
+// ── T-1442: 만료 없앰 · 오래됨 표시 ─────────────────────────────────────────────
+test('T-1442 전출 요청: 새 요청은 expires_at 이 비고 · 8일 된 열린 요청은 사라지지 않고 「오래됨」 · 승인도 된다', { skip: !HAS_DB && 'DB 없음 — 건너뜀' }, async (t) => {
+  const s = await scene(t);
+  const r = await s.link();
+  assert.equal(r.status, 202, JSON.stringify(r.json));
+  assert.equal((await s.reqRow()).expires_at, null);
+  let list = (await s.aF.call('GET', `/api/orgs/${s.F}/transfers`)).json;
+  assert.equal(list.received.length, 1);
+  assert.equal(list.received[0].stale, false);
+  await s.pool.query(`UPDATE transfer_request SET created_at = now() - interval '8 days' WHERE id = $1`, [r.json.requestId]);
+  list = (await s.aF.call('GET', `/api/orgs/${s.F}/transfers`)).json;
+  assert.equal(list.received.length, 1);
+  assert.equal(list.received[0].stale, true);
+  const sent = (await s.aT.call('GET', `/api/orgs/${s.T}/transfers`)).json.sent[0];
+  assert.equal(sent.status, 'waiting');
+  assert.equal(sent.stale, true);
+  const { runCleanups } = await import('../server/cleanup.js');
+  await runCleanups(s.pool, { log: { error() {} } });
+  assert.equal((await s.reqRow()).status, 'waiting');
+  const a = await s.aF.call('POST', `/api/orgs/${s.F}/transfers/${r.json.requestId}/approve`);
+  assert.equal(a.status, 200, JSON.stringify(a.json));
+});
+
+test('T-1442 전출 요청: 올리기 전에 만료된 옛 요청은 닫힌 채 · 오래된 열린 요청은 거절로 거둔다', { skip: !HAS_DB && 'DB 없음 — 건너뜀' }, async (t) => {
+  const s = await scene(t);
+  // 옛 꼴: 만료 값이 든 요청 — 8일 전에 만들어져 하루 전에 만료
+  const old = (await s.pool.query(
+    `INSERT INTO transfer_request (from_org, to_org, user_id, to_membership_id, created_at, expires_at)
+     VALUES ($1,$2,$3,$4, now() - interval '8 days', now() - interval '1 day') RETURNING id`, [s.F, s.T, s.u.id, s.LT])).rows[0].id;
+  assert.equal((await s.aF.call('GET', `/api/orgs/${s.F}/transfers`)).json.received.length, 0);
+  assert.equal((await s.aT.call('GET', `/api/orgs/${s.T}/transfers`)).json.sent[0].status, 'expired');
+  assert.equal((await s.aF.call('POST', `/api/orgs/${s.F}/transfers/${old}/approve`)).status, 409);
+  const { runCleanups } = await import('../server/cleanup.js');
+  await runCleanups(s.pool, { log: { error() {} } });
+  assert.equal((await s.pool.query(`SELECT status FROM transfer_request WHERE id = $1`, [old])).rows[0].status, 'expired');
+  // 새 요청은 옛 만료 줄과 따로 서고, 오래돼도 거절(거두기)로 닫힌다
+  const r = await s.link();
+  assert.equal(r.status, 202, JSON.stringify(r.json));
+  assert.notEqual(Number(r.json.requestId), Number(old));
+  await s.pool.query(`UPDATE transfer_request SET created_at = now() - interval '30 days' WHERE id = $1`, [r.json.requestId]);
+  assert.equal((await s.aF.call('GET', `/api/orgs/${s.F}/transfers`)).json.received[0].stale, true);
+  assert.equal((await s.aF.call('POST', `/api/orgs/${s.F}/transfers/${r.json.requestId}/reject`)).status, 200);
+  assert.equal((await s.reqRow()).status, 'rejected');
+});

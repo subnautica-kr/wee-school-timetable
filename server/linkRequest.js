@@ -14,7 +14,8 @@ import { t } from '../shared/text/index.js';
 
 export const LINK_REQUEST_KIND = Object.freeze({ LINK: 'link', CONCURRENT: 'concurrent' });
 export { LINK_REQUEST_STATUS, SHOWN_STATUS };
-export const STALE_DAYS = 7;
+import { STALE_DAYS } from './staleDays.js';
+export { STALE_DAYS };
 // 한 학교가 한 시간에 세울 수 있는 요청 수(연결 요청 + 보낸 전출 요청) — 학교 하나를 통째로 잇는 일괄 연결도 한 번에 들어가게 넉넉히
 export const HOURLY_LIMIT = 300;
 
