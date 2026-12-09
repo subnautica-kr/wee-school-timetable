@@ -18,6 +18,7 @@ export default function Transfers({ orgId, onCount, onChanged }) {
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  const [ask, setAsk] = useState(null); // 마지막 기관 관리자 되묻기 — { x, text }(런11-라 · 막지 않고 한 번 묻는다)
 
   const load = async () => {
     try {
@@ -27,18 +28,21 @@ export default function Transfers({ orgId, onCount, onChanged }) {
   };
   useEffect(() => { load(); }, [orgId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const act = async (x, what) => {
+  const act = async (x, what, force = false) => {
     setErr(''); setMsg(''); setBusy(true);
     try {
-      await api('POST', `${base}/${x.id}/${what}`);
+      await api('POST', `${base}/${x.id}/${what}`, force ? { force: true } : undefined);
       setMsg(what === 'approve' ? t('roster.transfer.approved_done', doneV(x)) : t('roster.transfer.rejected_done', nameV(x)));
       await load();
       if (what === 'approve') await onChanged?.();
-    } catch (e) { setErr(e.message); await load(); } finally { setBusy(false); }
+    } catch (e) {
+      if (what === 'approve' && !force && e.body?.lastAdmin) { setAsk({ x, text: e.message }); return; }
+      setErr(e.message); await load();
+    } finally { setBusy(false); }
   };
   const auto = async () => {
     setErr(''); setBusy(true);
-    try { await api('PUT', `${base}/auto-approve`, { on: true }); setMsg(t('roster.transfer.auto_on')); await load(); } catch (e) { setErr(e.message); } finally { setBusy(false); }
+    try { await api('PUT', `${base}/auto-approve`, { on: true }); setMsg(`${t('roster.transfer.auto_on')} ${t('roster.transfer.auto_safe')}`); await load(); } catch (e) { setErr(e.message); } finally { setBusy(false); }
   };
 
   if (!data) return err ? <Alert color="red">{err}</Alert> : null;
@@ -53,6 +57,7 @@ export default function Transfers({ orgId, onCount, onChanged }) {
           <Stack gap="xs">
             <Text size="sm">{x.text}</Text>
             <Text size="xs" c="dimmed">{t('roster.transfer.expires', dateV(x.expiresAt))}</Text>
+            {data.autoApprove && <Text size="xs" c="dimmed" data-testid="transfer-held">{t('roster.transfer.held_note')}</Text>}
             <Group justify="space-between">
               {data.autoApprove ? <span /> : <Anchor component="button" type="button" size="xs" disabled={busy} onClick={auto}>{t('roster.transfer.auto_link')}</Anchor>}
               <Group gap="xs">
@@ -63,6 +68,17 @@ export default function Transfers({ orgId, onCount, onChanged }) {
           </Stack>
         </Paper>
       ))}
+      <Modal opened={!!ask} onClose={() => setAsk(null)} title={t('roster.last_admin.title')} centered>
+        {ask && (
+          <Stack data-testid="transfer-last-admin">
+            <Text size="sm">{ask.text}</Text>
+            <Group justify="flex-end" wrap="wrap">
+              <Button variant="default" onClick={() => setAsk(null)}>{t('roster.last_admin.no')}</Button>
+              <Button color="red" onClick={() => { const x = ask.x; setAsk(null); act(x, 'approve', true); }}>{t('roster.last_admin.yes')}</Button>
+            </Group>
+          </Stack>
+        )}
+      </Modal>
     </Stack>
   );
 }
@@ -100,7 +116,7 @@ export function TransferAutoSwitch({ P, value, onChanged }) {
   };
   return (
     <Stack gap={4}>
-      <Switch label={t('roster.transfer.auto_label')} description={t('roster.transfer.auto_setting')} checked={on} disabled={busy} onChange={(e) => flip(e.currentTarget.checked)} />
+      <Switch label={t('roster.transfer.auto_label')} description={`${t('roster.transfer.auto_setting')} ${t('roster.transfer.auto_safe')}`} checked={on} disabled={busy} onChange={(e) => flip(e.currentTarget.checked)} />
       {err && <Alert color="red" p="xs">{err}</Alert>}
       {msg && <Text size="xs" c="dimmed">{msg}</Text>}
     </Stack>
