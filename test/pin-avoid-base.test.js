@@ -5,6 +5,7 @@
 // ④ 생성 재료(/gen/input)의 고정·금지 목록에 피하기를 싣지 않는다(지금 생성기 입력이 피하기 전과 같다)
 // ⑤ 백업 내려받기·DB 통째 되넣기가 피하기 핀을 받는다 · 옛 덤프(026 전 · 피하기 없음)도 그대로 되넣힌다
 import test from 'node:test';
+import { dropDb } from './fresh-db.js';
 import assert from 'node:assert/strict';
 import os from 'node:os';
 import path from 'node:path';
@@ -54,8 +55,8 @@ async function tempDb(t, label) {
   const pool = new pg.Pool({ connectionString: url, max: 3 });
   t.after(async () => {
     await pool.end().catch(() => {});
-    await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`).catch(() => {});
     await admin.end().catch(() => {});
+    await dropDb(databaseUrl(), name).catch(() => {}); // FORCE 는 autovacuum 작업자에 42501 로 죽는다(T-1486 · fresh-db.js)
   });
   return { url, pool };
 }

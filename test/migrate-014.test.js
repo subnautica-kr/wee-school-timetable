@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import pg from 'pg';
+import { freshDb as freshDbAt } from './fresh-db.js';
 
 const HAS_DB = !!(process.env.DATABASE_URL || process.env.DATABASE_URL_FILE);
 const skip = !HAS_DB && 'DB 없음 — 건너뜀';
@@ -14,26 +14,10 @@ const NEW_TABLES = ['invite_code', 'unlinked_account', 'transfer_request', 'noti
   'board_post', 'board_comment', 'board_attachment', 'error_report', 'signup_attempt'];
 const USER_COLS = ['birth_date', 'signed_up_at', 'first_linked_at', 'dormant_at', 'dormant_reason'];
 
+// 만들기·지우기는 fresh-db.js(T-1486 — FORCE 의 42501 · 안 닫힌 연결로 멈춤)
 async function freshDb(t, suffix) {
   const { databaseUrl } = await import('../server/db.js');
-  const base = new URL(databaseUrl());
-  const name = `${base.pathname.slice(1)}_${suffix}`.toLowerCase();
-  assert.match(name, /^[a-z0-9_]+$/);
-  const admin = new pg.Client({ connectionString: base.toString() });
-  await admin.connect();
-  await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
-  await admin.query(`CREATE DATABASE ${name}`);
-  await admin.end();
-  const u = new URL(base); u.pathname = `/${name}`;
-  const pool = new pg.Pool({ connectionString: u.toString(), max: 2 });
-  t.after(async () => {
-    await pool.end();
-    const c = new pg.Client({ connectionString: base.toString() });
-    await c.connect();
-    await c.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
-    await c.end();
-  });
-  return pool;
+  return freshDbAt(t, new URL(databaseUrl()), suffix);
 }
 
 // schema.sql + 마이그레이션(upto 보다 앞 이름만 · 없으면 전부)

@@ -1,5 +1,7 @@
 // DB 통째 백업·되넣기(scripts/dump-db.js · restore-db.js) — 예시 학교를 심고 → 덤프 → 빈 DB 에 되넣고 → 같은지 본다.
-// 되넣을 DB 는 DBDUMP_RESTORE_URL, 없으면 DATABASE_URL 에서 DB 이름만 timetable_t1209r 로 바꾼다.
+// 되넣을 DB 는 DBDUMP_RESTORE_URL, 없으면 DATABASE_URL 의 DB 이름 뒤에 _t1209r 를 붙인 DB(시험이 만들고 끝에 지운다).
+//   T-1486: 예전엔 고정 이름 timetable_t1209r 하나라 같은 맥에서 두 판이 동시에 전체 시험을 돌리면 서로 되넣을 DB 를 비워 깨졌다
+//   (실측: 다른 판이 스키마를 지운 사이 `schema "public" does not exist`). 이제 시험 DB 마다 제 것을 쓴다.
 // ⛔ 되넣는 쪽은 시험이 표를 다 지우고 시작한다 — 시험용 빈 DB 가 아니면(이름이 _t1209r 로 안 끝나면) 건너뛴다.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,16 +12,18 @@ import zlib from 'node:zlib';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import pg from 'pg';
+import { dropDb } from './fresh-db.js';
 import { HAS_DB } from './sec-helpers.js';
 import { dumpDb, redactor } from '../scripts/dump-db.js';
 import { restoreDb } from '../scripts/restore-db.js';
 
 const SRC = process.env.DATABASE_URL;
-const DST = process.env.DBDUMP_RESTORE_URL || (SRC ? SRC.replace(/\/[^/?]+(\?|$)/, '/timetable_t1209r$1') : '');
-const SAFE_DST = /\/timetable_t1209r(\?|$)/.test(DST);
+const OWN_DST = !process.env.DBDUMP_RESTORE_URL; // 이름을 시험이 지었으면 끝에 지운다
+const DST = process.env.DBDUMP_RESTORE_URL || (SRC ? SRC.replace(/\/([^/?]+)(\?|$)/, '/$1_t1209r$2') : '');
+const SAFE_DST = /\/[a-z0-9_]*_t1209r(\?|$)/.test(DST);
 const PASSWORD = 'dev-sample-1234';
 
-test('DB 통째 백업·되넣기', { skip: (!HAS_DB && 'DB 없음') || (!SAFE_DST && '되넣을 시험 DB(timetable_t1209r)가 아님') }, async (t) => {
+test('DB 통째 백업·되넣기', { skip: (!HAS_DB && 'DB 없음') || (!SAFE_DST && '되넣을 시험 DB(이름 끝 _t1209r)가 아님') }, async (t) => {
   const tmp = mkdtempSync(path.join(os.tmpdir(), 'dbdump-test-'));
   t.after(() => rmSync(tmp, { recursive: true, force: true }));
   const file = path.join(tmp, 'd.json.gz');
@@ -41,7 +45,7 @@ test('DB 통째 백업·되넣기', { skip: (!HAS_DB && 'DB 없음') || (!SAFE_D
   // 되넣을 DB 를 비운다(스키마째)
   const dst = new pg.Client({ connectionString: DST });
   await dst.connect();
-  t.after(() => dst.end());
+  t.after(async () => { await dst.end(); if (OWN_DST) await dropDb(SRC, dbName); });
   const wipe = async () => { await dst.query('DROP SCHEMA public CASCADE'); await dst.query('CREATE SCHEMA public'); };
   await wipe();
 
