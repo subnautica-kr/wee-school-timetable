@@ -8,7 +8,7 @@ import { loadConfig } from '../orgConfig.js';
 import { weekPeriods } from '../../shared/periods.js';
 import { applyPlans, makeWorkbook, markErrors, planSheet, readWorkbook, rosterSpec, undoExcel, gradeSpec, roomsSpec } from '../export/import.js';
 import { addNames, loadsSpec, nameText, newNames, pinsSpec, similarMade, similarText } from '../export/loadsImport.js';
-import { applyWide, planWideFile } from '../export/loadsWide.js';
+import { applyWide, isWideRows, planWideFile } from '../export/loadsWide.js';
 import { dropAny, dropAsk, dropText } from '../export/schoolImport.js';
 import { applyWhole, heldReply, previewWhole, sheetCounts, wholeWorkbook } from '../export/wholeFile.js';
 import { currentTerm } from './school.js';
@@ -175,7 +175,7 @@ export function schoolSetupRouter(pool) {
   // ── 시수표 가로표(T-1386w) — 올리기 두 걸음. 일반 단계(:step)보다 먼저 걸어 이름이 겹쳐도 이쪽이 받는다 ──
   const wideGate = requireOrgAction('timetable.edit');
   const wideJson = (p) => ({ form: p.form, add: p.add.length, change: p.change.length, remove: p.remove.length, same: p.same.length, drop: p.drop, untouched: p.untouched, errors: p.errors });
-  r.post('/school-setup/loads-wide/preview', wideGate, rawXlsx, async (req, res, next) => {
+  const widePreview = async (req, res, next) => {
     try {
       if (!Buffer.isBuffer(req.body) || !req.body.length) return fail(res, 400, 'school.excel_err.empty_file');
       await currentTerm(pool, req.orgId);
@@ -183,8 +183,8 @@ export function schoolSetupRouter(pool) {
       const fresh = await newNames(pool, req.orgId, p, req.session.userId);
       res.json({ ...wideJson(p), names: fresh ? nameText(fresh.list) : {}, ask: fresh?.ask ?? [], similar: fresh?.similar ?? [] });
     } catch (e) { excelErr(res, next, e); }
-  });
-  r.post('/school-setup/loads-wide/apply', wideGate, rawXlsx, async (req, res, next) => {
+  };
+  const wideApply = async (req, res, next) => {
     try {
       if (!Buffer.isBuffer(req.body) || !req.body.length) return fail(res, 400, 'school.excel_err.empty_file');
       await currentTerm(pool, req.orgId);
@@ -208,7 +208,14 @@ export function schoolSetupRouter(pool) {
       if (out.batchId) await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'school-setup.loads-wide', table: 'delete_batch', rowId: out.batchId, after: { added: out.added, changed: out.changed, removed: out.removed, failed: out.failed.length, created: out.created } });
       res.json({ step: 'loads-wide', ...out });
     } catch (e) { excelErr(res, next, e); }
-  });
+  };
+  r.post('/school-setup/loads-wide/preview', wideGate, rawXlsx, widePreview);
+  r.post('/school-setup/loads-wide/apply', wideGate, rawXlsx, wideApply);
+  // 시수표 단계로 반 고르기 양식이 들어오면 가로표 길로 넘긴다(T-1449) — 가르는 곳은 loadsWide.isWideRows 하나. 세로 파일은 아래 일반 길 그대로.
+  const wideBook = async (req) => {
+    if (req.params.step !== 'loads') return false;
+    try { return isWideRows((await readWorkbook(req.body))[loadsSpec.sheet]); } catch { return false; }
+  };
 
   // ── 한 파일 길(T-1394w) — 다섯 시트를 한 파일·한 트랜잭션·한 되돌리기 묶음으로(wholeFile.js). 일반 단계(:step)보다 먼저 건다 ──
   // 다섯 시트를 다 만지니 두 권한(학교 관리 · 시간표 고치기)을 다 본다. 되돌리기는 /school-setup/undo 그대로.
@@ -235,6 +242,7 @@ export function schoolSetupRouter(pool) {
       res.json({
         sheets: wholeSheets(w), empty: w.empty,
         names: w.fresh ? nameText(w.fresh.list) : {}, ask: w.ask, similar: w.fresh?.similar ?? [],
+        ...(w.drop.cells ? { dropCells: w.drop.cells } : {}),
         ...(dropAny(w.drop) ? { dropRooms: w.drop.rooms, dropItems: w.drop.items, dropClasses: w.drop.classes, dropText: dropText(w.drop) } : {}),
         ...(await markedOf(req.body, w)),
       });
@@ -270,6 +278,7 @@ export function schoolSetupRouter(pool) {
   r.post('/school-setup/:step/preview', gate, rawXlsx, async (req, res, next) => {
     try {
       if (!Buffer.isBuffer(req.body) || !req.body.length) return fail(res, 400, 'school.excel_err.empty_file');
+      if (await wideBook(req)) return widePreview(req, res, next);
       await currentTerm(pool, req.orgId);
       const p = await planOf(pool, req.orgId, req.step.spec, req.body);
       const fresh = await newNames(pool, req.orgId, p, req.session.userId); // 새로 만들 이름 목록(T-1378w) — 시수표·고정 금지만 처음 보는 이름이 나온다
@@ -284,6 +293,7 @@ export function schoolSetupRouter(pool) {
   r.post('/school-setup/:step/apply', gate, rawXlsx, async (req, res, next) => {
     try {
       if (!Buffer.isBuffer(req.body) || !req.body.length) return fail(res, 400, 'school.excel_err.empty_file');
+      if (await wideBook(req)) return wideApply(req, res, next);
       const { spec } = req.step;
       await currentTerm(pool, req.orgId);
       const pick = ['add', 'skip'].includes(req.query.names) ? req.query.names : null;

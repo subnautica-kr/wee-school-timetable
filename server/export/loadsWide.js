@@ -57,6 +57,9 @@ export function findHead(rows) {
   return -1;
 }
 
+// 시트 줄[][] 이 반 고르기(가로표) 꼴인가 — 머리줄(선생님·교과)에 반 열이 있으면 예. 두 길(단계 올리기 · 한 파일)이 이 한 곳에서 가른다(T-1449)
+export const isWideRows = (rows) => { const i = findHead(rows ?? []); return i >= 0 && wideCols(rows[i]).wide; };
+
 const err = (status, key) => Object.assign(new Error(t(key)), { status, expose: true, code: key });
 const notFound = (s, kind, extra = {}) => ({ error: t('school.excel_err.not_found', { 값: s }), unknown: { kind, value: s, ...extra } });
 const numIn = (s, head, min, max) => (/^\d+$/.test(s) && Number(s) >= min && Number(s) <= max ? { value: Number(s) } : { error: t('school.excel_err.number', { 칸: head, 최소: min, 최대: max }) });
