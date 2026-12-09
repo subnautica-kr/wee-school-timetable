@@ -27,7 +27,7 @@ const weights = z.object({
     teacherDayMode: z.enum(Object.values(DAY_MODE)).optional(),
     roundSubjects: z.array(idP).max(40).optional(),
   }).strict().optional(),
-  options: z.object({ roomClassSplit: z.boolean().optional(), oneSubjectDay: z.boolean().optional() }).strict().optional(),
+  options: z.object({ roomClassSplit: z.boolean().optional(), oneSubjectDay: z.boolean().optional(), roomDaySplit: z.boolean().optional() }).strict().optional(), // roomDaySplit: 특별실 날·교실 날 나누기(T-1468)
   // avoid(옛 교사 회피 칸)는 받지 않는다 — 028 이 선생님 「피하기」 핀으로 옮겼다. 저장 길에서 버린다(거부 아님 · 옛 화면이 보내도 안 깨진다)
 }).strict();
 // 옛 화면이 보낸 avoid 는 검사 전에 떼어 버린다(T-1461) — 다시 쓰이면 다음 부팅에 또 옮겨져 지운 피하기가 되살아난다
