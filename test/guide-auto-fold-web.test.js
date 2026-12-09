@@ -44,5 +44,5 @@ test('문구: 필수 규칙 풀이 한 줄 · 메뉴 새 이름', () => {
   assert.ok(t('generate.gen_intro.hard_note').startsWith('필수 규칙:'), '낱말 옆 풀이 한 줄은 문구 키에서 읽는다');
   assert.match(t('generate.gen_intro.notice'), /^필수 규칙\(/);
   assert.ok(!/gen_intro/.test(src('web/src/generate/AutoGen.jsx')), '소개 본문은 도움말 몫(T-1480 걷음 · 옆 판이 옮김)');
-  assert.equal(t('guide.order.s1'), '학교 자료 › ' + t('school.tabs.basic'));
+  assert.equal(t('guide.order.s1'), '학교 자료 › ' + t('school.tabs.loads')); // T-1481: 순서 첫머리는 시수표
 });

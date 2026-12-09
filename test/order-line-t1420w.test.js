@@ -9,9 +9,10 @@ const src = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
 test('순서 줄 이름은 실제 탭 이름이고 환영 줄과 같은 순서다', () => {
   const school = t('admin.screens.tab_school');
-  const names = [`${school} › ${t('school.tabs.basic')}`, `${school} › ${t('school.tabs.loads')}`, t('admin.screens.tab_roster'), t('admin.screens.tab_gen')];
+  const names = [`${school} › ${t('school.tabs.loads')}`, t('admin.screens.tab_gen')]; // T-1481: 시수표 → 자동 생성 → (필요하면) 명단·고정·금지
   const parts = orderLine({}).split(' → ');
-  assert.deepEqual(parts.slice(0, 4), names);
+  assert.deepEqual(parts.slice(0, 2), names);
+  assert.match(parts[2], /^\(필요하면\) 명단·고정·금지$/);
   const lead = t('grid.welcome.lead');
   let at = -1;
   for (const n of names) { const i = lead.indexOf(n); assert.ok(i > at, `환영 줄에 같은 순서로 있다: ${n}`); at = i; }

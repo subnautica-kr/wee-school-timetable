@@ -240,7 +240,7 @@ export default {
     "migrate_ok": "스키마 적용 완료",
     "migrate_fail": "스키마 적용 실패:",
     "audit_fail": "감사 로그 실패",
-    "data_key_missing": "DATA_KEY 가 없어서 SESSION_SECRET 으로 메모 암호화 열쇠를 대신해요. SESSION_SECRET 을 바꾸면 저장된 메모(보결 사유·근태 메모)가 안 읽혀요. DATA_KEY 를 따로 정해 두세요.",
+    "data_key_missing": "DATA_KEY 가 없어서 SESSION_SECRET 으로 메모 암호화 열쇠를 대신해요. SESSION_SECRET 을 바꾸면 저장된 메모({낱말:보결} 사유·{낱말:근태} 메모)가 안 읽혀요. DATA_KEY 를 따로 정해 두세요.",
     "data_key_default": "DATA_KEY 가 예시 값 그대로예요. 누구나 아는 값이라 메모 암호가 지켜지지 않아요. 새 값으로 정하세요."
   },
   "user_delete": {
