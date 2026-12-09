@@ -15,7 +15,7 @@ import { applyWhole, heldReply, previewWhole, wholeWorkbook } from '../export/wh
 import { nameText } from '../export/loadsImport.js';
 import { fail, failInput, inputFailer } from '../fail.js';
 import { t, 값이름 } from '../../shared/text/index.js';
-import { MEMBER_STATUS, MEMBER_STATUS_LOGIN, ROLE, USER_STATUS, DORMANT_REASON, TRANSFER_STATUS, UNLINKED_REASON, INVITE_KIND, LOGIN_STATE } from '../../shared/codes.js';
+import { MEMBER_STATUS, MEMBER_STATUS_LOGIN, ROLE, USER_STATUS, DORMANT_REASON, TRANSFER_STATUS, UNLINKED_REASON, INVITE_KIND, LOGIN_STATE, DAY_MODE } from '../../shared/codes.js';
 import { linkAccount, unlinkAccount, withTx, hasPrimaryLine } from '../link.js';
 import { sendLinkRequest, orgRequests, withdrawLinkRequest, LINK_REQUEST_KIND } from '../linkRequest.js';
 import { homeOrgOf, requestTransfer } from './transfer.js';
@@ -36,7 +36,7 @@ const birthIn = z.string().trim().refine(isDate).nullable().optional();
 const STATUSES = Object.values(MEMBER_STATUS); // 재직(사용)·휴직·전출·퇴직(숨김) — 저장 값
 const STATUS_ORDER = [MEMBER_STATUS.ACTIVE, MEMBER_STATUS.LEAVE, MEMBER_STATUS.TRANSFERRED, MEMBER_STATUS.RETIRED];
 // 칸 이름 → 문구 키. 줄 안의 칸(rows.name)은 마지막 토막으로 찾는다.
-const LABELS = { name: 'common.field.name', loginId: 'signup.form.login_id', birthDate: 'signup.form.birth', role: 'common.field.role', duty: 'common.field.duty', status: 'common.field.status', ids: 'common.field.teacher', classroom: 'common.field.classroom', until: 'common.field.date' };
+const LABELS = { name: 'common.field.name', loginId: 'signup.form.login_id', birthDate: 'signup.form.birth', role: 'common.field.role', duty: 'common.field.duty', status: 'common.field.status', ids: 'common.field.teacher', classroom: 'common.field.classroom', until: 'common.field.date', genMaxConsec: 'roster.gen_field.max_consec', genMaxPerDay: 'roster.gen_field.max_per_day', genDayMode: 'roster.gen_field.day_mode', genOneSubjectDay: 'roster.gen_field.one_subject_day' };
 const badIn = inputFailer(LABELS, { code: 'roster.err.bad_input' });
 // 줄 넣기 — loginId 가 없으면 계정 없는 줄(새 길) · 있으면 「계정 만들어 주기」(옛 길: 계정 + 임시 비밀번호)
 const personBody = z.object({
@@ -55,6 +55,11 @@ const patchBody = z.object({
   status: z.enum(STATUSES).optional(), // 재직 상태 저장 값(MEMBER_STATUS)
   birthDate: birthIn,
   gatherBySubject: z.boolean().optional(), // 교과별로 따로 모으기(T-1400w) — 안 보내면 값 그대로
+  // 선생님마다 다른 생성 세부값 넷(T-1457) — 안 보내면 값 그대로 · null = 학교 기본 · 범위는 학교 기본값(org.soft_weights.params)과 같다
+  genMaxConsec: z.number().int().min(1).max(CEIL.periods).nullable().optional(),
+  genMaxPerDay: z.number().int().min(1).max(CEIL.periods).nullable().optional(),
+  genDayMode: z.enum(Object.values(DAY_MODE)).nullable().optional(),
+  genOneSubjectDay: z.boolean().nullable().optional(),
 });
 const bulkStatusBody = z.object({ ids: z.array(idParam).min(1).max(CEIL.rosterRows), status: z.enum(STATUSES) });
 
@@ -90,7 +95,8 @@ export function rosterRouter(pool) {
     try {
       const { rows } = await pool.query(
         `SELECT m.id, m.name, u.login_id AS "loginId", m.role, m.duty, m.status AS "listStatus",
-                to_char(m.birth_date, 'YYYY-MM-DD') AS "birthDate", m.gather_by_subject AS "gatherBySubject", (m.user_id IS NOT NULL) AS "hasAccount",
+                to_char(m.birth_date, 'YYYY-MM-DD') AS "birthDate", m.gather_by_subject AS "gatherBySubject",
+                m.gen_max_consec AS "genMaxConsec", m.gen_max_per_day AS "genMaxPerDay", m.gen_day_mode AS "genDayMode", m.gen_one_subject_day AS "genOneSubjectDay", (m.user_id IS NOT NULL) AS "hasAccount",
                 CASE WHEN m.user_id IS NULL THEN $2::text
                      WHEN u.status = $5::text OR (u.locked_until IS NOT NULL AND u.locked_until > now()) THEN $5::text
                      WHEN u.last_login_at IS NULL THEN $6::text ELSE $7::text END AS "state",
@@ -225,8 +231,11 @@ export function rosterRouter(pool) {
       await pool.query(
         `UPDATE membership SET role = CASE WHEN $7::boolean THEN role ELSE COALESCE($2, role) END, duty = CASE WHEN $3::boolean THEN $4 ELSE duty END,
                 name = COALESCE($5, name), birth_date = CASE WHEN $6::boolean THEN $8::date ELSE birth_date END,
-                gather_by_subject = COALESCE($9::boolean, gather_by_subject) WHERE id = $1`,
-        [ln.id, d.role ?? null, 'duty' in d, d.duty ?? null, d.name || null, 'birthDate' in d, !!st?.unlinked, d.birthDate ?? null, d.gatherBySubject ?? null],
+                gather_by_subject = COALESCE($9::boolean, gather_by_subject),
+                gen_max_consec = CASE WHEN $10::boolean THEN $11::int ELSE gen_max_consec END, gen_max_per_day = CASE WHEN $12::boolean THEN $13::int ELSE gen_max_per_day END,
+                gen_day_mode = CASE WHEN $14::boolean THEN $15::text ELSE gen_day_mode END, gen_one_subject_day = CASE WHEN $16::boolean THEN $17::boolean ELSE gen_one_subject_day END WHERE id = $1`,
+        [ln.id, d.role ?? null, 'duty' in d, d.duty ?? null, d.name || null, 'birthDate' in d, !!st?.unlinked, d.birthDate ?? null, d.gatherBySubject ?? null,
+          'genMaxConsec' in d, d.genMaxConsec ?? null, 'genMaxPerDay' in d, d.genMaxPerDay ?? null, 'genDayMode' in d, d.genDayMode ?? null, 'genOneSubjectDay' in d, d.genOneSubjectDay ?? null],
       );
       if (ln.user_id && d.role && d.role !== ln.role && ROLES.indexOf(d.role) > ROLES.indexOf(ln.role)) await killSessions(pool, ln.user_id); // 역할이 내려가면 세션 끊기
       await audit(pool, { ...me(req), action: 'roster.update', table: 'membership', rowId: ln.id, before: { role: ln.role, loginId: ln.login_id }, after: d });

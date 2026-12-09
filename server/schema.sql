@@ -43,7 +43,12 @@ CREATE TABLE IF NOT EXISTS membership (
   duty       TEXT CHECK (duty IN ('담임','전담·비교과')),
   status     TEXT NOT NULL DEFAULT '사용' CHECK (status IN ('사용','숨김')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  deleted_at TIMESTAMPTZ
+  deleted_at TIMESTAMPTZ,
+  -- 027 선생님마다 다른 생성 세부값(NULL = 학교 기본)
+  gen_max_consec INTEGER CHECK (gen_max_consec BETWEEN 1 AND 30),
+  gen_max_per_day INTEGER CHECK (gen_max_per_day BETWEEN 1 AND 30),
+  gen_day_mode TEXT CHECK (gen_day_mode IN ('분산','몰기')),
+  gen_one_subject_day BOOLEAN
   -- 같은 학교 같은 계정 줄 하나 · 본 소속 하나는 013 의 부분 유일 색인이 맡는다(지운 줄은 안 센다)
 );
 
