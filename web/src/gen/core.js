@@ -7,7 +7,9 @@ import { findOverlaps } from './overlap.js';
 import { periodsOn } from '../../../shared/periods.js';
 import { teachersOf } from '../../../shared/cellTeachers.js';
 import { t } from '../../../shared/text/index.js';
-import { PIN_KIND } from '../../../shared/codes.js';
+import { PIN_KIND, LEVEL_OFF } from '../../../shared/codes.js';
+import { teacherParam, DAY_MODE } from './soft.js';
+import { resolveAvoid, resolveParams, resolveTeacherPrefs } from './resolve.js';
 
 export const HARD_RULES = [
   t('generate.hard_rule.class_once'),
@@ -62,6 +64,9 @@ export function separateTeachers(input) {
 }
 // 낱개를 놓을 때 같은 단위 낱개가 이미 있는 요일에 주는 가산점(탐욕 배치 점수에서 뺀다 · 같은 과목 하루 1칸 감점 3 보다 작다)
 const GATHER_BONUS = 2.5;
+// 배치 점수 항 셋의 세기(T-1463) — 탐욕 배치 점수(같은 날 같은 교과 ×3 · 난수 0~1)와 같은 눈금. 다시 놓는 점수엔 PLACE_REPAIR 배로 작게 더한다
+const PLACE_PEN = Object.freeze({ avoid: 6, consec: 4, spread: 1, packBonus: 2, packOver: 4 });
+const PLACE_REPAIR = 0.5;
 
 // 소규모교 설정을 생성 재료에 입힌다(순수). small = { enabled, homeroom_subject_ids, combined:[{classroom_ids}],
 //   homeroom_fill(기본 켬): 담임 교과 줄에 교사가 비면 그 반 담임(classrooms[].homeroom_membership_id)으로 채운다
@@ -235,6 +240,37 @@ export function prepare(input) {
       }
     }
   }
+  // 배치 점수 항 셋(T-1463) — 피하기 칸 · 선생님 연속 한도 · 선생님 요일 배치를 선생님 칸 배열로.
+  // 값이 있는 선생님에게만 건다(피하기 칸이 있는 선생님 · 명단 세부값을 채운 선생님) — 학교 기본값엔 안 건다. 아무도 없으면 null 이라 solve 가 아무것도 안 더한다.
+  // 규칙 수위 끔(이번만 권장 규칙 끔 포함)이면 그 항도 끈다 · 값 해석은 권장 점수(soft-adapter)와 같은 resolve.js · 선생님 → 학교 → 기본 차례는 soft.js teacherParam
+  const lv = input.levels || {};
+  let avoidT = null;
+  const avoidSrc = lv.avoidance === LEVEL_OFF ? {} : resolveAvoid(input.avoid ?? input.weights?.avoid);
+  for (const [tid, list] of Object.entries(avoidSrc)) {
+    const ti = tIdx.get(String(tid));
+    if (ti == null) continue;
+    for (const a of list) {
+      const d = a.weekday - 1;
+      if (d >= DAYS || a.period >= W) continue;
+      (avoidT ??= new Uint8Array(nT * DAYS * W))[(ti * DAYS + d) * W + a.period] = 1;
+    }
+  }
+  const prefs = resolveTeacherPrefs(input.teachers);
+  const pState = { teacherPrefs: prefs, params: resolveParams(input.params ?? input.weights?.params, input.lines) };
+  let consecT = null; // 선생님 → 연속 한도(0 = 안 봄)
+  let dayModeT = null; // 선생님 → 0 안 봄 · 1 분산 · 2 몰기
+  let perDayT = null; // 선생님 → 하루 상한(몰기일 때만 읽힌다 · T-1462 와 같은 규칙)
+  for (const [tid, p] of Object.entries(prefs)) {
+    const ti = tIdx.get(tid);
+    if (ti == null) continue;
+    if (p.maxConsec != null && lv.consecutive !== LEVEL_OFF) (consecT ??= new Int16Array(nT))[ti] = p.maxConsec;
+    if (lv.teacherDayCompact === LEVEL_OFF) continue;
+    const mode = teacherParam(pState, tid, 'teacherDayMode', DAY_MODE.SPREAD);
+    if (p.teacherDayMode == null && !(p.maxPerDay != null && mode === DAY_MODE.PACK)) continue; // 학교 값만 쓰는 선생님은 안 건다
+    (dayModeT ??= new Int8Array(nT))[ti] = mode === DAY_MODE.PACK ? 2 : 1;
+    (perDayT ??= new Int16Array(nT))[ti] = teacherParam(pState, tid, 'maxPerDay', 6);
+  }
+  const placePrefs = avoidT || consecT || dayModeT ? { avoidT, consecT, dayModeT, perDayT } : null;
   // 교사별 식사 후보 시각(가르치는 학년들의 점심 칸)
   const lunchClocks = Array.from({ length: nT }, () => new Set());
   for (const L of lessons) for (const c of L.cs) for (const t of L.ts) if (!off.has('teacherMealGap') && classes[c].L > 0) lunchClocks[t].add(classes[c].L + 1);
@@ -259,7 +295,7 @@ export function prepare(input) {
     (gatherUnits.get(L.gk) ?? gatherUnits.set(L.gk, []).get(L.gk)).push(L);
   }
   const ids = { teachers: [...tIdx.keys()], rooms: [...rIdx.keys()] };
-  return { orig, slotRoom, days: DAYS, small: input.small || null, joint: small.joint.length, classes, lessons, nC, nT, nR, classBlock, teachBlockP, roomBlockC, fixedReq, lunchClocks: lunchClocks.map((s) => [...s]), groups, gatherUnits, skipped, ids, warnings };
+  return { orig, slotRoom, days: DAYS, small: input.small || null, joint: small.joint.length, classes, lessons, nC, nT, nR, classBlock, teachBlockP, roomBlockC, fixedReq, lunchClocks: lunchClocks.map((s) => [...s]), groups, gatherUnits, placePrefs, skipped, ids, warnings };
 }
 
 // 한 후보 풀기. 상태는 prep 안 lessons 의 d/p 와 점유 배열.
@@ -302,8 +338,42 @@ export function solve(prep, { seed = 1, strategy = 0, deadline = Date.now() + 30
     L.rs = [best];
     L.r = best;
   };
-  const place = (L, d, p) => { if (L.alt) pick(L, d, p); put(L, d, p, L.id); L.d = d; L.p = p; };
-  const remove = (L) => { if (L.d < 0) return; put(L, L.d, L.p, -1); L.d = -1; L.p = -1; };
+  // 배치 점수 항 셋(T-1463)의 셈 — 값 있는 선생님이 없으면(pp=null) 셈판도 없고 track·pen 이 아무것도 안 한다
+  const pp = prep.placePrefs;
+  const tPer = pp?.consecT ? new Int16Array(Math.max(1, nT) * DAYS * W) : null; // 선생님·요일·교시에 든 수업 수(연속은 교시로 센다 — soft consecutive 와 같게)
+  const tDay = pp?.dayModeT ? new Int16Array(Math.max(1, nT) * DAYS) : null; // 선생님·요일 수업 시수
+  const track = (L, d, p, s) => {
+    for (const t of L.ts) {
+      if (tPer && pp.consecT[t]) for (let i = 0; i < L.span; i++) tPer[(t * DAYS + d) * W + p + i] += s;
+      if (tDay && pp.dayModeT[t]) tDay[t * DAYS + d] += s * L.span;
+    }
+  };
+  // L 을 (d, p) 에 놓으면 붙는 벌점(가점은 음수) — 난수를 안 부른다
+  const pen = (L, d, p) => {
+    let s = 0;
+    for (const t of L.ts) {
+      if (pp.avoidT) for (let i = 0; i < L.span; i++) if (pp.avoidT[(t * DAYS + d) * W + p + i]) s += PLACE_PEN.avoid;
+      const mc = tPer ? pp.consecT[t] : 0;
+      if (mc) {
+        const b = (t * DAYS + d) * W;
+        let a = p;
+        while (a > 1 && tPer[b + a - 1] > 0) a--;
+        let z = p + L.span - 1;
+        while (z < W - 1 && tPer[b + z + 1] > 0) z++;
+        if (z - a + 1 > mc) s += (z - a + 1 - mc) * PLACE_PEN.consec;
+      }
+      const dm = tDay ? pp.dayModeT[t] : 0;
+      if (dm === 1) s += tDay[t * DAYS + d] * PLACE_PEN.spread; // 분산: 이미 많은 날일수록 덜 좋다
+      else if (dm === 2) { // 몰기: 상한까지는 이미 있는 날로 모으고, 넘으면 벌점
+        const n = tDay[t * DAYS + d];
+        const over = n + L.span - pp.perDayT[t];
+        if (over > 0) s += over * PLACE_PEN.packOver; else if (n > 0) s -= PLACE_PEN.packBonus;
+      }
+    }
+    return s;
+  };
+  const place = (L, d, p) => { if (L.alt) pick(L, d, p); put(L, d, p, L.id); L.d = d; L.p = p; if (pp) track(L, d, p, 1); };
+  const remove = (L) => { if (L.d < 0) return; if (pp) track(L, L.d, L.p, -1); put(L, L.d, L.p, -1); L.d = -1; L.p = -1; };
 
   // 칸이 아예 안 되는가(막힘·범위·고정·식사) — 되면 비켜야 할 수업 수를 돌려준다(buf 에 담음)
   const buf = [];
@@ -432,7 +502,7 @@ export function solve(prep, { seed = 1, strategy = 0, deadline = Date.now() + 30
       if (L.gk && unitOn(L, d) > 0) sd -= GATHER_BONUS; // 같은 단위 낱개가 있는 요일로 끌린다
       for (let p = 1; p <= k.P; p++) { // 복식 수업은 cost 가 반마다 범위를 다시 본다
         if (cost(L, d, p) !== 0) continue;
-        const sc = sd + R();
+        const sc = sd + (pp ? pen(L, d, p) : 0) + R(); // 난수는 칸마다 한 번 그대로(T-1463 항은 난수를 안 부른다)
         if (sc < bestScore) { bestScore = sc; best = [d, p]; }
       }
     }
@@ -459,7 +529,7 @@ export function solve(prep, { seed = 1, strategy = 0, deadline = Date.now() + 30
         if (n < 0) continue;
         let w = 0;
         for (const o of buf) w += 1 + evicted[o] * 0.5 + lessons[o].span;
-        const sc = w * 10 + R() * 6;
+        const sc = w * 10 + (pp ? pen(L, d, p) * PLACE_REPAIR : 0) + R() * 6;
         if (sc < bestScore) { bestScore = sc; best = [d, p]; bestEvict = buf.slice(); }
       }
     }
