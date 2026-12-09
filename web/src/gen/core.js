@@ -916,7 +916,14 @@ export function solve(prep, { seed = 1, strategy = 0, deadline = Date.now() + 30
       const rSum = () => grp.reduce((a, g) => a + groupRR(prep, prep.groups.get(g)), 0);
       const gdSum = () => gk.reduce((a, k) => a + gDays(gUnits.get(k)[0]), 0);
       const s0 = rdScore(), h0 = hSum(), r0 = rSum(), g0 = gdSum();
-      const back = () => { for (const X of xs) remove(X); for (const X of xs) place(X, ...home(X)); return false; };
+      // 되돌릴 땐 원래 방 그대로(T-1499) — place 가 방을 다시 고르면 방 후보 여럿인 수업이 다 비운 칸에서 남의 방을 잡고,
+      //   그 방만 쓰는 수업이 cost 검사 없이 그 위에 놓여 같은 방·같은 교시에 수업 둘이 된다
+      const rooms = xs.map((X) => [X.rs, X.r]);
+      const back = () => {
+        for (const X of xs) remove(X);
+        xs.forEach((X, i) => { const a = X.alt; X.alt = null; [X.rs, X.r] = rooms[i]; place(X, ...home(X)); X.alt = a; });
+        return false;
+      };
       for (const X of xs) remove(X);
       if (pp) { // 권장 점수 — 다 뺀 채로 전·후 자리의 pen 합(attempt 와 같은 잣대)
         let a = 0, b = 0;
