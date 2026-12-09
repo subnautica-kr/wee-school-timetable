@@ -12,6 +12,7 @@ export const PARAM_SPEC = liveText(() => ({
 export const OPTION_SPEC = liveText(() => ({
   roomClassSplit: { label: t('rules.option.room_class_split_label'), hint: t('rules.option.room_class_split_hint') },
   oneSubjectDay: { label: t('rules.option.one_subject_day_label'), hint: t('rules.option.one_subject_day_hint') },
+  roomDaySplit: { label: t('rules.option.room_day_split_label'), hint: t('rules.option.room_day_split_hint') }, // 켜면 세기는 규칙 표의 기본 「보통」(중요 묶음)에서 시작(T-1468)
 }));
 export const avoidKey = (a) => `${a.weekday}-${a.period}`;
 export const avoidParse = (s) => { const [weekday, period] = s.split('-').map(Number); return { weekday, period }; };

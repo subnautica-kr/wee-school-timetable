@@ -7,7 +7,7 @@ import { combinedOf } from '../gen/overlap.js';
 import { overHours, periodsMax, periodsOn } from '../../../shared/periods.js';
 import { DEFAULTS, useOrgConfig } from '../orgConfig.js';
 import { featureOn } from '../features.js';
-import { genNoteTexts } from './genNotes.js';
+import { genNoteTexts, roomDayKindText } from './genNotes.js';
 import { defaultDraftName } from './draftName.js';
 import { allOff, allOn, relaxInput, RELAX_KEYS } from './relaxInput.js';
 import { todayStr } from '../today.js';
@@ -37,6 +37,7 @@ const numV = (n) => ({ 수: n }); // 문구-예외: 문구 변수 이름
 const countV = (n) => ({ 개수: n }); // 문구-예외: 문구 변수 이름
 const nameV = (name) => ({ 이름: name }); // 문구-예외: 문구 변수 이름
 const savedText = (r) => `${t('generate.gen_save.saved', nameV(r.name))}${r.violations?.length ? ` · ${t('generate.gen_save.saved_alerts', countV(r.violations.length))}` : ''}${r.dropped?.count ? ` · ${r.dropped.text}` : ''}`;
+const savedWithKinds = (r, cand) => [savedText(r), roomDayKindText(cand)].filter(Boolean).join(' · '); // 켠 학교만 「섞인 날·방을 나눠 쓴 날」을 저장 알림에도
 const noLunchText = (gs) => t('generate.gen_warn.no_lunch', { 학년: gs.map((g) => t('generate.gen_warn.grade', { 학년: g })).join('·') }); // 문구-예외: 문구 변수 이름
 const overText = (over) => t('generate.gen_warn.over_line', { 목록: over.map((o) => t('generate.gen_warn.over_item', { 학년: o.grade, 반: o.class_no, 시수: o.hours, 교시: o.cap })).join(' · ') }); // 문구-예외: 문구 변수 이름
 const startText = (opt) => t('generate.gen_run.start', { 개수: opt.k, 초: opt.k * opt.sec }); // 문구-예외: 문구 변수 이름
@@ -131,7 +132,7 @@ function Generator({ P, input, list = [], onSaved, onGoVacant, onGoLoads }) {
       if (m.type === 'error') { setRun(null); setMsg({ color: 'red', text: m.message }); }
       if (m.type === 'done') {
         const out = { at: new Date().toISOString(), relaxed: relaxedNow, skipped: m.skipped, ms: m.ms, candidates: [...prev, ...m.candidates].sort((a, b) => a.hard - b.hard || a.rr - b.rr || a.soft - b.soft).map((c, rank) => ({ ...c, rank }))
-          .map((c) => ({ rank: c.rank, hard: c.hard, rr: c.rr, gaps: c.gaps, soft: c.soft, cells: c.cells, unplaced: c.unplaced, warnings: c.warnings })) };
+          .map((c) => ({ rank: c.rank, hard: c.hard, rr: c.rr, gaps: c.gaps, soft: c.soft, cells: c.cells, unplaced: c.unplaced, warnings: c.warnings, ...(c.roomDayKinds ? { roomDayKinds: c.roomDayKinds } : {}) })) };
         setRes(out); setRank(0); setRun(null); setSaved(null); dropPartial(pkey);
         try { localStorage.setItem(storeKey(P, input.term?.id), JSON.stringify(out)); } catch { /* 저장 공간이 모자라면 이번 화면에만 둔다 */ }
         w.terminate();
@@ -148,7 +149,7 @@ function Generator({ P, input, list = [], onSaved, onGoVacant, onGoLoads }) {
       const r = await api('POST', `${P}/timetables/generated`, { name: name.trim() || autoName, cells: cand.cells, gen_info: { rank, hard: cand.hard, rr: cand.rr, soft: cand.soft, unplaced: cand.unplaced } });
       setName('');
       const fx = saveFix(input.classrooms, r, { unplaced: cand.unplaced, over });
-      setMsg({ color: fx.warn ? 'yellow' : 'green', text: savedText(r), tid: fx.tid, classIds: fx.classIds, at: res.at, rank }); // 못 놓은 수업만 있어도 단추(T-1354)
+      setMsg({ color: fx.warn ? 'yellow' : 'green', text: savedWithKinds(r, cand), tid: fx.tid, classIds: fx.classIds, at: res.at, rank }); // 못 놓은 수업만 있어도 단추(T-1354)
       onSaved(r);
     } catch (e) { setMsg({ color: 'red', text: e.message }); }
   };
@@ -218,6 +219,7 @@ function Generator({ P, input, list = [], onSaved, onGoVacant, onGoLoads }) {
             <Badge size="lg" color={cand.rr ? 'yellow' : 'green'}>{t('generate.gen_cand.rr', numV(cand.rr))}</Badge>
             {cand.gaps > 0 && <Badge size="lg" color="yellow" data-testid="gap-badge">{t('generate.gen_cand.gaps', numV(cand.gaps))}</Badge>}
             <Badge size="lg" color="gray">{t('generate.gen_cand.soft', numV(cand.soft))}</Badge>
+            {roomDayKindText(cand) && <Badge size="lg" color="gray" variant="light" data-testid="room-day-badge">{roomDayKindText(cand)}</Badge>}
             <Text size="xs" c="dimmed">{elapsedText(res)}</Text>
           </Group>
           {res.relaxed?.length > 0 && <Text size="sm" c="yellow.8" data-testid="relaxed-note">{t('generate.gen_relax.result_note', { 목록: res.relaxed.map((k) => t(`generate.gen_relax.${k}`)).join(' · ') })}</Text>}
