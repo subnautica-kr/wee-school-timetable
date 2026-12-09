@@ -69,3 +69,15 @@ export function roomDayFloor(input) {
     rooms,
   };
 }
+
+// 워커가 생성 결과와 함께 돌려줄 하한(T-1496) — 규칙을 켠 학교(후보에 roomDayKinds 가 실림)만 { mixedDays, sharedRoomDays }, 아니면 null.
+// 하한 셈이 실패해도 생성 결과는 살린다(문구만 안 나온다).
+export function roomDayFloorFor(input, candidates) {
+  if (!(candidates || []).some((c) => c?.roomDayKinds)) return null;
+  try {
+    const f = roomDayFloor(input);
+    return { mixedDays: f.mixedDays, sharedRoomDays: f.sharedRoomDays };
+  } catch {
+    return null;
+  }
+}
