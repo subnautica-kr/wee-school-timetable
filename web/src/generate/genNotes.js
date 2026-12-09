@@ -30,3 +30,14 @@ export function roomDayKindText(cand) {
   const n = (v) => (Number.isFinite(v) ? v : 0);
   return t('generate.gen_cand.room_day', { 섞인: n(k.mixedDays), 나눔: n(k.sharedRoomDays) }); // 문구-예외: 문구 변수 이름
 }
+
+// 위 줄 옆 한 줄(T-1490) — 잰 값(roomDayKinds)이 하한(gen/roomDayFloor.js 의 roomDayFloor(input) 결과)과 둘 다 같고 0 보다 클 때만
+// 「이 가운데 n일은 … 더 줄일 수 없는 날」. 하나라도 다르면 더 줄일 수 있을지 모르니 빈 값('') — 틀린 단정을 안 한다.
+// 하한 셈(생성기 prepare 를 부름)은 여기서 안 불러 화면 묶음에 생성기를 끌어오지 않는다 — 부르는 쪽이 floor 를 건넨다.
+export function roomDayFloorText(cand, floor) {
+  const k = cand?.roomDayKinds;
+  if (!k || typeof k !== 'object' || !floor) return '';
+  if (k.mixedDays !== floor.mixedDays || k.sharedRoomDays !== floor.sharedRoomDays) return '';
+  const n = floor.mixedDays + floor.sharedRoomDays;
+  return Number.isFinite(n) && n > 0 ? t('generate.gen_cand.room_day_floor', { 날: n }) : ''; // 문구-예외: 문구 변수 이름
+}
