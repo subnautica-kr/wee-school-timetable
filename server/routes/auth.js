@@ -24,6 +24,9 @@ const loginBody = z.object({
 let dummyHashPromise;
 const dummyHash = () => (dummyHashPromise ??= argon2.hash(crypto.randomBytes(8).toString('hex'), ARGON));
 
+// 잠김 = 관리자가 잠갔거나 실패 횟수로 잠시 잠김 — 로그인과 학교 고르기가 같은 잣대를 쓴다
+const isLocked = (u) => u.status === USER_STATUS.LOCKED || (u.locked_until && new Date(u.locked_until) > new Date());
+
 // 로그인 성공 때 세션 ID 새로 발급하고 사람·기관을 박는다
 export async function startSession(req, who, orgId, role, extra = {}) {
   await new Promise((resolve, reject) => req.session.regenerate((e) => (e ? reject(e) : resolve())));
@@ -109,7 +112,7 @@ export function authRouter(pool, opts = {}) {
         [u.id, MEMBER_STATUS_LOGIN],
       );
       const picked = orgId ? cands.find((x) => Number(x.org_id) === Number(orgId)) : null;
-      const locked = u.status === USER_STATUS.LOCKED || (u.locked_until && new Date(u.locked_until) > new Date());
+      const locked = isLocked(u);
       const ok = await argon2.verify(u.password_hash, password).catch(() => false);
       if (locked || (orgId && !picked)) return fail(res, 401, SAME_FAIL);
       if (!ok) {
@@ -153,7 +156,26 @@ export function authRouter(pool, opts = {}) {
       if (!pend || !p.success) return fail(res, 400, 'common.err.bad_input');
       const o = pend.orgs.find((x) => x.orgId === p.data.orgId);
       if (!o) return fail(res, 404, 'common.err.not_found');
-      await startSession(req, pend, o.orgId, o.role);
+      // T-1433 고르는 순간 DB 를 다시 읽는다 — 로그인 뒤 고르기 전 사이의 역할 내림·전출·숨김·잠금·계정 지우기를
+      // 세션에 찍어 둔 옛 값(pend)으로 넘기지 않는다. 세션엔 지금 값만 박는다.
+      const u = (await pool.query(
+        `SELECT name, must_change_password, status, locked_until FROM app_user WHERE id = $1 AND deleted_at IS NULL`,
+        [pend.id],
+      )).rows[0];
+      if (!u || isLocked(u)) {
+        // 계정이 막혔다 — 고르는 중 세션을 버린다(다른 학교도 못 고른다 · 로그인부터 다시)
+        delete req.session.pending;
+        await new Promise((resolve, reject) => req.session.save((e) => (e ? reject(e) : resolve())));
+        return fail(res, 401, SAME_FAIL);
+      }
+      const { rows } = await pool.query(
+        `SELECT m.role FROM membership m JOIN org o ON o.id = m.org_id AND o.deleted_at IS NULL AND o.status = '${ORG_STATUS.USE}'
+          WHERE m.user_id = $1 AND m.org_id = $2 AND m.deleted_at IS NULL AND m.status = ANY($3::text[])`,
+        [pend.id, o.orgId, MEMBER_STATUS_LOGIN],
+      );
+      // 그 학교 소속만 없어졌다 — 그 학교만 거절(다른 학교는 그대로 고를 수 있다)
+      if (!rows[0]) return fail(res, 404, 'common.err.pick_gone');
+      await startSession(req, { ...pend, name: u.name, mustChange: u.must_change_password }, o.orgId, rows[0].role);
       res.json(sessionBody(req));
     } catch (e) {
       next(e);
