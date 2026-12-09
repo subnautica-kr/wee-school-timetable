@@ -11,6 +11,8 @@ import { ConcurrentUntilModal, LinkModal, LinkRequestsBox, UnlinkedBox } from '.
 import BulkLink from './BulkLink.jsx';
 import { rowMenuItems } from './rowMenu.js';
 import RosterExcel from './RosterExcel.jsx';
+import TeacherSettings from './TeacherSettings.jsx';
+import { visibleRows } from './teacherSettingsView.js';
 import { TransferNote } from './Transfers.jsx';
 import { useLastAdmin } from './LastAdminAsk.jsx';
 import { useConfirm } from '../Confirm.jsx';
@@ -61,6 +63,10 @@ export default function Roster({ orgId, onGoSetup }) {
     return api('GET', base).then(setRows).catch((e) => setErr(e.message));
   };
   useEffect(() => { load(); }, [orgId]);
+  const [openIds, setOpenIds] = useState(() => new Set()); // 「선생님별 설정」을 펼친 줄
+  const [showAll, setShowAll] = useState(false); // 수업 없는 사람도 보기
+  const { shown, hidden } = visibleRows(rows, showAll);
+  const toggleOpen = (id) => setOpenIds(toggleId(openIds, id));
   const showAccount = accountColumnShown(rows);
   const hv = homeroomView(rows, classes);
   const noClassText = hv.noClass.join(', ');
@@ -197,6 +203,8 @@ export default function Roster({ orgId, onGoSetup }) {
       {m.isConcurrent && <Badge color="grape" variant="light" tt="none">{concText(m)}</Badge>}
     </Group>
   );
+  const setBtn = (m) => <Button size="compact-xs" variant="subtle" onClick={() => toggleOpen(m.id)}>{openIds.has(m.id) ? t('roster.teacher_set.close') : t('roster.teacher_set.open')}</Button>;
+  const setBox = (m) => <TeacherSettings orgId={orgId} m={m} busy={busy} onSaved={load} onError={setErr} />;
   const off = (m) => m.listStatus !== MEMBER_STATUS.ACTIVE;
 
   return (
@@ -252,16 +260,20 @@ export default function Roster({ orgId, onGoSetup }) {
           <Button size="xs" variant="subtle" disabled={busy} onClick={() => { setSel(new Set()); setBulkStatus(null); }}>{t('roster.bulk.clear')}</Button>
         </Group>
       )}
+      <Group gap="xs">
+        <Switch size="xs" label={t('roster.teacher_set.show_all')} checked={showAll} onChange={(e) => setShowAll(e.currentTarget.checked)} />
+        {!showAll && hidden > 0 && <Text size="xs" c="dimmed">{t('roster.teacher_set.hidden', { 수: hidden })}</Text>}
+      </Group>
       <LinkRequestsBox base={base} items={linkReqs} onChanged={load} onError={setErr} onDone={setOkMsg} />
       <Stack gap="xs" hiddenFrom="sm">
-        {rows.map((m) => (
+        {shown.map((m) => (
           <Paper key={m.id} withBorder p="sm" opacity={off(m) ? 0.5 : 1}>
             <Group justify="space-between" wrap="nowrap">
               <Group gap="xs" wrap="nowrap">{pickBox(m)}<Text fw={600}>{m.name}{m.duty && <Text span size="xs" c="dimmed"> {m.duty}</Text>}</Text></Group>
               <Group gap={4} wrap="nowrap">{stateBadge(m)}{reqBadges(m)}</Group>
             </Group>
             <Text size="xs" c="dimmed" mb={4}>{showAccount && `${t('roster.account.col')} ${loginCell(m)}${m.isConcurrent ? ` (${concText(m)})` : ''} · `}{m.birthDate && `${m.birthDate} · `}{t('roster.col.classes')} {hv.byMember[m.id] || '-'} · {t('roster.col.last')} {m.lastLogin ? new Date(m.lastLogin).toLocaleString('ko-KR') : '-'}</Text>
-            <Stack gap={6}>{roleSel(m)}{statusSel(m)}{gatherOn && <Group gap="xs">{gatherSw(m)}<Text size="xs">{t('roster.gather_ui.switch')}</Text></Group>}<Group justify="flex-end">{actions(m)}</Group></Stack>
+            <Stack gap={6}>{roleSel(m)}{statusSel(m)}{gatherOn && <Group gap="xs">{gatherSw(m)}<Text size="xs">{t('roster.gather_ui.switch')}</Text></Group>}<Group justify="flex-end">{setBtn(m)}{actions(m)}</Group>{openIds.has(m.id) && setBox(m)}</Stack>
           </Paper>
         ))}
       </Stack>
@@ -269,8 +281,9 @@ export default function Roster({ orgId, onGoSetup }) {
         <Table striped>
           <Table.Thead><Table.Tr><Table.Th w={36}><Checkbox aria-label={t('roster.bulk.pick_all')} checked={rows.length > 0 && sel.size === rows.length} indeterminate={sel.size > 0 && sel.size < rows.length} onChange={() => setSel(sel.size === rows.length ? new Set() : new Set(rows.map((m) => m.id)))} /></Table.Th><Table.Th>{t('roster.col.name')}</Table.Th><Table.Th>{t('roster.col.birth')}</Table.Th>{showAccount && <Table.Th>{t('roster.account.col')}</Table.Th>}<Table.Th>{t('roster.col.classes')}</Table.Th><Table.Th>{t('roster.col.role')}</Table.Th><Table.Th>{t('roster.col.status')}</Table.Th>{gatherOn && <Table.Th>{t('roster.col.gather')}</Table.Th>}<Table.Th /><Table.Th>{t('roster.col.last')}</Table.Th><Table.Th /></Table.Tr></Table.Thead>
           <Table.Tbody>
-            {rows.map((m) => (
-              <Table.Tr key={m.id} opacity={off(m) ? 0.5 : 1}>
+            {shown.map((m) => (
+              <Fragment key={m.id}>
+              <Table.Tr opacity={off(m) ? 0.5 : 1}>
                 <Table.Td>{pickBox(m)}</Table.Td>
                 <Table.Td>{m.name}{m.duty && <Text span size="xs" c="dimmed"> {m.duty}</Text>}</Table.Td>
                 <Table.Td>{m.birthDate || t('roster.col.no_account')}</Table.Td>
@@ -281,8 +294,10 @@ export default function Roster({ orgId, onGoSetup }) {
                 {gatherOn && <Table.Td>{gatherSw(m)}</Table.Td>}
                 <Table.Td><Group gap={4} wrap="nowrap">{stateBadge(m)}{reqBadges(m)}</Group></Table.Td>
                 <Table.Td>{m.lastLogin ? new Date(m.lastLogin).toLocaleString('ko-KR') : '-'}</Table.Td>
-                <Table.Td>{actions(m)}</Table.Td>
+                <Table.Td><Group gap={4} wrap="nowrap">{setBtn(m)}{actions(m)}</Group></Table.Td>
               </Table.Tr>
+              {openIds.has(m.id) && <Table.Tr><Table.Td colSpan={12}>{setBox(m)}</Table.Td></Table.Tr>}
+              </Fragment>
             ))}
           </Table.Tbody>
         </Table>
