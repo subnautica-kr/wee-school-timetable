@@ -207,7 +207,7 @@ export const loadsSpec = {
   get help() { return t('school.excel_loads.help'); },
   table: 'teaching_load',
   removable: true,
-  undo: { subject: ['name'], teaching_load: ['special_room_id', 'room_group_id', 'room_hours'] }, // 처음 보는 교과를 만들어 넣은 기록(T-1369) — 명단·반은 명단·학교 기본 스펙이 이미 허용 · 방 칸은 가로표(loadsWide.js, T-1380w)가 쓴다
+  undo: { subject: ['name'], teaching_load: ['special_room_id', 'room_group_id', 'room_hours', 'gather_singles'] }, // 처음 보는 교과를 만들어 넣은 기록(T-1369) — 명단·반은 명단·학교 기본 스펙이 이미 허용 · 방 칸은 가로표(loadsWide.js, T-1380w)가 쓴다
   cols: [
     headed(LG, 'teacher', true, { dbcols: ['membership_id'], required: true,
       read: (s, ctx) => { const p = pickPerson(ctx, s); return p.error ? p : { set: { membership_id: p.id } }; } }),
