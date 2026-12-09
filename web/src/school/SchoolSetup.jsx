@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Badge, Button, Card, Collapse, Group, Stack, Text } from '@mantine/core';
 import { api, apiFile, loadsWidePath } from '../api.js';
 import T, { t } from '../T.jsx';
 import { pairText } from '../../../shared/sameName.js';
 import { wholeLines } from './wholeResult.js';
+import OneLine from '../OneLine.jsx';
+import { schoolOneLineKey, useSchoolStatus } from './schoolStatus.js';
 
 // 학교 자료 넣기 7단계 — 1~5 양식 받기+올리기(올리면 바로 저장) · 6 확인 · 7 생성. 서버: /school-setup/*
 const STEPS = ['school', 'rooms', 'roster', 'loads', 'pins'];
@@ -369,12 +371,11 @@ function StepCard({ S, P, step, onChanged, goOld }) {
   );
 }
 
-export default function SchoolSetup({ P, goOld, go, onMakeGroup }) {
+export default function SchoolSetup({ P, goOld, go, onMakeGroup, onHelp }) {
   const S = `${P}/school-setup`;
-  const [st, setSt] = useState(null);
-  const [err, setErr] = useState('');
-  const load = useCallback(() => api('GET', `${S}/status`).then((r) => { setSt(r); setErr(''); }).catch((e) => setErr(e.message)), [S]);
-  useEffect(() => { load(); }, [load]);
+  const { st, err, refresh } = useSchoolStatus(P); // 공용 자리(schoolStatus.js) — 올리기·저장 뒤에만 다시 받는다
+  const load = refresh;
+  const [actErr, setErr] = useState('');
   const ready = !!st;
   useEffect(() => { if (go?.k && ready) document.querySelector(`[data-testid="setup-step-${go.k}"]`)?.scrollIntoView({ block: 'start' }); }, [go, ready]); // 옛 올리기 자리의 링크가 오면 그 단계 카드로
   if (err && !st) return <Alert color="red">{err}</Alert>;
@@ -388,6 +389,8 @@ export default function SchoolSetup({ P, goOld, go, onMakeGroup }) {
   const chk = byKey.check;
   return (
     <Stack gap="sm" data-testid="school-setup">
+      <OneLine text={t(schoolOneLineKey(st))} onHelp={onHelp} testid="school-one-line" />
+      {actErr && <Alert color="red">{actErr}</Alert>}
       <Text size="sm"><T k="school.wizard.lead" /></Text>
       <Text size="xs" c="dimmed">{termText}</Text>
       <WholePanel S={S} onChanged={load} />

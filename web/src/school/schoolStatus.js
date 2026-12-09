@@ -1,0 +1,42 @@
+import { useEffect, useSyncExternalStore } from 'react';
+import { api } from '../api.js';
+
+// 학교 자료 상태(/school-setup/status — 반·명단·시수표·시간표 개수와 확인 결과) 공용 자리.
+// 한 번 받아 두고 여러 화면이 같이 읽는다. 다시 받는 때는 올리기·생성·저장 뒤에 refresh() 를 부를 때뿐이다
+// (서버가 반·명단·시수표를 다 세는 무거운 주소라 메뉴를 옮길 때마다 부르지 않는다).
+// 학교(조직) 주소 P 마다 한 칸. 받는 함수는 밖에서 끼울 수 있어 서버 없이 시험한다.
+export function createStatusStore(fetcher) {
+  const slots = new Map(); // P → { st, err, loading }
+  const subs = new Set();
+  const EMPTY = Object.freeze({ st: null, err: '', loading: false });
+  const set = (P, v) => { slots.set(P, v); subs.forEach((f) => f()); };
+  const get = (P) => slots.get(P) || EMPTY;
+
+  const refresh = (P) => {
+    const cur = get(P);
+    set(P, { ...cur, loading: true });
+    return fetcher(P).then(
+      (st) => set(P, { st, err: '', loading: false }),
+      (e) => set(P, { st: get(P).st, err: e.message || String(e), loading: false }), // 옛 값은 남겨 둔다
+    );
+  };
+  // 아직 한 번도 안 받았고 받는 중도 아니면 한 번 받는다
+  const ensure = (P) => { const c = get(P); if (!c.st && !c.loading && !c.err) return refresh(P); return Promise.resolve(); };
+  const subscribe = (f) => { subs.add(f); return () => subs.delete(f); };
+  return { get, refresh, ensure, subscribe };
+}
+
+export const schoolStatusStore = createStatusStore((P) => api('GET', `${P}/school-setup/status`));
+
+// 화면이 쓰는 훅 — { st, err, loading, refresh }. 첫 사용 때 한 번만 받는다.
+export function useSchoolStatus(P) {
+  const slot = useSyncExternalStore(schoolStatusStore.subscribe, () => schoolStatusStore.get(P));
+  useEffect(() => { schoolStatusStore.ensure(P); }, [P]);
+  return { ...slot, refresh: () => schoolStatusStore.refresh(P) };
+}
+
+// 학교 자료 화면의 한 줄 문구 키 — 반이 없으면 시작 안내, 있으면 마무리 안내
+export function schoolOneLineKey(st) {
+  const classes = st?.steps?.find((s) => s.key === 'school')?.extra?.classes ?? 0;
+  return classes > 0 ? 'school.oneline.school_has_class' : 'school.oneline.school_no_class';
+}
