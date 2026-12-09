@@ -1,9 +1,9 @@
 // 고정·금지 격자의 순수 함수 — 칸 모으기 · 본문 만들기 · 결과 세기. 화면(PinGrid.jsx)은 이것만 부른다.
 import { periodsOn } from '../../../shared/periods.js';
-import { PIN_TARGET, PIN_KIND as PIN_CODE, PIN_RELEASE } from '../../../shared/codes.js';
+import { PIN_TARGET, PIN_KIND as PIN_CODE, PIN_RELEASE, PIN_AVOID_TARGETS } from '../../../shared/codes.js';
 
 // 서버가 주고받는 대상·종류 값 — 값은 shared/codes.js 한 곳에서 꺼낸다(T-1456)
-export const PIN_KIND = Object.freeze({ TEACHER: PIN_TARGET.TEACHER, CLASS: PIN_TARGET.CLASS, FIX: PIN_CODE.FIXED, BAN: PIN_CODE.BAN, RELEASE: PIN_RELEASE });
+export const PIN_KIND = Object.freeze({ TEACHER: PIN_TARGET.TEACHER, CLASS: PIN_TARGET.CLASS, FIX: PIN_CODE.FIXED, BAN: PIN_CODE.BAN, AVOID: PIN_CODE.AVOID, RELEASE: PIN_RELEASE });
 
 export const cellKey = (weekday, period) => `${weekday}-${period}`;
 const parseKey = (k) => { const [weekday, period] = k.split('-').map(Number); return { weekday, period }; };
@@ -69,4 +69,14 @@ export function planHead(shape, line, mine, action) {
   if (action === PIN_KIND.RELEASE) return { action, cells: keys.filter((k) => (mine.get(k) || []).length) };
   if (keys.length && keys.every(has)) return { action: PIN_KIND.RELEASE, cells: keys };
   return { action, cells: keys.filter((k) => !has(k)) };
+}
+
+// 칸 고르기 단추 — 피하기는 선생님 대상(PIN_AVOID_TARGETS)일 때만 낀다. 차례: 고정 · 금지 · 피하기 · 지우기
+export const actionsFor = (kind) => [PIN_KIND.FIX, PIN_KIND.BAN, ...(PIN_AVOID_TARGETS.includes(kind) ? [PIN_KIND.AVOID] : []), PIN_KIND.RELEASE];
+
+// 칸 하나를 그릴 때 — 한 칸에 여럿이면 고정 > 금지 > 피하기 차례로 대표 하나를 그리고, 대표가 피하기가 아닌데 피하기도 있으면 귀퉁이 표(corner)를 켠다.
+export function cellLook(pinsHere) {
+  const list = pinsHere || [];
+  const main = [PIN_KIND.FIX, PIN_KIND.BAN, PIN_KIND.AVOID].map((k) => list.find((p) => p.kind === k)).find(Boolean) ?? null;
+  return { main, corner: !!main && main.kind !== PIN_KIND.AVOID && list.some((p) => p.kind === PIN_KIND.AVOID) };
 }
