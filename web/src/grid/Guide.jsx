@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Checkbox, Collapse, Divider, Group, Modal, Paper, Stack, Text, TextInput, List } from '@mantine/core';
 import { GLOSSARY } from '../glossary.js';
 import { api } from '../api.js';
@@ -6,12 +6,12 @@ import { t } from '../T.jsx';
 import { useConfirm } from '../Confirm.jsx';
 import { configPath, mergeConfig } from '../orgConfig.js';
 import { Pitch } from '../settings/FeatureBoard.jsx';
-import { featureOn, featureDiff, tryMenu } from '../../../shared/features.js';
+import { featureOn, featureDiff, tryMenu, FEATURES } from '../../../shared/features.js';
 import { PITCH } from '../../../shared/feature-pitch.js';
 import { readSeen, writeSeen } from '../useSeenOnce.js';
 import { setWelcomeState } from '../welcomeState.js';
 import { writeSeenVersion } from '../seenVersion.js';
-import { SAMPLE_NOTE, WALKTHROUGH, clearSeen, isFirstView, parseDone, pitchKeyFor, seenKey, seenPrefix, stageTarget, toggleDone, walkKey, welcomeSteps } from '../../../shared/feature-guide.js';
+import { SAMPLE_NOTE, screenIntroKey, WALKTHROUGH, clearSeen, isFirstView, parseDone, pitchKeyFor, seenKey, seenPrefix, stageTarget, toggleDone, walkKey, welcomeSteps } from '../../../shared/feature-guide.js';
 
 const vStage = (n) => ({ 단계: n }); // 문구-예외: 문구 변수 이름
 const vReason = (s) => ({ 사유: s }); // 문구-예외: 문구 변수 이름
@@ -127,7 +127,27 @@ function Glossary() {
   );
 }
 
-export function HelpModal({ opened, onClose, admin, P, user, features, onChanged, onGo, onReset }) {
+// 화면별 소개 — 화면 목록 → 고르면 그 소개(자료 PITCH · 부품 Pitch 그대로). screen 이 소개 키면 그 자리로 열려 펼쳐진다.
+function ScreenIntros({ screen }) {
+  const want = screenIntroKey(screen, PITCH);
+  const [sel, setSel] = useState(want);
+  const ref = useRef(null);
+  useEffect(() => { setSel(want); }, [want, screen]);
+  useEffect(() => { if (want && ref.current?.scrollIntoView) ref.current.scrollIntoView({ block: 'start' }); }, [want, screen]);
+  return (
+    <Stack gap="xs" data-testid="help-screens" ref={ref}>
+      <Text fw={600} size="sm">{t('grid.help.screens')}</Text>
+      <Group gap={4}>
+        {Object.keys(PITCH).map((k) => (
+          <Button key={k} size="compact-xs" variant={sel === k ? 'filled' : 'default'} data-testid={`help-screen-${k}`} aria-expanded={sel === k} onClick={() => setSel(sel === k ? null : k)}>{FEATURES.find((f) => f.key === k)?.name ?? PITCH[k].line}</Button>
+        ))}
+      </Group>
+      {sel && <Paper withBorder p="sm" data-testid="help-screen-body"><Text fw={600} size="sm">{PITCH[sel].line}</Text><Pitch k={sel} /></Paper>}
+    </Stack>
+  );
+}
+
+export function HelpModal({ opened, onClose, admin, P, user, features, onChanged, onGo, onReset, screen }) {
   const [reset, setReset] = useState(null);
   const again = () => {
     let n = 0;
@@ -147,6 +167,8 @@ export function HelpModal({ opened, onClose, admin, P, user, features, onChanged
           <Text size="sm">{t('grid.help.staff')}</Text>
         )}
         {admin && <><Divider /><Walkthrough P={P} user={user} onChanged={onChanged} onGo={onGo} /></>}
+        <Divider />
+        <ScreenIntros screen={screen} />
         <Divider />
         <Group gap="xs"><Button variant="default" size="compact-sm" onClick={again}>{t('grid.help.again')}</Button>{reset && <Text size="sm" c="dimmed">{reset}</Text>}</Group>
         <Divider />

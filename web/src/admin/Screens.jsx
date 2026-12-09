@@ -35,6 +35,7 @@ import Output from '../export/Output.jsx';
 import { useOrgConfig } from '../orgConfig.js';
 import { groupedMenus, firstTab, visibleTabs, SCHOOL_TAB_FEATURE } from '../features.js';
 import { pickTab, useRoute } from '../tabRoute.js';
+import { HELP_EVENT } from '../helpOpen.js';
 
 const orderText = (features) => t('admin.screens.order_hint', { 순서: orderLine(features) }); // 문구-예외: 문구 변수 이름
 // 머리줄 — 지금 고른 학교를 알면 같이 보인다(겸임이면 지금 들어와 있는 학교)
@@ -175,6 +176,8 @@ function OrgTabs({ user, admin, P, phone, tabProps, onUser, onLogout, features, 
 
 export default function Screens({ user, onLogout, onUser }) {
   const [help, setHelp] = useState(false);
+  const [helpScreen, setHelpScreen] = useState(null); // openHelp(화면키)가 시킨 소개 자리(T-1475)
+  useEffect(() => { const on = (e) => { setHelpScreen(e.detail?.screen ?? null); setHelp(true); }; window.addEventListener(HELP_EVENT, on); return () => window.removeEventListener(HELP_EVENT, on); }, []);
   const [board, setBoard] = useState(false);
   const [boardOpen, setBoardOpen] = useState(null); // {id} — 종 소식이 시킨 글
   const phone = useMediaQuery('(max-width: 48em)', false, { getInitialValueInEffect: false }); // 첫 그림부터 폭을 알아야 폰의 시작 탭이 격자로 잡힌다
@@ -229,7 +232,7 @@ export default function Screens({ user, onLogout, onUser }) {
         <Group className="no-print">
           {mems.length > 1 && <Select aria-label={t('admin.screens.switch_org')} data={mems.map((m) => ({ value: String(m.orgId), label: m.name }))} value={String(user.orgId)} onChange={switchOrg} allowDeselect={false} w={200} />}
           {!user.mustChange && <><HelpRequestButton onClick={() => setBoard(true)} /><Bell onOpenBoard={(id) => { setBoardOpen({ id }); setBoard(true); }} onGoTab={inOrg ? goTab : undefined} onGoMe={inOrg ? () => goTab('me') : undefined} /></>}
-          {inOrg && <Button variant="default" onClick={() => setHelp(true)}>{t('admin.screens.help')}</Button>}
+          {inOrg && <Button variant="default" onClick={() => { setHelpScreen(null); setHelp(true); }}>{t('admin.screens.help')}</Button>}
           <Button variant="default" onClick={onLogout}>{t('admin.screens.logout')}</Button>
         </Group>
       </Group>
@@ -237,7 +240,7 @@ export default function Screens({ user, onLogout, onUser }) {
       <AddToHome phone={phone} />
       {inOrg && <Welcome P={orgP} admin={user.role === ROLE.ORG_ADMIN} />}
       {body}
-      {inOrg && <HelpModal opened={help} onClose={() => setHelp(false)} admin={user.role === ROLE.ORG_ADMIN} P={orgP} user={user} features={features} onChanged={setOv} onGo={(v) => { setHelp(false); goTab(v); }} onReset={() => setRev((r) => r + 1)} />}
+      {inOrg && <HelpModal screen={helpScreen} opened={help} onClose={() => setHelp(false)} admin={user.role === ROLE.ORG_ADMIN} P={orgP} user={user} features={features} onChanged={setOv} onGo={(v) => { setHelp(false); goTab(v); }} onReset={() => setRev((r) => r + 1)} />}
     </Container>
   );
 }
