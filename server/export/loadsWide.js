@@ -86,6 +86,8 @@ const pickSpecial = (ctx, s) => {
 };
 
 const DBCOLS = ['membership_id', 'subject_id', 'classroom_id', 'weekly_hours', 'block', 'second_membership_id', 'second_hours', 'special_room_id', 'room_group_id', 'room_hours', 'gather_singles'];
+const DBCOLS_SQL = DBCOLS.join(', '); // SQL 에 끼우는 코드 상수(열 이름 고정 목록)
+const DBMARKS_SQL = DBCOLS.map((_, i) => `$${i + 3}`).join(', '); // 자리표 $3.. 상수
 const ATTRS = DBCOLS.slice(4); // 줄(선생님·교과·학년)에 딸려 그 줄의 칸 모두에 같이 들어가는 값
 const keyOf = (mid, sid, cid) => `${mid}|${sid}|${cid ?? '-'}`;
 
@@ -104,7 +106,7 @@ export const wideSpec = {
   insert: async (db, orgId, set, ctx) => {
     if (!ctx.term) throw err(409, 'school.excel_err.no_term');
     return Number((await db.query(
-      `INSERT INTO teaching_load (org_id, term_id, ${DBCOLS.join(', ')}) VALUES ($1, $2, ${DBCOLS.map((_, i) => `$${i + 3}`).join(', ')}) RETURNING id`,
+      `INSERT INTO teaching_load (org_id, term_id, ${DBCOLS_SQL}) VALUES ($1, $2, ${DBMARKS_SQL}) RETURNING id`,
       [orgId, ctx.term.id, ...DBCOLS.map((c) => set[c] ?? (c === 'block' ? 1 : c === 'weekly_hours' ? 0 : c === 'gather_singles' ? false : null))],
     )).rows[0].id);
   },
