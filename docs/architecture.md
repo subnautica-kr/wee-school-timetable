@@ -27,7 +27,7 @@ flowchart LR
 | `server/presets/` | 기본 교과 목록(`subjects.json`) |
 | `shared/` | 서버와 화면이 같이 쓰는 순수 코드(겹침 판정 `overlap.js`, 기능 목록 `features.js`, 확정 `ttConfirm.js` 등) |
 | `web/src/<기능>/` | 화면. `admin`(명단·감사 기록·비밀번호) · `school`(학교 기본) · `grid`(시간표 격자) · `generate`(자동 생성 화면) · `gen`(생성기 본체) · `rules`(규칙 설정) · `operations`(보결·특별실) · `attendance`(근태) · `export`(출력) · `settings`(기관 설정) |
-| `scripts/` | 관리자 계정·견본 자료 심기, 생성 시간 재기, 부하 시험, 배포 묶음(`ship.sh`, `scripts/ship/`) |
+| `scripts/` | 관리자 계정·견본 자료 심기, 생성 시간 재기, 부하 시험(`scripts/load/`), 문구 훑기(`text-scan.js`·`text-sheet.js`), 자료 덤프·복원(`dump-db.js`·`restore-db.js`) |
 | `test/` | `node --test` 시험. 대부분 DB 가 필요하다 |
 
 ## 요청 흐름: 로그인에서 라우트까지

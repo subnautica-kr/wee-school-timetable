@@ -231,10 +231,8 @@ export const PREREQ_FORMS = [
   { 꼴: '「명단을/명단과 … 먼저」', re: /명단(?:을|과)[^.!?。]*먼저/ },
   { 꼴: '「명단과 시수표를 다」', re: /명단과 시수표를 다/ },
 ];
-// 자동 생성 화면에서 소개 상자를 걷는 옆 판(T-1480)이 이 문구를 지울 때까지만 봐준다 — 메인이 합칠 때 이 줄을 지운다
-const PREREQ_UNTIL_T1480 = new Set(['generate.gen_intro.title']);
 test('text-guard: 명단·고정·금지를 시수표·자동 생성의 앞 단계로 읽히게 하는 문구가 없다', () => {
-  const hits = allPhrases().filter((p) => typeof p.s === 'string' && !PREREQ_UNTIL_T1480.has(p.key)).flatMap((p) => PREREQ_FORMS.filter((f) => f.re.test(p.s)).map((f) => `${p.key}: ${f.꼴}`));
+  const hits = allPhrases().filter((p) => typeof p.s === 'string').flatMap((p) => PREREQ_FORMS.filter((f) => f.re.test(p.s)).map((f) => `${p.key}: ${f.꼴}`));
   assert.deepEqual(hits, [], '「시수표 → 자동 생성 → (필요하면) 명단·고정·금지」 순서를 거스르는 말');
 });
 test('text-guard: 금지 꼴 검사가 두 꼴을 잡고 허용 꼴은 놓아 준다', () => {

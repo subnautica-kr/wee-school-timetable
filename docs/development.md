@@ -4,10 +4,10 @@ Node 22 이상(`package.json` 의 `engines`)과 PostgreSQL 16 이 필요하다.
 
 ## 개발 DB 띄우기
 
-`docker-compose.yml` 의 `db` 서비스가 개발용 PostgreSQL 이다(호스트 `127.0.0.1:55432`, 사용자·DB 이름 `timetable`).
+`docker-compose.yml` 의 `db` 서비스는 배포용이라 **호스트에 포트를 열지 않고** 비밀번호도 `.env` 의 `DB_PASSWORD` 를 쓴다. 개발용 DB 는 따로 하나 띄운다(호스트 `127.0.0.1:55432`, 사용자·DB 이름 `timetable`).
 
 ```
-docker compose up -d db
+docker run -d --name tt-dev-db -e POSTGRES_USER=timetable -e POSTGRES_PASSWORD=timetable-dev -e POSTGRES_DB=timetable -p 127.0.0.1:55432:5432 postgres:16
 export DATABASE_URL=postgres://timetable:timetable-dev@127.0.0.1:55432/timetable
 export SESSION_SECRET=dev-only-change-me
 export COOKIE_SECURE=false
@@ -42,7 +42,7 @@ Vite 는 `/api` 를 `http://127.0.0.1:3000` 으로 넘긴다(`web/vite.config.js
 | `npm test` | `node --test --test-concurrency=1 test/*.test.js` |
 | `npm run build:web` | 웹 의존성 설치 후 빌드(`web/` 의 `vite build` 와 `scripts/precompress.js` 로 미리 압축) |
 
-그 밖의 스크립트: `scripts/bench-gen.js`(생성기 시간 재기, `node scripts/bench-gen.js [후보 수] [후보당 ms]`), `scripts/load/`(부하 시험, `README.md` 참고), `scripts/ship.sh`(배포 묶음 만들기).
+그 밖의 스크립트: `scripts/bench-gen.js`(생성기 시간 재기, `node scripts/bench-gen.js [후보 수] [후보당 ms]`), `scripts/load/`(부하 시험, `README.md` 참고). 배포는 `docker-compose.yml` 과 `Dockerfile` 로 한다(`docs/install.md`).
 
 ## 시험
 

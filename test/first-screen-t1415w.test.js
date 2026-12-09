@@ -36,8 +36,8 @@ test('환영은 모달이 아니라 첫 화면 위 한 문장 — 닫기 단추 
   assert.ok(!/<List|welcome-toggle/.test(w), '목록·접기 단추 없이 한 문장');
   assert.match(w, /writeSeenVersion\(__APP_VERSION__\)/, '첫 로그인은 지금 버전을 본 것으로(새 기능 점 안 뜸 · T-1418w)');
   const lead = t('grid.welcome.lead');
-  assert.ok(!lead.includes('\n') && lead.startsWith('처음이면'), '환영 안내는 한 문장');
-  assert.ok(lead.includes(t('school.tabs.loads')) && lead.includes(t('school.tabs.basic')) && lead.includes(t('admin.screens.tab_roster')) && lead.includes(t('admin.screens.tab_gen')), '실제 탭 이름과 맞다');
+  assert.ok(!lead.includes('\n') && lead.startsWith('시수표 한 장'), '환영 줄은 순서 한 줄과 합친 한 벌(T-1481 · 「시수표 한 장만 올리면 …」로 시작)');
+  assert.ok(lead.includes(t('guide.order.s2')) && lead.includes(t('admin.screens.tab_roster')) && lead.includes(t('admin.screens.tab_gen')), '실제 탭 이름과 맞다(학교 자료 › 시수표 → 자동 생성 → 명단·고정·금지)');
   assert.ok(!lead.includes('특별실'), '시간표 짜기 순서에 없는 특별실은 뺀다');
   const s = src('web/src/admin/Screens.jsx');
   assert.ok(s.indexOf('<Welcome') < s.indexOf('{body}'), '첫 화면(탭) 위에 놓인다');

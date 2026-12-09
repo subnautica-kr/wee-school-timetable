@@ -104,6 +104,10 @@ export async function setup(t, appOpts = {}) {
   B.att = await q(`INSERT INTO attendance (org_id, term_id, membership_id, on_date, hours) VALUES ($1,$2,$3,'2026-11-03',1) RETURNING id`, [f.orgB, B.term, B.mem]);
   // T-1440 연결 요청 — B 학교가 낸 것(거두기 DELETE 를 A 세션이 두드려도 404 · 상태 그대로)
   B.linkReq = await q(`INSERT INTO link_request (org_id, login_id, kind, created_by) VALUES ($1, 'b-someone', 'link', $2) RETURNING id`, [f.orgB, f.users.adminB.uid]);
+  // 남의 기관 휴지통·되돌리기 묶음 — 진짜 묶음 줄(B 기관 것)이라 「묶음 번호를 아예 못 찾아서」가 아니라 「기관이 달라서」 404 인지 잰다(T-1482)
+  B.delSubject = await q(`INSERT INTO subject (org_id, name, deleted_at) VALUES ($1, 'B지운과목', now()) RETURNING id`, [f.orgB]);
+  B.batch = await q(`INSERT INTO delete_batch (org_id, kind, target_id, label) VALUES ($1, 'subject', $2, 'B지운과목') RETURNING id`, [f.orgB, B.delSubject]);
+  B.batchExcel = await q(`INSERT INTO delete_batch (org_id, kind, target_id, label) VALUES ($1, 'excel', $2, 'B엑셀 넣기') RETURNING id`, [f.orgB, B.tt]);
   f.B = B;
   const A = {};
   A.term = await q(`INSERT INTO term (org_id, year, semester) VALUES ($1, 2026, 2) RETURNING id`, [f.orgA]);

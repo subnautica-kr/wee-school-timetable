@@ -51,3 +51,4 @@ DB 를 쓰는 스크립트는 `server/db.js` 를 거치므로 `DATABASE_URL`(또
 | `DATABASE_URL` · `DATABASE_URL_FILE` | 없음 | 있어야 DB 가 필요한 시험이 돈다. 없으면 그 시험은 건너뛴다(`test/*.test.js` 의 `HAS_DB`) |
 | `WEB_DIST` · `TRUST_PROXY` · `COOKIE_SECURE` · `DATA_KEY` | — | 일부 시험이 값을 바꿔 가며 서버 동작을 확인한다 |
 | `TZ` | — | `test/confirm-date-pins.test.js` 는 `Asia/Seoul` 로 고정한다 |
+| `WEE_NAME_HASHES` | `~/.config/wee-hygiene/names.sha256` | 실명 거름 시험(`test/no-real-names.test.js`)이 읽는 이름 해시 목록 파일(sha256 hex 한 줄씩). 파일이 없으면 이름 검사는 **건너뛴다 — 건너뜀은 통과가 아니다** |

@@ -25,7 +25,7 @@ test('기관 경계(전 경로): A 세션으로 B 기관·B 자원을 두드리�
     if (name === 'orgId') return null;
     if (name === 'tid') return B.tt;
     if (name === 'sid') return B.sub;
-    if (name === 'bid') return B.booking;
+    if (name === 'bid') return r.file === 'trash.js' ? B.batch : B.booking; // 휴지통 되살리기의 :bid 는 지우기 묶음 번호 — 예약 번호를 넣으면 「남의 묶음」을 못 잰다(T-1482)
     if (name === 'lid') return B.lock;
     if (name === 'mid') return B.mem;
     if (name === 'termId') return B.term;
@@ -124,6 +124,11 @@ test('기관 경계(전 경로): A 세션으로 B 기관·B 자원을 두드리�
     ['PUT', `${oA}/attendance/allowed`, { membership_id: B.mem, subject_ids: [] }],
     ['PUT', `${oA}/attendance/allowed`, { membership_id: f.users.adminA.mid, subject_ids: [B.subject] }],
     ['PUT', `${oA}/soft-weights/tier`, { membership_id: B.mem, tier: 1 }],
+    // 남의 묶음 번호를 내 기관 URL 에 실어 되살리기·되돌리기(T-1482) — 묶음이 진짜 있어도 기관이 다르면 404
+    ['POST', `${oA}/trash/${B.batch}/restore`, {}],
+    ['POST', `${oA}/school-setup/undo`, { batchId: B.batchExcel }],
+    ['POST', `${oA}/roster/excel/undo`, { batchId: B.batchExcel }],
+    ['POST', `${oA}/timetables/${A.tt}/grid-excel/undo`, { batchId: B.batchExcel }],
     ['PUT', `${oA}/small-school`, { enabled: true, homeroom_subject_ids: [B.subject], combined: [] }],
     ['PUT', `${oA}/small-school`, { enabled: true, homeroom_subject_ids: [], combined: [{ name: 'x', classroom_ids: [A.class, B.class] }] }],
   ];
@@ -153,6 +158,9 @@ test('기관 경계(전 경로): A 세션으로 B 기관·B 자원을 두드리�
   assert.equal((await one(`SELECT tier FROM membership WHERE id = $1`, B.mem)).tier, null);
   assert.equal((await one(`SELECT count(*)::int AS n FROM cell WHERE classroom_id = $1`, B.class)).n, 0);
   assert.equal((await one(`SELECT status FROM link_request WHERE id = $1`, B.linkReq)).status, 'open');
+  assert.equal((await one(`SELECT restored_at FROM delete_batch WHERE id = $1`, B.batch)).restored_at, null);
+  assert.equal((await one(`SELECT restored_at FROM delete_batch WHERE id = $1`, B.batchExcel)).restored_at, null);
+  assert.notEqual((await one(`SELECT deleted_at FROM subject WHERE id = $1`, B.delSubject)).deleted_at, null);
 });
 
 test('org-boundary CASES 대비 빠진 경로 수(참고 · 위 시험이 전부 덮는다)', () => {
@@ -164,4 +172,12 @@ test('org-boundary CASES 대비 빠진 경로 수(참고 · 위 시험이 전부
   test.diagnostic?.(`CASES 에 없던 경로 ${missing.length}개`);
   console.log(`org-boundary CASES 에 없던 경로 ${missing.length}개 / 전체 ${routeList().filter((r) => r.file !== 'auth.js').length}개`);
   assert.ok(missing.length >= 0);
+});
+
+// 위 시험의 「남의 묶음」이 헛돌지 않는다는 증거(T-1482) — 같은 묶음을 B 기관 관리자가 두드리면 되살려진다(묶음이 진짜라서 A 의 404 가 기관 때문임)
+test('남의 묶음 시험의 짝: B 기관 관리자 본인은 B 묶음을 되살릴 수 있다', { skip: !HAS_DB && 'DB 없음' }, async (t) => {
+  const f = await setup(t);
+  const b = await f.as('adminB');
+  const res = await b.call('POST', `/api/orgs/${f.orgB}/trash/${f.B.batch}/restore`, {});
+  assert.equal(res.status, 200, res.text);
 });
