@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import pg from 'pg';
+import { freshDb as freshDbAt } from './fresh-db.js';
 import { MEMBER_STATUS, MEMBER_STATUS_LOGIN, ROLE } from '../shared/codes.js';
 import { ROLES } from '../server/permissions.js';
 
@@ -17,28 +17,8 @@ async function baseUrl() {
   const { databaseUrl } = await import('../server/db.js');
   return new URL(databaseUrl());
 }
-const urlFor = (base, db) => { const u = new URL(base); u.pathname = `/${db}`; return u.toString(); };
-
-// 새 DB 하나를 만들고(있으면 지우고) 풀을 준다. t.after 로 지운다.
-async function freshDb(t, suffix) {
-  const base = await baseUrl();
-  const name = `${base.pathname.slice(1)}_${suffix}`.toLowerCase();
-  assert.match(name, /^[a-z0-9_]+$/);
-  const admin = new pg.Client({ connectionString: base.toString() });
-  await admin.connect();
-  await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
-  await admin.query(`CREATE DATABASE ${name}`);
-  await admin.end();
-  const pool = new pg.Pool({ connectionString: urlFor(base, name), max: 2 });
-  t.after(async () => {
-    await pool.end();
-    const c = new pg.Client({ connectionString: base.toString() });
-    await c.connect();
-    await c.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
-    await c.end();
-  });
-  return pool;
-}
+// 새 DB 하나를 만들고(있으면 지우고) 풀을 준다. t.after 로 지운다 — 만들기·지우기는 fresh-db.js(T-1486: FORCE 가 42501 로 죽고 안 닫힌 연결이 전체 시험을 멈췄다)
+const freshDb = async (t, suffix) => freshDbAt(t, await baseUrl(), suffix);
 
 // 0.2.2 꼴: schema.sql + 001~012 만 돌리고, 013 과 함께 schema.sql 에서 바뀐 두 줄(:41 NOT NULL · :47 유일 제약)을 되돌린다
 async function apply022(pool) {

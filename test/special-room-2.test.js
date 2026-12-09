@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import pg from 'pg';
+import { freshDb } from './fresh-db.js';
 import { HAS_DB, setup } from './sec-helpers.js';
 import { todayKST } from '../server/applied.js';
 const futureMonday = (extra = 0) => { const d = new Date(`${todayKST()}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 7 + ((8 - d.getUTCDay()) % 7) + extra); return d.toISOString().slice(0, 10); }; // 오늘 이후 다음 주 월요일(+extra 일) — 지난 날짜 예약은 막힌다
@@ -124,21 +124,7 @@ test('특별실 정원·묶음·시수표 줄·세기·예약 한 바퀴', { ski
 test('015: 두 번 돌려도 같은 끝 · 014 까지만 돈 DB 에서도 들어간다', { skip }, async (t) => {
   const { databaseUrl } = await import('../server/db.js');
   const base = new URL(databaseUrl());
-  const name = `${base.pathname.slice(1)}_m015`.toLowerCase();
-  const admin = new pg.Client({ connectionString: base.toString() });
-  await admin.connect();
-  await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
-  await admin.query(`CREATE DATABASE ${name}`);
-  await admin.end();
-  const u = new URL(base); u.pathname = `/${name}`;
-  const pool = new pg.Pool({ connectionString: u.toString(), max: 2 });
-  t.after(async () => {
-    await pool.end();
-    const c = new pg.Client({ connectionString: base.toString() });
-    await c.connect();
-    await c.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
-    await c.end();
-  });
+  const pool = await freshDb(t, base, 'm015'); // 만들기·지우기는 fresh-db.js(T-1486)
   const mdir = path.join(SERVER, 'migrations');
   const apply = async (upto) => {
     await pool.query(fs.readFileSync(path.join(SERVER, 'schema.sql'), 'utf8'));

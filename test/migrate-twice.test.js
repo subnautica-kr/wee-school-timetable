@@ -1,6 +1,7 @@
 // 두 번 부팅 시험(T-1431 · 런13): 빈 DB 에 마이그레이션 전부를 연달아 두 번 돌려 둘 다 성공하고, 둘째 뒤 스키마가 첫째와 같은지 본다.
 // 시험 전용 DB 를 새로 만들어 쓰고 끝에 지운다 — 다른 시험 DB 를 건드리지 않는다. 마이그레이션 파일은 있는 것 전부 돈다(새 판이 붙어도 안 고쳐도 된다).
 import test from 'node:test';
+import { dropDb } from './fresh-db.js';
 import assert from 'node:assert/strict';
 import pg from 'pg';
 import { execFile } from 'node:child_process';
@@ -48,8 +49,8 @@ test('두 번 부팅: 빈 DB 에 마이그레이션 두 번 · 스키마 같음 
   const pool = new pg.Pool({ connectionString: url, max: 4 });
   t.after(async () => {
     await pool.end().catch(() => {});
-    await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`).catch(() => {});
     await admin.end().catch(() => {});
+    await dropDb(databaseUrl(), name).catch(() => {}); // FORCE 는 autovacuum 작업자에 42501 로 죽는다(T-1486 · fresh-db.js)
   });
 
   const files = readdirSync(new URL('../server/migrations/', import.meta.url)).filter((f) => f.endsWith('.sql'));
