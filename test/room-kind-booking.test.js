@@ -1,4 +1,4 @@
-// 같은 종류 특별실 묶기 · 겸임 실패 응답 통일 · 예약 겹침 서버 재확인 · 포인터 끌기 · 미리보기 정원
+// 방 종류 이름(묶지 않음 · T-1437) · 겸임 실패 응답 통일 · 예약 겹침 서버 재확인 · 포인터 끌기 · 미리보기 정원
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -8,7 +8,7 @@ const futureMonday = (extra = 0) => { const d = new Date(`${todayKST()}T00:00:00
 import { generate, roomKind } from '../web/src/gen/core.js';
 import { movePreview } from '../shared/ttDrag.js';
 
-test('1. 방 종류: 숫자·제N·끝 영문 한 글자를 떼고, 과학A실·과학B실이 같은 방 묶음', () => {
+test('1. 방 종류: 숫자·제N·끝 영문 한 글자를 뗀다 — 생성기는 이걸로 묶지 않는다(T-1437 · gen-room-name.test.js)', () => {
   assert.equal(roomKind('과학A실'), '과학실');
   assert.equal(roomKind('과학1실'), '과학실');
   assert.equal(roomKind('제2과학실'), '과학실');
@@ -17,7 +17,7 @@ test('1. 방 종류: 숫자·제N·끝 영문 한 글자를 떼고, 과학A실·
   const rooms = [{ id: 10, name: '과학A실' }, { id: 11, name: '과학B실' }];
   const r = generate({ classrooms, periods: { grades: { 3: { periods: 1, lunchAfter: 0 } } }, days: 1, rooms,
     lines: classrooms.map((c) => ({ classroom_id: c.id, membership_id: 100 + c.id, subject_id: 1, special_room_id: 10, weekly_hours: 1 })), pins: [] }, { k: 1, perMs: 300 });
-  assert.deepEqual(r.candidates[0].cells.map((c) => c.special_room_id).sort(), [10, 11]);
+  assert.deepEqual(r.candidates[0].cells.map((c) => c.special_room_id), [10]);
 });
 
 test('2·3. 겸임 실패 응답이 같고 · 예약 겹침은 409+목록, force 로 저장', { skip: !HAS_DB && 'DB 없음 — 건너뜀' }, async (t) => {

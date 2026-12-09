@@ -7,7 +7,7 @@ import { findOverlaps } from './overlap.js';
 import { periodsOn } from '../../../shared/periods.js';
 import { teachersOf } from '../../../shared/cellTeachers.js';
 import { t } from '../../../shared/text/index.js';
-import { PIN_KIND, ROOM_PURPOSE } from '../../../shared/codes.js';
+import { PIN_KIND } from '../../../shared/codes.js';
 
 export const HARD_RULES = [
   t('generate.hard_rule.class_once'),
@@ -27,7 +27,6 @@ export const HARD_RULES = [
 // 저장 값(화면 글자 아님) — 고정·금지 칸(pins)의 대상 종류·칸 종류 · 특별실 쓰임. 비교는 이 상수로만.
 export const PIN_TARGET = Object.freeze({ CLASS: '반', TEACHER: '교사', ROOM: '특별실' }); // 문구-예외: 저장 값
 export const PIN_FIXED = PIN_KIND.FIXED;
-const ROOM_RESERVE = ROOM_PURPOSE.BOOKING;
 
 export const DAYS = 5; // 기본 요일 수(기관 설정 weekdays 가 input.days 로 덮는다)
 const W = 16; // 하루 칸 폭(교시·시각 ≤ 13)
@@ -125,17 +124,8 @@ export function prepare(input) {
     if (!m.has(k)) m.set(k, m.size);
     return m.get(k);
   };
-  // 같은 종류 특별실(과학1실·과학2실 — 번호를 뺀 이름이 같거나 kind 가 같은 수업용 방) 묶음: 방 id → 같은 종류 방 id들
-  const poolOf = new Map();
-  const byKind = new Map();
-  const orig = new Map(); // 방 문자열 id → 원래 값(숫자)
-  for (const r of input.rooms || []) {
-    orig.set(String(r.id), r.id);
-    const kind = r.kind ?? roomKind(r.name);
-    if (!kind || r.purpose === ROOM_RESERVE) continue;
-    (byKind.get(kind) ?? byKind.set(kind, []).get(kind)).push(r.id);
-  }
-  for (const ids of byKind.values()) if (ids.length > 1) for (const id of ids) poolOf.set(String(id), ids);
+  // 방 이름이 비슷해도(과학실1·과학실2) 묶지 않는다(T-1437) — 아무 방이나 써도 되면 학교가 묶음(room_group_id)을 만든다
+  const orig = new Map((input.rooms || []).map((r) => [String(r.id), r.id])); // 방 문자열 id → 원래 값(숫자)
   // 정원(T-1312): 정원 k 인 방은 자리 k 개(rIdx 칸)로 편다 — 자리 0 은 방 id 그대로, 나머지는 `id#i`. 한 자리엔 한 수업.
   // capacity 가 NULL·0 이면 1. input.rooms 에 없는 방(옛 재료)은 자리 1 개.
   const capOf = new Map((input.rooms || []).map((r) => [String(r.id), Math.max(1, Math.floor(Number(r.capacity)) || 1)]));
@@ -153,9 +143,9 @@ export function prepare(input) {
   // 묶음(room_group_id): 살아 있는 방만(서버가 거른 input.room_groups ∩ input.rooms). 묶음 전체 자리 = 방들 정원 합
   const known = new Set((input.rooms || []).map((r) => String(r.id)));
   const groupRooms = new Map((input.room_groups || []).map((g) => [String(g.id), (g.room_ids || []).filter((x) => known.has(String(x)))]));
-  // 줄이 쓸 방 후보(방이 이긴다 · 같은 종류 방 묶음 포함)
+  // 줄이 쓸 방 후보(방이 이긴다 · 방 하나를 적은 줄은 그 방만)
   const roomsOfLine = (l) => {
-    if (l.special_room_id != null) return poolOf.get(String(l.special_room_id)) ?? [l.special_room_id];
+    if (l.special_room_id != null) return [l.special_room_id];
     if (l.room_group_id != null) return groupRooms.get(String(l.room_group_id)) ?? [];
     return [];
   };
@@ -294,7 +284,7 @@ export function solve(prep, { seed = 1, strategy = 0, deadline = Date.now() + 30
       }
     }
   };
-  // 같은 종류 방 묶음이면 그 칸에 빈 방을 고른다(없으면 비킬 수업이 가장 적은 방). 놓인 수업은 방을 안 바꾼다(remove 가 쓴 방을 비워야 해서)
+  // 방 후보가 여럿(학교 묶음·규칙 임시 묶음·정원 자리)이면 그 칸에 빈 방을 고른다(없으면 비킬 수업이 가장 적은 방). 놓인 수업은 방을 안 바꾼다(remove 가 쓴 방을 비워야 해서)
   const pick = (L, d, p) => {
     let best = L.rs[0];
     let bs = Infinity;
@@ -693,7 +683,7 @@ export function roundRobin(prep) {
 }
 
 // best-of-K: 전략·씨앗을 바꿔 K 개를 만들고 [성립(못 놓은 시수) · 진도 위반 · 권장 점수] 순으로 줄 세운다
-// 방 이름에서 번호·「제1」·끝의 영문 한 글자(과학A실)를 떼고 남은 이름 — 같은 종류 판정용
+// 방 이름에서 번호·「제1」·끝의 영문 한 글자(과학A실)를 떼고 남은 이름 — 생성기는 이걸로 묶지 않는다(T-1437) · 비슷한 이름 알림용으로 남김
 export const roomKind = (name) => String(name ?? '').replace(/제\s*\d+/g, '').replace(/\d+/g, '').replace(/(?<=[가-힣])\s*[A-Za-z](?=실?$)/, '').trim();
 export function generate(input, { k = 8, perMs = 3000, seed = 1, softScore = () => 0, onProgress, init = null } = {}) {
   const prep = prepare(input);
