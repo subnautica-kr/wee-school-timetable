@@ -10,7 +10,7 @@ const sum = (v) => v.reduce((a, x) => a + (x.n ?? 1), 0);
 
 test('낱개 모으기는 19번째 규칙이다', () => {
   assert.ok(SOFT_RULES.gatherSingles);
-  assert.equal(Object.keys(SOFT_RULES).length, 19);
+  assert.equal(Object.keys(SOFT_RULES).length, 20);
 });
 test('같은 선생님 낱개 둘이 같은 요일이면 감점 0', () => {
   assert.equal(sum(rules.gatherSingles(st([c(10, 100, 2), c(10, 101, 2)]))), 0);

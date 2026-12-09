@@ -24,7 +24,8 @@ export default {
     "teacher_day_compact": "선생님 요일 배치",
     "block_pref": "쪼갠 연강 붙여 두기",
     "priority_early": "보직 선생님 이른 시각 우선",
-    "gather_singles": "낱개 모으기"
+    "gather_singles": "낱개 모으기",
+    "room_day_split": "{낱말:특별실} 날·교실 날 나누기"
   },
   "rule_desc": {
     "_자리": "자동 생성 설정 › 권장 규칙 세기 표 › 규칙 이름 아래 한 줄 풀이",
@@ -46,7 +47,8 @@ export default {
     "teacher_day_compact": "선생님 수업을 고르게 펴거나(분산) 며칠에 몰아서(몰기) 놓아요.",
     "block_pref": "연강을 두 번으로 쪼갰을 때 같은 날 가까이 두도록 해요.",
     "priority_early": "보직 선생님 수업을 이른 시각 쪽에 먼저 배치해요.",
-    "gather_singles": "낱개 모으기를 켠 시수표 줄에서, 한 선생님의 연강 낱개가 여러 요일에 흩어지지 않게 한 요일에 모아요."
+    "gather_singles": "낱개 모으기를 켠 시수표 줄에서, 한 선생님의 연강 낱개가 여러 요일에 흩어지지 않게 한 요일에 모아요.",
+    "room_day_split": "선생님이 {낱말:특별실} 수업과 교실 수업을 한 날에 섞지 않게, {낱말:특별실} 날과 교실 날을 나눠 놓아요."
   },
   "engine_label": {
     "_자리": "자동 생성 설정 › 권장 규칙 세기 표 › 학교 사람 말 이름이 없을 때 대신 쓰는 생성기 쪽 이름",
@@ -68,7 +70,8 @@ export default {
     "teacher_day_compact": "선생님 요일 배치",
     "block_pref": "쪼갠 연강 붙여두기",
     "priority_early": "상위 선생님 이른 시각 우선",
-    "gather_singles": "낱개 모으기"
+    "gather_singles": "낱개 모으기",
+    "room_day_split": "{낱말:특별실} 날·교실 날 나누기"
   },
   "band": {
     "_자리": "자동 생성 설정 › 권장 규칙 세기 표 › 규칙마다 세기 고르개(저장 값은 gen/soft.js 의 BAND)",
@@ -102,7 +105,9 @@ export default {
     "room_class_split_label": "하루 한 장소",
     "room_class_split_hint": "한 반이 하루에 한 {낱말:특별실}에서만 수업하도록 맞춘다(기본 꺼짐)",
     "one_subject_day_label": "하루 한 학년·{낱말:교과}",
-    "one_subject_day_hint": "선생님이 하루에 한 학년·한 {낱말:교과}만 가르치도록 맞춘다(기본 꺼짐)"
+    "one_subject_day_hint": "선생님이 하루에 한 학년·한 {낱말:교과}만 가르치도록 맞춘다(기본 꺼짐)",
+    "room_day_split_label": "{낱말:특별실} 날·교실 날 나누기",
+    "room_day_split_hint": "선생님마다 {낱말:특별실} 수업 날과 교실 수업 날을 나누고, 한 {낱말:특별실}(을/를) 요일마다 한 선생님만 쓰도록 맞춘다(기본 꺼짐)"
   },
   "detail": {
     "_자리": "자동 생성 설정 › 권장 규칙 세부값 카드 › 늘",

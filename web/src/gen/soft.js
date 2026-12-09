@@ -1,4 +1,4 @@
-// 권장 규칙 19 — 순수 함수만(웹 워커에서 import 가능 · DOM·fetch 없음).
+// 권장 규칙 20 — 순수 함수만(웹 워커에서 import 가능 · DOM·fetch 없음).
 // 규칙은 점수가 아니라 「위반 목록」을 낸다. 점수는 묶음(거의필수 100 · 중요 20 · 선호 3) × 교사 티어 배수.
 // 가중 숫자는 사용자에게 안 보이고 우선순위(묶음)로만 받는다. 기관 설정 JSON(org.soft_weights)이 DEFAULT_WEIGHTS 를 덮는다.
 //
@@ -9,7 +9,9 @@
 //   lunchAfter: {grade: n}                        n 교시 뒤가 점심(기본 4)
 //   avoid:      {teacher_id: [{weekday, period}]}  회피 칸
 //   classOff:   ['반|요일|교시']                  반 금지 칸(classGap 이 빈 교시로 안 센다)
-//   options:    {roomClassSplit, oneSubjectDay: bool}  기본 끔인 둘
+//   options:    {roomClassSplit, oneSubjectDay, roomDaySplit: bool}  기본 끔인 셋
+//   gradePeriods: {grade: n}                      학년별 하루 교시 수(가장 긴 날) — roomDaySplit 의 「필요한 날 수」 기준(T-1468)
+//   roomCap:    {room_id: n}                      방 정원 — 2 이상인 방은 roomDaySplit 의 「방을 나눠 쓰는 날」에서 안 센다
 //   gatherLoads: [load_id]                        「낱개 모으기」를 켠 시수표 줄 · cells 의 load_id·single(연강 줄의 낱개)과 맞춘다
 //   separateTeachers: [teacher_id]                「교과별로 따로 모으기」를 켠 선생님(모으는 단위 선생님+교과)
 //   params:     {earlyTiers=[1,2], maxConsec=6, dailySubjectCap=6, amTolerance=3, teacherDayMode='분산'|'몰기', roundSubjects:[subject_id]}
@@ -54,7 +56,11 @@ export const SOFT_RULES = {
   blockPref: { label: t('rules.engine_label.block_pref'), band: BAND.PREFER },
   priorityEarly: { label: t('rules.engine_label.priority_early'), band: BAND.PREFER },
   gatherSingles: { label: t('rules.engine_label.gather_singles'), band: BAND.IMPORTANT },
+  roomDaySplit: { label: t('rules.engine_label.room_day_split'), band: BAND.IMPORTANT, optional: true },
 };
+
+// roomDaySplit 위반 갈래(저장 값 아님 · 화면 글자 아님) — 섞인 날 · 흩어진 특별실 날 · 방을 나눠 쓰는 날
+export const ROOM_DAY_KIND = Object.freeze({ MIXED: 'mixed', SCATTERED: 'scattered', SHARED: 'shared' });
 
 // ── 도우미 ──
 const P = (state, k, d) => state.params?.[k] ?? d;
@@ -100,7 +106,7 @@ function runs(periods) {
   return out;
 }
 
-// ── 규칙 19개 — 각자 위반 배열 [{teacher_id?, classroom_id?, weekday?, n?}] (n = 같은 위반 몇 번 · 기본 1) ──
+// ── 규칙 20개 — 각자 위반 배열 [{teacher_id?, classroom_id?, weekday?, n?}] (n = 같은 위반 몇 번 · 기본 1) ──
 export const rules = {
   // 교사가 자기 학년 점심 앞뒤 교시를 연달아 가르침(식사 칸이 없음)
   lunchBreak(state) {
@@ -322,6 +328,46 @@ export const rules = {
     }
     return out;
   },
+  // 특별실 날·교실 날 나누기(T-1468 · 기본 꺼짐) — 감점 셋. 특별실 수업 = 칸에 방이 있는 수업 · 교실 수업 = 방이 없는 수업.
+  // 둘째 선생님 칸(secondCells)은 방이 안 실려 오므로 안 센다 — state.cells 의 첫째 선생님만 본다. 특별실 수업이 없는 선생님은 0.
+  roomDaySplit(state) {
+    const g = gradeMap(state);
+    const out = [];
+    const own = (state.cells || []).filter((c) => c.teacher_id != null && !c.dup);
+    for (const [t, list] of groupBy(own, (c) => c.teacher_id)) {
+      const room = list.filter((c) => c.room_id != null);
+      if (!room.length) continue;
+      const byDay = groupBy(list, (c) => c.weekday);
+      const kindOf = new Map(); // 요일 → 'room'(특별실 수업 있음) | 'class'(교실 수업만)
+      for (const [d, cs] of byDay) {
+        const hasRoom = cs.some((c) => c.room_id != null);
+        const hasClass = cs.some((c) => c.room_id == null);
+        // 섞인 날: 선생님 × 요일에 특별실 수업과 교실 수업이 함께
+        if (hasRoom && hasClass) out.push({ teacher_id: t, weekday: d, kind: ROOM_DAY_KIND.MIXED });
+        kindOf.set(d, hasRoom ? 'room' : 'class');
+      }
+      // 필요한 날 수 = 특별실 시수 ÷ 하루 상한(올림) — 상한은 선생님 하루 수업 상한, 없으면 맡은 학년들의 하루 교시 수 가운데 큰 값
+      const cap = state.teacherPrefs?.[String(t)]?.maxPerDay
+        ?? Math.max(...[...new Set(list.map((c) => g.get(c.classroom_id)))].map((gr) => state.gradePeriods?.[gr] ?? 6));
+      const roomDays = [...kindOf].filter(([, k]) => k === 'room').length;
+      let n = Math.max(0, roomDays - Math.ceil(room.length / Math.max(1, cap)));
+      // 특별실 날 사이에 교실 수업 날이 낀 횟수 — 수업 없는 날은 건너뛴다(끊김으로 안 셈)
+      const seq = [...kindOf].sort((a, b) => a[0] - b[0]).map(([, k]) => k);
+      let seenRoom = false;
+      let gap = false;
+      for (const k of seq) {
+        if (k === 'room') { if (seenRoom && gap) n++; seenRoom = true; gap = false; } else if (seenRoom) gap = true;
+      }
+      if (n > 0) out.push({ teacher_id: t, n, kind: ROOM_DAY_KIND.SCATTERED });
+    }
+    // 방을 나눠 쓰는 날: 방 × 요일마다 서로 다른 선생님 수 − 1 · 정원 2 이상 방은 안 센다 · 방에 걸리므로 teacher_id 없음(티어 배수 1)
+    for (const [, cs] of groupBy(own.filter((c) => c.room_id != null), (c) => `${c.room_id}|${c.weekday}`)) {
+      if ((state.roomCap?.[String(cs[0].room_id)] ?? 1) >= 2) continue;
+      const n = new Set(cs.map((c) => String(c.teacher_id))).size - 1;
+      if (n > 0) out.push({ room_id: cs[0].room_id, weekday: cs[0].weekday, n, kind: ROOM_DAY_KIND.SHARED });
+    }
+    return out;
+  },
 };
 
 // ── 가중 ──
@@ -340,11 +386,11 @@ export function resolveWeights(stored) {
   };
 }
 
-// 규칙 하나의 점수. levels[code] === '끔' 이면 0. 켜고 끄는 선택 규칙(roomClassSplit·oneSubjectDay)은 options 가 켜야 센다.
+// 규칙 하나의 점수. levels[code] === '끔' 이면 0. 켜고 끄는 선택 규칙(roomClassSplit·oneSubjectDay·roomDaySplit)은 options 가 켜야 센다.
 export function ruleScore(code, state, levels = {}, weights = DEFAULT_WEIGHTS) {
   const meta = SOFT_RULES[code];
   if (!meta || levels?.[code] === LEVEL_OFF) return { count: 0, score: 0, violations: [] };
-  if (meta.optional && !state.options?.[code] && !(code === 'oneSubjectDay' && anyTeacherOneSubject(state))) return { count: 0, score: 0, violations: [] };
+  if (meta.optional &&!state.options?.[code] && !(code === 'oneSubjectDay' && anyTeacherOneSubject(state))) return { count: 0, score: 0, violations: [] };
   const w = resolveWeights(weights);
   const band = w.ruleBand[code] || meta.band;
   const tier = new Map((state.teachers || []).map((t) => [t.id, t.tier]));
