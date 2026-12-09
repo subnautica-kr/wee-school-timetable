@@ -251,7 +251,7 @@ function ClassTable({ P, admin, classes, reload, setError }) {
   );
 }
 
-function Basics({ P, admin }) {
+function Basics({ P, admin, seed }) {
   const org = useOrgConfig(P); // 기관 설정: 학기 시작 달·상한(넘으면 경고만 — 입력은 막지 않음)
   const [term, reloadTerm] = useLoad(`${P}/term`);
   const [classes, reloadC] = useLoad(`${P}/classrooms`);
@@ -307,7 +307,7 @@ function Basics({ P, admin }) {
       <Text size="sm" c="dimmed">{t('school.basics.lunch_note')}</Text>
       <TimesTable key={cfg ? 'ready' : 'wait'} n={maxP} times={cfg?.times} disabled={!admin} onSave={(t) => run(() => saveTimes(t))()} />
       {delBox}
-      <SpecialRooms P={P} admin={admin} />
+      <SpecialRooms P={P} admin={admin} seed={seed} />
       <Subjects P={P} admin={admin} />
     </Stack>
   );
@@ -597,6 +597,8 @@ export default function SchoolPage({ user, goTab, focus, setupGo }) {
   // 7단계 화면의 「직접 고치는 화면」 링크 — 학교 자료 안 탭은 여기서 옮기고, 바깥 탭(명단·특별실·자동 생성)은 윗줄 탭을 바꾸는 goTab 으로 옮긴다
   const INNER = { school: 'basic', loads: 'loads', pins: 'pins' };
   const OUTER = { roster: 'roster', rooms: 'rooms', generate: 'gen' };
+  const [groupSeed, setGroupSeed] = useState(null); // 「묶음 만들기」 알림 단추 — 그 방들이 미리 담긴 채 학교 기본 › 특별실 묶음 칸이 열린다
+  const makeGroup = (ids) => { setGroupSeed({ ids, n: Date.now() }); setTab('basic'); };
   const goOld = (k) => {
     if (INNER[k]) return setTab(INNER[k]);
     goTab?.(OUTER[k]);
@@ -611,8 +613,8 @@ export default function SchoolPage({ user, goTab, focus, setupGo }) {
         {has('pins') && <Tabs.Tab value="pins">{t('school.tabs.pins')}</Tabs.Tab>}
         {has('rules') && <Tabs.Tab value="rules">{t('school.tabs.rules')}</Tabs.Tab>}
       </Tabs.List>
-      {admin && <Tabs.Panel value="setup" pt="md"><SchoolSetup P={P} goOld={goOld} go={go} /></Tabs.Panel>}
-      {has('basic') && <Tabs.Panel value="basic" pt="md"><Basics P={P} admin={admin} /></Tabs.Panel>}
+      {admin && <Tabs.Panel value="setup" pt="md"><SchoolSetup P={P} goOld={goOld} go={go} onMakeGroup={makeGroup} /></Tabs.Panel>}
+      {has('basic') && <Tabs.Panel value="basic" pt="md"><Basics P={P} admin={admin} seed={groupSeed} /></Tabs.Panel>}
       {has('spec') && <Tabs.Panel value="spec" pt="md"><Specialists P={P} admin={admin} /></Tabs.Panel>}
       {has('loads') && <Tabs.Panel value="loads" pt="md"><TabIntro tab="loads" user={user} features={features} /><Text size="sm" c="dimmed" mb="sm"><Term k={t('school.tabs.loads')}>{t('school.tabs.loads')}</Term>{t('school.tabs.loads_intro')}</Text><SetupLink step="loads" onGo={goSetup} /><Loads P={P} admin={admin} focus={focus} classId={route[0] === 'school' && route[1] === 'loads' ? route[2] : null} onAllClasses={() => setTab('loads')} /></Tabs.Panel>}
       {has('pins') && <Tabs.Panel value="pins" pt="md">
