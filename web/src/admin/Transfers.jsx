@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Anchor, Button, Group, Modal, Paper, Stack, Switch, Text } from '@mantine/core';
+import { Alert, Anchor, Badge, Button, Group, Modal, Paper, Stack, Switch, Text } from '@mantine/core';
 import { api } from '../api.js';
 import { t } from '../T.jsx';
 import { dateText } from './linkView.js';
@@ -56,7 +56,7 @@ export default function Transfers({ orgId, onCount, onChanged }) {
         <Paper key={x.id} withBorder p="sm" data-testid="transfer-card">
           <Stack gap="xs">
             <Text size="sm">{x.text}</Text>
-            <Text size="xs" c="dimmed">{t('roster.transfer.expires', dateV(x.expiresAt))}</Text>
+            <Text size="xs" c="dimmed">{t('roster.transfer.since', dateV(x.createdAt))}{x.stale && <Badge ml="xs" size="sm" color="orange" variant="light" data-testid="transfer-stale">{t('roster.transfer.stale')}</Badge>}</Text>
             {data.autoApprove && <Text size="xs" c="dimmed" data-testid="transfer-held">{t('roster.transfer.held_note')}</Text>}
             <Group justify="space-between">
               {data.autoApprove ? <span /> : <Anchor component="button" type="button" size="xs" disabled={busy} onClick={auto}>{t('roster.transfer.auto_link')}</Anchor>}

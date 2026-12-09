@@ -13,11 +13,13 @@ import { registerCleanup } from '../cleanup.js';
 import { loadConfig } from '../orgConfig.js';
 import { matchPerson } from '../match.js';
 import { isLastAdmin, forced } from '../lastAdmin.js';
+import { STALE_DAYS } from '../staleDays.js';
 
 // 전출 요청(T-1322b①) — 받는 학교가 「아이디로 연결」에서 다른 학교 재직 계정을 고르면 그 학교(보내는 학교)에 요청이 선다.
 // 보내는 학교 기관 관리자가 승인하면: 앞 학교 줄 「전출」(moveOut) → 공용 「해제」(unlinkAccount) → 받는 학교 줄에 「연결」(linkAccount).
 // 계정만 옮겨 가고 앞 학교 명단 줄·시간표는 그대로 — 담임·수업은 비우지 않고 「담당 비었음」 소식으로 알린다.
-// 7일 지나면 만료(읽을 때 이미 만료로 보고, 정리 작업이 상태를 닫고 받는 학교에 「다음 길」 소식).
+// T-1442: 새 요청은 만료 없이 기다린다(expires_at 비움) — created_at 이 STALE_DAYS(7일) 넘으면 「오래됨」 표시만, 거두는 건 거절.
+// 옛 요청(expires_at 이 값으로 든 것)은 그 날짜에 그대로 닫힌다: 조회는 「expires_at 이 NULL 이거나 지금보다 뒤」.
 // 받는 쪽 알림은 소식 줄이 아니라 할 일 건수다(notifications.js 가 센다).
 // 경로는 기관 경로 /api/orgs/:orgId/transfers — 모든 쿼리에 from_org 또는 to_org = 세션 기관.
 
@@ -70,7 +72,7 @@ const lastAsk = () => ({ needConfirm: true, lastAdmin: true, warnings: [{ text: 
 // 사람 승인(auto 아님)인데 마지막 기관 관리자를 보내게 되면 force 가 없을 때 409 needConfirm(런11-라 · 막지는 않는다)
 export async function approveTransfer(c, { id, orgId, byUserId = null, auto = false, force = false }) {
   const rq = (await c.query(
-    `SELECT id, from_org, to_org, user_id, to_membership_id, expires_at <= now() AS expired FROM transfer_request
+    `SELECT id, from_org, to_org, user_id, to_membership_id, (expires_at IS NOT NULL AND expires_at <= now()) AS expired FROM transfer_request
       WHERE id = $1 AND from_org = $2 AND status = $3 FOR UPDATE`, [id, orgId, TRANSFER_STATUS.WAITING])).rows[0];
   if (!rq) return { error: 'roster.err.transfer_not_found', status: 404 };
   if (rq.expired) return { error: 'roster.err.transfer_expired', status: 409 };
@@ -112,11 +114,11 @@ export async function approveTransfer(c, { id, orgId, byUserId = null, auto = fa
 // 반환 { requested, requestId, expiresAt, held? } | { ok, autoApproved, ... } | { error, status }
 export async function requestTransfer(c, { fromOrg, toOrg, userId, toMembershipId, byUserId, warned = false }) {
   const has = (await c.query(
-    `SELECT id, expires_at FROM transfer_request WHERE user_id = $1 AND to_org = $2 AND status = $3 AND expires_at > now() ORDER BY id DESC LIMIT 1`,
+    `SELECT id, expires_at FROM transfer_request WHERE user_id = $1 AND to_org = $2 AND status = $3 AND (expires_at IS NULL OR expires_at > now()) ORDER BY id DESC LIMIT 1`,
     [userId, toOrg, TRANSFER_STATUS.WAITING])).rows[0];
   if (has) return { requested: true, requestId: Number(has.id), expiresAt: has.expires_at, again: true };
   const ins = (await c.query(
-    `INSERT INTO transfer_request (from_org, to_org, user_id, to_membership_id, created_by) VALUES ($1,$2,$3,$4,$5) RETURNING id, expires_at`,
+    `INSERT INTO transfer_request (from_org, to_org, user_id, to_membership_id, created_by, expires_at) VALUES ($1,$2,$3,$4,$5,NULL) RETURNING id, expires_at`,
     [fromOrg, toOrg, userId, toMembershipId, byUserId])).rows[0];
   await audit(c, { orgId: toOrg, userId: byUserId, action: 'transfer.request', table: 'transfer_request', rowId: ins.id, after: { userId: Number(userId), membershipId: Number(toMembershipId) } });
   if ((await loadConfig(c, fromOrg)).transferAutoApprove) {
@@ -128,7 +130,7 @@ export async function requestTransfer(c, { fromOrg, toOrg, userId, toMembershipI
   return { requested: true, requestId: Number(ins.id), expiresAt: ins.expires_at };
 }
 
-// 7일 만료 — 기다리던 요청을 닫고 받는 학교에 「다음 길(초대 코드)」 소식
+// 옛 요청의 만료 — 값이 든(expires_at) 기다리던 요청을 그 날짜에 닫고 받는 학교에 「다음 길(초대 코드)」 소식
 registerCleanup('transfer-7d', async (db, now) => {
   const due = (await db.query(
     `UPDATE transfer_request SET status = $3, decided_at = $2 WHERE status = $1 AND expires_at <= $2 RETURNING id, from_org, to_org, to_membership_id`,
@@ -152,8 +154,8 @@ export function transferRouter(pool) {
   r.get('/transfers', gate, async (req, res, next) => {
     try {
       const recv = (await pool.query(
-        `SELECT id, to_org, user_id, created_at, expires_at FROM transfer_request
-          WHERE from_org = $1 AND status = $2 AND expires_at > now() ORDER BY id`, [req.orgId, TRANSFER_STATUS.WAITING])).rows;
+        `SELECT id, to_org, user_id, created_at, expires_at, created_at < now() - make_interval(days => $3) AS stale FROM transfer_request
+          WHERE from_org = $1 AND status = $2 AND (expires_at IS NULL OR expires_at > now()) ORDER BY id`, [req.orgId, TRANSFER_STATUS.WAITING, STALE_DAYS])).rows;
       const received = [];
       for (const x of recv) {
         // 계정 값과 줄 값은 따로 읽는다(name-source)
@@ -168,19 +170,20 @@ export function transferRouter(pool) {
         const vars = { 학교, 이름: ln?.name ?? '', 생년월일: birthDate ?? t('roster.approve.birth_unknown'), 아이디: u?.login_id ?? '', 건수 };
         received.push({
           id: Number(x.id), toOrg: 학교, membershipId: ln ? Number(ln.id) : null, name: ln?.name ?? null, birthDate, loginId: u?.login_id ?? null,
-          vacant, createdAt: x.created_at, expiresAt: x.expires_at, text: t(건수 ? 'roster.transfer.request' : 'roster.transfer.request_none', vars),
+          vacant, createdAt: x.created_at, expiresAt: x.expires_at, stale: x.stale, text: t(건수 ? 'roster.transfer.request' : 'roster.transfer.request_none', vars),
         });
       }
       const sentRows = (await pool.query(
-        `SELECT id, from_org, to_membership_id, CASE WHEN status = $2 AND expires_at <= now() THEN $3 ELSE status END AS status,
-                created_at, expires_at, decided_at
-           FROM transfer_request WHERE to_org = $1 ORDER BY id DESC LIMIT 100`, [req.orgId, TRANSFER_STATUS.WAITING, TRANSFER_STATUS.EXPIRED])).rows;
+        `SELECT id, from_org, to_membership_id, CASE WHEN status = $2 AND expires_at IS NOT NULL AND expires_at <= now() THEN $3 ELSE status END AS status,
+                created_at, expires_at, decided_at,
+                (status = $2 AND (expires_at IS NULL OR expires_at > now()) AND created_at < now() - make_interval(days => $4)) AS stale
+           FROM transfer_request WHERE to_org = $1 ORDER BY id DESC LIMIT 100`, [req.orgId, TRANSFER_STATUS.WAITING, TRANSFER_STATUS.EXPIRED, STALE_DAYS])).rows;
       const sent = [];
       for (const x of sentRows) {
         sent.push({
           id: Number(x.id), fromOrg: await orgName(pool, x.from_org), membershipId: x.to_membership_id ? Number(x.to_membership_id) : null,
           name: x.to_membership_id ? await lineName(pool, x.to_membership_id) : null, status: x.status,
-          createdAt: x.created_at, expiresAt: x.expires_at, decidedAt: x.decided_at,
+          createdAt: x.created_at, expiresAt: x.expires_at, stale: x.stale, decidedAt: x.decided_at,
         });
       }
       res.json({ received, sent, autoApprove: (await loadConfig(pool, req.orgId)).transferAutoApprove === true });
@@ -210,7 +213,7 @@ export function transferRouter(pool) {
       if (!p.success) return nf(res);
       const out = await withTx(pool, async (c) => {
         const rq = (await c.query(
-          `SELECT id, to_org, to_membership_id, expires_at <= now() AS expired FROM transfer_request
+          `SELECT id, to_org, to_membership_id, (expires_at IS NOT NULL AND expires_at <= now()) AS expired FROM transfer_request
             WHERE id = $1 AND from_org = $2 AND status = $3 FOR UPDATE`, [p.data, req.orgId, TRANSFER_STATUS.WAITING])).rows[0];
         if (!rq) return { error: 'roster.err.transfer_not_found', status: 404 };
         if (rq.expired) return { error: 'roster.err.transfer_expired', status: 409 };
