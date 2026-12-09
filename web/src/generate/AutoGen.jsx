@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Badge, Button, Checkbox, Collapse, Group, NumberInput, Progress, Select, Stack, Switch, Table, Text, TextInput } from '@mantine/core';
 import { api } from '../api.js';
+import { schoolStatusStore } from '../school/schoolStatus.js';
 import { currentConflicts, moveConflicts } from '../gen/core.js';
 import { dropPartial, genKey, loadPartial, savePartial } from '../gen/store.js';
 import { combinedOf } from '../gen/overlap.js';
 import { overHours, periodsMax, periodsOn } from '../../../shared/periods.js';
 import { DEFAULTS, useOrgConfig } from '../orgConfig.js';
-import { featureOn } from '../features.js';
 import { genNoteTexts, roomDayKindText } from './genNotes.js';
 import { defaultDraftName } from './draftName.js';
 import { allOff, allOn, relaxInput, RELAX_KEYS } from './relaxInput.js';
@@ -15,19 +15,17 @@ import { teacherNames } from '../grid/secondTeacher.js';
 import { markedName, vacantText } from '../grid/vacant.js';
 import { hasTeacher } from '../../../shared/cellTeachers.js';
 import { buildSheets, SHEET_DEFAULTS, placeView, anyRoom } from '../../../shared/sheetCalc.js';
-import T, { t, valueName } from '../T.jsx';
+import { t, valueName } from '../T.jsx';
 import { useConfirm } from '../Confirm.jsx';
 import { loadPick, savePick, findById, saveFix, draftFixClass } from '../grid/pick.js';
 import { writeRoute } from '../tabRoute.js';
 import { cascadeOpts, useDelete } from '../DeleteDialog.jsx';
 import { memoGet, memoSet, readRes } from './genMemo.js';
 import OverFix from './OverFix.jsx';
+import { foldNotes } from './genFold.js';
 
 const K = 8; // 후보 수 기본값(화면 입력칸이 덮고 localStorage 에 기억)
 const PER_MS = 3000; // 후보 하나당 시간 기본값(ms)
-// 안내문 — 권장 17 규칙이 아직 없다는 것을 먼저 말한다
-export const SOFT_TAB_SENTENCE = t('generate.gen_intro.soft_tab');
-export const NOTICE = t('generate.gen_intro.notice');
 // 저장 값(화면 글자 아님) — 규칙 수위(levels)·시간표 상태(status). 비교는 이 상수로만.
 const LEVEL_COLOR = { '경고': 'red', '알림': 'yellow', '재확인': 'orange', '끔': 'green' }; // 문구-예외: 저장 값
 const LEVEL_RECHECK = '재확인'; // 문구-예외: 저장 값
@@ -81,7 +79,6 @@ export default function AutoGen({ P, onGoVacant, onGoLoads }) {
 }
 
 const storeKey = (P, termId) => `gen:${P}:${termId ?? ''}`; // 학기가 바뀌면 지난 학기 결과가 안 보이게
-const slow = () => (typeof window !== 'undefined' && (window.innerWidth < 600 || (navigator.hardwareConcurrency || 8) <= 4));
 
 const optKey = (P) => `genopt:${P}`;
 const readOpt = (P) => { try { return JSON.parse(localStorage.getItem(optKey(P)) || '{}') || {}; } catch { return {}; } };
@@ -93,7 +90,6 @@ export const clampOpt = (o) => ({
 });
 
 function Generator({ P, input, list = [], onSaved, onGoVacant, onGoLoads }) {
-  const softOn = featureOn(useOrgConfig(P).features, 'soft'); // 4단계(생성 설정)가 꺼져 있으면 가중을 바꿀 곳이 없다
   const [opt, setOptState] = useState(() => clampOpt(readOpt(P)));
   const setOpt = (o) => { const c = clampOpt({ ...opt, ...o }); setOptState(c); try { localStorage.setItem(optKey(P), JSON.stringify(c)); } catch { /* 기억 못 해도 이번 화면엔 쓴다 */ } };
   const [run, setRun] = useState(null); // {done, k}
@@ -105,7 +101,7 @@ function Generator({ P, input, list = [], onSaved, onGoVacant, onGoLoads }) {
   useEffect(() => { memoSet(P, termId, { res, rank, name, msg }); }, [P, termId, res, rank, name, msg]);
   const [relaxUse, setRelaxUse] = useState(allOn); // 이번 생성에 쓸 것 — 기억하지 않는다(다음에 열면 다시 전부 켬)
   const [relaxOpen, setRelaxOpen] = useState(false);
-  const [introOpen, setIntroOpen] = useState(false); // 안내 본문은 처음엔 접힘
+  const [notesOpen, setNotesOpen] = useState(false); // 「확인 n건」은 처음엔 접힘
   const worker = useRef(null);
   const pkey = genKey(P.split('/')[2], input.term?.id);
   const [saved, setSaved] = useState(null);
@@ -136,6 +132,7 @@ function Generator({ P, input, list = [], onSaved, onGoVacant, onGoLoads }) {
         setRes(out); setRank(0); setRun(null); setSaved(null); dropPartial(pkey);
         try { localStorage.setItem(storeKey(P, input.term?.id), JSON.stringify(out)); } catch { /* 저장 공간이 모자라면 이번 화면에만 둔다 */ }
         w.terminate();
+        schoolStatusStore.refresh(P); // 한 줄·단계 상태가 방금 만든 시간표를 세게(T-1480)
       }
     };
     // 빼는 자리는 여기 한 곳 — 워커에 넘기는 사본에서만 뺀다(저장된 설정·원본 input 은 그대로)
@@ -164,40 +161,34 @@ function Generator({ P, input, list = [], onSaved, onGoVacant, onGoLoads }) {
     </Group>
   );
   const noLunch = [...new Set(input.classrooms.map((c) => c.grade))].sort((x, y) => x - y).filter((g) => !(input.periods?.grades?.[g]?.lunchAfter > 0)); // 알림만, 막지 않는다
+  // 만들기 단추 아래 알림들 — 하나면 그대로, 여럿이면 접힌 「확인 n건」 하나로(T-1480)
+  const notes = [
+    input.vacant?.count > 0 && { key: 'vacant', node: (
+      <Group gap="xs" data-testid="vacant-line">
+        <Text size="sm" c="yellow.8">{vacantText.genLine(input.vacant.count)}</Text>
+        {onGoVacant && <Button size="compact-xs" variant="light" onClick={onGoVacant}>{t('generate.vacant.go')}</Button>}
+      </Group>) },
+    noLunch.length > 0 && { key: 'lunch', node: <Text size="sm" c="yellow.8">{noLunchText(noLunch)}</Text> },
+    over.length > 0 && { key: 'over', node: <><Text size="sm" c="yellow.8" data-testid="over-hours">{overText(over)}</Text><OverFix over={over} classrooms={input.classrooms} onGoLoads={onGoLoads} /></> },
+    !opt.mealGap && { key: 'meal', node: <Text size="sm" c="yellow.8">{t('generate.gen_opt.meal_off')}</Text> },
+  ].filter(Boolean);
   return (
     <Stack>
-      <Alert color="blue" title={<T k={input.classrooms.length && input.lines?.length ? 'generate.gen_intro.title_ready' : 'generate.gen_intro.title'} />} data-testid="gen-intro">
-        <Button variant="subtle" size="compact-xs" data-testid="intro-more" onClick={() => setIntroOpen(!introOpen)}>{t('generate.gen_intro.more')}</Button>
-        <Collapse in={introOpen}>
-          <Text size="sm" data-testid="intro-body">{softOn ? NOTICE : NOTICE.replace(SOFT_TAB_SENTENCE, t('generate.gen_intro.soft_off'))}</Text>
-          <Text size="xs" c="dimmed" mt={4} data-testid="hard-note">{t('generate.gen_intro.hard_note')}</Text>
-          {slow() && <Text size="xs" c="dimmed" mt={4}>{t('generate.gen_intro.slow_pc')}</Text>}
-        </Collapse>
-      </Alert>
       <Group align="end">
         <NumberInput label={t('generate.gen_opt.k_label')} min={1} max={40} w={90} value={opt.k} onChange={(v) => setOpt({ k: Number(v) })} />
         <NumberInput label={t('generate.gen_opt.sec_label')} min={0.5} max={60} step={0.5} decimalScale={1} w={100} value={opt.sec} onChange={(v) => setOpt({ sec: Number(v) })} />
         <Switch label={t('generate.gen_opt.meal_label')} description={t('generate.gen_opt.meal_desc')} checked={opt.mealGap} onChange={(e) => setOpt({ mealGap: e.currentTarget.checked })} />
       </Group>
-      {input.vacant?.count > 0 && (
-        <Group gap="xs" data-testid="vacant-line">
-          <Text size="sm" c="yellow.8">{vacantText.genLine(input.vacant.count)}</Text>
-          {onGoVacant && <Button size="compact-xs" variant="light" onClick={onGoVacant}>{t('generate.vacant.go')}</Button>}
-        </Group>
-      )}
-      {noLunch.length > 0 && <Text size="sm" c="yellow.8">{noLunchText(noLunch)}</Text>}
-      {over.length > 0 && <Text size="sm" c="yellow.8" data-testid="over-hours">{overText(over)}</Text>}
-      <OverFix over={over} classrooms={input.classrooms} onGoLoads={onGoLoads} />
-      {!opt.mealGap && <Text size="sm" c="yellow.8">{t('generate.gen_opt.meal_off')}</Text>}
       <Group align="end">
         <Button onClick={() => start(false)} loading={!!run} disabled={!input.classrooms.length}>{startText(opt)}</Button>
         <Button variant="light" data-testid="rough-gen" onClick={() => start(false, allOff())} loading={!!run} disabled={!input.classrooms.length}>{t('generate.gen_relax.rough')}</Button>
         {res && <Button variant="default" disabled={!!run || rank + 1 >= res.candidates.length} onClick={() => setRank(rank + 1)}>{t('generate.gen_run.next')}</Button>}
       </Group>
-      <Text size="xs" c="dimmed">{t('generate.gen_relax.rough_desc')}</Text>
+      <Notes items={notes} open={notesOpen} setOpen={setNotesOpen} />
       <Button variant="subtle" size="compact-xs" w="fit-content" data-testid="relax-toggle" onClick={() => setRelaxOpen(!relaxOpen)}>{t('generate.gen_relax.open')}</Button>
       <Collapse in={relaxOpen}>
         <Stack gap={4} data-testid="relax-box">
+          <Text size="xs" c="dimmed">{t('generate.gen_relax.rough_desc')}</Text>
           <Group>{RELAX_KEYS.map((k) => <Checkbox key={k} label={t(`generate.gen_relax.${k}`)} checked={relaxUse[k]} onChange={(e) => setRelaxUse({ ...relaxUse, [k]: e.currentTarget.checked })} />)}</Group>
           <Text size="xs" c="dimmed">{t('generate.gen_relax.hint')}</Text>
         </Stack>
@@ -235,6 +226,21 @@ function Generator({ P, input, list = [], onSaved, onGoVacant, onGoLoads }) {
         </Stack>
       )}
     </Stack>
+  );
+}
+
+function Notes({ items, open, setOpen }) {
+  const { shown, folded } = foldNotes(items);
+  return (
+    <>
+      {shown.map((n) => <div key={n.key}>{n.node}</div>)}
+      {folded.length > 0 && (
+        <>
+          <Button variant="subtle" size="compact-xs" w="fit-content" data-testid="notes-toggle" onClick={() => setOpen(!open)}>{t('generate.gen_notes.fold', { 수: folded.length })}</Button>
+          <Collapse in={open}><Stack gap={4} data-testid="notes-box">{folded.map((n) => <div key={n.key}>{n.node}</div>)}</Stack></Collapse>
+        </>
+      )}
+    </>
   );
 }
 
