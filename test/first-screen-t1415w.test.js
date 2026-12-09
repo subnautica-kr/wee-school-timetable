@@ -49,10 +49,9 @@ test('쪽별 소개: 학교 자료는 명단과 다른 자기 소개 키', () =>
   assert.notEqual(PITCH.school.line, PITCH.setup.line);
 });
 
-test('자동 생성 안내: 자료가 차면 「준비 됐어요」 제목으로 바뀐다', () => {
+test('자동 생성: 소개 상자는 없다(T-1480) — 한 줄은 화면 패널이 단다', () => {
   const a = src('web/src/generate/AutoGen.jsx');
-  assert.match(a, /input\.classrooms\.length && input\.lines\?\.length \? 'generate\.gen_intro\.title_ready' : 'generate\.gen_intro\.title'/);
-  assert.notEqual(t('generate.gen_intro.title_ready'), t('generate.gen_intro.title'));
+  assert.ok(!a.includes('gen-intro') && !a.includes('gen_intro'), '소개 상자·소개 문구 키를 안 쓴다');
 });
 
 test('새 학기 시작 단추는 위험색(빨강)이 아니다', () => {
