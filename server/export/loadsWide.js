@@ -25,15 +25,18 @@ const HEADS = () => ({
   subject: words(`${W}.subject_head`, `${L}.subject`, `${O}.subject`),
   grade: words(`${W}.grade_head`, `${O}.grade`),
   classroom: words(`${L}.classroom_head`, `${L}.classroom`, `${O}.cls`),
-  hours: words(`${L}.hours`, `${O}.hours`),
+  hours: words(`${W}.hours_head`, `${L}.hours`, `${O}.hours`),
   block: words(`${W}.block_head`, `${L}.block_head`, `${L}.block`, `${O}.block`),
   second: words(`${W}.second_head`, `${L}.second_head`, `${L}.second`, `${O}.teacher2`),
   second_hours: words(`${W}.second_hours_head`, `${L}.second_hours_head`, `${L}.second_hours`, `${O}.hours2`),
+  gather: words(`${W}.gather_head`, `${L}.gather_head`, `${L}.gather`),
   room: words(`${W}.room_head`),
   room_hours: words(`${W}.room_hours_head`),
   all: words(`${W}.all_head`),
   remove: words('school.excel.remove_name', 'school.excel.remove_head'),
 });
+// 반 칸·낱개 모으기 칸의 「맡음」 표시 — ○ 와 같게 읽는 글자(T-1446 · 내려받을 땐 ○)
+export const MARK = /^[○Oo◯●Vv✓]$/u;
 const cellOf = (r, i) => (i >= 0 ? String(r?.[i] ?? '').trim() : '');
 
 // 머리줄 → { cols:{key: 열 번호|-1}, classCols:[{ at, no }], wide }. 반 열(「1반」…)이 하나라도 있으면 가로표.
@@ -79,7 +82,7 @@ const pickSpecial = (ctx, s) => {
   return g ? { set: { special_room_id: null, room_group_id: Number(g.id) } } : { error: t('school.excel_err.not_found', { 값: s }) };
 };
 
-const DBCOLS = ['membership_id', 'subject_id', 'classroom_id', 'weekly_hours', 'block', 'second_membership_id', 'second_hours', 'special_room_id', 'room_group_id', 'room_hours'];
+const DBCOLS = ['membership_id', 'subject_id', 'classroom_id', 'weekly_hours', 'block', 'second_membership_id', 'second_hours', 'special_room_id', 'room_group_id', 'room_hours', 'gather_singles'];
 const ATTRS = DBCOLS.slice(4); // 줄(선생님·교과·학년)에 딸려 그 줄의 칸 모두에 같이 들어가는 값
 const keyOf = (mid, sid, cid) => `${mid}|${sid}|${cid ?? '-'}`;
 
@@ -98,28 +101,28 @@ export const wideSpec = {
   insert: async (db, orgId, set, ctx) => {
     if (!ctx.term) throw err(409, 'school.excel_err.no_term');
     return Number((await db.query(
-      `INSERT INTO teaching_load (org_id, term_id, membership_id, subject_id, classroom_id, weekly_hours, block, second_membership_id, second_hours, special_room_id, room_group_id, room_hours) VALUES ($1, $2, ${DBCOLS.map((_, i) => `$${i + 3}`).join(', ')}) RETURNING id`,
-      [orgId, ctx.term.id, ...DBCOLS.map((c) => set[c] ?? (c === 'block' ? 1 : c === 'weekly_hours' ? 0 : null))],
+      `INSERT INTO teaching_load (org_id, term_id, ${DBCOLS.join(', ')}) VALUES ($1, $2, ${DBCOLS.map((_, i) => `$${i + 3}`).join(', ')}) RETURNING id`,
+      [orgId, ctx.term.id, ...DBCOLS.map((c) => set[c] ?? (c === 'block' ? 1 : c === 'weekly_hours' ? 0 : c === 'gather_singles' ? false : null))],
     )).rows[0].id);
   },
 };
 
 // 시트 줄[][] → 반영 계획. errors 의 line·col 은 엑셀 줄·열(1부터).
-// 더 싣는 것: form('wide'|'tall') · drop(지울 칸 수 — 「시수 n칸이 지워집니다」) · untouched({ lines, rows } — 파일에 없어 그대로 둔 줄)
+// 더 싣는 것: notes(오류 아닌 알림 — 반을 고르지 않은 새 가로줄) · form('wide'|'tall') · drop(지울 칸 수 — 「시수 n칸이 지워집니다」) · untouched({ lines, rows } — 파일에 없어 그대로 둔 줄)
 export async function planWide(db, orgId, rows) {
   const hi = findHead(rows);
   if (hi < 0) throw err(400, `${W}.no_head`);
   const ctx = await wideSpec.context(db, orgId);
   const { cols: ci, classCols, wide } = wideCols(rows[hi]);
   const cur = (await db.query(
-    `SELECT id, membership_id, subject_id, classroom_id, weekly_hours, block, second_membership_id, second_hours, special_room_id, room_group_id, room_hours FROM teaching_load WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL ORDER BY id`,
+    `SELECT id, membership_id, subject_id, classroom_id, weekly_hours, block, second_membership_id, second_hours, special_room_id, room_group_id, room_hours, gather_singles FROM teaching_load WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL ORDER BY id`,
     [orgId, ctx.term?.id ?? 0],
-  )).rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v == null ? null : Number(v)])));
+  )).rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v == null || typeof v === 'boolean' ? v : Number(v)])));
   const byKey = new Map();
   for (const r of cur) if (r.membership_id && r.subject_id) { const k = keyOf(r.membership_id, r.subject_id, r.classroom_id); byKey.set(k, [...(byKey.get(k) ?? []), r]); }
   const gradeOf = new Map(ctx.rooms.map((c) => [Number(c.id), { grade: Number(c.grade), no: Number(c.class_no) }]));
 
-  const plan = { sheet: wideSpec.sheet, form: wide ? 'wide' : 'tall', add: [], change: [], same: [], remove: [], errors: [], drop: 0, untouched: { lines: 0, rows: 0 } };
+  const plan = { sheet: wideSpec.sheet, form: wide ? 'wide' : 'tall', add: [], change: [], same: [], remove: [], errors: [], notes: [], drop: 0, untouched: { lines: 0, rows: 0 } };
   Object.defineProperty(plan, 'spec', { value: wideSpec });
   const bad = (line, at, key, msg, unknown) => plan.errors.push({ line, col: at >= 0 ? at + 1 : 1, key, msg, ...(unknown ? { unknown } : {}) });
   const head = (k) => cellOf(rows[hi], ci[k]);
@@ -163,6 +166,8 @@ export async function planWide(db, orgId, rows) {
     attr('second', (s) => { if (!s) return { set: { second_membership_id: null } }; const p = pickPerson(ctx, s); return p.error ? p : { set: { second_membership_id: p.id } }; });
     attr('second_hours', (s) => { if (!s) return { set: { second_hours: null } }; const n = numIn(s, head('second_hours'), 0, CEIL.loadPerWeek); return n.error ? n : { set: { second_hours: n.value } }; });
     attr('room', (s) => pickSpecial(ctx, s));
+    // 낱개 모으기(T-1446 · 가로표만) — ○ = 그 가로줄의 반 줄 모두 켬 · 비움 = 모두 끔 · 「일부」 = 손 안 댐 · 그 밖은 그 칸만 오류(시수는 들인다)
+    if (wide) attr('gather', (s) => (!s ? { set: { gather_singles: false } } : MARK.test(s) ? { set: { gather_singles: true } } : s === t(`${W}.some_mark`) ? { set: {} } : { error: t(`${W}.gather_bad`, { 값: s }) }));
     attr('room_hours', (s) => { if (!s) return { set: { room_hours: null } }; const n = numIn(s, head('room_hours'), 0, CEIL.loadPerWeek); return n.error ? n : { set: { room_hours: n.value } }; });
     const hoursOf = (s, at, hd) => { const n = numIn(s, hd, 0, CEIL.loadPerWeek); if (n.error) bad(line, at, 'hours', n.error); return n.error ? null : n.value; };
     const gradeText = cellOf(r, ci.grade);
@@ -171,7 +176,23 @@ export async function planWide(db, orgId, rows) {
 
     if (wide) {
       const grade = g.error ? undefined : g.value;
+      // 「주당 시수」 열(T-1446 · 반 고르기 양식) — 반 칸 ○ 가 이 값을 쓴다 · 옛 숫자 가로표엔 이 열이 없다
+      const hs = cellOf(r, ci.hours);
+      const base = hs ? hoursOf(hs, ci.hours, head('hours')) : null;
+      const marks = classCols.filter(({ at }) => MARK.test(cellOf(r, at)));
+      if (marks.length && base == null) {
+        // 시수 없이 ○ — 그 가로줄만 오류 한 건 · 지움 범위(shown)에 안 넣고 그 줄 칸 열쇠를 「건드림」에 넣는다(지우지도 넣지도 않는다)
+        if (!hs) bad(line, ci.hours >= 0 ? ci.hours : marks[0].at, 'hours', t(`${W}.mark_need_hours`));
+        if (grade != null) for (const { no } of classCols) { const room = pickRoom(ctx, grade, no); if (!room.error) touched.add(keyOf(mid, sid, room.id)); }
+        touched.add(keyOf(mid, sid, null));
+        continue;
+      }
       if (mid && sid && grade !== undefined) shown.add(`${mid}|${sid}|${grade ?? '-'}`);
+      // 반 칸이 다 빈 새 가로줄 — 넣을 것이 없으니 알림 한 줄(있는 줄이면 지금처럼 빈칸 = 지움)
+      if (base != null && grade != null && !hard && classCols.every(({ at }) => !cellOf(r, at))
+        && !cur.some((o) => o.membership_id === mid && o.subject_id === sid && gradeOf.get(o.classroom_id)?.grade === grade)) {
+        plan.notes.push({ line, col: ci.hours + 1, key: 'cell', msg: t(`${W}.no_class`) });
+      }
       for (const { at, no } of classCols) {
         const s = cellOf(r, at);
         if (!s) continue;
@@ -179,9 +200,15 @@ export async function planWide(db, orgId, rows) {
         const room = pickRoom(ctx, grade, no);
         if (room.error) { bad(line, at, 'cell', room.error, room.unknown); continue; } // 없는 반 — 지금 줄도 없으니 지울 것도 없다
         if (hard) { touched.add(keyOf(mid, sid, room.id)); continue; }
-        const h = hoursOf(s, at, cellOf(rows[hi], at));
+        const h = MARK.test(s) ? base : hoursOf(s, at, cellOf(rows[hi], at));
         if (h == null) { touched.add(keyOf(mid, sid, room.id)); continue; }
         put(line, at, mid, sid, room.id, h, attrs);
+      }
+      // 학교 전체 줄(반 없음) — 반 고르기 양식(「주당 시수」 열 있음)은 학년 빈 가로줄의 「주당 시수」로 읽고 「전체 시수」는 보기용이라 안 읽는다(T-1446)
+      //   · 옛 숫자 가로표(「주당 시수」 열 없음)는 지금처럼 「전체 시수」 칸으로 읽는다
+      if (ci.hours >= 0) {
+        if (grade === null && !hard && hs) { if (base == null) touched.add(keyOf(mid, sid, null)); else put(line, ci.hours, mid, sid, null, base, attrs); }
+        continue;
       }
       const all = cellOf(r, ci.all);
       if (all && !hard) {
@@ -249,7 +276,7 @@ export async function planWide(db, orgId, rows) {
         gone = !!c && shown.has(line) && fileNos.has(c.no);
       } else if (wide) {
         line = `${r.membership_id}|${r.subject_id}|-`;
-        gone = ci.all >= 0 && shown.has(line);
+        gone = (ci.hours >= 0 || ci.all >= 0) && shown.has(line);
       }
     }
     if (k && dropKeys.has(k)) gone = true;
