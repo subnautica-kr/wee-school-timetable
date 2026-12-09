@@ -73,6 +73,8 @@ const ROOM_DAY_PEN = 2;
 const ROOM_DAY_BONUS = 1;
 // 다듬기 돌기 상한 — 받아들인 옮김마다 (섞인 날+나눠 쓴 날, 소수 쪽 시수)가 줄어 끝나지만, 되돌림이 방 자리를 바꿀 수 있어 앞쪽 채우기·낱개 모으기(8)보다 짧게 끊는다
 const ROOM_DAY_PASSES = 6;
+// 두 칸 돌리기(T-1496)에서 함께 옮길 수업 수 상한 — 넘으면 그 돌리기는 안 한다(큰 학교에서 고리가 학교 전체로 번지는 것을 막는다)
+const CHAIN_MAX = 24;
 
 // 소규모교 설정을 생성 재료에 입힌다(순수). small = { enabled, homeroom_subject_ids, combined:[{classroom_ids}],
 //   homeroom_fill(기본 켬): 담임 교과 줄에 교사가 비면 그 반 담임(classrooms[].homeroom_membership_id)으로 채운다
@@ -841,7 +843,10 @@ export function solve(prep, { seed = 1, strategy = 0, deadline = Date.now() + 30
       return (tR[i] > 0 && tC[i] > 0) || (L.rdR && rdShared(L, L.d));
     };
     // L 을 d·p 로 — 칸에 같은 반 같은 길이 수업 o 가 있으면 o 를 L 자리로 보낸다. 못 받아들이면 그대로 되돌린다
-    const attempt = (L, d, p) => {
+    // fix = 피하기 고치기(T-1496): 목표는 안 나빠지기만 하면 되고(≤) 권장 점수 pen 합이 줄어야(<) 받는다 — 보통은 목표가 줄고(<) pen 합이 안 나빠져야(≤) 받는다
+    const better = (s0, fix) => (fix ? rdScore() <= s0 : rdScore() < s0);
+    const penOk = (b, a, fix) => (fix ? b < a : b <= a);
+    const attempt = (L, d, p, fix = false) => {
       const oi = slot(L.c, d, p);
       let o = null;
       if (oi >= 0) {
@@ -857,19 +862,73 @@ export function solve(prep, { seed = 1, strategy = 0, deadline = Date.now() + 30
       remove(L);
       if (o) remove(o);
       // 권장 점수(T-1491) — 둘 다 뺀 채로 옮기기 전·후 자리의 pen 합을 잰다(넣은 채로 재면 자기 자신이 섞인다). 권장 규칙 없는 학교(pp=null)는 안 잰다
-      const pOk = !pp || pen(L, d, p) + (o ? pen(o, od, op) : 0) <= pen(L, od, op) + (o ? pen(o, d, p) : 0);
+      const pOk = !pp || penOk(pen(L, d, p) + (o ? pen(o, od, op) : 0), pen(L, od, op) + (o ? pen(o, d, p) : 0), fix);
       let ok = false;
       if (pOk && cost(L, d, p) === 0) {
         place(L, d, p);
         if (!o || cost(o, od, op) === 0) {
           if (o) place(o, od, op);
-          ok = rdScore() < s0 && twoH(L.c, od, d) <= h0 && rrOf(L) + (o ? rrOf(o) : 0) <= r0 && gDays(L) + (o ? gDays(o) : 0) <= g0;
+          ok = better(s0, fix) && twoH(L.c, od, d) <= h0 && rrOf(L) + (o ? rrOf(o) : 0) <= r0 && gDays(L) + (o ? gDays(o) : 0) <= g0;
           if (!ok && o) remove(o);
         }
         if (!ok) remove(L);
       }
       if (!ok) { place(L, od, op); if (o) place(o, d, p); }
       return ok;
+    };
+    // 두 칸 돌리기(T-1496) — 선생님이 꽉 차서 한 칸 옮김·같은 반 맞바꿈이 다 막히는 학교(반 여섯 꼴: 전담 주 30시간)를 위해,
+    //   L 의 칸 A(L.d·L.p)와 칸 B(d·p)를 L 의 반부터 「걸리는 반」까지 함께 맞바꾼다(시간표의 고리 맞바꿈).
+    //   걸리는 수업 = 옮겨 갈 칸에서 같은 반·같은 선생님·같은 방을 쓰는 수업 — 그 수업도 반대 칸으로 같이 옮긴다.
+    //   한 시간짜리 · 한 반 수업 · 고정 아님만 돌린다(하나라도 아니면 안 함). 받아들이는 조건은 attempt 와 같다(필수 규칙 · 목표 줄어듦 · 빈 교시 · 진도 · 낱개 모으기 · 권장 점수).
+    const chain = (L, d, p, fix = false) => {
+      const od = L.d, op = L.p;
+      const at = new Map(); // 수업 번호 → 지금 칸이 A(0)인가 B(1)인가
+      const todo = [];
+      const add = (oi, side) => {
+        if (oi === -1) return true;
+        if (!movable(oi)) return false;
+        if (at.has(oi)) return at.get(oi) === side;
+        const X = lessons[oi];
+        if (X.span !== 1 || (side ? X.d !== d || X.p !== p : X.d !== od || X.p !== op)) return false;
+        at.set(oi, side);
+        todo.push(oi);
+        return at.size <= CHAIN_MAX;
+      };
+      if (L.span !== 1 || !add(L.id, 0) || !add(slot(L.c, d, p), 1)) return false;
+      while (todo.length) {
+        const X = lessons[todo.pop()];
+        const side = at.get(X.id);
+        const td = side ? od : d, tp = side ? op : p; // X 가 갈 칸
+        const k = classes[X.c];
+        if (tp > k.PD[td] || classBlock[(X.c * DAYS + td) * W + tp]) return false;
+        if (!add(slot(X.c, td, tp), 1 - side)) return false;
+        const cc = clockOf(k.L, tp);
+        for (const t of X.ts) { const o = teachOcc[(t * DAYS + td) * W + cc]; if (o >= 0 && !add(o, 1 - side)) return false; }
+        for (const r of X.rs) { const o = roomOcc[(r * DAYS + td) * W + cc]; if (o >= 0 && !add(o, 1 - side)) return false; }
+      }
+      const xs = [...at.keys()].map((i) => lessons[i]);
+      const dest = (X) => (at.get(X.id) ? [od, op] : [d, p]);
+      const home = (X) => (at.get(X.id) ? [d, p] : [od, op]);
+      const cls = [...new Set(xs.map((X) => X.c))];
+      const grp = [...new Set(xs.filter((X) => X.g).map((X) => X.g))];
+      const gk = [...new Set(xs.filter((X) => X.gk).map((X) => X.gk))];
+      const hSum = () => cls.reduce((a, c) => a + twoH(c, od, d), 0);
+      const rSum = () => grp.reduce((a, g) => a + groupRR(prep, prep.groups.get(g)), 0);
+      const gdSum = () => gk.reduce((a, k) => a + gDays(gUnits.get(k)[0]), 0);
+      const s0 = rdScore(), h0 = hSum(), r0 = rSum(), g0 = gdSum();
+      const back = () => { for (const X of xs) remove(X); for (const X of xs) place(X, ...home(X)); return false; };
+      for (const X of xs) remove(X);
+      if (pp) { // 권장 점수 — 다 뺀 채로 전·후 자리의 pen 합(attempt 와 같은 잣대)
+        let a = 0, b = 0;
+        for (const X of xs) { a += pen(X, ...home(X)); b += pen(X, ...dest(X)); }
+        if (!penOk(b, a, fix)) return back();
+      }
+      for (const X of xs) {
+        if (cost(X, ...dest(X)) !== 0) return back();
+        place(X, ...dest(X));
+      }
+      if (better(s0, fix) && hSum() <= h0 && rSum() <= r0 && gdSum() <= g0) return true;
+      return back();
     };
     const gSum = () => { let n = 0; for (const list of gUnits.values()) n += gDays(list[0]); return n; };
     const aSum = () => { let n = 0; if (aOn) for (const L of lessons) if (L.d >= 0) n += aHit(L, L.d, L.p); return n; }; // 피하기 칸에 걸린 교시 수 합(T-1491 재기용)
@@ -894,10 +953,27 @@ export function solve(prep, { seed = 1, strategy = 0, deadline = Date.now() + 30
           for (let p = 1; p <= classes[L.c].PD[d] && !done; p++) done = attempt(L, d, p);
           if (done) break;
         }
+        for (const d of days) { // 한 칸 옮김이 다 막혔으면 두 칸 돌리기(T-1496)
+          if (done) break;
+          for (let p = 1; p <= classes[L.c].PD[d] && !done; p++) done = chain(L, d, p);
+        }
         if (done) { moved = true; st.moves++; }
       }
     }
     rr = roundRobin(prep);
+    // 피하기 고치기(T-1496) — 다듬기가 피하기 칸 위반을 남겼으면, 목표(섞인 날·나눠 쓴 날)를 안 나빠지게 하면서 권장 점수가 주는 옮김·돌리기로 비킨다.
+    //   피하기 칸이 없는 학교(aOn=false)는 안 돈다. 받아들일 때마다 pen 합이 줄어 끝난다.
+    if (aOn && pp) {
+      for (let pass = 0, moved = true; moved && pass < ROOM_DAY_PASSES; pass++) {
+        moved = false;
+        for (const L of lessons) {
+          if (L.d < 0 || !movable(L.id) || !aHit(L, L.d, L.p)) continue;
+          let done = false;
+          for (let d = 0; d < DAYS && !done; d++) for (let p = 1; p <= classes[L.c].PD[d] && !done; p++) done = attempt(L, d, p, true) || chain(L, d, p, true);
+          if (done) { moved = true; st.moves++; }
+        }
+      }
+    }
     rdStat = { ...st, after: rdScore(), gatherAfter: gSum(), avoidAfter: aSum() };
   }
   let gaps = 0;

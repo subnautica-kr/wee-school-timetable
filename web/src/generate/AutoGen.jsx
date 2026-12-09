@@ -7,7 +7,7 @@ import { dropPartial, genKey, loadPartial, savePartial } from '../gen/store.js';
 import { combinedOf } from '../gen/overlap.js';
 import { overHours, periodsMax, periodsOn } from '../../../shared/periods.js';
 import { DEFAULTS, useOrgConfig } from '../orgConfig.js';
-import { genNoteTexts, roomDayKindText } from './genNotes.js';
+import { genNoteTexts, roomDayKindText, roomDayFloorText } from './genNotes.js';
 import { defaultDraftName } from './draftName.js';
 import { allOff, allOn, relaxInput, RELAX_KEYS } from './relaxInput.js';
 import { todayStr } from '../today.js';
@@ -127,7 +127,7 @@ function Generator({ P, input, list = [], onSaved, onGoVacant, onGoLoads }) {
       }
       if (m.type === 'error') { setRun(null); setMsg({ color: 'red', text: m.message }); }
       if (m.type === 'done') {
-        const out = { at: new Date().toISOString(), relaxed: relaxedNow, skipped: m.skipped, ms: m.ms, candidates: [...prev, ...m.candidates].sort((a, b) => a.hard - b.hard || a.rr - b.rr || a.soft - b.soft).map((c, rank) => ({ ...c, rank }))
+        const out = { at: new Date().toISOString(), relaxed: relaxedNow, skipped: m.skipped, ms: m.ms, ...(m.roomDayFloor ? { roomDayFloor: m.roomDayFloor } : {}), candidates: [...prev, ...m.candidates].sort((a, b) => a.hard - b.hard || a.rr - b.rr || a.soft - b.soft).map((c, rank) => ({ ...c, rank }))
           .map((c) => ({ rank: c.rank, hard: c.hard, rr: c.rr, gaps: c.gaps, soft: c.soft, cells: c.cells, unplaced: c.unplaced, warnings: c.warnings, ...(c.roomDayKinds ? { roomDayKinds: c.roomDayKinds } : {}) })) };
         setRes(out); setRank(0); setRun(null); setSaved(null); dropPartial(pkey);
         try { localStorage.setItem(storeKey(P, input.term?.id), JSON.stringify(out)); } catch { /* 저장 공간이 모자라면 이번 화면에만 둔다 */ }
@@ -211,6 +211,7 @@ function Generator({ P, input, list = [], onSaved, onGoVacant, onGoLoads }) {
             {cand.gaps > 0 && <Badge size="lg" color="yellow" data-testid="gap-badge">{t('generate.gen_cand.gaps', numV(cand.gaps))}</Badge>}
             <Badge size="lg" color="gray">{t('generate.gen_cand.soft', numV(cand.soft))}</Badge>
             {roomDayKindText(cand) && <Badge size="lg" color="gray" variant="light" data-testid="room-day-badge">{roomDayKindText(cand)}</Badge>}
+            {roomDayFloorText(cand, res.roomDayFloor) && <Text size="xs" c="dimmed" data-testid="room-day-floor">{roomDayFloorText(cand, res.roomDayFloor)}</Text>}
             <Text size="xs" c="dimmed">{elapsedText(res)}</Text>
           </Group>
           {res.relaxed?.length > 0 && <Text size="sm" c="yellow.8" data-testid="relaxed-note">{t('generate.gen_relax.result_note', { 목록: res.relaxed.map((k) => t(`generate.gen_relax.${k}`)).join(' · ') })}</Text>}
