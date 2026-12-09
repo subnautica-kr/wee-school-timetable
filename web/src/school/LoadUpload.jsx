@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Alert, Badge, Button, Checkbox, Group, Stack, Table, Text } from '@mantine/core';
+import { Alert, Badge, Button, Checkbox, Collapse, Group, Stack, Table, Text } from '@mantine/core';
 import { api, loadsWidePath } from '../api.js';
 import { t } from '../T.jsx';
+import { WidePanel } from './SchoolSetup.jsx';
 import { pairText } from '../../../shared/sameName.js';
 
 // 시수표 엑셀 올리기 — 양식 받기 → 올리기 → 미리보기(읽음 초록 · 못 읽음 빨강) → 읽힌 줄만 반영.
@@ -28,12 +29,14 @@ export default function LoadUpload({ P, onDone }) {
   const [made, setMade] = useState([]); // 새로 만든 이름 알림 줄(이름을 펴서)
   const [batch, setBatch] = useState(null); // 되돌리기 묶음 번호
   const [busy, setBusy] = useState(false);
+  const [more, setMore] = useState(false); // 접힌 「다른 양식」
+  const [seed, setSeed] = useState(null); // 반 고르기 양식이 들어와 그 길로 넘긴 파일
   async function pick(e) {
     const f = e.target.files?.[0];
     e.target.value = '';
     if (!f) return;
-    setErr(''); setMsg(''); setMade([]); setBatch(null); setPv(null); setBlank(false); setAsk(null); setFile(f);
-    try { setPv(await api('POST', `${P}/loads/preview`, f)); } catch (x) { setErr(x.message); }
+    setErr(''); setMsg(''); setMade([]); setBatch(null); setPv(null); setBlank(false); setAsk(null); setFile(f); setSeed(null);
+    try { const r = await api('POST', `${P}/loads/preview`, f); if (r.wide) setSeed(f); else setPv(r); } catch (x) { setErr(x.message); }
   }
   const take = pv ? pv.rows.filter((x) => x.ok || x.fill || (blank && x.blank_teacher_ok)) : [];
   const newNames = Object.values(pv?.names || {}).flat();
@@ -66,11 +69,17 @@ export default function LoadUpload({ P, onDone }) {
     <Stack gap="xs">
       <Text size="sm">{t('school.load_upload.intro_a')}<b>1,3,5</b>{t('school.load_upload.intro_b')}<b>1~4</b>{t('school.load_upload.intro_c')}</Text>
       <Group>
-        <Button component="label" variant="default">{t('school.load_upload.pick_button')}<input type="file" hidden accept=".xlsx,.hwpx" onChange={pick} /></Button>
-        <Button variant="subtle" onClick={() => download(`${P}/loads/template`, 'loads-template.xlsx').catch((e) => setErr(e.message))}>{t('school.load_upload.template_button')}</Button>
-        <Button variant="subtle" onClick={() => download(loadsWidePath(P), 'loads-wide.xlsx').catch((e) => setErr(e.message))}>{t('school.wide_up.down_filled')}</Button>
-        <Button variant="subtle" onClick={() => download(loadsWidePath(P, true), 'loads-wide.xlsx').catch((e) => setErr(e.message))}>{t('school.wide_up.down_blank')}</Button>
+        <Button variant="default" onClick={() => download(loadsWidePath(P), 'loads-wide.xlsx').catch((e) => setErr(e.message))} data-testid="load-wide-down">{t('school.wide_up.down_filled')}</Button>
+        <Button component="label" variant="default" data-testid="load-pick">{t('school.wide_up.pick')}<input type="file" hidden accept=".xlsx,.hwpx" onChange={pick} /></Button>
+        <Button variant="subtle" onClick={() => setMore((v) => !v)} data-testid="load-more">{t('school.wide_up.other_forms')}</Button>
       </Group>
+      <Collapse in={more}>
+        <Group data-testid="load-others">
+          <Button variant="subtle" onClick={() => download(`${P}/loads/template`, 'loads-template.xlsx').catch((e) => setErr(e.message))}>{t('school.load_upload.template_button')}</Button>
+          <Button variant="subtle" onClick={() => download(loadsWidePath(P, true), 'loads-wide.xlsx').catch((e) => setErr(e.message))}>{t('school.wide_up.down_blank')}</Button>
+        </Group>
+      </Collapse>
+      {seed && <><Text size="sm" c="dimmed" data-testid="load-redirect">{t('school.wide_up.redirect')}</Text><WidePanel S={`${P}/school-setup`} P={P} onChanged={() => { setSeed(null); onDone?.(); }} seed={seed} bare /></>}
       {err && <Alert color="red">{err}</Alert>}
       {msg && (
         <Alert color="green">

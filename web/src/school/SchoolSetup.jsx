@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Badge, Button, Card, Group, Stack, Text } from '@mantine/core';
-import { api, loadsWidePath } from '../api.js';
+import { Alert, Badge, Button, Card, Collapse, Group, Stack, Text } from '@mantine/core';
+import { api, apiFile, loadsWidePath } from '../api.js';
 import T, { t } from '../T.jsx';
 import { pairText } from '../../../shared/sameName.js';
 import { wholeLines } from './wholeResult.js';
@@ -40,7 +40,7 @@ function AskBox({ testid, text, busy, onAdd, onSkip, addText }) {
 }
 
 // 시수표 가로표(T-1386w) — 받기(지금 자료 · 빈 양식) → 올리기 → 미리 보기 → 반영 · 지울 칸이 있을 때만 한 번 더 묻는다(0 이면 바로 반영)
-function WidePanel({ S, P, onChanged }) {
+export function WidePanel({ S, P, onChanged, others, seed, bare }) {
   const [pv, setPv] = useState(null); // 미리 보기 응답
   const [file, setFile] = useState(null);
   const [ask, setAsk] = useState(null); // 처음 보는 이름을 묻는 중: 문장
@@ -50,6 +50,7 @@ function WidePanel({ S, P, onChanged }) {
   const [made, setMade] = useState([]);
   const [batch, setBatch] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [more, setMore] = useState(false); // 접힌 「다른 양식」
   async function down(blank) {
     setErr('');
     try {
@@ -58,13 +59,26 @@ function WidePanel({ S, P, onChanged }) {
       saveBlob(await res.blob(), 'loads-wide.xlsx');
     } catch (e) { setErr(e.message); }
   }
+  async function markedDown() {
+    setErr('');
+    try {
+      const blob = await apiFile(`${P}/loads/wide/errors`, file);
+      if (!blob) { setErr(t('school.wide_up.marked_none')); return; }
+      saveBlob(blob, t('school.excel.file_marked'));
+    } catch (e) { setErr(`${t('school.wide_up.marked_fail')}: ${e.message}`); }
+  }
+  async function load(f) {
+    setErr(''); setMsg(''); setMade([]); setBatch(null); setAsk(null); setDrop(0); setPv(null); setFile(f);
+    try { setPv(await api('POST', `${S}/loads-wide/preview`, f)); } catch (e) { setErr(e.message); }
+  }
   async function pick(ev) {
     const f = ev.target.files?.[0];
     ev.target.value = '';
     if (!f || busy) return;
-    setErr(''); setMsg(''); setMade([]); setBatch(null); setAsk(null); setDrop(0); setPv(null); setFile(f);
-    try { setPv(await api('POST', `${S}/loads-wide/preview`, f)); } catch (e) { setErr(e.message); }
+    await load(f);
   }
+  // 시수표 탭의 옛 올리기가 반 고르기 양식을 만나 넘겨 준 파일 — 바로 미리 보기까지 간다
+  useEffect(() => { if (seed) load(seed); }, [seed]); // eslint-disable-line react-hooks/exhaustive-deps
   async function apply(names, sure) {
     setBusy(true); setErr(''); setAsk(null); setDrop(0);
     try {
@@ -74,7 +88,7 @@ function WidePanel({ S, P, onChanged }) {
       const done = { 새로: r.added || 0, 고침: r.changed || 0, 지움: r.removed || 0 };
       setMsg(t('school.wide_up.applied', done));
       const madeLine = (k, xs) => t(`school.setup_names.${k}`, { 개수: xs.length, 이름: xs.join(', ') }); // 문구-예외: 문구 변수 이름
-      setMade([...Object.entries(r.created || {}).filter(([, xs]) => xs.length).map(([k, xs]) => madeLine(k, xs)), ...(r.similar?.length ? [t('school.setup_names.maybe_same', { 쌍: pairText(r.similar) })] : [])]);
+      setMade([...(r.wideLines ? [t('school.wide_up.lines_to_rows', { 가로줄: r.wideLines, 줄: r.loadRows })] : []), ...(r.notes || []).map((x) => x.msg), ...Object.entries(r.created || {}).filter(([, xs]) => xs.length).map(([k, xs]) => madeLine(k, xs)), ...(r.similar?.length ? [t('school.setup_names.maybe_same', { 쌍: pairText(r.similar) })] : [])]);
       setPv(null); setFile(null); onChanged();
     } catch (e) {
       if (e.status === 409 && e.body?.needNames) setAsk(e.message);
@@ -87,6 +101,7 @@ function WidePanel({ S, P, onChanged }) {
     try { await api('POST', `${S}/undo`, { batchId: batch }); setBatch(null); setMsg(t('school.wizard_msg.undone')); setMade([]); onChanged(); } catch (e) { setErr(t('school.wizard_msg.fail', { 사유: e.message })); } finally { setBusy(false); }
   }
   const newNames = Object.values(pv?.names || {}).flat();
+  const lineText = pv?.wideLines ? t('school.wide_up.lines_to_rows', { 가로줄: pv.wideLines, 줄: pv.loadRows }) : '';
   const readText = pv ? t('school.wide_up.read', { 새로: pv.add, 고침: pv.change, 같음: pv.same }) : '';
   const unreadText = pv?.errors?.length ? t('school.wide_up.unread', { 개수: pv.errors.length }) : '';
   const keepText = pv?.untouched?.lines > 0 ? t('school.wide_up.untouched', { 줄: pv.untouched.lines, 칸: pv.untouched.rows }) : '';
@@ -98,11 +113,17 @@ function WidePanel({ S, P, onChanged }) {
   const total = pv ? pv.add + pv.change + pv.remove : 0;
   return (
     <Stack gap="xs" data-testid="wide-panel">
-      <Group>
-        <Button variant="default" size="xs" onClick={() => down(false)}>{t('school.wide_up.down_filled')}</Button>
-        <Button variant="default" size="xs" onClick={() => down(true)}>{t('school.wide_up.down_blank')}</Button>
-        <Button component="label" size="xs" loading={busy} disabled={busy}>{t('school.wide_up.pick')}<input type="file" hidden accept=".xlsx" onChange={pick} /></Button>
-      </Group>
+      {!bare && <Group>
+        <Button variant="default" size="xs" onClick={() => down(false)} data-testid="wide-down">{t('school.wide_up.down_filled')}</Button>
+        <Button component="label" size="xs" loading={busy} disabled={busy} data-testid="wide-pick">{t('school.wide_up.pick')}<input type="file" hidden accept=".xlsx" onChange={pick} /></Button>
+        <Button variant="subtle" size="xs" onClick={() => setMore((v) => !v)} data-testid="wide-more">{t('school.wide_up.other_forms')}</Button>
+      </Group>}
+      {!bare && <Collapse in={more}>
+        <Group data-testid="wide-others">
+          <Button variant="default" size="xs" onClick={() => down(true)}>{t('school.wide_up.down_blank')}</Button>
+          {others}
+        </Group>
+      </Collapse>}
       {err && <Alert color="red">{err}</Alert>}
       {msg && (
         <Alert color="green" data-testid="wide-done">
@@ -112,9 +133,12 @@ function WidePanel({ S, P, onChanged }) {
       )}
       {pv && (
         <Stack gap={4} data-testid="wide-preview">
+          {lineText && <Text size="sm" data-testid="wide-lines">{lineText}</Text>}
           <Text size="sm">{readText}</Text>
+          {(pv.notes || []).map((x, i) => <Text key={i} size="xs" c="dimmed" data-testid="wide-note">{x.msg}</Text>)}
           {unreadText && <Text size="sm" c="red">{unreadText}</Text>}
           {errLines.map((x, i) => <Text key={i} size="xs" c="red">{x}</Text>)}
+          {pv.errors?.length > 0 && <Group><Button size="xs" variant="default" onClick={markedDown} data-testid="wide-marked">{t('school.wide_up.marked_down')}</Button></Group>}
           {keepText && <Text size="sm" c="dimmed" data-testid="wide-untouched">{keepText}</Text>}
           {newText && <Text size="sm" c="blue" data-testid="wide-new-names">{newText}</Text>}
           {maybeText && <Text size="sm" c="orange">{maybeText}</Text>}
@@ -303,12 +327,16 @@ function StepCard({ S, P, step, onChanged, goOld }) {
           <Text size="sm" c="dimmed">{filledText}</Text>
         </Group>
         <Text size="sm" c="dimmed"><T k={`school.wizard_step.${key}`} /></Text>
-        <Group>
+        {key !== 'loads' && <Group>
           <Button variant="default" size="xs" onClick={down}>{t('school.wizard_btn.download')}</Button>
           <Button component="label" size="xs" loading={busy} disabled={busy}>{t('school.wizard_btn.upload')}<input type="file" hidden accept=".xlsx" onChange={pick} /></Button>
           <Button variant="subtle" size="xs" onClick={() => goOld(key)}>{t('school.wizard_btn.old')}</Button>
-        </Group>
-        {key === 'loads' && <WidePanel S={S} P={P} onChanged={onChanged} />}
+        </Group>}
+        {key === 'loads' && <WidePanel S={S} P={P} onChanged={onChanged} others={<>
+          <Button variant="default" size="xs" onClick={down}>{t('school.wizard_btn.download')}</Button>
+          <Button component="label" size="xs" loading={busy} disabled={busy}>{t('school.wizard_btn.upload')}<input type="file" hidden accept=".xlsx" onChange={pick} /></Button>
+          <Button variant="subtle" size="xs" onClick={() => goOld(key)}>{t('school.wizard_btn.old')}</Button>
+        </>} />}
         {err && <Alert color="red">{err}</Alert>}
         {msg && (
           <Alert color="green">

@@ -8,7 +8,7 @@ import { loadConfig } from '../orgConfig.js';
 import { weekPeriods } from '../../shared/periods.js';
 import { applyPlans, makeWorkbook, markErrors, planSheet, readWorkbook, rosterSpec, undoExcel, gradeSpec, roomsSpec } from '../export/import.js';
 import { addNames, loadsSpec, nameText, newNames, pinsSpec, similarMade, similarText } from '../export/loadsImport.js';
-import { applyWide, isWideRows, planWideFile } from '../export/loadsWide.js';
+import { applyWide, findHead, isWideRows, planWideFile } from '../export/loadsWide.js';
 import { dropAny, dropAsk, dropText } from '../export/schoolImport.js';
 import { applyWhole, heldReply, previewWhole, sheetCounts, wholeWorkbook } from '../export/wholeFile.js';
 import { currentTerm } from './school.js';
@@ -174,6 +174,11 @@ export function schoolSetupRouter(pool) {
 
   // ── 시수표 가로표(T-1386w) — 올리기 두 걸음. 일반 단계(:step)보다 먼저 걸어 이름이 겹쳐도 이쪽이 받는다 ──
   const wideGate = requireOrgAction('timetable.edit');
+  // 올린 뒤 알림용 — 파일의 가로줄 수(머리 아래 빈 줄 아닌 줄) · 시수표 줄 수(읽힌 줄 = 새로+고침+같음) · 알림 줄(notes)
+  const wideLineCount = async (buf, p) => {
+    try { const rows = (await readWorkbook(buf))[p.sheet] ?? []; return rows.slice(findHead(rows) + 1).filter((r) => r.some((c) => String(c ?? '').trim())).length; } catch { return 0; }
+  };
+  const wideStat = async (buf, p) => ({ wideLines: p.form === 'wide' ? await wideLineCount(buf, p) : 0, loadRows: p.add.length + p.change.length + p.same.length, notes: p.notes ?? [] });
   const wideJson = (p) => ({ form: p.form, add: p.add.length, change: p.change.length, remove: p.remove.length, same: p.same.length, drop: p.drop, untouched: p.untouched, errors: p.errors });
   const widePreview = async (req, res, next) => {
     try {
@@ -181,7 +186,7 @@ export function schoolSetupRouter(pool) {
       await currentTerm(pool, req.orgId);
       const p = await planWideFile(pool, req.orgId, req.body);
       const fresh = await newNames(pool, req.orgId, p, req.session.userId);
-      res.json({ ...wideJson(p), names: fresh ? nameText(fresh.list) : {}, ask: fresh?.ask ?? [], similar: fresh?.similar ?? [] });
+      res.json({ ...wideJson(p), ...(await wideStat(req.body, p)), names: fresh ? nameText(fresh.list) : {}, ask: fresh?.ask ?? [], similar: fresh?.similar ?? [] });
     } catch (e) { excelErr(res, next, e); }
   };
   const wideApply = async (req, res, next) => {
@@ -199,9 +204,9 @@ export function schoolSetupRouter(pool) {
         if (made.length) p = await planWideFile(c, req.orgId, req.body); // 만든 이름으로 다시 읽는다
         if (p.drop > 0 && !sure) { held = { drop: p.drop }; throw Object.assign(new Error('drop'), { held }); } // 던져서 만든 이름도 되돌린다
         const todo = p.add.length + p.change.length + p.remove.length;
-        if (!todo && !made.length) return { batchId: null, added: 0, changed: 0, removed: 0, failed: [], same: p.same.length, errors: p.errors, created: {}, similar: [], untouched: p.untouched, drop: 0 };
+        if (!todo && !made.length) return { ...(await wideStat(req.body, p)), batchId: null, added: 0, changed: 0, removed: 0, failed: [], same: p.same.length, errors: p.errors, created: {}, similar: [], untouched: p.untouched, drop: 0 };
         const done = await applyWide(c, req.orgId, req.session.userId, p, { made });
-        return { ...done, same: p.same.length, errors: p.errors, created, similar: similarMade(fresh, created), untouched: p.untouched, drop: p.drop };
+        return { ...done, ...(await wideStat(req.body, p)), same: p.same.length, errors: p.errors, created, similar: similarMade(fresh, created), untouched: p.untouched, drop: p.drop };
       }).catch((e) => { if (e.held?.drop) return null; throw e; });
       if (held?.drop) return fail(res, 409, 'school.wide_up.ask_drop', { 개수: held.drop }, { needDrop: true, drop: held.drop });
       if (held?.ask) return askNames(res, held.ask);
