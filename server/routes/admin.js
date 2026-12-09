@@ -9,6 +9,8 @@ import { inTx, httpError } from '../cascade.js';
 import { adminAccounts } from '../adminAccounts.js';
 import { isLastAdmin, forced } from '../lastAdmin.js';
 import { t } from '../../shared/text/index.js';
+import { notify } from '../notify.js';
+import { withOrgWords } from '../words.js';
 import { fail } from '../fail.js';
 import { ROLE, ORG_STATUS, ORG_KIND, MEMBER_STATUS, DELETED_LOGIN_MARK } from '../../shared/codes.js';
 
@@ -244,6 +246,24 @@ export function adminRouter(pool) {
     } catch (e) { failTx(res, next, e); }
   });
 
+  // 계정 삭제 미리보기(런11-마) — 지우면 사라지는 것의 수만(내용은 안 냄): 소속 학교 · 담임 반 · 수업 줄
+  r.get('/users/:uid/delete-preview', async (req, res, next) => {
+    try {
+      const uid = idParam.safeParse(req.params.uid);
+      const u = uid.success && (await pool.query(`SELECT id, login_id FROM app_user WHERE id = $1 AND deleted_at IS NULL`, [uid.data])).rows[0];
+      if (!u) return nf(res);
+      const n = async (sql) => (await pool.query(sql, [u.id])).rows[0].n;
+      res.json({
+        confirmText: u.login_id, canDelete: true, warnings: [],
+        effects: [
+          { label: t('admin.user_delete.effect_orgs'), count: await n(`SELECT count(DISTINCT m.org_id)::int AS n FROM membership m JOIN org o ON o.id = m.org_id AND o.deleted_at IS NULL AND o.kind <> '${ORG_KIND.TOP}' WHERE m.user_id = $1 AND m.deleted_at IS NULL`) },
+          { label: t('admin.user_delete.effect_homeroom'), count: await n(`SELECT count(*)::int AS n FROM classroom c JOIN membership m ON m.id = c.homeroom_membership_id WHERE m.user_id = $1 AND m.deleted_at IS NULL AND c.deleted_at IS NULL`) },
+          { label: t('admin.user_delete.effect_loads'), count: await n(`SELECT count(*)::int AS n FROM teaching_load l JOIN membership m ON m.id = l.membership_id WHERE m.user_id = $1 AND m.deleted_at IS NULL AND l.deleted_at IS NULL`) },
+        ],
+      });
+    } catch (e) { failTx(res, next, e); }
+  });
+
   // 계정 삭제 — 확인 글자 = 로그인 ID. 자기 자신·마지막 시스템 관리자·어느 기관의 마지막 관리자는 409 needConfirm(force 로 진행).
   r.delete('/users/:uid', async (req, res, next) => {
     try {
@@ -251,7 +271,7 @@ export function adminRouter(pool) {
       const p = confirmBody.safeParse(req.body);
       if (!uid.success || !p.success) return fail(res, 400, 'admin.err.bad_input');
       const out = await inTx(pool, async (c) => {
-        const u = (await c.query(`SELECT id, login_id FROM app_user WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, [uid.data])).rows[0];
+        const u = (await c.query(`SELECT id, login_id, name FROM app_user WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, [uid.data])).rows[0];
         if (!u) return null;
         if (Number(u.id) === Number(req.session.userId)) throw httpError(409, t('admin.err.delete_self'));
         const isSys = (await c.query(`SELECT 1 FROM membership WHERE user_id = $1 AND role = '${ROLE.SYSADMIN}' AND deleted_at IS NULL LIMIT 1`, [u.id])).rows[0];
@@ -259,7 +279,14 @@ export function adminRouter(pool) {
         const mine = (await c.query(`SELECT o.id, o.name FROM membership m JOIN org o ON o.id = m.org_id AND o.deleted_at IS NULL WHERE m.user_id = $1 AND m.role = '${ROLE.ORG_ADMIN}' AND m.deleted_at IS NULL`, [u.id])).rows;
         if (!forced(req)) for (const o of mine) if (await isLastAdmin(c, o.id, { userId: u.id })) throw lastWarn(o.name);
         if (p.data.confirm !== u.login_id) throw httpError(400, t('admin.err.confirm_login', { 아이디: u.login_id }));
+        // 지우기 전에 학교마다 담임·수업 수를 세 둔다 — 지운 뒤 각 학교 관리자에게 소식(런11-마)
+        const homes = (await c.query(
+          `SELECT m.org_id, count(DISTINCT c.id)::int AS hr, (SELECT count(*) FROM teaching_load l WHERE l.membership_id = m.id AND l.deleted_at IS NULL)::int AS ld
+             FROM membership m JOIN org o ON o.id = m.org_id AND o.deleted_at IS NULL AND o.kind <> '${ORG_KIND.TOP}'
+             LEFT JOIN classroom c ON c.homeroom_membership_id = m.id AND c.deleted_at IS NULL
+            WHERE m.user_id = $1 AND m.deleted_at IS NULL GROUP BY m.org_id, m.id`, [u.id])).rows;
         await dropUsers(c, [u.id]);
+        for (const h of homes) await withOrgWords(c, h.org_id, () => notify(c, { orgId: h.org_id, kind: 'admin_user_deleted', text: t('admin.user_delete.notice', { 이름: u.name ?? '', 담임: h.hr, 수업: h.ld }) }));
         await audit(c, { ...who(req), action: 'admin.delete-user', table: 'app_user', rowId: u.id, before: { loginId: u.login_id } });
         return { loginId: u.login_id };
       });

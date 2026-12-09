@@ -239,7 +239,16 @@ export default {
     "cookie_secure_http": "COOKIE_SECURE 가 켜져 있으니 http 로는 로그인이 안 돼요. http 로 시험하려면 COOKIE_SECURE=false TRUST_PROXY=0 으로 띄우세요(운영은 https).",
     "migrate_ok": "스키마 적용 완료",
     "migrate_fail": "스키마 적용 실패:",
-    "audit_fail": "감사 로그 실패"
+    "audit_fail": "감사 로그 실패",
+    "data_key_missing": "DATA_KEY 가 없어서 SESSION_SECRET 으로 메모 암호화 열쇠를 대신해요. SESSION_SECRET 을 바꾸면 저장된 메모(보결 사유·근태 메모)가 안 읽혀요. DATA_KEY 를 따로 정해 두세요.",
+    "data_key_default": "DATA_KEY 가 예시 값 그대로예요. 누구나 아는 값이라 메모 암호가 지켜지지 않아요. 새 값으로 정하세요."
+  },
+  "user_delete": {
+    "_자리": "총괄관리자 화면 › 계정 지우기 창 › 지우기 전 미리보기와 지운 뒤 학교 소식",
+    "effect_orgs": "소속 학교",
+    "effect_homeroom": "담임 반",
+    "effect_loads": "수업(시수표 줄)",
+    "notice": "{이름}님의 계정이 총괄관리자에 의해 지워졌어요. 담임 {담임}반·수업 {수업}건의 담당이 비었는지 확인해 주세요"
   },
   "srv_account": {
     "_자리": "명단·기관 관리 › 계정 만들기·소속 더하기 › 서버가 거절할 때",
