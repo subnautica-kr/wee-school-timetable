@@ -67,17 +67,19 @@ export default function LoadUpload({ P, onDone }) {
   }
   return (
     <Stack gap="xs">
-      <Text size="sm">{t('school.load_upload.intro_a')}<b>1,3,5</b>{t('school.load_upload.intro_b')}<b>1~4</b>{t('school.load_upload.intro_c')}</Text>
       <Group>
         <Button variant="default" onClick={() => download(loadsWidePath(P), 'loads-wide.xlsx').catch((e) => setErr(e.message))} data-testid="load-wide-down">{t('school.wide_up.down_filled')}</Button>
         <Button component="label" variant="default" data-testid="load-pick">{t('school.wide_up.pick')}<input type="file" hidden accept=".xlsx,.hwpx" onChange={pick} /></Button>
         <Button variant="subtle" onClick={() => setMore((v) => !v)} data-testid="load-more">{t('school.wide_up.other_forms')}</Button>
       </Group>
       <Collapse in={more}>
+        <Stack gap="xs" data-testid="load-others-box">
+        <Text size="sm">{t('school.load_upload.intro_a')}<b>1,3,5</b>{t('school.load_upload.intro_b')}<b>1~4</b>{t('school.load_upload.intro_c')}</Text>
         <Group data-testid="load-others">
           <Button variant="subtle" onClick={() => download(`${P}/loads/template`, 'loads-template.xlsx').catch((e) => setErr(e.message))}>{t('school.load_upload.template_button')}</Button>
           <Button variant="subtle" onClick={() => download(loadsWidePath(P, true), 'loads-wide.xlsx').catch((e) => setErr(e.message))}>{t('school.wide_up.down_blank')}</Button>
         </Group>
+        </Stack>
       </Collapse>
       {seed && <><Text size="sm" c="dimmed" data-testid="load-redirect">{t('school.wide_up.redirect')}</Text><WidePanel S={`${P}/school-setup`} P={P} onChanged={() => { setSeed(null); onDone?.(); }} seed={seed} bare /></>}
       {err && <Alert color="red">{err}</Alert>}
