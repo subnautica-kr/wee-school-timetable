@@ -67,6 +67,12 @@ const GATHER_BONUS = 2.5;
 // 배치 점수 항 셋의 세기(T-1463) — 탐욕 배치 점수(같은 날 같은 교과 ×3 · 난수 0~1)와 같은 눈금. 다시 놓는 점수엔 PLACE_REPAIR 배로 작게 더한다
 const PLACE_PEN = Object.freeze({ avoid: 6, consec: 4, spread: 1, packBonus: 2, packOver: 4 });
 const PLACE_REPAIR = 0.5;
+// 특별실 날·교실 날 나누기(T-1470) — 탐욕 배치에서 특별실 수업이 있는 선생님의 수업을 놓을 때: 반대 종류가 이미 있는 날·남이 쓰는 정원 1 방 날은 +PEN,
+// 같은 종류만 있는 날은 −BONUS(같은 날 같은 교과 감점 3 · 낱개 가산점 2.5 보다 작게 — 성립·골고루를 덮지 않는 가벼운 끌림)
+const ROOM_DAY_PEN = 2;
+const ROOM_DAY_BONUS = 1;
+// 다듬기 돌기 상한 — 받아들인 옮김마다 (섞인 날+나눠 쓴 날, 소수 쪽 시수)가 줄어 끝나지만, 되돌림이 방 자리를 바꿀 수 있어 앞쪽 채우기·낱개 모으기(8)보다 짧게 끊는다
+const ROOM_DAY_PASSES = 6;
 
 // 소규모교 설정을 생성 재료에 입힌다(순수). small = { enabled, homeroom_subject_ids, combined:[{classroom_ids}],
 //   homeroom_fill(기본 켬): 담임 교과 줄에 교사가 비면 그 반 담임(classrooms[].homeroom_membership_id)으로 채운다
@@ -294,8 +300,34 @@ export function prepare(input) {
     L.gk = sepT.has(m) ? `${m}|${L.s}` : m;
     (gatherUnits.get(L.gk) ?? gatherUnits.set(L.gk, []).get(L.gk)).push(L);
   }
+  // 특별실 날·교실 날 나누기(T-1470) — 규칙(roomDaySplit)을 켠 학교만. 꺼지면 null 이라 solve 의 가산점·다듬기가 아예 안 돈다(난수도 안 쓴다).
+  // 켜짐 판정은 권장 점수(soft-adapter resolveOptions · levels)와 같다. 세는 법도 soft.js roomDaySplit 과 같다:
+  //   첫째 선생님(L.t)만 · 특별실 수업 = 칸에 방이 실리는 수업(rdR) · 교실 수업 = 방이 없는 수업(rdC) · 정원 2 이상 방은 「나눠 쓴 날」에서 안 센다
+  const rdOpt = input.options ?? input.weights?.options;
+  let roomDay = null;
+  if (rdOpt && typeof rdOpt === 'object' && rdOpt.roomDaySplit === true && lv.roomDaySplit !== LEVEL_OFF) {
+    const rIdxOf = new Map(); // 정원 1 방(원래 id 문자열) → 셈판 번호
+    const rdRoom = (id) => {
+      if (id == null || (capOf.get(String(id)) ?? 1) >= 2) return -1;
+      const k = String(id);
+      if (!rIdxOf.has(k)) rIdxOf.set(k, rIdxOf.size);
+      return rIdxOf.get(k);
+    };
+    for (const L of lessons) {
+      if (L.lines) {
+        L.rdR = L.lines.some((l) => l.special_room_id != null);
+        L.rdC = L.lines.some((l) => l.special_room_id == null);
+        L.rdRooms = [...new Set(L.lines.map((l) => rdRoom(l.special_room_id)).filter((x) => x >= 0))];
+      } else {
+        L.rdR = L.rs.length > 0;
+        L.rdC = !L.rdR;
+      }
+    }
+    const slotRd = slotRoom.map((id) => rdRoom(id)); // 홑 수업은 놓을 때 고른 자리로 방이 정해진다 — 자리 → 셈판 번호(-1 = 안 셈)
+    roomDay = { nRd: rIdxOf.size, slotRd };
+  }
   const ids = { teachers: [...tIdx.keys()], rooms: [...rIdx.keys()] };
-  return { orig, slotRoom, days: DAYS, small: input.small || null, joint: small.joint.length, classes, lessons, nC, nT, nR, classBlock, teachBlockP, roomBlockC, fixedReq, lunchClocks: lunchClocks.map((s) => [...s]), groups, gatherUnits, placePrefs, skipped, ids, warnings };
+  return { orig, slotRoom, days: DAYS, small: input.small || null, joint: small.joint.length, classes, lessons, nC, nT, nR, classBlock, teachBlockP, roomBlockC, fixedReq, lunchClocks: lunchClocks.map((s) => [...s]), groups, gatherUnits, placePrefs, roomDay, skipped, ids, warnings };
 }
 
 // 한 후보 풀기. 상태는 prep 안 lessons 의 d/p 와 점유 배열.
@@ -372,8 +404,54 @@ export function solve(prep, { seed = 1, strategy = 0, deadline = Date.now() + 30
     }
     return s;
   };
-  const place = (L, d, p) => { if (L.alt) pick(L, d, p); put(L, d, p, L.id); L.d = d; L.p = p; if (pp) track(L, d, p, 1); };
-  const remove = (L) => { if (L.d < 0) return; if (pp) track(L, L.d, L.p, -1); put(L, L.d, L.p, -1); L.d = -1; L.p = -1; };
+  // 특별실 날·교실 날 셈판(T-1470) — 규칙을 켠 학교만(rd=null 이면 셈판도 없고 rdTrack·rdPen·다듬기가 안 돈다 · 난수 안 씀)
+  //   tR·tC: 선생님×요일의 특별실·교실 수업 시수 · rT: 정원 1 방×요일×선생님 시수 · hasRoomT: 특별실 수업이 있는 선생님(없는 선생님은 끌림·다듬기 대상 아님)
+  const rd = prep.roomDay;
+  const nTd = Math.max(1, nT);
+  const tR = rd ? new Int16Array(nTd * DAYS) : null;
+  const tC = rd ? new Int16Array(nTd * DAYS) : null;
+  const rT = rd ? new Int16Array(Math.max(1, rd.nRd) * DAYS * nTd) : null;
+  const hasRoomT = rd ? new Uint8Array(nTd) : null;
+  if (rd) for (const L of lessons) if (L.t >= 0 && L.rdR) hasRoomT[L.t] = 1;
+  const rdRoomsOf = (L) => (L.lines ? L.rdRooms : L.rs.length && rd.slotRd[L.rs[0]] >= 0 ? [rd.slotRd[L.rs[0]]] : []);
+  const rdTrack = (L, s) => {
+    if (L.t < 0) return;
+    const i = L.t * DAYS + L.d;
+    if (L.rdR) tR[i] += s * L.span;
+    if (L.rdC) tC[i] += s * L.span;
+    for (const r of rdRoomsOf(L)) rT[(r * DAYS + L.d) * nTd + L.t] += s * L.span;
+  };
+  const place = (L, d, p) => { if (L.alt) pick(L, d, p); put(L, d, p, L.id); L.d = d; L.p = p; if (pp) track(L, d, p, 1); if (rd) rdTrack(L, 1); };
+  const remove = (L) => { if (L.d < 0) return; if (pp) track(L, L.d, L.p, -1); if (rd) rdTrack(L, -1); put(L, L.d, L.p, -1); L.d = -1; L.p = -1; };
+  // 남이 d 요일에 쓰는 정원 1 방이 L 의 방인가
+  const rdShared = (L, d) => {
+    for (const r of rdRoomsOf(L)) {
+      const b = (r * DAYS + d) * nTd;
+      for (let t = 0; t < nTd; t++) if (t !== L.t && rT[b + t] > 0) return true;
+    }
+    return false;
+  };
+  // 탐욕 배치 끌림(난수 안 씀) — 특별실 수업이 있는 선생님만
+  const rdPen = (L, d) => {
+    if (L.t < 0 || !hasRoomT[L.t]) return 0;
+    const i = L.t * DAYS + d;
+    const same = L.rdR ? tR[i] : tC[i];
+    const opp = L.rdR ? tC[i] : tR[i];
+    let s = opp > 0 ? ROOM_DAY_PEN : same > 0 ? -ROOM_DAY_BONUS : 0;
+    if (L.rdR && rdShared(L, d)) s += ROOM_DAY_PEN;
+    return s;
+  };
+  // 다듬기 목표(작을수록 좋다) — 첫째: 섞인 날 + 방을 나눠 쓴 날(soft.js 갈래별 수와 같은 셈) · 둘째: 그걸 풀려면 옮겨야 할 시수(섞인 날의 소수 쪽 · 나눠 쓴 방 날의 최다 선생님 밖)
+  const rdScore = () => {
+    let a = 0, b = 0;
+    for (let i = 0; i < nTd * DAYS; i++) if (tR[i] > 0 && tC[i] > 0) { a++; b += Math.min(tR[i], tC[i]); }
+    for (let k = 0; k < rd.nRd * DAYS; k++) {
+      let n = 0, sum = 0, mx = 0;
+      for (let t = 0; t < nTd; t++) { const v = rT[k * nTd + t]; if (v > 0) { n++; sum += v; if (v > mx) mx = v; } }
+      if (n > 1) { a += n - 1; b += sum - mx; }
+    }
+    return a * 1e6 + b;
+  };
 
   // 칸이 아예 안 되는가(막힘·범위·고정·식사) — 되면 비켜야 할 수업 수를 돌려준다(buf 에 담음)
   const buf = [];
@@ -500,6 +578,7 @@ export function solve(prep, { seed = 1, strategy = 0, deadline = Date.now() + 30
     for (let d = 0; d < DAYS; d++) {
       let sd = sameDay(L, d) * 3;
       if (L.gk && unitOn(L, d) > 0) sd -= GATHER_BONUS; // 같은 단위 낱개가 있는 요일로 끌린다
+      if (rd) sd += rdPen(L, d); // 같은 종류 날로 끌린다(T-1470 · 꺼지면 안 돈다)
       for (let p = 1; p <= k.P; p++) { // 복식 수업은 cost 가 반마다 범위를 다시 본다
         if (cost(L, d, p) !== 0) continue;
         const sc = sd + (pp ? pen(L, d, p) : 0) + R(); // 난수는 칸마다 한 번 그대로(T-1463 항은 난수를 안 부른다)
@@ -700,6 +779,80 @@ export function solve(prep, { seed = 1, strategy = 0, deadline = Date.now() + 30
     }
     rr = roundRobin(prep);
   }
+  // 8) 특별실 날·교실 날 다듬기(T-1470) — 규칙을 켠 학교만. 섞인 날·방을 나눠 쓴 날에 놓인 수업을 다른 요일 빈 칸으로 옮기거나 같은 반의 같은 길이 수업과 맞바꾼다.
+  //    받아들이는 조건(모두): 비킬 것 없이 들어감(cost 0 = 필수 규칙) · 목표(rdScore)가 줄어듦 · 진도 어긋남 · 두 요일 앞쪽 빈 교시 · 낱개 모으기 요일 수가 안 늚.
+  //    낱개 모으기(7)가 먼저 돌고 여기선 그 값을 나빠지게 하지 않으므로 둘이 서로 되돌리며 맴돌지 않는다. 차례가 정해져 있어 난수를 안 쓴다.
+  let rdStat = null; // 다듬기 전·후(목표값 = 첫째×1e6 + 둘째 · 낱개 모으기 요일 수 합) — 켠 학교의 시험·재기용
+  if (rd && !queue.length) {
+    const twoH = (c, d1, d2) => holes(c, d1).length + (d2 !== d1 ? holes(c, d2).length : 0);
+    const rrOf = (X) => (X.g ? groupRR(prep, prep.groups.get(X.g)) : 0);
+    const gDays = (X) => {
+      if (!X.gk) return 0;
+      const s = new Set();
+      for (const o of gUnits.get(X.gk)) if (o.d >= 0) s.add(o.d);
+      return s.size;
+    };
+    const bad = (L) => {
+      const i = L.t * DAYS + L.d;
+      return (tR[i] > 0 && tC[i] > 0) || (L.rdR && rdShared(L, L.d));
+    };
+    // L 을 d·p 로 — 칸에 같은 반 같은 길이 수업 o 가 있으면 o 를 L 자리로 보낸다. 못 받아들이면 그대로 되돌린다
+    const attempt = (L, d, p) => {
+      const oi = slot(L.c, d, p);
+      let o = null;
+      if (oi >= 0) {
+        if (!movable(oi)) return false;
+        o = lessons[oi];
+        if (o === L || o.span !== L.span || o.d !== d || o.p !== p) return false;
+      } else if (oi !== -1) return false;
+      const od = L.d, op = L.p;
+      const s0 = rdScore();
+      const h0 = twoH(L.c, od, d);
+      const r0 = rrOf(L) + (o ? rrOf(o) : 0);
+      const g0 = gDays(L) + (o ? gDays(o) : 0);
+      remove(L);
+      if (o) remove(o);
+      let ok = false;
+      if (cost(L, d, p) === 0) {
+        place(L, d, p);
+        if (!o || cost(o, od, op) === 0) {
+          if (o) place(o, od, op);
+          ok = rdScore() < s0 && twoH(L.c, od, d) <= h0 && rrOf(L) + (o ? rrOf(o) : 0) <= r0 && gDays(L) + (o ? gDays(o) : 0) <= g0;
+          if (!ok && o) remove(o);
+        }
+        if (!ok) remove(L);
+      }
+      if (!ok) { place(L, od, op); if (o) place(o, d, p); }
+      return ok;
+    };
+    const gSum = () => { let n = 0; for (const list of gUnits.values()) n += gDays(list[0]); return n; };
+    const st = { before: rdScore(), gatherBefore: gSum(), moves: 0, passes: 0 };
+    for (let pass = 0, moved = true; moved && pass < ROOM_DAY_PASSES; pass++) {
+      moved = false;
+      st.passes++;
+      for (const L of lessons) {
+        if (L.d < 0 || L.t < 0 || !hasRoomT[L.t] || !movable(L.id) || !bad(L)) continue;
+        // 갈 요일 차례: 같은 종류만 있는 날 → 그 선생님 수업이 없는 날 → 나머지(같은 차례면 앞 요일)
+        const rank = (d) => {
+          const i = L.t * DAYS + d;
+          const same = L.rdR ? tR[i] : tC[i];
+          const opp = L.rdR ? tC[i] : tR[i];
+          return opp > 0 ? 2 : same > 0 ? 0 : 1;
+        };
+        const days = [];
+        for (let d = 0; d < DAYS; d++) if (d !== L.d) days.push(d);
+        days.sort((a, b) => rank(a) - rank(b) || a - b);
+        let done = false;
+        for (const d of days) {
+          for (let p = 1; p <= classes[L.c].PD[d] && !done; p++) done = attempt(L, d, p);
+          if (done) break;
+        }
+        if (done) { moved = true; st.moves++; }
+      }
+    }
+    rr = roundRobin(prep);
+    rdStat = { ...st, after: rdScore(), gatherAfter: gSum() };
+  }
   let gaps = 0;
   for (let c = 0; c < nC; c++) for (let d = 0; d < DAYS; d++) gaps += holes(c, d).length;
 
@@ -718,7 +871,7 @@ export function solve(prep, { seed = 1, strategy = 0, deadline = Date.now() + 30
   const unplaced = queue.flatMap((L) => L.cs.map((c) => ({ classroom_id: classes[c].id, subject_id: L.s, membership_id: L.line.membership_id ?? null, ...(L.sec != null ? { second_membership_id: L.sec } : {}), hours: L.span, ...(L.cs.length > 1 ? { combined: true } : {}) })));
   const warnings = [...(prep.warnings || []), ...unplaced.filter((u) => u.hours > 1).map((u) => ({ rule: 'block_unplaced', classroom_id: u.classroom_id, subject_id: u.subject_id, hours: u.hours }))]; // 연강을 못 놓음 — 막지 않고 알린다
   for (const L of queue) if (L.alt || L.rs?.length) warnings.push({ rule: 'room_pool_full', classroom_id: classes[L.c].id, subject_id: L.s, hours: L.span }); // 방이 걸린 수업을 못 놓음(후보 방 수와 상관없이) — 알리고 생성은 계속
-  return { cells, unplaced, warnings, hard: unplaced.reduce((a, u) => a + u.hours, 0), rr, gaps, iter };
+  return { cells, unplaced, warnings, hard: unplaced.reduce((a, u) => a + u.hours, 0), rr, gaps, iter, ...(rdStat ? { roomDayPolish: rdStat } : {}) };
 }
 
 // 진도 맞춤 위반 수 — 한 교사 안 같은 학년·과목 묶음에서, 반마다 세션을 시간순으로 세운 순번(ord)을 비교한다.
