@@ -4,6 +4,7 @@
 import { PERIOD_CEIL } from '../../../shared/periods.js';
 import { combinedOf } from './overlap.js';
 import { PIN_TARGET, PIN_FIXED, separateTeachers } from './core.js';
+import { PIN_KIND } from '../../../shared/codes.js';
 import { resolveWeights, softScore as softTotal, SOFT_RULES, DAY_MODE } from './soft.js';
 
 // 숫자 값의 허용 범위 — 밖이면 soft.js 기본값으로 둔다
@@ -59,8 +60,8 @@ export function makeSoftScore(input) {
   const gatherLoads = (input?.lines || []).filter((l) => l.gather_singles === true).map((l) => l.id);
   const separate = separateTeachers(input);
   const params = resolveParams(input?.params ?? input?.weights?.params, input?.lines);
-  // 반 금지 칸(교과 고정이 아닌 반 칸) — classGap 이 빈 교시로 안 센다(생성기 classBlock 과 같은 기준)
-  const classOff = (input?.pins || []).filter((p) => p.target_kind === PIN_TARGET.CLASS && !(p.kind === PIN_FIXED && p.subject_id)).map((p) => `${p.target_id}|${p.weekday}|${p.period}`);
+  // 반 금지 칸(교과 고정이 아닌 반 칸) — 방어: 피하기는 막기로 읽지 않는다(T-1458) — classGap 이 빈 교시로 안 센다(생성기 classBlock 과 같은 기준)
+  const classOff = (input?.pins || []).filter((p) => p?.kind !== PIN_KIND.AVOID && p.target_kind === PIN_TARGET.CLASS && !(p.kind === PIN_FIXED && p.subject_id)).map((p) => `${p.target_id}|${p.weekday}|${p.period}`);
   // 복식 묶음: 같은 묶음 반들의 같은 교사·교과·요일·교시 칸은 한 수업 — 교사 기준 규칙에선 한 번만 센다(dup 표시)
   const groupOf = new Map();
   combinedOf(input?.small).forEach((g, i) => g.forEach((id) => groupOf.set(String(id), i)));

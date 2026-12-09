@@ -216,6 +216,7 @@ export function prepare(input) {
   const roomBlockC = new Uint8Array(Math.max(1, nR) * DAYS * W);
   const fixedReq = []; // [{c, d, p, s}]
   for (const pin of input.pins || []) {
+    if (pin?.kind === PIN_KIND.AVOID) continue; // 방어 한 줄: 피하기는 막기로 읽지 않는다(서버는 avoid 로 싣는다 · T-1458)
     const d = pin.weekday - 1;
     if (d < 0 || d >= DAYS || pin.period < 1 || pin.period >= W) continue;
     if (pin.target_kind === PIN_TARGET.CLASS) {
