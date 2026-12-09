@@ -5,6 +5,7 @@ import { applyLevels, getRuleLevels } from '../rules.js';
 import { currentTerm } from './school.js';
 import { CEIL, limitWarnings, loadConfig, withWarnings } from '../orgConfig.js';
 import { addNames, loadsSpec, makeLoadTemplate, nameText, newNames, parseLoadRows, rowNames, similarMade, similarText } from '../export/loadsImport.js';
+import { wideErrorFile } from '../export/loadsWide.js';
 import { makeLoadsWide } from '../export/loadsWideTemplate.js';
 import { audit } from '../audit.js';
 import { inTx } from '../cascade.js';
@@ -248,6 +249,17 @@ export function loadsRouter(pool) {
       return null;
     }
   };
+  // 반 고르기 파일의 틀린 칸 — 올린 파일을 그대로 돌려주되 빨강·메모·「오류」 시트(T-1450). 오류가 없으면 204(파일을 안 만든다). 쓰지 않는다.
+  r.post('/loads/wide/errors', edit, raw, async (req, res, next) => {
+    try {
+      if (!Buffer.isBuffer(req.body) || !req.body.length) return fail(res, 400, 'common.err.bad_file');
+      const { file } = await wideErrorFile(pool, req.orgId, req.body).catch((e) => { if (e.status === 400) throw e; throw Object.assign(new Error(t('common.err.file_unreadable')), { status: 400, expose: true }); });
+      if (!file) { res.status(204).end(); return; }
+      res.set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      res.set('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(t('school.excel.file_marked'))}`);
+      res.send(file);
+    } catch (e) { next(e); }
+  });
   const read = (x) => x.ok || x.fill;
   // 미리보기: 처음 보는 선생님·교과·반만 걸린 줄(fill)은 「새로 만들 이름」으로 읽은 줄에 센다(T-1373 · 학교 자료 넣기와 같은 규칙).
   // ask: 이미 자료가 있는 종류 — 반영할 때 한 번 묻는다.

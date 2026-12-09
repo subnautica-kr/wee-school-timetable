@@ -2,7 +2,7 @@ import { CEIL } from '../orgConfig.js';
 import { t, bothWords } from '../../shared/text/index.js';
 import { EXAMPLE_ROW } from './sheetHead.js';
 import { loadsSpec, parseClassCell } from './loadsImport.js';
-import { applyPlans, readWorkbook } from './import.js';
+import { applyPlans, markErrors, readWorkbook } from './import.js';
 
 // 시수표 가로표(T-1380w · 3차 설계 7번) — 줄 = 선생님·교과(·학년), 열 = 반, 칸 = 그 반 주당 시수. 「한 칸 = DB 한 줄」이라
 // 관리 번호 틀(import.js planSheet)과 안 맞아 따로 푼다. 칸은 「선생님·교과·반」 열쇠로 지금 줄과 맞댄다.
@@ -297,7 +297,21 @@ export async function planWideFile(db, orgId, buf) {
   const book = await readWorkbook(buf);
   const name = Object.keys(book).find((n) => findHead(book[n]) >= 0);
   if (!name) throw err(400, `${W}.no_head`);
-  return planWide(db, orgId, book[name]);
+  const plan = await planWide(db, orgId, book[name]);
+  plan.sheet = name; // 올린 파일의 시트 이름 — 빨간 칸 파일이 그 시트를 찾는다
+  return plan;
+}
+
+// 올린 반 고르기 파일 → 빨간 칸 파일(T-1450) — 틀린 칸 빨강 + 메모 + 맨 앞 「오류」 시트 · 오류가 없으면 file 은 null(안 만든다)
+// 틀은 import.js markErrors 를 꺼내 쓴다. 「오류」 시트의 칸 이름은 올린 파일 머리줄의 그 칸 글자.
+export async function wideErrorFile(db, orgId, buf) {
+  const book = await readWorkbook(buf);
+  const plan = await planWideFile(db, orgId, buf);
+  if (!plan.errors.length) return { plan, file: null };
+  const rows = book[plan.sheet];
+  const headRow = rows[findHead(rows)] ?? [];
+  const errors = plan.errors.map((e) => ({ ...e, head: String(headRow[e.col - 1] ?? '').trim() }));
+  return { plan, file: await markErrors(buf, [{ sheet: plan.sheet, errors, spec: wideSpec }]) };
 }
 
 // 계획 → DB(트랜잭션 안의 client · 부르는 쪽이 inTx). 지움까지 반영한다 — 지울 칸이 있으면 화면이 plan.drop 으로 먼저 한 번 묻는다.

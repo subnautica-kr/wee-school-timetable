@@ -488,7 +488,7 @@ export async function markErrors(buf, plans) {
   es.orderNo = -1;
   es.addRow([t('school.excel.error_intro')]).font = { bold: true };
   es.addRow([t('school.excel.error_col_sheet'), t('school.excel.error_col_line'), t('school.excel.error_col_head'), t('school.excel.error_col_why')]).eachCell((c) => { c.font = { bold: true }; c.fill = HEAD_FILL; });
-  for (const e of all) es.addRow([e.sheet, e.line, e.key === 'key' ? t('school.excel.key_name') : e.spec?.cols.find((c) => c.key === e.key)?.head ?? '', e.msg]);
+  for (const e of all) es.addRow([e.sheet, e.line, e.key === 'key' ? t('school.excel.key_name') : e.head ?? e.spec?.cols.find((c) => c.key === e.key)?.head ?? '', e.msg]);
   es.getColumn(4).width = 80;
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
