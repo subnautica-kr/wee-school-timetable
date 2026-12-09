@@ -116,7 +116,7 @@ export default function BulkLink({ base, lines, onClose, onChanged }) {
                 {g.pending.map((x) => (
                   <Paper key={x.index} withBorder p="xs" data-testid="bulk-pending">
                     <Text size="sm">{showName(x)} <Text span size="xs" c="dimmed">({x.loginId})</Text></Text>
-                    <Text size="xs" c="dimmed">{x.msg}{x.expiresAt ? ` · ${t('roster.bulk_link.expires', dateV(x.expiresAt))}` : ''}</Text>
+                    <Text size="xs" c="dimmed">{x.requested ? t('roster.bulk_link.requested') : x.msg}{x.expiresAt ? ` · ${t('roster.bulk_link.expires', dateV(x.expiresAt))}` : ''}</Text>
                   </Paper>
                 ))}
                 {g.check.map((x) => (

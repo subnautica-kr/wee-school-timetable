@@ -9,6 +9,7 @@ import { t, valueName } from './T.jsx';
 import { CodeGate, SignupForm } from './signup/Signup.jsx';
 import PendingScreen from './signup/Pending.jsx';
 import CodeDialog from './signup/CodeDialog.jsx';
+import MyLinkRequests from './MyLinkRequests.jsx';
 
 function Login({ onDone, onSignup, ended }) {
   const [choose, setChoose] = useState(null); // 소속이 여럿이면 로그인 뒤 고른다
@@ -87,7 +88,7 @@ function PendingWrite() {
 }
 
 function Home({ user, onLogout, onUser }) {
-  return <><PendingWrite /><AdminScreens user={user} onLogout={onLogout} onUser={onUser} /></>;
+  return <><PendingWrite /><MyLinkRequests /><AdminScreens user={user} onLogout={onLogout} onUser={onUser} /></>;
 }
 
 // 주소의 ?code= — 초대 코드 링크로 들어왔는지
@@ -132,6 +133,6 @@ export default function App() {
     return <Login onDone={(r) => { setEnded(false); apply(r); }} onSignup={() => setView('signup')} ended={ended} />;
   }
   const codeRun = code ? <CodeDialog initialCode={code} auto onClose={() => setCode('')} onSession={reload} /> : null; // 로그인 뒤 그 코드가 바로 쓰인다
-  if (user.orgId == null && noOrg) return <><PendingScreen user={user} onLogout={logout} onSession={reload} />{codeRun}</>;
+  if (user.orgId == null && noOrg) return <><MyLinkRequests onSession={reload} /><PendingScreen user={user} onLogout={logout} onSession={reload} />{codeRun}</>;
   return <><Home user={user} onLogout={logout} onUser={setUser} />{codeRun}{askBox}</>;
 }

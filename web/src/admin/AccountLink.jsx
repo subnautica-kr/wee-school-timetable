@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Accordion, Alert, Button, Checkbox, Group, Modal, Paper, SegmentedControl, Select, Stack, Text, TextInput } from '@mantine/core';
+import { Accordion, Alert, Badge, Button, Checkbox, Group, Modal, Paper, SegmentedControl, Select, Stack, Text, TextInput } from '@mantine/core';
 import { api } from '../api.js';
 import { t } from '../T.jsx';
-import { dateText, daysLeft, freeLineOptions, needsConfirm, warningLines } from './linkView.js';
+import { dateText, daysLeft, freeLineOptions, isLinkRequested, needsConfirm, warningLines } from './linkView.js';
 import ContactNudge from './ContactNudge.jsx';
 
 const fromV = (u) => ({ 이름: u.fromLineName }); // 문구-예외: 문구 변수 이름
@@ -62,7 +62,8 @@ export function LinkModal({ line, base, onClose, onChanged, onTemp, onError, onT
   const [link, linkBox, linkBusy] = useLinker({
     onLinked: async (r, name) => {
       await onChanged(); onTransfer?.(r);
-      if (r.concurrentUntil) onDone?.(t('roster.link.done_concurrent', { 이름: name, 기한: r.concurrentUntil })); // 문구-예외: 문구 변수 이름
+      if (isLinkRequested(r)) onDone?.(t('roster.link.done_requested')); // 202 — 아직 연결 안 됨, 본인 승낙을 기다린다
+      else if (r.concurrentUntil) onDone?.(t('roster.link.done_concurrent', { 이름: name, 기한: r.concurrentUntil })); // 문구-예외: 문구 변수 이름
       onClose();
     }, // 전출 요청이 나갔거나 그 자리에서 옮겨졌으면 안내 창
     onError,
@@ -139,6 +140,35 @@ export function LinkModal({ line, base, onClose, onChanged, onTemp, onError, onT
         )}
       </Stack>
     </Modal>
+  );
+}
+
+// 「연결 요청 보냄」 묶음 — 본인 승낙을 기다리는 요청(실명은 승낙 전엔 안 온다 · 아이디와 줄 이름만) · 「거두기」
+export function LinkRequestsBox({ base, items, onChanged, onError, onDone }) {
+  const [busy, setBusy] = useState(0);
+  if (!items.length) return null;
+  const withdraw = async (x) => {
+    setBusy(x.id);
+    try { await api('DELETE', `${base}/link-requests/${x.id}`); await onChanged(); onDone?.(t('roster.link_wait.withdrawn')); } catch (e) { onError(e.message); } finally { setBusy(0); }
+  };
+  return (
+    <Paper withBorder p="sm" data-testid="link-requests">
+      <Text fw={600} size="sm">{t('roster.link_wait.head', { 수: items.length })}</Text>
+      <Text size="xs" c="dimmed" mb="xs">{t('roster.link_wait.lead')}</Text>
+      <Stack gap="xs">
+        {items.map((x) => (
+          <Group key={x.id} gap="xs" wrap="wrap" justify="space-between">
+            <Group gap={6} wrap="wrap" style={{ minWidth: 0 }}>
+              <Text size="sm">{[x.lineName && t('roster.link_wait.line', { 이름: x.lineName }), x.loginId].filter(Boolean).join(SEP)}</Text>
+              <Badge color="blue" variant="light" tt="none">{t('roster.link_wait.sent')}</Badge>
+              {x.kind === 'concurrent' && <Badge color="grape" variant="light" tt="none">{t('roster.link_wait.concurrent')}</Badge>}
+              {x.stale && <Badge color="gray" variant="light" tt="none">{t('roster.link_wait.stale')}</Badge>}
+            </Group>
+            <Button size="compact-xs" variant="default" loading={busy === x.id} disabled={busy !== 0 && busy !== x.id} onClick={() => withdraw(x)}>{t('roster.link_wait.withdraw')}</Button>
+          </Group>
+        ))}
+      </Stack>
+    </Paper>
   );
 }
 
