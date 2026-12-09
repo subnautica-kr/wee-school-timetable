@@ -297,7 +297,7 @@ function StepCard({ S, P, step, onChanged, goOld }) {
         <Group justify="space-between">
           <Group gap="xs">
             <Text fw={600}>{step.no}. {step.label}</Text>
-            <Badge color={step.done ? 'green' : 'gray'} variant={step.done ? 'filled' : 'light'}>{t(step.done ? 'school.wizard.done' : 'school.wizard.todo')}</Badge>
+            {!(step.optional && !step.done) && <Badge color={step.done ? 'green' : 'gray'} variant={step.done ? 'filled' : 'light'}>{t(step.done ? 'school.wizard.done' : 'school.wizard.todo')}</Badge>}{/* 선택 단계가 비었다고 「남음」을 달지 않는다 */}
             {step.optional && <Badge variant="outline" color="gray">{t('school.wizard.optional')}</Badge>}
           </Group>
           <Text size="sm" c="dimmed">{filledText}</Text>

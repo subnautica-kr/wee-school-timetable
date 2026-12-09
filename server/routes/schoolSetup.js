@@ -136,7 +136,7 @@ export function schoolSetupRouter(pool) {
     const base = [
       { key: 'school', count: grades.length, extra: { classes: rooms.length } },
       { key: 'rooms', count: special.length, optional: true },
-      { key: 'roster', count: people.length },
+      { key: 'roster', count: people.length, optional: true }, // 필수는 반·시수표 둘뿐(T-1436) — 명단은 시수표를 올리면 생긴다
       { key: 'loads', count: lines.length },
       { key: 'pins', count: pinN, optional: true },
     ].map((s, i) => ({ no: i + 1, ...s, label: t(`school.setup_step.${s.key}`), empty: s.count === 0, done: s.count > 0 }));
