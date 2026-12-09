@@ -823,7 +823,8 @@ export function solve(prep, { seed = 1, strategy = 0, deadline = Date.now() + 30
     rr = roundRobin(prep);
   }
   // 8) 특별실 날·교실 날 다듬기(T-1470) — 규칙을 켠 학교만. 섞인 날·방을 나눠 쓴 날에 놓인 수업을 다른 요일 빈 칸으로 옮기거나 같은 반의 같은 길이 수업과 맞바꾼다.
-  //    받아들이는 조건(모두): 비킬 것 없이 들어감(cost 0 = 필수 규칙) · 목표(rdScore)가 줄어듦 · 진도 어긋남 · 두 요일 앞쪽 빈 교시 · 낱개 모으기 요일 수가 안 늚.
+  //    받아들이는 조건(모두): 비킬 것 없이 들어감(cost 0 = 필수 규칙) · 목표(rdScore)가 줄어듦 · 진도 어긋남 · 두 요일 앞쪽 빈 교시 · 낱개 모으기 요일 수가 안 늚
+  //    · 옮긴 수업(맞바꾸면 둘)의 권장 점수 pen 합이 안 나빠짐(T-1491 — 피하기·연속 한도·요일 배치를 다듬기가 되돌리지 않게).
   //    낱개 모으기(7)가 먼저 돌고 여기선 그 값을 나빠지게 하지 않으므로 둘이 서로 되돌리며 맴돌지 않는다. 차례가 정해져 있어 난수를 안 쓴다.
   let rdStat = null; // 다듬기 전·후(목표값 = 첫째×1e6 + 둘째 · 낱개 모으기 요일 수 합) — 켠 학교의 시험·재기용
   if (rd && !queue.length) {
@@ -855,8 +856,10 @@ export function solve(prep, { seed = 1, strategy = 0, deadline = Date.now() + 30
       const g0 = gDays(L) + (o ? gDays(o) : 0);
       remove(L);
       if (o) remove(o);
+      // 권장 점수(T-1491) — 둘 다 뺀 채로 옮기기 전·후 자리의 pen 합을 잰다(넣은 채로 재면 자기 자신이 섞인다). 권장 규칙 없는 학교(pp=null)는 안 잰다
+      const pOk = !pp || pen(L, d, p) + (o ? pen(o, od, op) : 0) <= pen(L, od, op) + (o ? pen(o, d, p) : 0);
       let ok = false;
-      if (cost(L, d, p) === 0) {
+      if (pOk && cost(L, d, p) === 0) {
         place(L, d, p);
         if (!o || cost(o, od, op) === 0) {
           if (o) place(o, od, op);
@@ -869,7 +872,8 @@ export function solve(prep, { seed = 1, strategy = 0, deadline = Date.now() + 30
       return ok;
     };
     const gSum = () => { let n = 0; for (const list of gUnits.values()) n += gDays(list[0]); return n; };
-    const st = { before: rdScore(), gatherBefore: gSum(), moves: 0, passes: 0 };
+    const aSum = () => { let n = 0; if (aOn) for (const L of lessons) if (L.d >= 0) n += aHit(L, L.d, L.p); return n; }; // 피하기 칸에 걸린 교시 수 합(T-1491 재기용)
+    const st = { before: rdScore(), gatherBefore: gSum(), avoidBefore: aSum(), moves: 0, passes: 0 };
     for (let pass = 0, moved = true; moved && pass < ROOM_DAY_PASSES; pass++) {
       moved = false;
       st.passes++;
@@ -894,7 +898,7 @@ export function solve(prep, { seed = 1, strategy = 0, deadline = Date.now() + 30
       }
     }
     rr = roundRobin(prep);
-    rdStat = { ...st, after: rdScore(), gatherAfter: gSum() };
+    rdStat = { ...st, after: rdScore(), gatherAfter: gSum(), avoidAfter: aSum() };
   }
   let gaps = 0;
   for (let c = 0; c < nC; c++) for (let d = 0; d < DAYS; d++) gaps += holes(c, d).length;
@@ -958,7 +962,7 @@ export function generate(input, { k = 8, perMs = 3000, seed = 1, softScore = () 
   const t0 = Date.now();
   for (let i = 0; i < k; i++) {
     const s0 = Date.now();
-    const r = solve(prep, { seed: seed + i * 7919, strategy: i, deadline: s0 + perMs, init });
+    const { roomDayPolish: _rdp, ...r } = solve(prep, { seed: seed + i * 7919, strategy: i, deadline: s0 + perMs, init }); // 다듬기 전·후 값은 solve 안쪽 재기용 — 응답엔 안 싣는다(T-1491)
     let soft = 0;
     try { soft = Number(softScore({ cells: r.cells, input })) || 0; } catch { soft = 0; }
     // 특별실 날·교실 날 갈래별 수(T-1469) — 규칙이 꺼져 있으면 필드 자체를 안 싣는다(점수·배치와 무관한 세기)
