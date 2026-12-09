@@ -55,8 +55,12 @@
 
 ## 저장 데이터 암호화
 
-보결 사유·근태 메모는 AES-256-GCM 으로 암호화해 DB 에 넣는다(`reason_enc`, `memo_enc`; `server/seal.js`). 키는 `DATA_KEY` 에서 HKDF 로 만든다.
+보결 사유·근태 메모는 AES-256-GCM 으로 암호화해 DB 에 넣는다(`reason_enc`, `memo_enc`; `server/seal.js`). 키는 `DATA_KEY` 에서 HKDF 로 만든다. `DATA_KEY` 가 없거나 예시 값 그대로면 서버가 뜰 때 경고한다(없으면 `SESSION_SECRET` 첫 값으로 대신하므로 그 값을 바꾸면 메모가 안 읽힌다).
 
 ## 감사 기록
 
 중요한 변경(비밀번호 변경·기관 전환·명단·시간표 저장·확정·보결·특별실 예약·근태 등)은 `audit_log` 표에 누가·언제·무엇을·전/후 값을 남긴다(`server/audit.js` 의 `audit`, 호출 지점은 `server/routes/`). 기록 실패는 본 작업을 막지 않고 서버 로그만 남긴다. 기관 관리자(`audit.view`)가 `GET /api/orgs/:orgId/audit` 로 본다(`server/routes/audit-log.js`).
+
+## 실명 검사
+
+`test/no-real-names.test.js` 는 추적 파일과 빌드 결과물에 실제 이름이 있는지 이름 해시 목록(`WEE_NAME_HASHES`, 기본 `~/.config/wee-hygiene/names.sha256`)과 맞대 본다. 목록은 레포에 두지 않으므로 목록이 없는 곳(CI 포함)에서는 이 시험이 건너뛰어진다. **CI 초록 ≠ 실명 없음** — 건너뜀은 통과가 아니다. 런칭 전에는 목록이 있는 PC 에서 빌드한 뒤 한 번 돌려 시험이 「통과」로 찍히는지 본다.
