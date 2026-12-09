@@ -380,6 +380,14 @@ export function solve(prep, { seed = 1, strategy = 0, deadline = Date.now() + 30
       if (tDay && pp.dayModeT[t]) tDay[t * DAYS + d] += s * L.span;
     }
   };
+  // 피하기 칸 수(T-1489) — L 을 (d, p) 에 놓으면 그 선생님들의 피하기 칸에 걸리는 교시 수. 피하기 빈 학교(aOn=false)에선 안 부른다
+  const aOn = !!pp?.avoidT;
+  const aHit = (L, d, p) => {
+    let n = 0;
+    for (const t of L.ts) for (let i = 0; i < L.span; i++) if (pp.avoidT[(t * DAYS + d) * W + p + i]) n++;
+    return n;
+  };
+  const aWorse = (L, d, p) => aHit(L, d, p) > aHit(L, L.d, L.p); // 옮기면 피하기 칸이 는다
   // L 을 (d, p) 에 놓으면 붙는 벌점(가점은 음수) — 난수를 안 부른다
   const pen = (L, d, p) => {
     let s = 0;
@@ -560,7 +568,8 @@ export function solve(prep, { seed = 1, strategy = 0, deadline = Date.now() + 30
         const d = Math.floor(k0 / W), p = k0 % W;
         let ok = true;
         for (let i = 0; i < L.span; i++) if (!m.has(k0 + i)) ok = false;
-        if (!ok || cost(L, d, p) !== 0) continue;
+        // 피하기 칸에 걸린 자리는 되살리지 않는다(T-1489) — 그 수업만 아래 배치가 새로 놓는다(피하기 빈 학교는 안 본다)
+        if (!ok || cost(L, d, p) !== 0 || (aOn && aHit(L, d, p) > 0)) continue;
         place(L, d, p);
         for (let i = 0; i < L.span; i++) m.delete(k0 + i);
         break;
@@ -693,6 +702,32 @@ export function solve(prep, { seed = 1, strategy = 0, deadline = Date.now() + 30
     place(L, od, op);
     return false;
   };
+  // 이어 메우기(T-1489 · 피하기 칸이 있는 학교의 첫 훑기에서만) — 빈 교시 (d, p) 를 끝 수업으로 못 메우면, 같은 반의 가운데 수업 S 를
+  // (d, p) 로 데려오고 S 가 비운 자리를 그 날 맨 끝 수업(또는 다른 날 맨 끝 1시간 수업)으로 메운다. 둘 다 피하기 칸이 안 늘고 tryMove 를 지날 때만,
+  // 아니면 S 를 제자리로. 빈 교시는 (d, p) 하나가 줄고 새로 안 생긴다(메운 수업은 그 날의 맨 끝이었다).
+  const relay = (c, d, p) => {
+    for (let d2 = 0; d2 < DAYS; d2++) {
+      const last2 = lastOf(c, d2);
+      for (let q2 = 1; q2 < last2; q2++) {
+        const s = slot(c, d2, q2);
+        if (!movable(s)) continue;
+        const S = lessons[s];
+        if (S.span !== 1 || S.p !== q2 || (d2 === d && q2 <= p) || aWorse(S, d, p)) continue;
+        if (!tryMove(S, d, p)) continue;
+        let ok = false;
+        for (let d3 = 0; d3 < DAYS && !ok; d3++) {
+          const q3 = lastOf(c, d3);
+          const o = q3 ? slot(c, d3, q3) : -1;
+          if (o === s || !movable(o) || lessons[o].span !== 1 || (d3 === d2 && q3 <= q2) || aWorse(lessons[o], d2, q2)) continue;
+          ok = tryMove(lessons[o], d2, q2);
+        }
+        if (ok) return true;
+        remove(S);
+        place(S, d2, q2);
+      }
+    }
+    return false;
+  };
   if (!queue.length) {
     for (let pass = 0, moved = true; moved && pass < 8; pass++) { // 마감과 무관 — 5단계가 마감까지 쓰므로 여기서 마감을 보면 아예 안 돈다
       moved = false;
@@ -700,19 +735,26 @@ export function solve(prep, { seed = 1, strategy = 0, deadline = Date.now() + 30
         for (const p of holes(c, d)) {
           if (slot(c, d, p) !== -1) continue;
           let done = false;
-          // 같은 날 뒤 교시 수업(끝에서부터 — 끝을 당겨야 새 빈 칸이 덜 생긴다)
-          for (let q = lastOf(c, d); q > p && !done; q--) {
-            const o = slot(c, d, q);
-            if (!movable(o) || lessons[o].p <= p) continue;
-            done = tryMove(lessons[o], d, p);
-          }
-          // 다른 날 맨 끝의 1시간짜리 수업
-          for (let d2 = 0; d2 < DAYS && !done; d2++) {
-            if (d2 === d) continue;
-            const q = lastOf(c, d2);
-            const o = q ? slot(c, d2, q) : -1;
-            if (!movable(o) || lessons[o].span !== 1) continue;
-            done = tryMove(lessons[o], d, p);
+          // 피하기 칸이 있는 학교는 두 번 훑는다(T-1489) — 먼저 옮겨도 피하기 칸이 안 느는 수업만, 없으면 지금대로(빈 교시가 피하기보다 큰 손해).
+          // 피하기 빈 학교는 strict=0 한 번만이라 옛 결과 그대로
+          for (let strict = aOn ? 1 : 0; strict >= 0 && !done; strict--) {
+            // 같은 날 뒤 교시 수업(끝에서부터 — 끝을 당겨야 새 빈 칸이 덜 생긴다)
+            for (let q = lastOf(c, d); q > p && !done; q--) {
+              const o = slot(c, d, q);
+              if (!movable(o) || lessons[o].p <= p) continue;
+              if (strict && aWorse(lessons[o], d, p)) continue;
+              done = tryMove(lessons[o], d, p);
+            }
+            // 다른 날 맨 끝의 1시간짜리 수업
+            for (let d2 = 0; d2 < DAYS && !done; d2++) {
+              if (d2 === d) continue;
+              const q = lastOf(c, d2);
+              const o = q ? slot(c, d2, q) : -1;
+              if (!movable(o) || lessons[o].span !== 1) continue;
+              if (strict && aWorse(lessons[o], d, p)) continue;
+              done = tryMove(lessons[o], d, p);
+            }
+            if (strict && !done) done = relay(c, d, p);
           }
           if (done) moved = true;
         }
@@ -763,13 +805,14 @@ export function solve(prep, { seed = 1, strategy = 0, deadline = Date.now() + 30
           const od = L.d, op = L.p;
           const before = twoHoles(L.c, od, d);
           for (let p = 1; p <= classes[L.c].PD[d] && !done; p++) {
-            if (slot(L.c, d, p) !== -1 || !tryMove(L, d, p)) continue;
+            if (slot(L.c, d, p) !== -1 || (aOn && aWorse(L, d, p)) || !tryMove(L, d, p)) continue; // 피하기 칸이 늘면 안 옮긴다(T-1489)
             if (twoHoles(L.c, od, d) <= before) done = true;
             else { remove(L); place(L, od, op); }
           }
           for (let p = 1; p <= classes[L.c].PD[d] && !done; p++) {
             const o = slot(L.c, d, p);
             if (!movable(o) || lessons[o].span !== 1 || lessons[o].gk) continue;
+            if (aOn && aHit(L, d, p) + aHit(lessons[o], L.d, L.p) > aHit(L, L.d, L.p) + aHit(lessons[o], d, p)) continue; // 맞바꿔 피하기 칸이 늘면 안 한다(T-1489)
             done = trySwap(L, lessons[o], d, p);
           }
           if (done) break;
