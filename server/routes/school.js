@@ -10,7 +10,7 @@ import { t } from '../../shared/text/index.js';
 import { CEIL, dutyWarnings, firstPeriodsOf, semesterCount, limitWarnings, loadConfig, schoolYearOf, semesterOf, withWarnings } from '../orgConfig.js';
 import { fail, inputFailer } from '../fail.js';
 import { draftParams } from '../draftScope.js';
-import { TERM_STATUS, PIN_TARGET, ROOM_PURPOSE, MEMBER_STATUS, DUTY_HOMEROOM, ROLE, DEFAULT_DRAFT_NAME } from '../../shared/codes.js';
+import { TERM_STATUS, PIN_KIND, PIN_TARGET, ROOM_PURPOSE, MEMBER_STATUS, DUTY_HOMEROOM, ROLE, DEFAULT_DRAFT_NAME } from '../../shared/codes.js';
 
 // 학교 기본: 학기 · 반 · 학년별 교시·점심 · 기본 교과 14 · 특별실 · 전담·비교과
 const id = z.coerce.number().int().positive();
@@ -54,10 +54,27 @@ export async function currentTerm(pool, orgId) {
   const year = schoolYearOf(cfg, now); // 1~2월은 지난 해 학년도
   const semester = semesterOf(cfg, now.getMonth() + 1); // 학기 시작 달은 기관 설정(기본 3·9월)
   const ins = await pool.query(
-    `INSERT INTO term (org_id, year, semester) VALUES ($1, $2, $3) ON CONFLICT (org_id, year, semester) WHERE deleted_at IS NULL DO UPDATE SET year = EXCLUDED.year RETURNING id, year, semester`,
+    `INSERT INTO term (org_id, year, semester) VALUES ($1, $2, $3) ON CONFLICT (org_id, year, semester) WHERE deleted_at IS NULL DO UPDATE SET year = EXCLUDED.year RETURNING id, year, semester, (xmax = 0) AS made`,
     [orgId, year, semester],
   );
-  return ins.rows[0];
+  const { made, ...term } = ins.rows[0];
+  // 새로 만든 학기면 직전 학기의 선생님 피하기만 따라온다(T-1461 · 고정·금지는 지금처럼 안 따라온다)
+  if (made) {
+    const prev = (await pool.query(`SELECT id FROM term WHERE org_id = $1 AND id <> $2 AND deleted_at IS NULL ORDER BY year DESC, semester DESC, id DESC LIMIT 1`, [orgId, term.id])).rows[0];
+    if (prev) await copyAvoidPins(pool, orgId, prev.id, term.id);
+  }
+  return term;
+}
+
+// 선생님 피하기만 학기 사이 복사 — to 학기에 같은 칸 피하기가 없는 것만(T-1461). 학기 넘기기는 copyTermData 가 종류째 복사하므로 이건 저절로 만드는 길 몫.
+export async function copyAvoidPins(c, orgId, fromId, toId) {
+  return (await c.query(
+    `INSERT INTO pin (org_id, term_id, target_kind, target_id, weekday, period, kind)
+     SELECT p.org_id, $2, p.target_kind, p.target_id, p.weekday, p.period, p.kind FROM pin p
+      WHERE p.org_id = $1 AND p.term_id = $3 AND p.deleted_at IS NULL AND p.kind = $4 AND p.target_kind = $5
+        AND NOT EXISTS (SELECT 1 FROM pin x WHERE x.org_id = p.org_id AND x.term_id = $2 AND x.deleted_at IS NULL AND x.target_kind = p.target_kind AND x.target_id = p.target_id
+                          AND x.weekday = p.weekday AND x.period = p.period AND x.kind = p.kind)
+      RETURNING id`, [orgId, toId, fromId, PIN_KIND.AVOID, PIN_TARGET.TEACHER])).rows.length;
 }
 
 // 학기에 매인 목록의 범위: ?termId= 가 이 기관 학기면 그 학기, 아니면 지금 학기. 학기 딸린 목록 GET 은 모두 이걸로 거른다.

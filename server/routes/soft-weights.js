@@ -18,7 +18,7 @@ const weights = z.object({
   ruleBand: z.record(z.string().max(40), z.enum(Object.values(BAND))).optional(),
   tierMult: z.record(z.enum(['1', '2', '3']), w).optional(),
   avoidanceTierMult: z.record(z.enum(['1', '2', '3']), w).optional(),
-  // 권장 규칙 재료: 숫자 값 · 선택 규칙 켜기 · 교사 회피 칸 — 생성기 soft-adapter.js 가 읽는다
+  // 권장 규칙 재료: 숫자 값 · 선택 규칙 켜기 — 생성기 soft-adapter.js 가 읽는다
   params: z.object({
     maxConsec: z.number().int().min(1).max(CEIL.periods).optional(),
     dailySubjectCap: z.number().int().min(1).max(CEIL.periods).optional(),
@@ -28,8 +28,14 @@ const weights = z.object({
     roundSubjects: z.array(idP).max(40).optional(),
   }).strict().optional(),
   options: z.object({ roomClassSplit: z.boolean().optional(), oneSubjectDay: z.boolean().optional() }).strict().optional(),
-  avoid: z.record(z.string().regex(/^\d+$/), z.array(z.object({ weekday: z.number().int().min(1).max(7), period: z.number().int().min(1).max(CEIL.periods) })).max(60)).optional(),
+  // avoid(옛 교사 회피 칸)는 받지 않는다 — 028 이 선생님 「피하기」 핀으로 옮겼다. 저장 길에서 버린다(거부 아님 · 옛 화면이 보내도 안 깨진다)
 }).strict();
+// 옛 화면이 보낸 avoid 는 검사 전에 떼어 버린다(T-1461) — 다시 쓰이면 다음 부팅에 또 옮겨져 지운 피하기가 되살아난다
+const withoutAvoid = (v) => {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return v;
+  const { avoid: _dropped, ...rest } = v;
+  return rest;
+};
 // 소규모교: 담임이 메우는 교과 · 복식(합친) 학급 묶음
 const small = z.object({
   enabled: z.boolean(),
@@ -53,9 +59,10 @@ export function softWeightsRouter(pool) {
   }));
 
   r.put('/soft-weights', manage, guard(async (req, res) => {
-    const p = weights.safeParse(req.body?.weights);
+    const p = weights.safeParse(withoutAvoid(req.body?.weights));
     if (!p.success) return bad(res);
-    await pool.query(`UPDATE org SET soft_weights = $2 WHERE id = $1`, [req.orgId, JSON.stringify(p.data)]);
+    // 아직 못 옮긴 옛 회피 칸(끝나지 않은 학기가 없던 기관)은 저장으로 지우지 않고 그대로 둔다 — 다음 부팅에 028 이 옮긴다
+    await pool.query(`UPDATE org SET soft_weights = $2::jsonb || CASE WHEN soft_weights ? 'avoid' THEN jsonb_build_object('avoid', soft_weights -> 'avoid') ELSE '{}'::jsonb END WHERE id = $1`, [req.orgId, JSON.stringify(p.data)]);
     await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'soft-weights.save', table: 'org', rowId: req.orgId, after: p.data });
     res.json({ weights: p.data });
   }));
