@@ -6,7 +6,7 @@ import { periodsOn } from '../../shared/periods.js';
 import { t, 값이름, liveText } from '../../shared/text/index.js';
 import { EXAMPLE_ROW, headed } from './sheetHead.js';
 import { likelySamePairs, pairText } from '../../shared/sameName.js';
-import { PIN_TARGETS, PIN_KIND, PIN_KINDS, PIN_BLOCK_KINDS } from '../../shared/codes.js';
+import { PIN_TARGETS, PIN_KIND, PIN_KINDS } from '../../shared/codes.js';
 
 // 시수표 올리기 — 양식 · 표 읽기. 못 읽은 줄은 버리지 않고 사유와 함께 돌려준다(미리보기가 빨강으로 보인다).
 // 열: 교사(이름 또는 로그인 ID) · 교과 · 학년 · 반 · 주당 시수 · 연강 · 둘째 교사 · 함께 시수. 새 열은 전부 선택 항목 — 연강·둘째 교사 열이 없어도 읽힌다.
@@ -269,7 +269,7 @@ const TARGET_KINDS = PIN_TARGETS; // 교사·반·특별실 차례 — 아래 [0
 const J = (v) => JSON.stringify(v);
 const KIND_OF = (word) => TARGET_KINDS.find((k) => 값이름('pin.target_kind', k) === word || k === word);
 const PIN_KIND_OF = (word) => PIN_KINDS.find((x) => 값이름('pin.kind', x) === word || x === word);
-// 피하기는 선생님 줄만(T-1456) — 대상 종류와 종류 칸을 맞대 봐야 알아서 두 칸의 읽기가 같이 본다. 틀리면 그 줄만 오류.
+// 피하기는 선생님 줄만(T-1456) — 대상 종류와 종류를 맞대 봐야 알아서 줄 단위로 본다. 틀리면 그 줄만 오류, 오류는 종류 칸 한 곳에만 찍는다(T-1460).
 const avoidMisfit = (cells) => { const tk = KIND_OF(cells.target_kind); const k = PIN_KIND_OF(cells.kind); return !!(tk && k && !pinKindFits(k, tk)); };
 const dayChars = () => [...t('school.excel_pins.weekdays')];
 const pickTarget = (ctx, kind, s) => {
@@ -300,7 +300,7 @@ export const pinsSpec = {
   removable: true,
   undo: { subject: ['name'] },
   cols: [
-    headed(PG, 'target_kind', true, { dbcols: ['target_kind', 'target_id'], required: true, list: () => TARGET_KINDS.map((k) => 값이름('pin.target_kind', k)), read: (s, ctx, cells) => (avoidMisfit(cells) ? { error: t('school.excel_err.pin_avoid_target') } : readTarget(cells, ctx)) }),
+    headed(PG, 'target_kind', true, { dbcols: ['target_kind', 'target_id'], required: true, list: () => TARGET_KINDS.map((k) => 값이름('pin.target_kind', k)), read: (s, ctx, cells) => readTarget(cells, ctx) }),
     headed(PG, 'target', true, { dbcols: ['target_kind', 'target_id'], required: true, read: (s, ctx, cells) => readTarget(cells, ctx) }),
     // 요일·교시 칸(T-1381w): 교시는 「3」 「1~3」 「5,6」 「1~3,5」 · 비우면 그 요일 종일. 요일을 비우면 그 교시 모든 요일. 둘 다 비면 그 줄만 못 읽음.
     // 읽은 값은 set.wd(요일 목록 · null = 모든 요일) · set.pr(교시 목록 · null = 종일)로 두고 write() 가 칸으로 편다.
@@ -316,8 +316,8 @@ export const pinsSpec = {
         if (r.bad) return { error: t('school.excel_err.pin_period') };
         return r.all ? { set: { pr: null, prOne: false } } : { set: { pr: r.list, prOne: r.one && !r.cut, prCut: r.cut } };
       } }),
-    // 고르기 목록은 아직 고정·금지 둘(피하기를 목록·도움말에 내는 건 뒤 판) — 읽기는 피하기도 받는다(화면·API 로 넣은 줄을 받은 파일 그대로 올려도 바뀜 0)
-    headed(PG, 'kind', false, { dbcols: ['kind'], required: true, list: () => PIN_BLOCK_KINDS.map((k) => 값이름('pin.kind', k)),
+    // 고르기 목록은 고정·금지·피하기 셋(T-1460) — 피하기는 선생님 줄만이라 반·특별실 줄에 적으면 이 칸에만 오류
+    headed(PG, 'kind', false, { dbcols: ['kind'], required: true, list: () => PIN_KINDS.map((k) => 값이름('pin.kind', k)),
       read: (s, ctx, cells) => { const k = PIN_KIND_OF(s); if (!k) return { error: t('school.excel_err.pin_kind') }; return avoidMisfit(cells) ? { error: t('school.excel_err.pin_avoid_target') } : { set: { kind: k } }; } }),
     headed(PG, 'subject', true, { dbcols: ['subject_id'],
       read: (s, ctx) => { if (!s) return { set: { subject_id: null } }; const p = pickSubject(ctx, s); return p.error ? p : { set: { subject_id: p.id } }; } }),
