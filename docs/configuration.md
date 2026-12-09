@@ -26,6 +26,7 @@
 | `ADMIN_PASSWORD` | 무작위 8자 | 그 계정의 임시 비밀번호. 첫 로그인 때 바꾸게 한다 |
 | `ADMIN_NAME` | `ADMIN_LOGIN_ID` | 표시 이름 |
 | `SAMPLE_PASSWORD` | 무작위 8자 | `scripts/seed-sample.js` 가 만드는 견본 계정들의 비밀번호 |
+| (없음) | — | `scripts/seed-screen.js` — 로컬 화면 판용 씨앗. 한빛중학교를 처음 꼴로 되돌리고(`hanbit-admin`) 빈 학교 솔바람초를 만든다(`solbaram-admin`). 비밀번호는 둘 다 `Sample-4cha!`. `DATABASE_URL` 호스트가 `localhost`·`127.0.0.1` 이 아니면 아무것도 안 하고 exit 1 |
 | `VUS` | `20` | `scripts/load/node-basic.js` 의 동시 사용자 수 |
 | `SECS` | `30` | 같은 부하 시험의 지속 시간(초) |
 | `OLD_HASH` | 없음 | `scripts/measure-hash.js` 에서 값이 있으면 argon2 옵션을 기본값으로 두고 잰다 |
