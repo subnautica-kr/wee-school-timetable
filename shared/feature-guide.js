@@ -28,6 +28,9 @@ export function pitchKeyFor(menu, features, pitch) {
   return hit || null;
 }
 
+// 도움말 「화면별 소개」 — 밖에서 받은 화면 키를 소개 글 키로. 모르는 키면 null(맨 위로 연다).
+export const screenIntroKey = (key, pitch) => (key && Object.prototype.hasOwnProperty.call(pitch, key) ? key : null);
+
 const anyOn = (features, keys) => !keys.length || keys.some((k) => featureOn(features, k));
 
 // 「처음이면 이 순서로」 — 켜진 것만. keys 가 비면 늘 있음. 순서는 환영 줄(grid.welcome.lead)과 같다: 학교 기본 → 시수표 → 명단 → 자동 생성. 특별실 예약은 날마다 메뉴라 뺀다(T-1420w).
