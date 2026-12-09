@@ -16,6 +16,32 @@ import { t } from '../../shared/text/index.js';
 import { DEFAULT_WEEKDAYS } from '../../shared/sheetCalc.js';
 import { TIMETABLE_STATUS, PIN_TARGET, PIN_KIND, PIN_BLOCK_KINDS, LEVEL, ROLE, MEMBER_STATUS } from '../../shared/codes.js';
 
+// 선생님 세부값 넷(T-1457) — membership 칸 이름. 값 범위·뜻은 027_member_gen_prefs.sql
+export const TEACHER_PREF_COLS = Object.freeze(['gen_max_consec', 'gen_max_per_day', 'gen_day_mode', 'gen_one_subject_day']);
+// 선생님 줄에서 NULL 인 세부값 키를 뺀다 — 값이 하나도 없으면 옛 선생님 줄과 글자째 같다(틀 ①)
+export function teacherPrefsOf(row) {
+  const out = { ...row };
+  for (const k of TEACHER_PREF_COLS) if (out[k] == null) delete out[k];
+  return out;
+}
+
+// 생성 재료의 회피 칸 {선생님 번호: [{weekday, period}]} = 남은 옛 회피 칸 ∪ 선생님 피하기(T-1458)
+// - 옛 회피 칸(org.soft_weights.avoid)은 손대지 않고 앞에 둔다 · 피하기는 그 뒤에 겹침 없이 더한다
+// - 같은 선생님·같은 칸에 금지가 있으면 그 피하기는 뺀다(금지가 이김 · 겸임 다른 기관 금지 포함)
+// - 실을 피하기가 없으면 옛 값을 그대로 돌려준다(틀 ① — 피하기가 빈 학교의 생성 재료가 글자째 같다)
+export function avoidOf(old, avoidPins = [], blockPins = []) {
+  const banned = new Set(blockPins.filter((p) => p.kind === PIN_KIND.BAN && p.target_kind === PIN_TARGET.TEACHER).map((p) => `${p.target_id}:${p.weekday}:${p.period}`));
+  const add = avoidPins.filter((p) => !banned.has(`${p.target_id}:${p.weekday}:${p.period}`));
+  if (!add.length) return old ?? {};
+  const src = old && typeof old === 'object' && !Array.isArray(old) ? old : {};
+  const out = Object.fromEntries(Object.entries(src).map(([k, v]) => [k, Array.isArray(v) ? [...v] : []]));
+  for (const p of add) {
+    const list = (out[String(p.target_id)] ??= []);
+    if (!list.some((a) => a?.weekday === p.weekday && a?.period === p.period)) list.push({ weekday: p.weekday, period: p.period });
+  }
+  return out;
+}
+
 // 자동 생성 짝 — 생성 자체는 브라우저 웹 워커가 한다. 서버는 재료 내주기 · 시안 저장 · 복제 · 삭제 · 확정만.
 // 규칙 위반은 거부하지 않고 목록으로 저장한다. 거부는 권한·기관 경계·형식뿐.
 const id = z.coerce.number().int().positive();
@@ -147,12 +173,15 @@ export function generateRouter(pool) {
       // 특별실 규칙은 펼친 뒤에 맞댄다(T-1390w) — 줄에서 고른 방이 이기고, 맞는 방 둘 이상이면 저장 없는 임시 묶음을 room_groups 에 더한다.
       // 「특별실 규칙 끔」(relaxInput rooms)은 줄의 방 칸을 비우므로 규칙으로 실은 방도 같이 빠진다
       const merged = mergeRuleRooms(expandMaster(lines, classrooms), await roomRulesOf(pool, o), classrooms);
+      const blockPins = [...await q(`SELECT target_kind, target_id, weekday, period, kind, subject_id FROM pin WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL AND kind = ANY($3::text[])`, [o, t.id, PIN_BLOCK_KINDS]), ...await externalBlockPins(pool, o, periodCfg, req.query.date)];
+      const avoidPins = await q(`SELECT target_id, weekday, period FROM pin WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL AND kind = $3 AND target_kind = $4 ORDER BY target_id, weekday, period`, [o, t.id, PIN_KIND.AVOID, PIN_TARGET.TEACHER]);
       const savedGroups = await q(`SELECT g.id, COALESCE((SELECT array_agg(s.id ORDER BY s.id) FROM special_room s WHERE s.id = ANY(g.room_ids) AND s.org_id = g.org_id AND s.deleted_at IS NULL), '{}') AS room_ids FROM special_room_group g WHERE g.org_id = $1 AND g.deleted_at IS NULL ORDER BY g.id`);
       res.json({
         term: t,
         weights: org.soft_weights ?? {}, // 권장 17 가중(바꾼 것만 · 비면 soft.js 기본값)
         // 권장 17 재료: 회피 칸·선택 규칙·숫자 값. 숫자 기본은 org.config.softParams, 기관 저장값(soft_weights.params)이 덮는다
-        avoid: org.soft_weights?.avoid ?? {},
+        // 회피 칸 = 남은 옛 회피 칸 ∪ 선생님 피하기(T-1458) · 금지와 겹친 피하기는 뺀다 · 「이번만 권장 규칙 끔」이 같이 비운다(relaxInput)
+        avoid: avoidOf(org.soft_weights?.avoid, avoidPins, blockPins),
         options: org.soft_weights?.options ?? {},
         params: { ...(await loadConfig(pool, o)).softParams, ...(org.soft_weights?.params ?? {}) },
         secondInSoft: (await loadConfig(pool, o)).secondTeacher.inSoftScore === true, // 권장 점수가 둘째 교사 칸도 세나(기관 설정)
@@ -160,10 +189,11 @@ export function generateRouter(pool) {
         small: org.small_school ?? {}, // 소규모교 설정
         classrooms,
         lines: merged.lines,
-        pins: [...await q(`SELECT target_kind, target_id, weekday, period, kind, subject_id FROM pin WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL AND kind = ANY($3::text[])`, [o, t.id, PIN_BLOCK_KINDS]), ...await externalBlockPins(pool, o, periodCfg, req.query.date)], // 피하기는 막기가 아니라 싣지 않는다(T-1456 · 회피 칸으로 싣는 건 뒤 판)
+        pins: blockPins, // 피하기는 막기가 아니라 여기 싣지 않고 avoid 로 싣는다(T-1456 · T-1458)
         periods: periodCfg,
         subjects: await q(`SELECT id, name, short_name FROM subject WHERE org_id = $1 AND deleted_at IS NULL ORDER BY is_default DESC, id`),
-        teachers: await q(`SELECT m.id, m.name, m.gather_by_subject FROM membership m WHERE m.org_id = $1 AND m.deleted_at IS NULL AND m.status = '${MEMBER_STATUS.ACTIVE}' AND m.role <> '${ROLE.SYSADMIN}' ORDER BY m.name`),
+        // 선생님 세부값 넷(T-1457 명단 칸) — 값이 있는 칸만 싣는다(NULL = 학교 기본 · 키 없음). 규칙이 읽는 것은 뒤 판
+        teachers: (await q(`SELECT m.id, m.name, m.gather_by_subject, m.gen_max_consec, m.gen_max_per_day, m.gen_day_mode, m.gen_one_subject_day FROM membership m WHERE m.org_id = $1 AND m.deleted_at IS NULL AND m.status = '${MEMBER_STATUS.ACTIVE}' AND m.role <> '${ROLE.SYSADMIN}' ORDER BY m.name`)).map(teacherPrefsOf),
         inactive_teachers: await inactiveMembers(pool, o), // 재직 아닌 소속(이름·상태)
         vacant: { count: (await vacantOf(pool, o, t.id)).count }, // 생성 전 점검: 담당이 빈 수업 n건
         rooms: await q(`SELECT id, name, purpose, capacity FROM special_room WHERE org_id = $1 AND deleted_at IS NULL ORDER BY id`),
