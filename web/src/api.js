@@ -51,6 +51,14 @@ export async function api(method, path, body, forced = false) {
   return json;
 }
 
+// 파일을 올려 파일을 돌려받는 길(T-1452 · 반 고르기 빨간 칸 파일) — 204 면 null(돌려줄 파일 없음)
+export async function apiFile(path, body) {
+  const res = await fetch(`/api${path}`, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/octet-stream', 'X-CSRF-Token': csrf }, body });
+  if (res.status === 204) return null;
+  if (!res.ok) { const json = await res.json().catch(() => ({})); throw Object.assign(new Error(json.error || json.message || t('common.api.fail')), { status: res.status, body: json }); }
+  return res.blob();
+}
+
 // 오늘 적용 중인 확정본의 내 칸 — 적용 시작일이 미래인 확정본은 서버가 걸러 준다
 // week = { from, to }(YYYY-MM-DD)를 주면 그 주의 보결을 받는다(다음·지난 주로 넘겨 볼 때) · date 는 그 주에 적용 중인 확정본을 고른다
 export const appliedMinePath = (P, week) => `${P}/timetables/applied/mine${week ? `?weekFrom=${week.from}&weekTo=${week.to}${week.date ? `&date=${week.date}` : ''}` : ''}`;
@@ -59,7 +67,7 @@ export const appliedMinePath = (P, week) => `${P}/timetables/applied/mine${week 
 // 응답: { added, released, same, rejected:[{weekday,period,reason}], batchId, warnings }
 export const pinsBulk = (P, body) => api('POST', `${P}/pins/bulk`, body);
 
-// 시수표 가로표 내려받기 주소(T-1383w) — blank 면 자료 없는 빈 양식 · 화면 단추는 다음 판
+// 시수표 가로표 내려받기 주소(T-1383w) — blank 면 자료 없는 빈 양식 · 화면 단추는 T-1452
 export const loadsWidePath = (P, blank = false) => `${P}/loads/template?shape=wide${blank ? '&blank=1' : ''}`;
 
 // 특별실 규칙(T-1392w) — 방 하나에 규칙 여러 줄. 본문 꼴은 school/roomRuleInput.js 의 ruleBody·ruleChange 가 만든다

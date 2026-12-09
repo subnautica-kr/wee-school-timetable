@@ -63,7 +63,7 @@ export default {
     "school_setup_rooms": "{낱말:특별실} 엑셀 반영",
     "school_setup_roster": "명단 엑셀 반영(자료 넣기)",
     "school_setup_loads": "시수표 엑셀 반영",
-    "school_setup_loads_wide": "시수표 가로표 반영",
+    "school_setup_loads_wide": "시수표(반 고르기) 반영",
     "school_setup_pins": "고정·금지 엑셀 반영",
     "school_setup_whole": "학교 자료 한 파일 반영",
     "pins_bulk": "고정·금지 여러 칸",

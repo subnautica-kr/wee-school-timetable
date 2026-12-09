@@ -5,11 +5,11 @@ import { applyLevels, getRuleLevels } from '../rules.js';
 import { currentTerm } from './school.js';
 import { CEIL, limitWarnings, loadConfig, withWarnings } from '../orgConfig.js';
 import { addNames, loadsSpec, makeLoadTemplate, nameText, newNames, parseLoadRows, rowNames, similarMade, similarText } from '../export/loadsImport.js';
-import { wideErrorFile } from '../export/loadsWide.js';
+import { isWideRows, wideErrorFile } from '../export/loadsWide.js';
 import { makeLoadsWide } from '../export/loadsWideTemplate.js';
 import { audit } from '../audit.js';
 import { inTx } from '../cascade.js';
-import { readTable } from '../export/import.js';
+import { readTable, readWorkbook } from '../export/import.js';
 import { t } from '../../shared/text/index.js';
 import { teachersOf } from '../../shared/cellTeachers.js';
 import { MEMBER_STATUS, ROLE } from '../../shared/codes.js';
@@ -260,6 +260,8 @@ export function loadsRouter(pool) {
       res.send(file);
     } catch (e) { next(e); }
   });
+  // 도움말 시트가 맨 앞이어도 가른다 — 어느 시트든 머리줄에 반 열이 있으면 반 고르기 양식(hwpx 면 시트가 없어 거짓)
+  const wideBook = async (buf) => { try { return Object.values(await readWorkbook(buf)).some((rows) => isWideRows(rows)); } catch { return false; } };
   const read = (x) => x.ok || x.fill;
   // 미리보기: 처음 보는 선생님·교과·반만 걸린 줄(fill)은 「새로 만들 이름」으로 읽은 줄에 센다(T-1373 · 학교 자료 넣기와 같은 규칙).
   // ask: 이미 자료가 있는 종류 — 반영할 때 한 번 묻는다.
@@ -267,6 +269,8 @@ export function loadsRouter(pool) {
     try {
       const table = await tableOf(req, res);
       if (!table) return;
+      // 반 고르기 양식이 들어오면 거부하지 않고 신호만 싣는다 — 화면이 /school-setup/loads-wide/preview 로 다시 보낸다(T-1452 · 판별은 loadsWide.isWideRows 하나)
+      if (isWideRows(table) || await wideBook(req.body)) { res.json({ wide: true, rows: [], ok: 0, unread: 0, blankTeacher: 0, names: {}, ask: [], similar: [] }); return; }
       const term = await currentTerm(pool, req.orgId);
       const rows = parseLoadRows(table, await listsOf(pool, req.orgId, term.id));
       const fresh = await newNames(pool, req.orgId, rowNames(rows), req.session.userId);
