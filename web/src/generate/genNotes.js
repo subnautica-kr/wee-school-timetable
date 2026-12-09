@@ -22,3 +22,11 @@ export function genNoteTexts(cand) {
   }
   return [...by].map(([code, items]) => TEXT[code](items));
 }
+
+// 「특별실 날·교실 날 나누기」를 켠 학교만 — 후보의 roomDayKinds({mixedDays, sharedRoomDays}) → 「섞인 날 n · 방을 나눠 쓴 날 n」. 키가 없으면 빈 값('').
+export function roomDayKindText(cand) {
+  const k = cand?.roomDayKinds;
+  if (!k || typeof k !== 'object') return '';
+  const n = (v) => (Number.isFinite(v) ? v : 0);
+  return t('generate.gen_cand.room_day', { 섞인: n(k.mixedDays), 나눔: n(k.sharedRoomDays) }); // 문구-예외: 문구 변수 이름
+}
