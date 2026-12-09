@@ -136,10 +136,11 @@ export function schoolSetupRouter(pool) {
     const checks = Object.entries(issues).map(([key, items]) => ({ key, label: t(`school.setup_issue.${key}`), count: items.length, notice: NOTICE.has(key), items: items.slice(0, ITEM_LIMIT) }));
     const issueTotal = checks.filter((c) => !NOTICE.has(c.key)).reduce((a, c) => a + c.count, 0);
 
+    const lineIds = new Set(lines.flatMap((l) => [l.membership_id, l.second_membership_id]).filter((x) => x != null).map(Number)); // 시수 줄을 가진 사람
     const base = [
       { key: 'school', count: grades.length, extra: { classes: rooms.length } },
       { key: 'rooms', count: special.length, optional: true },
-      { key: 'roster', count: people.filter((p) => p.role !== ROLE.ORG_ADMIN).length, optional: true }, // 필수는 반·시수표 둘뿐(T-1436) — 명단은 시수표를 올리면 생긴다
+      { key: 'roster', count: people.filter((p) => p.role !== ROLE.ORG_ADMIN || p.duty === '담임' || homeIds.has(Number(p.id)) || lineIds.has(Number(p.id))).length, optional: true }, // 필수는 반·시수표 둘뿐(T-1436) · 담임도 시수 줄도 없는 관리자만 뺀다(T-1500) // 문구-예외: 저장 값
       { key: 'loads', count: lines.length },
       { key: 'pins', count: pinN, optional: true },
     ].map((s, i) => ({ no: i + 1, ...s, label: t(`school.setup_step.${s.key}`), empty: s.count === 0, done: s.count > 0 }));

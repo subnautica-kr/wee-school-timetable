@@ -251,7 +251,7 @@ export default function Screens({ user, onLogout, onUser }) {
           <Button variant="default" onClick={onLogout}>{t('admin.screens.logout')}</Button>
         </Group>
       </Group>
-      {!user.mustChange && <BoardModal opened={board} onClose={() => setBoard(false)} openId={boardOpen} />}
+      {!user.mustChange && <BoardModal opened={board} onClose={() => setBoard(false)} openId={boardOpen} user={user} />}
       <AddToHome phone={phone} />
       {inOrg && <Welcome P={orgP} admin={user.role === ROLE.ORG_ADMIN} />}
       {body}
