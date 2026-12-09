@@ -300,3 +300,76 @@ test('평균 승인 시간: 최근 90일 승인 건이 5건 이상일 때만 · 
   await add(4, days[4]);
   assert.equal(await avgApprovalDays(f.pool, school), 2);
 });
+
+// T-1432(런1) 가입 한도 — 맞는 학교 코드는 주소 한도에서 빼고 학교 한도로 센다 · 틀린 코드·코드 없음은 주소 한도 그대로
+const freshIp = () => `10.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`;
+
+test('가입 한도: 같은 주소에서 맞는 학교 코드로는 주소 한도를 넘어도 들어간다(학교 한도 안) · 주소 한도는 안 줄어든다', { skip: !HAS_DB && 'DB 없음 — 건너뜀' }, async (t) => {
+  const f = await boot(t, { signupDailyLimit: 2 });
+  const school = await f.mkOrg('school');
+  const c = f.client(freshIp());
+  await c.init();
+  for (let i = 0; i < 4; i += 1) { // 주소 한도 2 를 넘는 넷째까지 — 학교 한도 기본(명단 수 + 여유) 안
+    const code = await f.code(school, await f.line(school, `한도${i}`, '1980-01-01'));
+    const r = await f.signup(c, { name: `한도${i}`, birthDate: '19800101', code });
+    assert.equal(r.status, 200, `맞는 코드 ${i + 1}번째`);
+  }
+  // 코드로 들어간 넷은 주소 한도에 안 센다 — 코드 없는 가입이 아직 둘 들어간다
+  assert.equal((await f.signup(c)).status, 200);
+  assert.equal((await f.signup(c)).status, 200);
+  assert.equal((await f.signup(c)).status, 429);
+});
+
+test('가입 한도: 틀린 코드 반복은 주소 한도에 막히고, 막힌 뒤엔 맞는 코드도 같은 꼴로 막힌다(코드 맞히기 통로 없음)', { skip: !HAS_DB && 'DB 없음 — 건너뜀' }, async (t) => {
+  const f = await boot(t, { signupDailyLimit: 3 });
+  const school = await f.mkOrg('school');
+  const good = await f.code(school, await f.line(school, '맞는이', '1980-01-01'));
+  const c = f.client(freshIp());
+  await c.init();
+  for (let i = 0; i < 3; i += 1) {
+    const r = await f.signup(c, { code: `${f.tag}-WRONG${i}` });
+    assert.equal(r.status, 409);
+    assert.equal(r.json.code, 'signup.err.code_invalid');
+  }
+  const wrong = await f.signup(c, { code: `${f.tag}-WRONG9` });
+  assert.equal(wrong.status, 429);
+  assert.equal(wrong.json.code, 'signup.err.too_many');
+  const right = await f.signup(c, { name: '맞는이', birthDate: '19800101', code: good });
+  assert.equal(right.status, 429);
+  assert.deepEqual(right.json, wrong.json); // 거절 꼴이 같아 코드가 맞았는지 새지 않는다
+  assert.equal((await f.signup(c)).status, 429); // 코드 없는 가입도 막힌다
+});
+
+test('가입 한도: 코드 없는 가입은 주소 한도 그대로', { skip: !HAS_DB && 'DB 없음 — 건너뜀' }, async (t) => {
+  const f = await boot(t, { signupDailyLimit: 2 });
+  const c = f.client(freshIp());
+  await c.init();
+  assert.equal((await f.signup(c)).status, 200);
+  assert.equal((await f.signup(c, { password: 'a' })).status, 400); // 내용이 틀린 시도도 센다
+  const over = await f.signup(c);
+  assert.equal(over.status, 429);
+  assert.equal(over.json.code, 'signup.err.too_many');
+  const d = f.client(freshIp()); // 다른 주소는 따로 센다
+  await d.init();
+  assert.equal((await f.signup(d)).status, 200);
+});
+
+test('가입 한도: 학교 한도를 넘으면 주소가 달라도 막힌다 · 거절 꼴은 주소 한도와 같다 · 다른 학교는 따로', { skip: !HAS_DB && 'DB 없음 — 건너뜀' }, async (t) => {
+  const f = await boot(t, { signupDailyLimit: 1000, signupOrgDailyLimit: 2 });
+  const school = await f.mkOrg('school');
+  const other = await f.mkOrg('other');
+  const go = async (org, i) => {
+    const code = await f.code(org, await f.line(org, `학교${i}`, '1980-01-01'));
+    const c = f.client(freshIp());
+    await c.init();
+    return f.signup(c, { name: `학교${i}`, birthDate: '19800101', code });
+  };
+  assert.equal((await go(school, 1)).status, 200);
+  assert.equal((await go(school, 2)).status, 200);
+  const over = await go(school, 3);
+  assert.equal(over.status, 429);
+  assert.equal(over.json.code, 'signup.err.too_many');
+  assert.equal((await go(other, 4)).status, 200);
+  // 기록에 학교가 남는다
+  assert.equal((await f.pool.query(`SELECT count(*)::int AS n FROM signup_attempt WHERE org_id = $1`, [school])).rows[0].n, 2);
+});

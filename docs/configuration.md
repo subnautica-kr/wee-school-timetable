@@ -14,6 +14,9 @@
 | `COOKIE_SECURE` | `true` | 세션 쿠키의 `Secure` 속성. `false` 라고 적을 때만 끈다. HTTPS 가 아닌 개발 환경용(`server/app.js`) |
 | `TRUST_PROXY` | `1` | Express `trust proxy` 값. 숫자(프록시 단수) · `true` · `false` · `loopback` 같은 이름이나 주소 목록. 요청 제한이 클라이언트 IP 를 제대로 보려면 앞단 프록시 구성과 맞춘다(`server/app.js`) |
 | `WEB_DIST` | `web/dist` | 빌드된 화면 파일 폴더(`server/app.js`) |
+| `SIGNUP_DAILY_LIMIT` | `30` | 가입 주소(IP) 한도 — 한 주소에서 하루(최근 24시간) 받는 가입 시도 수. 코드 없이·틀린 코드로 한 시도와 내용이 틀린 시도(비밀번호 규칙·아이디 중복)를 센다. 형식이 틀린 시도·캡차 실패는 안 센다. 맞는 학교 코드로 한 가입은 이 수에 안 들고 아래 학교 한도로 센다. 다만 이 주소가 이미 한도에 닿았으면 맞는 코드도 같은 「오늘은 더 받을 수 없어요」로 막는다(가입 길로 코드를 맞혀 보지 못하게)(`server/routes/signup.js`) |
+| `SIGNUP_ORG_DAILY_LIMIT` | 그 학교 명단 수 + 10 | 가입 학교 한도 — 맞는 학교 코드로 한 가입을 학교마다 하루(최근 24시간) 받는 수. 비우면 그 학교 명단 줄 수(지운 줄 제외) + 10. 숫자를 주면 모든 학교에 그 수. 한 학교가 와이파이 하나로 함께 가입해도 주소 한도에 막히지 않게 하는 칸이다(`server/routes/signup.js`) |
+| `SIGNUP_CAPTCHA` | 끔 | `on` 이면 가입에 캡차 칸을 받는다. 총괄관리자 화면의 스위치가 있으면 그쪽이 우선한다(`server/appSetting.js`) |
 
 ## 스크립트
 

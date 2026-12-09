@@ -24,6 +24,7 @@ import { INVITE_KIND, ORG_STATUS } from '../../shared/codes.js';
 export const PENDING_DAYS = 7;
 const AVG_WINDOW_DAYS = 90;
 const AVG_MIN_CASES = 5;
+const ORG_LIMIT_EXTRA = 10; // 학교 한도 기본 = 명단 수 + 이만큼(다시 가입·본인 재확인 몫)
 
 const birthText = (d) => (d ? new Date(d).toLocaleDateString('sv-SE').replaceAll('-', '') : '');
 const birthSchema = z.string().regex(/^\d{8}$/).refine((v) => {
@@ -145,7 +146,11 @@ registerCleanup('signup.unapproved', async (db, now) => {
 
 export function signupRouter(pool, opts = {}) {
   const r = express.Router();
+  // 하루 한도 둘(T-1432) — 주소(IP) 한도는 코드 없음·틀린 코드 가입 몫 · 학교 한도는 맞는 학교 코드로 온 가입 몫(주소 한도에서 빠진다)
   const dailyLimit = opts.signupDailyLimit ?? (Number(process.env.SIGNUP_DAILY_LIMIT) || 30);
+  const orgFixed = opts.signupOrgDailyLimit ?? (Number(process.env.SIGNUP_ORG_DAILY_LIMIT) || null); // 비면 그 학교 명단 수 + 여유
+  const orgLimit = async (orgId) => orgFixed ?? (await pool.query(
+    `SELECT count(*)::int AS n FROM membership WHERE org_id = $1 AND deleted_at IS NULL`, [orgId])).rows[0].n + ORG_LIMIT_EXTRA;
   const captchaOn = () => captchaState(pool, opts.signupCaptcha); // 총괄관리자 스위치(app_setting) > 환경변수 · 끔이 기본
   const ipHash = (req) => crypto.createHmac('sha256', secret('SESSION_SECRET') || 'test-secret').update(String(req.ip)).digest('hex');
   const codeLimit = rateLimit({ windowMs: 15 * 60_000, limit: opts.signupCodeLimit ?? 60, standardHeaders: true, legacyHeaders: false });
@@ -206,13 +211,22 @@ export function signupRouter(pool, opts = {}) {
         await pool.query(`INSERT INTO signup_attempt (ip_hash) VALUES ($1)`, [hash]);
         return res.json({ ok: true });
       }
-      const tries = (await pool.query(`SELECT count(*)::int AS n FROM signup_attempt WHERE ip_hash = $1 AND at > now() - interval '1 day'`, [hash])).rows[0].n;
-      if (tries >= dailyLimit) return fail(res, 429, 'signup.err.too_many');
-      await pool.query(`INSERT INTO signup_attempt (ip_hash) VALUES ($1)`, [hash]);
       if ((await captchaOn()) && !b.captcha) return fail(res, 400, 'signup.err.captcha');
+      // 한도(T-1432): 코드부터 본다 → 맞으면 그 학교 한도 · 아니면(없음·틀림) 주소 한도. 주소 한도는 맞는 코드에도 건다 —
+      // 틀린 코드로 주소 한도를 다 쓴 뒤 「맞는 코드만 통과」가 되면 가입 길이 코드 맞히기 통로가 된다. 거절은 어느 쪽이든 같은 429 한 꼴.
+      const cd = b.code ? await findLiveCode(pool, b.code) : null;
+      const ipTries = (await pool.query(
+        `SELECT count(*)::int AS n FROM signup_attempt WHERE ip_hash = $1 AND org_id IS NULL AND at > now() - interval '1 day'`, [hash])).rows[0].n;
+      if (ipTries >= dailyLimit) return fail(res, 429, 'signup.err.too_many');
+      if (cd) {
+        const orgTries = (await pool.query(
+          `SELECT count(*)::int AS n FROM signup_attempt WHERE org_id = $1 AND at > now() - interval '1 day'`, [cd.org_id])).rows[0].n;
+        if (orgTries >= (await orgLimit(cd.org_id))) return fail(res, 429, 'signup.err.too_many');
+      }
+      await pool.query(`INSERT INTO signup_attempt (ip_hash, org_id) VALUES ($1,$2)`, [hash, cd?.org_id ?? null]);
+      if (b.code && !cd) return fail(res, 409, 'signup.err.code_invalid');
       const problem = passwordProblem(b.password, b.loginId);
       if (problem) return res.status(400).json({ error: problem });
-      if (b.code && !(await findLiveCode(pool, b.code))) return fail(res, 409, 'signup.err.code_invalid');
 
       const ins = await pool.query(
         `INSERT INTO app_user (name, login_id, password_hash, must_change_password, birth_date, signed_up_at)
