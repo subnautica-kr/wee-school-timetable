@@ -6,6 +6,7 @@ import { createAccount, createLine, createUserOnly, releaseUnlinked, resetPasswo
 import { issueInvite } from '../invite.js';
 import { takeContactNudge } from '../orgContact.js';
 import { getRuleLevels } from '../rules.js';
+import { HAS_LOAD_SQL } from '../hasLoadSql.js';
 import { currentTerm } from './school.js';
 import { audit, killSessions } from '../audit.js';
 import { inTx, removeWithCascade } from '../cascade.js';
@@ -15,7 +16,7 @@ import { applyWhole, heldReply, previewWhole, wholeWorkbook } from '../export/wh
 import { nameText } from '../export/loadsImport.js';
 import { fail, failInput, inputFailer } from '../fail.js';
 import { t, 값이름 } from '../../shared/text/index.js';
-import { MEMBER_STATUS, MEMBER_STATUS_LOGIN, ROLE, USER_STATUS, DORMANT_REASON, TRANSFER_STATUS, UNLINKED_REASON, INVITE_KIND, LOGIN_STATE, DAY_MODE, TERM_STATUS } from '../../shared/codes.js';
+import { MEMBER_STATUS, MEMBER_STATUS_LOGIN, ROLE, USER_STATUS, DORMANT_REASON, TRANSFER_STATUS, UNLINKED_REASON, INVITE_KIND, LOGIN_STATE, DAY_MODE } from '../../shared/codes.js';
 import { linkAccount, unlinkAccount, withTx, hasPrimaryLine } from '../link.js';
 import { sendLinkRequest, orgRequests, withdrawLinkRequest, LINK_REQUEST_KIND } from '../linkRequest.js';
 import { homeOrgOf, requestTransfer } from './transfer.js';
@@ -97,9 +98,7 @@ export function rosterRouter(pool) {
         `SELECT m.id, m.name, u.login_id AS "loginId", m.role, m.duty, m.status AS "listStatus",
                 to_char(m.birth_date, 'YYYY-MM-DD') AS "birthDate", m.gather_by_subject AS "gatherBySubject",
                 m.gen_max_consec AS "genMaxConsec", m.gen_max_per_day AS "genMaxPerDay", m.gen_day_mode AS "genDayMode", m.gen_one_subject_day AS "genOneSubjectDay", m.tier AS "tier", (m.user_id IS NOT NULL) AS "hasAccount",
-                (EXISTS (SELECT 1 FROM teaching_load tl JOIN term te ON te.id = tl.term_id AND te.status = $8::text AND te.deleted_at IS NULL
-                          WHERE tl.membership_id = m.id AND tl.deleted_at IS NULL AND tl.weekly_hours > 0)
-                 OR EXISTS (SELECT 1 FROM classroom c JOIN term te2 ON te2.id = c.term_id AND te2.status = $8::text AND te2.deleted_at IS NULL WHERE c.homeroom_membership_id = m.id AND c.deleted_at IS NULL)) AS "hasLoad",
+                ${HAS_LOAD_SQL} AS "hasLoad",
                 CASE WHEN m.user_id IS NULL THEN $2::text
                      WHEN u.status = $5::text OR (u.locked_until IS NOT NULL AND u.locked_until > now()) THEN $5::text
                      WHEN u.last_login_at IS NULL THEN $6::text ELSE $7::text END AS "state",
@@ -108,7 +107,7 @@ export function rosterRouter(pool) {
            FROM membership m LEFT JOIN app_user u ON u.id = m.user_id AND u.deleted_at IS NULL
           WHERE m.org_id = $1 AND m.deleted_at IS NULL AND m.role <> $4 AND (m.user_id IS NULL OR u.id IS NOT NULL)
           ORDER BY array_position($3::text[], m.status), "hasLoad" DESC, m.name, m.id`,
-        [req.orgId, t('roster.state.none'), STATUS_ORDER, ROLE.SYSADMIN, USER_STATUS.LOCKED, LOGIN_STATE.FIRST_LOGIN, LOGIN_STATE.IN_USE, TERM_STATUS.ACTIVE],
+        [req.orgId, t('roster.state.none'), STATUS_ORDER, ROLE.SYSADMIN, USER_STATUS.LOCKED, LOGIN_STATE.FIRST_LOGIN, LOGIN_STATE.IN_USE],
       );
       res.json(rows);
     } catch (e) {

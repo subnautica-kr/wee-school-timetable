@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Group, SegmentedControl, Select, Stack, Text } from '@mantine/core';
+import { Alert, Button, Group, SegmentedControl, Select, Stack, Switch, Text } from '@mantine/core';
 import { api, pinsBulk } from '../api.js';
 import { useOrgConfig } from '../orgConfig.js';
 import { t, 값이름 as valueName } from '../../../shared/text/index.js'; // 문구-예외: 함수 이름
+import { pickerRows } from '../admin/teacherSettingsView.js';
 import { PIN_KIND, actionsFor, buildBody, cellExists, cellLook, cellKey, countsOf, gridShape, pinMap, planHead, toggleCell } from './pinGrid.js';
 
 // 읽기 전용 목록 하나를 불러온다(null = 아직)
@@ -32,9 +33,11 @@ export default function PinGrid({ P, kind, onChanged }) {
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [showAll, setShowAll] = useState(false); // 수업 없는 사람도 보기
 
+  const { shown: pickShown, hidden: pickHidden } = pickerRows(people || [], showAll, target);
   const targets = kind === PIN_KIND.CLASS ? (classes || []).map((x) => ({ value: String(x.id), label: `${x.grade}-${x.class_no}`, grade: x.grade })) // 문구-예외: 반 이름 꼴(목록 화면과 같다)
-    : kind === PIN_KIND.TEACHER ? (people || []).map((x) => ({ value: String(x.membership_id), label: x.name }))
+    : kind === PIN_KIND.TEACHER ? pickShown.map((x) => ({ value: String(x.membership_id), label: x.name }))
       : (rooms || []).map((x) => ({ value: String(x.id), label: x.name }));
   const grade = targets.find((x) => x.value === target)?.grade ?? null;
   const shape = useMemo(() => gridShape(periodCfg, kind, grade, DAYS.length), [periodCfg, kind, grade, DAYS.length]);
@@ -77,6 +80,8 @@ export default function PinGrid({ P, kind, onChanged }) {
       {actions.some((a) => a.value === PIN_KIND.AVOID) && <Text size="xs" c="dimmed" data-testid="pin-avoid-hint">{t('school.pin.grid_avoid_hint')}</Text>}
       <Group align="end" gap="xs">
         <Select placeholder={valueName('pin.target_kind', kind)} data={targets} value={target} onChange={pickTarget} searchable w={150} />
+        {kind === PIN_KIND.TEACHER && <Switch size="xs" label={t('roster.teacher_set.show_all')} checked={showAll} onChange={(e) => setShowAll(e.currentTarget.checked)} />}
+        {kind === PIN_KIND.TEACHER && !showAll && pickHidden > 0 && <Text size="xs" c="dimmed">{t('roster.teacher_set.hidden', { 수: pickHidden })}</Text>}
         <SegmentedControl size="xs" style={{ maxWidth: '100%' }} value={action} onChange={setAction} data={actions} />
         {action === PIN_KIND.FIX && kind === PIN_KIND.CLASS && <Select placeholder={t('school.pin.subject_ph')} description={t('school.pin.subject_hint')} clearable data={(subjects || []).map((x) => ({ value: String(x.id), label: x.name }))} value={subject} onChange={setSubject} w={140} />}
       </Group>

@@ -9,3 +9,11 @@ export function visibleRows(rows, showAll) {
   const shown = rows.filter((m) => m.hasLoad);
   return { shown, hidden: rows.length - shown.length };
 }
+
+// 순수: 고르개용 — visibleRows 로 거르되, 이미 고른 사람(keepId)이 숨겨질 대상이면 남긴다. id 는 문자열·숫자 어느 쪽이든 맞춘다.
+export function pickerRows(rows, showAll, keepId, idOf = (m) => m.membership_id) {
+  const { shown, hidden } = visibleRows(rows, showAll);
+  if (keepId == null || shown.some((m) => String(idOf(m)) === String(keepId))) return { shown, hidden };
+  const kept = rows.find((m) => String(idOf(m)) === String(keepId));
+  return kept ? { shown: [...shown, kept], hidden: hidden - 1 } : { shown, hidden };
+}
