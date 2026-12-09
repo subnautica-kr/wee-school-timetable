@@ -258,3 +258,9 @@ test('다른 길로 이어지면 요청은 닫히고 · 7일 정리는 요청 �
   const over2 = await aT('POST', `/api/orgs/${T}/roster/concurrent`, { loginId: w.login });
   assert.equal(over2.status, 429);
 });
+
+import { t as tReal } from '../shared/text/index.js';
+test('T-1445 본인 알림 조사 — 받침 따라 가/이', () => {
+  assert.equal(tReal('signup.link_mine.ask', { 학교: '한빛중학교' }), '한빛중학교가 연결을 요청했어요.');
+  assert.equal(tReal('signup.link_mine.ask_concurrent', { 학교: '한빛학원' }), '한빛학원이 겸임으로 연결을 요청했어요.');
+});

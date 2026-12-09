@@ -15,7 +15,7 @@ import { TransferNote } from './Transfers.jsx';
 import { useLastAdmin } from './LastAdminAsk.jsx';
 import { useConfirm } from '../Confirm.jsx';
 import { flaggedRows, forcePath, mergeBulkStatus, transferNote } from './forceView.js';
-import { accountColumnShown, requestByLine } from './linkView.js';
+import { accountColumnShown, requestBadgeKeys, requestByLine } from './linkView.js';
 import { dutyOptions, roleLabel, useOrgConfig } from '../orgConfig.js';
 
 const ROLES = [ROLE.ORG_ADMIN, ROLE.STAFF, ROLE.VIEWER];
@@ -189,17 +189,11 @@ export default function Roster({ orgId, onGoSetup }) {
   const concText = (m) => (m.isConcurrent ? (m.concurrentUntil ? t('roster.concurrent_ui.badge', { 기한: m.concurrentUntil }) : t('roster.concurrent_ui.badge_open')) : ''); // 문구-예외: 문구 변수 이름
   const reqOf = requestByLine(linkReqs);
   const loginCell = (m) => (m.hasAccount ? m.loginId : t('roster.col.no_account'));
-  const reqBadges = (m) => reqOf[m.id] && (
-    <>
-      <Badge color="blue" variant="light" tt="none">{t('roster.link_wait.sent')}</Badge>
-      {reqOf[m.id].stale && <Badge color="gray" variant="light" tt="none">{t('roster.link_wait.stale')}</Badge>}
-    </>
-  );
+  const reqBadges = (m) => requestBadgeKeys(reqOf, m.id).map((k) => <Badge key={k} color={k === 'sent' ? 'blue' : 'gray'} variant="light" tt="none">{t(`roster.link_wait.${k}`)}</Badge>);
   const gatherSw = (m) => <Switch size="xs" aria-label={t('roster.gather_ui.switch')} title={t('roster.gather_ui.hint')} checked={!!m.gatherBySubject} onChange={(e) => patch(m, { gatherBySubject: e.currentTarget.checked })} disabled={busy} />;
   const accountCell = (m) => (
     <Group gap={6} wrap="wrap">
       <span>{loginCell(m)}</span>
-      {reqBadges(m)}
       {m.isConcurrent && <Badge color="grape" variant="light" tt="none">{concText(m)}</Badge>}
     </Group>
   );
@@ -258,12 +252,13 @@ export default function Roster({ orgId, onGoSetup }) {
           <Button size="xs" variant="subtle" disabled={busy} onClick={() => { setSel(new Set()); setBulkStatus(null); }}>{t('roster.bulk.clear')}</Button>
         </Group>
       )}
+      <LinkRequestsBox base={base} items={linkReqs} onChanged={load} onError={setErr} onDone={setOkMsg} />
       <Stack gap="xs" hiddenFrom="sm">
         {rows.map((m) => (
           <Paper key={m.id} withBorder p="sm" opacity={off(m) ? 0.5 : 1}>
             <Group justify="space-between" wrap="nowrap">
               <Group gap="xs" wrap="nowrap">{pickBox(m)}<Text fw={600}>{m.name}{m.duty && <Text span size="xs" c="dimmed"> {m.duty}</Text>}</Text></Group>
-              <div>{stateBadge(m)}</div>
+              <Group gap={4} wrap="nowrap">{stateBadge(m)}{reqBadges(m)}</Group>
             </Group>
             <Text size="xs" c="dimmed" mb={4}>{showAccount && `${t('roster.account.col')} ${loginCell(m)}${m.isConcurrent ? ` (${concText(m)})` : ''} · `}{m.birthDate && `${m.birthDate} · `}{t('roster.col.classes')} {hv.byMember[m.id] || '-'} · {t('roster.col.last')} {m.lastLogin ? new Date(m.lastLogin).toLocaleString('ko-KR') : '-'}</Text>
             <Stack gap={6}>{roleSel(m)}{statusSel(m)}{gatherOn && <Group gap="xs">{gatherSw(m)}<Text size="xs">{t('roster.gather_ui.switch')}</Text></Group>}<Group justify="flex-end">{actions(m)}</Group></Stack>
@@ -284,7 +279,7 @@ export default function Roster({ orgId, onGoSetup }) {
                 <Table.Td>{roleSel(m)}</Table.Td>
                 <Table.Td>{statusSel(m)}</Table.Td>
                 {gatherOn && <Table.Td>{gatherSw(m)}</Table.Td>}
-                <Table.Td>{stateBadge(m)}</Table.Td>
+                <Table.Td><Group gap={4} wrap="nowrap">{stateBadge(m)}{reqBadges(m)}</Group></Table.Td>
                 <Table.Td>{m.lastLogin ? new Date(m.lastLogin).toLocaleString('ko-KR') : '-'}</Table.Td>
                 <Table.Td>{actions(m)}</Table.Td>
               </Table.Tr>
@@ -293,7 +288,6 @@ export default function Roster({ orgId, onGoSetup }) {
         </Table>
       </Table.ScrollContainer>
 
-      <LinkRequestsBox base={base} items={linkReqs} onChanged={load} onError={setErr} onDone={setOkMsg} />
       <UnlinkedBox base={base} items={unlinked} rows={rows} onChanged={load} onError={setErr} />
       {concLine && <ConcurrentUntilModal line={concLine} base={base} onClose={() => setConcLine(null)} onChanged={load} onDone={setOkMsg} onError={setErr} />}
       {linkLine && <LinkModal line={linkLine} onDone={setOkMsg} base={base} onClose={() => setLinkLine(null)} onChanged={load} onTemp={setTemp} onError={setErr} onTransfer={(r) => setMoveNote(transferNote(r))} />}
