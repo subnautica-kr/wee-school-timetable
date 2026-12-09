@@ -30,9 +30,17 @@ function seedPlugin(seedFiles) {
         contents: `import * as R from ${JSON.stringify(path.join(WEB_NM, 'react', 'index.js'))};
 export * from ${JSON.stringify(path.join(WEB_NM, 'react', 'index.js'))};
 export default R;
+const kind = (x) => (x === null || x === undefined || typeof x === 'function' ? null : Array.isArray(x) ? 'array' : typeof x);
 export function useState(init) {
-  const q = globalThis.__renderSeed?.[${JSON.stringify(a.path)}];
-  if (q && q.length) { const v = q.shift(); if (v !== undefined) return R.useState(v); }
+  const name = ${JSON.stringify(a.path)};
+  const q = globalThis.__renderSeed?.[name];
+  if (q && q.length) {
+    const v = q.shift();
+    const n = ++globalThis.__renderSeedUsed[name];
+    const ki = kind(init), kv = kind(v);
+    if (v !== undefined && ki && kv && ki !== kv) throw new Error('seed 가 ' + name + ' 의 useState 순서와 안 맞음(' + n + '번째: 첫 값은 ' + ki + ' 인데 seed 는 ' + kv + ')');
+    if (v !== undefined) return R.useState(v);
+  }
   return R.useState(init);
 }`,
       }));
@@ -101,8 +109,20 @@ function withBrowser(hash, fn) {
 export async function renderHTML(file, { props = {}, exportName = 'default', hash = '', seed = {} } = {}) {
   const render = await bundle(file, exportName, Object.keys(seed).sort());
   globalThis.__renderSeed = Object.fromEntries(Object.entries(seed).map(([k, v]) => [k, [...v]]));
-  try { return withBrowser(hash, () => render(props)); } finally { delete globalThis.__renderSeed; }
+  globalThis.__renderSeedUsed = Object.fromEntries(Object.keys(seed).map((k) => [k, 0]));
+  try {
+    const html = withBrowser(hash, () => render(props));
+    // 준 seed 가 다 쓰였나 — 덜 쓰였으면 그 파일의 useState 가 seed 보다 적다(순서·개수가 밀림)
+    for (const [k, v] of Object.entries(seed)) {
+      const used = globalThis.__renderSeedUsed[k];
+      if (used < v.length) throw new Error(`seed 가 ${k} 의 useState 순서와 안 맞음(${used + 1}번째: seed ${v.length}개 중 ${used}개만 쓰임)`);
+    }
+    return html;
+  } finally { delete globalThis.__renderSeed; delete globalThis.__renderSeedUsed; }
 }
+
+// 앞 n 개 useState 는 건너뛰고(원래 첫 값) 그다음 값들을 seed 로 — [...Array(10), x] 대신 skipStates(10, x)
+export const skipStates = (n, ...vals) => [...Array(n), ...vals];
 
 // 아주 작은 HTML 읽기 도우미 — 속성으로 여는 태그 하나를 찾고, 그 태그 문자열을 돌려준다
 export function tagWith(html, attr, value) {
