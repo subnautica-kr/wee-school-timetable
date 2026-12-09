@@ -27,3 +27,14 @@ test('남은 날은 올림 · 0 아래로 안 내려감', () => {
 test('날짜 글자', () => {
   assert.equal(dateText(new Date(2026, 11, 5, 12).toISOString()), '2026-12-05');
 });
+
+import { isLinkRequested, requestByLine, mineAskKind } from '../web/src/admin/linkView.js';
+test('연결 요청 판별 · 줄별 묶기 · 본인 문구 갈래', () => {
+  assert.equal(isLinkRequested({ requested: true, requestId: 1 }), true);
+  assert.equal(isLinkRequested({ transferRequested: true }), false);
+  assert.equal(isLinkRequested(null), false);
+  assert.deepEqual(requestByLine([{ id: 1, lineId: 7 }, { id: 2, lineId: null }]), { 7: { id: 1, lineId: 7 } });
+  assert.equal(mineAskKind({ kind: 'concurrent' }), 'ask_concurrent');
+  assert.equal(mineAskKind({ kind: 'link', concurrentUntil: '2027-02-28' }), 'ask_concurrent');
+  assert.equal(mineAskKind({ kind: 'link', concurrentUntil: null }), 'ask');
+});

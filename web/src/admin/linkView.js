@@ -18,3 +18,12 @@ export const dateText = (iso) => {
   const p = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 };
+
+// 연결 요청 응답(202 { requested, requestId, loginId }) 판별 — 전출 요청·자동 승인과 다르다
+export const isLinkRequested = (r) => !!r?.requested;
+
+// 명단 줄 번호 → 열린 연결 요청(줄 곁 「요청 보냄」·「오래됨」 표시용)
+export const requestByLine = (items) => Object.fromEntries((items || []).filter((x) => x.lineId != null).map((x) => [x.lineId, x]));
+
+// 본인 쪽 요청 줄 문구 갈래 — 겸임이면 겸임 문구, 기한이 있으면 기한 줄도
+export const mineAskKind = (r) => (r?.kind === 'concurrent' || r?.concurrentUntil ? 'ask_concurrent' : 'ask');

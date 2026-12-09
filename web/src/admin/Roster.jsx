@@ -7,7 +7,7 @@ import SetupLink from '../school/SetupLink.jsx';
 import { 값이름 } from '../../../shared/text/index.js'; // 문구-예외: 함수 이름
 import { MEMBER_STATUS, ROLE, USER_STATUS } from '../../../shared/codes.js';
 import { cascadeOpts, useDelete } from '../DeleteDialog.jsx';
-import { ConcurrentUntilModal, LinkModal, UnlinkedBox } from './AccountLink.jsx';
+import { ConcurrentUntilModal, LinkModal, LinkRequestsBox, UnlinkedBox } from './AccountLink.jsx';
 import BulkLink from './BulkLink.jsx';
 import { rowMenuItems } from './rowMenu.js';
 import RosterExcel from './RosterExcel.jsx';
@@ -15,7 +15,7 @@ import { TransferNote } from './Transfers.jsx';
 import { useLastAdmin } from './LastAdminAsk.jsx';
 import { useConfirm } from '../Confirm.jsx';
 import { flaggedRows, forcePath, mergeBulkStatus, transferNote } from './forceView.js';
-import { accountColumnShown } from './linkView.js';
+import { accountColumnShown, requestByLine } from './linkView.js';
 import { dutyOptions, roleLabel, useOrgConfig } from '../orgConfig.js';
 
 const ROLES = [ROLE.ORG_ADMIN, ROLE.STAFF, ROLE.VIEWER];
@@ -47,6 +47,7 @@ export default function Roster({ orgId, onGoSetup }) {
   const [classes, setClasses] = useState([]);
   const [gatherOn, setGatherOn] = useState(false); // 낱개 모으기를 켠 학교에만 「교과별로 따로 모으기」 스위치가 보인다(서버가 센 값)
   const [unlinked, setUnlinked] = useState([]); // 「연결 안 된 계정」 묶음
+  const [linkReqs, setLinkReqs] = useState([]); // 보낸 연결 요청(본인 승낙 대기) — 서버가 실명은 안 준다
   const [linkLine, setLinkLine] = useState(null); // 「계정 연결」 창 대상 줄
   const [unlinkAsk, setUnlinkAsk] = useState(null); // 「연결 해제」 확인 대상 줄
   const [concLine, setConcLine] = useState(null); // 「겸임 기한 바꾸기」 창 대상 줄
@@ -54,6 +55,7 @@ export default function Roster({ orgId, onGoSetup }) {
   const [moved, setMoved] = useState(null); // 줄 지우기로 계정이 묶음에 간 사람 이름
   const load = () => {
     api('GET', `${base}/unlinked`).then(setUnlinked).catch(() => setUnlinked([]));
+    api('GET', `${base}/link-requests`).then((r) => setLinkReqs(Array.isArray(r) ? r : [])).catch(() => setLinkReqs([]));
     api('GET', `/orgs/${orgId}/classrooms`).then(setClasses).catch(() => setClasses([])); // 반 열·담임 빠짐 상자용 — 못 받아도 명단은 그린다
     api('GET', `${base}/gather-on`).then((r) => setGatherOn(!!r.gatherOn)).catch(() => setGatherOn(false)); // 못 받으면 스위치만 숨는다
     return api('GET', base).then(setRows).catch((e) => setErr(e.message));
@@ -185,11 +187,19 @@ export default function Roster({ orgId, onGoSetup }) {
   const roleSel = (m) => <Select data={roleData} value={m.role} onChange={(v) => v && patch(m, { role: v })} allowDeselect={false} disabled={busy} size="xs" w={120} />;
   const stateBadge = (m) => <Badge color={m.state === USER_STATUS.LOCKED ? 'red' : m.state === STATE_USING ? 'green' : m.hasAccount ? 'yellow' : 'gray'}>{m.state}</Badge>;
   const concText = (m) => (m.isConcurrent ? (m.concurrentUntil ? t('roster.concurrent_ui.badge', { 기한: m.concurrentUntil }) : t('roster.concurrent_ui.badge_open')) : ''); // 문구-예외: 문구 변수 이름
+  const reqOf = requestByLine(linkReqs);
   const loginCell = (m) => (m.hasAccount ? m.loginId : t('roster.col.no_account'));
+  const reqBadges = (m) => reqOf[m.id] && (
+    <>
+      <Badge color="blue" variant="light" tt="none">{t('roster.link_wait.sent')}</Badge>
+      {reqOf[m.id].stale && <Badge color="gray" variant="light" tt="none">{t('roster.link_wait.stale')}</Badge>}
+    </>
+  );
   const gatherSw = (m) => <Switch size="xs" aria-label={t('roster.gather_ui.switch')} title={t('roster.gather_ui.hint')} checked={!!m.gatherBySubject} onChange={(e) => patch(m, { gatherBySubject: e.currentTarget.checked })} disabled={busy} />;
   const accountCell = (m) => (
-    <Group gap={6} wrap="nowrap">
+    <Group gap={6} wrap="wrap">
       <span>{loginCell(m)}</span>
+      {reqBadges(m)}
       {m.isConcurrent && <Badge color="grape" variant="light" tt="none">{concText(m)}</Badge>}
     </Group>
   );
@@ -283,6 +293,7 @@ export default function Roster({ orgId, onGoSetup }) {
         </Table>
       </Table.ScrollContainer>
 
+      <LinkRequestsBox base={base} items={linkReqs} onChanged={load} onError={setErr} onDone={setOkMsg} />
       <UnlinkedBox base={base} items={unlinked} rows={rows} onChanged={load} onError={setErr} />
       {concLine && <ConcurrentUntilModal line={concLine} base={base} onClose={() => setConcLine(null)} onChanged={load} onDone={setOkMsg} onError={setErr} />}
       {linkLine && <LinkModal line={linkLine} onDone={setOkMsg} base={base} onClose={() => setLinkLine(null)} onChanged={load} onTemp={setTemp} onError={setErr} onTransfer={(r) => setMoveNote(transferNote(r))} />}
