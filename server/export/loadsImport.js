@@ -1,11 +1,12 @@
 import ExcelJS from 'exceljs';
 import { CEIL, firstPeriodsOf, loadConfig } from '../orgConfig.js';
-import { bulkPinCells } from '../routes/pins.js';
+import { bulkPinCells, pinKindFits } from '../routes/pins.js';
 import { parsePeriodRange } from '../../shared/periodRange.js';
 import { periodsOn } from '../../shared/periods.js';
 import { t, 값이름, liveText } from '../../shared/text/index.js';
 import { EXAMPLE_ROW, headed } from './sheetHead.js';
 import { likelySamePairs, pairText } from '../../shared/sameName.js';
+import { PIN_TARGETS, PIN_KIND, PIN_KINDS, PIN_BLOCK_KINDS } from '../../shared/codes.js';
 
 // 시수표 올리기 — 양식 · 표 읽기. 못 읽은 줄은 버리지 않고 사유와 함께 돌려준다(미리보기가 빨강으로 보인다).
 // 열: 교사(이름 또는 로그인 ID) · 교과 · 학년 · 반 · 주당 시수 · 연강 · 둘째 교사 · 함께 시수. 새 열은 전부 선택 항목 — 연강·둘째 교사 열이 없어도 읽힌다.
@@ -264,11 +265,12 @@ export const loadsSpec = {
   )).rows[0].id),
 };
 
-const TARGET_KINDS = ['교사', '반', '특별실']; // 문구-예외: 저장 값
-const PIN_KINDS = ['고정', '금지']; // 문구-예외: 저장 값
-const PIN_KIND_FIXED = PIN_KINDS[0];
+const TARGET_KINDS = PIN_TARGETS; // 교사·반·특별실 차례 — 아래 [0]·[1] 이 이 차례를 쓴다
 const J = (v) => JSON.stringify(v);
 const KIND_OF = (word) => TARGET_KINDS.find((k) => 값이름('pin.target_kind', k) === word || k === word);
+const PIN_KIND_OF = (word) => PIN_KINDS.find((x) => 값이름('pin.kind', x) === word || x === word);
+// 피하기는 선생님 줄만(T-1456) — 대상 종류와 종류 칸을 맞대 봐야 알아서 두 칸의 읽기가 같이 본다. 틀리면 그 줄만 오류.
+const avoidMisfit = (cells) => { const tk = KIND_OF(cells.target_kind); const k = PIN_KIND_OF(cells.kind); return !!(tk && k && !pinKindFits(k, tk)); };
 const dayChars = () => [...t('school.excel_pins.weekdays')];
 const pickTarget = (ctx, kind, s) => {
   if (kind === TARGET_KINDS[0]) return pickPerson(ctx, s);
@@ -298,7 +300,7 @@ export const pinsSpec = {
   removable: true,
   undo: { subject: ['name'] },
   cols: [
-    headed(PG, 'target_kind', true, { dbcols: ['target_kind', 'target_id'], required: true, list: () => TARGET_KINDS.map((k) => 값이름('pin.target_kind', k)), read: (s, ctx, cells) => readTarget(cells, ctx) }),
+    headed(PG, 'target_kind', true, { dbcols: ['target_kind', 'target_id'], required: true, list: () => TARGET_KINDS.map((k) => 값이름('pin.target_kind', k)), read: (s, ctx, cells) => (avoidMisfit(cells) ? { error: t('school.excel_err.pin_avoid_target') } : readTarget(cells, ctx)) }),
     headed(PG, 'target', true, { dbcols: ['target_kind', 'target_id'], required: true, read: (s, ctx, cells) => readTarget(cells, ctx) }),
     // 요일·교시 칸(T-1381w): 교시는 「3」 「1~3」 「5,6」 「1~3,5」 · 비우면 그 요일 종일. 요일을 비우면 그 교시 모든 요일. 둘 다 비면 그 줄만 못 읽음.
     // 읽은 값은 set.wd(요일 목록 · null = 모든 요일) · set.pr(교시 목록 · null = 종일)로 두고 write() 가 칸으로 편다.
@@ -314,8 +316,9 @@ export const pinsSpec = {
         if (r.bad) return { error: t('school.excel_err.pin_period') };
         return r.all ? { set: { pr: null, prOne: false } } : { set: { pr: r.list, prOne: r.one && !r.cut, prCut: r.cut } };
       } }),
-    headed(PG, 'kind', false, { dbcols: ['kind'], required: true, list: () => PIN_KINDS.map((k) => 값이름('pin.kind', k)),
-      read: (s) => { const k = PIN_KINDS.find((x) => 값이름('pin.kind', x) === s || x === s); return k ? { set: { kind: k } } : { error: t('school.excel_err.pin_kind') }; } }),
+    // 고르기 목록은 아직 고정·금지 둘(피하기를 목록·도움말에 내는 건 뒤 판) — 읽기는 피하기도 받는다(화면·API 로 넣은 줄을 받은 파일 그대로 올려도 바뀜 0)
+    headed(PG, 'kind', false, { dbcols: ['kind'], required: true, list: () => PIN_BLOCK_KINDS.map((k) => 값이름('pin.kind', k)),
+      read: (s, ctx, cells) => { const k = PIN_KIND_OF(s); if (!k) return { error: t('school.excel_err.pin_kind') }; return avoidMisfit(cells) ? { error: t('school.excel_err.pin_avoid_target') } : { set: { kind: k } }; } }),
     headed(PG, 'subject', true, { dbcols: ['subject_id'],
       read: (s, ctx) => { if (!s) return { set: { subject_id: null } }; const p = pickSubject(ctx, s); return p.error ? p : { set: { subject_id: p.id } }; } }),
   ],
@@ -355,6 +358,13 @@ export const pinsSpec = {
     const one = (!('wd' in set) || set.wdOne) && (!('pr' in set) || set.prOne); // 요일 하나 · 교시 숫자 하나 — 지금까지와 같은 한 칸 줄
     if (old && (!moves || one)) { // 줄 하나를 그 자리에서 고친다(지금과 같은 길)
       const want = { target_kind: targetKind, target_id: targetId, kind, subject_id: subjectId, weekday: set.wd ? set.wd[0] : old.weekday, period: set.pr ? set.pr[0] : old.period };
+      // 고쳐 갈 칸에 같은 종류가 이미 있으면(다른 줄) 건너뜀 — 겹침 오류(pin_uq) 대신 「그대로」 · 바뀜 0(T-1456 · 피하기 포함)
+      const dup = (await db.query(
+        `SELECT 1 FROM pin p JOIN pin me ON me.id = $1 WHERE p.org_id = $2 AND p.term_id = me.term_id AND p.id <> me.id AND p.deleted_at IS NULL
+            AND p.target_kind = $3 AND p.target_id = $4 AND p.weekday = $5 AND p.period = $6 AND p.kind = $7`,
+        [x.id, orgId, want.target_kind, want.target_id, want.weekday, want.period, want.kind],
+      )).rowCount;
+      if (dup) { x.pin = { cells: 0, same: 1, cut: [] }; x.pinSkipped = true; return; }
       for (const [col, v] of Object.entries(want)) {
         const was = (await db.query(`SELECT ${col}::text AS v FROM pin WHERE id = $1`, [x.id])).rows[0].v;
         if (was === (v == null ? null : String(v))) continue;
@@ -381,13 +391,14 @@ export const pinsSpec = {
       const now = (await db.query(`UPDATE pin SET deleted_at = now() WHERE id = $1 RETURNING deleted_at::text AS v`, [x.id])).rows[0].v;
       await pin(x.id, 'deleted_at', J(null), J(now));
     }
-    const out = await bulkPinCells(db, { orgId, termId: needTerm(ctx), targetKind, targetId, action: kind, subjectId: kind === PIN_KIND_FIXED ? subjectId : null, cells, item: pin });
+    const out = await bulkPinCells(db, { orgId, termId: needTerm(ctx), targetKind, targetId, action: kind, subjectId: kind === PIN_KIND.FIXED ? subjectId : null, cells, item: pin });
     x.pin = { cells: out.added, same: out.same, cut, cutNum: set.prCut ?? 0 };
   },
   // 반영 뒤 알림 — 「n줄 → 칸 m개」 · 학교 교시 수를 넘어 뺀 칸. 응답(out)에 실려 화면이 보인다.
   async after(db, orgId, p, item, out) {
     const gone = p.remove.filter((x) => x.pinRemoved).length;
     out.changed -= gone; out.removed += gone;
+    out.changed -= p.change.filter((x) => x.pinSkipped).length; // 이미 있어 건너뛴 줄은 바뀜이 아니다
     const lines = [...p.add, ...p.change].filter((x) => x.pin);
     if (!lines.length) return;
     const cells = lines.reduce((a, x) => a + x.pin.cells, 0);

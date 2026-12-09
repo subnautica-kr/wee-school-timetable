@@ -25,11 +25,11 @@ import { loadsOfClass } from '../grid/unplaced.js';
 import LoadsFilter from './LoadsFilter.jsx';
 import { ruleRoomName } from './roomRuleInput.js';
 import { t, 값이름 as valueName } from '../../../shared/text/index.js'; // 문구-예외: 함수 이름
-import { ROLE } from '../../../shared/codes.js';
+import { ROLE, PIN_TARGET, PIN_KIND } from '../../../shared/codes.js';
 const termStatus = (tm) => valueName('term.status', tm.status);
 
 const DUTY = { HOME: '담임', SPEC: '전담' }; // 문구-예외: 서버가 주고받는 담당 구분 값
-const PIN = { TEACHER: '교사', CLASS: '반', ROOM: '특별실', FIX: '고정', BAN: '금지' }; // 문구-예외: 서버가 주고받는 고정·금지 값
+const PIN = { TEACHER: PIN_TARGET.TEACHER, CLASS: PIN_TARGET.CLASS, ROOM: PIN_TARGET.ROOM, FIX: PIN_KIND.FIXED, BAN: PIN_KIND.BAN }; // 서버가 주고받는 값 — shared/codes.js 에서(T-1456)
 
 function useLoad(path) {
   const [data, setData] = useState(null);

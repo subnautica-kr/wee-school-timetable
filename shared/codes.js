@@ -43,7 +43,12 @@ export const DEFAULT_DRAFT_NAME = '시안 1'; // 새 학기 첫 시간표 이름
 export const DELETED_LOGIN_MARK = '~삭제'; // 지운 계정의 로그인 아이디 뒤에 붙는 표
 // 칸 고정·금지(pin)
 export const PIN_TARGET = freeze({ CLASS: '반', TEACHER: '교사', ROOM: '특별실' });
-export const PIN_KIND = freeze({ FIXED: '고정', BAN: '금지' });
+// 피하기(T-1456): 막지 않고 되도록 피하는 칸 — 선생님 대상만(서버가 거른다) · DB 제약은 026 한 곳 · 생성 재료엔 아직 안 싣는다(뒤 판)
+export const PIN_KIND = freeze({ FIXED: '고정', BAN: '금지', AVOID: '피하기' });
+export const PIN_KINDS = freeze([PIN_KIND.FIXED, PIN_KIND.BAN, PIN_KIND.AVOID]); // 저장 값 전부(DB 제약과 같은 차례)
+export const PIN_BLOCK_KINDS = freeze([PIN_KIND.FIXED, PIN_KIND.BAN]); // 생성기가 막기로 읽는 종류 — 생성 재료 pins 에 싣는 것
+export const PIN_TARGETS = freeze([PIN_TARGET.TEACHER, PIN_TARGET.CLASS, PIN_TARGET.ROOM]);
+export const PIN_AVOID_TARGETS = freeze([PIN_TARGET.TEACHER]); // 피하기를 받는 대상 — 판정 함수는 server/routes/pins.js pinKindFits
 export const PIN_FIXED = PIN_KIND.FIXED;
 export const PIN_RELEASE = '풀기'; // 여러 칸 길의 「풀기」 — 저장되는 종류가 아니라 하는 일 이름
 // 생성기 규칙 무게(soft) — web/src/gen/soft.js 가 같은 값을 따로 갖고 있다(웹 판 T-1319b 가 이 파일로 옮긴다)

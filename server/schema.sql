@@ -134,7 +134,7 @@ CREATE TABLE IF NOT EXISTS pin (
   target_id     BIGINT NOT NULL,
   weekday       INTEGER NOT NULL CHECK (weekday BETWEEN 1 AND 7),
   period        INTEGER NOT NULL,
-  kind          TEXT NOT NULL CHECK (kind IN ('고정','금지')),
+  kind          TEXT NOT NULL CHECK (kind IN ('고정','금지','피하기')), -- 피하기: 026(T-1456) · 값은 shared/codes.js PIN_KIND
   subject_id    BIGINT REFERENCES subject(id),
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
   deleted_at    TIMESTAMPTZ

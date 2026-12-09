@@ -14,7 +14,7 @@ import { fail } from '../fail.js';
 import { draftParams } from '../draftScope.js';
 import { t } from '../../shared/text/index.js';
 import { DEFAULT_WEEKDAYS } from '../../shared/sheetCalc.js';
-import { TIMETABLE_STATUS, PIN_TARGET, PIN_KIND, LEVEL, ROLE, MEMBER_STATUS } from '../../shared/codes.js';
+import { TIMETABLE_STATUS, PIN_TARGET, PIN_KIND, PIN_BLOCK_KINDS, LEVEL, ROLE, MEMBER_STATUS } from '../../shared/codes.js';
 
 // 자동 생성 짝 — 생성 자체는 브라우저 웹 워커가 한다. 서버는 재료 내주기 · 시안 저장 · 복제 · 삭제 · 확정만.
 // 규칙 위반은 거부하지 않고 목록으로 저장한다. 거부는 권한·기관 경계·형식뿐.
@@ -160,7 +160,7 @@ export function generateRouter(pool) {
         small: org.small_school ?? {}, // 소규모교 설정
         classrooms,
         lines: merged.lines,
-        pins: [...await q(`SELECT target_kind, target_id, weekday, period, kind, subject_id FROM pin WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL`, [o, t.id]), ...await externalBlockPins(pool, o, periodCfg, req.query.date)],
+        pins: [...await q(`SELECT target_kind, target_id, weekday, period, kind, subject_id FROM pin WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL AND kind = ANY($3::text[])`, [o, t.id, PIN_BLOCK_KINDS]), ...await externalBlockPins(pool, o, periodCfg, req.query.date)], // 피하기는 막기가 아니라 싣지 않는다(T-1456 · 회피 칸으로 싣는 건 뒤 판)
         periods: periodCfg,
         subjects: await q(`SELECT id, name, short_name FROM subject WHERE org_id = $1 AND deleted_at IS NULL ORDER BY is_default DESC, id`),
         teachers: await q(`SELECT m.id, m.name, m.gather_by_subject FROM membership m WHERE m.org_id = $1 AND m.deleted_at IS NULL AND m.status = '${MEMBER_STATUS.ACTIVE}' AND m.role <> '${ROLE.SYSADMIN}' ORDER BY m.name`),
