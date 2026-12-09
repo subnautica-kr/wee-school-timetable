@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, Badge, Button, Checkbox, Collapse, FileButton, Group, Modal, Radio, Select, Stack, Tabs, Text, TextInput, Textarea, UnstyledButton } from '@mantine/core';
 import { api } from '../api.js';
 import { t } from '../T.jsx';
+import { canWriteBoard } from './canWrite.js';
 import { LABELS, makeValueName } from '../../../shared/text/index.js';
 
 const valueName = makeValueName(LABELS);
@@ -245,7 +246,7 @@ function Guide() {
 }
 
 // openId: 종 소식(board:<번호>)이 시킨 글 {id} — 바뀔 때마다 그 글을 연다
-export default function BoardModal({ opened, onClose, openId, prefill }) {
+export default function BoardModal({ opened, onClose, openId, prefill, user }) {
   const [tab, setTab] = useState(prefill ? 'write' : 'list');
   const [postId, setPostId] = useState(null);
   const [rev, setRev] = useState(0);
@@ -260,7 +261,7 @@ export default function BoardModal({ opened, onClose, openId, prefill }) {
           <Tabs.Tab value="guide">{t('board.win.tab_guide')}</Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="list">{postId ? <Detail id={postId} onBack={() => { setPostId(null); setRev((r) => r + 1); }} /> : <List key={rev} onOpen={setPostId} />}</Tabs.Panel>
-        <Tabs.Panel value="write"><Write onDone={open} prefill={prefill} /></Tabs.Panel>
+        <Tabs.Panel value="write">{canWriteBoard(user) ? <Write onDone={open} prefill={prefill} /> : <Text size="sm" c="dimmed" data-testid="board-write-blocked">{t('board.err.no_school')}</Text>}</Tabs.Panel>
         <Tabs.Panel value="guide"><Guide /></Tabs.Panel>
       </Tabs>
     </Modal>
