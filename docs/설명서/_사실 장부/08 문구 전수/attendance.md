@@ -1,0 +1,36 @@
+# 문구 전수 — attendance (28줄)
+
+> 기계 추출(/tmp/T-1506/dump-text.mjs · 레포 밖). 「쓰는 곳」은 키 전체를 따옴표째 grep 한 결과 — 0건이면 키를 조립해 쓰는 곳(동적 키, 예: `guide.feature_${키}.name`)이거나 안 쓰는 문구다(가르지 않았다).
+> 「자리(언제)」는 문구 파일의 `_자리` 주석(화면 › 무엇 › 언제)을 그대로 옮겼다. 빈칸은 그 묶음에 `_자리` 가 없는 것.
+> `{이름}` 은 그릴 때 채우는 값, `(을/를)` 은 받침 따라 고르는 조사, `{낱말:특별실}` 은 학교가 고른 낱말(우리 학교 낱말)로 바뀌는 자리, `[[낱말]]` 은 낱말 풀이 링크, `**굵게**` 는 굵은 글자다(shared/text/index.js:1-4).
+
+| 키 | 화면 글자 | 자리(언제) | 근거 | 쓰는 곳 |
+|---|---|---|---|---|
+| `attendance.bar.month` | 달 | 근태 화면 › 달 고르기 줄 › 화면을 열었을 때 | shared/text/attendance.js:5 | server/routes/attendance.js:18 · web/src/attendance/Attendance.jsx:59 |
+| `attendance.bar.closed` | 마감됨 | 근태 화면 › 달 고르기 줄 › 화면을 열었을 때 | shared/text/attendance.js:6 | web/src/attendance/Attendance.jsx:60 |
+| `attendance.bar.open` | 열림 | 근태 화면 › 달 고르기 줄 › 화면을 열었을 때 | shared/text/attendance.js:7 | web/src/attendance/Attendance.jsx:60 |
+| `attendance.bar.unclose` | 마감 풀기 | 근태 화면 › 달 고르기 줄 › 화면을 열었을 때 | shared/text/attendance.js:8 | web/src/attendance/Attendance.jsx:62 |
+| `attendance.bar.close_month` | 이 달 마감 | 근태 화면 › 달 고르기 줄 › 화면을 열었을 때 | shared/text/attendance.js:9 | web/src/attendance/Attendance.jsx:63 |
+| `attendance.bar.warn_saved` | {목록} (저장됨) | 근태 화면 › 달 고르기 줄 › 화면을 열었을 때 | shared/text/attendance.js:10 | web/src/attendance/Attendance.jsx:67 |
+| `attendance.form.date` | 날짜 | 근태 화면 › 근무 적는 줄 › 내 근무를 적을 때 | shared/text/attendance.js:14 | server/fail.js:28 · server/routes/attendance.js:18 · web/src/attendance/Attendance.jsx:70 외 1 |
+| `attendance.form.hours` | 시간 | 근태 화면 › 근무 적는 줄 › 내 근무를 적을 때 | shared/text/attendance.js:15 | server/routes/attendance.js:18 · web/src/attendance/Attendance.jsx:71 · web/src/attendance/Attendance.jsx:78 |
+| `attendance.form.subject` | 한 {낱말:교과} | 근태 화면 › 근무 적는 줄 › 내 근무를 적을 때 | shared/text/attendance.js:16 | server/routes/attendance.js:18 · web/src/attendance/Attendance.jsx:72 |
+| `attendance.form.memo` | 메모(암호화 저장) | 근태 화면 › 근무 적는 줄 › 내 근무를 적을 때 | shared/text/attendance.js:17 | server/routes/attendance.js:18 · web/src/attendance/Attendance.jsx:73 |
+| `attendance.form.save` | 저장 | 근태 화면 › 근무 적는 줄 › 내 근무를 적을 때 | shared/text/attendance.js:18 | web/src/attendance/Attendance.jsx:74 |
+| `attendance.table.th_person` | 사람 | 근태 화면 › 적은 줄 표 › 이 달 줄을 볼 때 | shared/text/attendance.js:22 | web/src/attendance/Attendance.jsx:78 |
+| `attendance.table.th_subject` | {낱말:교과} | 근태 화면 › 적은 줄 표 › 이 달 줄을 볼 때 | shared/text/attendance.js:23 | web/src/attendance/Attendance.jsx:78 |
+| `attendance.table.th_memo` | 메모 | 근태 화면 › 적은 줄 표 › 이 달 줄을 볼 때 | shared/text/attendance.js:24 | web/src/attendance/Attendance.jsx:78 |
+| `attendance.table.delete` | 지우기 | 근태 화면 › 적은 줄 표 › 이 달 줄을 볼 때 | shared/text/attendance.js:25 | web/src/attendance/Attendance.jsx:84 |
+| `attendance.sum.title` | 이 달 근무시간 | 근태 화면 › 이 달 집계 › 사람별 근무시간을 볼 때 | shared/text/attendance.js:29 | web/src/attendance/Attendance.jsx:90 |
+| `attendance.sum.person` | {이름} — {시간}시간 ({일수}일) | 근태 화면 › 이 달 집계 › 사람별 근무시간을 볼 때 | shared/text/attendance.js:30 | web/src/attendance/Attendance.jsx:91 |
+| `attendance.err.hours_range` | 0시간보다 크고 하루 {최대}시간 이하로 적어 주세요 | 근태 화면 › 저장 단추 › 서버가 거절할 때 | shared/text/attendance.js:34 | server/fail.js:28 · server/routes/attendance.js:16 |
+| `attendance.err.same_day` | 이미 적은 날이에요 — 바꿀까요? | 근태 화면 › 저장 단추 › 서버가 거절할 때 | shared/text/attendance.js:35 | server/routes/attendance.js:137 · server/routes/attendance.js:179 |
+| `attendance.dup.title` | 이미 적은 날이에요 | 근태 화면 › 같은 날 확인 창 › 이미 적은 날을 다시 저장할 때 | shared/text/attendance.js:39 | web/src/attendance/Attendance.jsx:93 |
+| `attendance.dup.body` | {날짜}에 이미 {시간}시간을 적었어요. 바꿀까요? 적어 둔 {낱말:교과}·메모도 새 값으로 바뀌어요. | 근태 화면 › 같은 날 확인 창 › 이미 적은 날을 다시 저장할 때 | shared/text/attendance.js:40 | web/src/attendance/Attendance.jsx:94 |
+| `attendance.dup.replace` | 바꾸기 | 근태 화면 › 같은 날 확인 창 › 이미 적은 날을 다시 저장할 때 | shared/text/attendance.js:41 | web/src/attendance/Attendance.jsx:95 |
+| `attendance.dup.cancel` | 그대로 두기 | 근태 화면 › 같은 날 확인 창 › 이미 적은 날을 다시 저장할 때 | shared/text/attendance.js:42 | web/src/attendance/Attendance.jsx:95 |
+| `attendance.done.saved` | 저장했어요 | 근태 화면 › 저장 단추 아래 › 저장이 끝났을 때 | shared/text/attendance.js:46 | web/src/attendance/Attendance.jsx:74 |
+| `attendance.closed.title` | 마감된 달이에요 | 근태 화면 › 마감된 달 확인 창 › 마감한 달을 고칠 때 | shared/text/attendance.js:50 | web/src/attendance/Attendance.jsx:93 |
+| `attendance.closed.body` | 이미 마감한 달의 {낱말:근태}(을/를) 고쳐요. 그래도 저장할까요? | 근태 화면 › 마감된 달 확인 창 › 마감한 달을 고칠 때 | shared/text/attendance.js:51 | web/src/attendance/Attendance.jsx:94 |
+| `attendance.closed.save_anyway` | 그래도 저장 | 근태 화면 › 마감된 달 확인 창 › 마감한 달을 고칠 때 | shared/text/attendance.js:52 | web/src/attendance/Attendance.jsx:95 |
+| `attendance.closed.cancel` | 취소 | 근태 화면 › 마감된 달 확인 창 › 마감한 달을 고칠 때 | shared/text/attendance.js:53 | web/src/attendance/Attendance.jsx:95 |
