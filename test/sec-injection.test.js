@@ -14,6 +14,8 @@ const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e
 const SAFE = new Set(['COLS', 'CELL_COLS', 'SEL', 'BSEL', 'table', 'where', "sets.join(', ')",
   // cascade.js(T-1211): 아래는 전부 관계표 RELATIONS·TARGET 상수에서 나온 지역 이름이거나 코드 상수다.
   // 되살리기가 DB 에서 읽은 표·칸 이름은 TABLES·COLUMNS 허용 집합에 든 것만 여기까지 온다(밖이면 continue).
+  // loadsWide.js(T-1446): 모듈 상단 DBCOLS 상수 배열에서 join 으로 만든 열 이름·자리표($n) 목록
+  'DBCOLS_SQL', 'DBMARKS_SQL',
   'STAMP', 'nameSql', 'termSql', 'guard', 'col', 'colType', 'pickCols']);
 const SAFE_RE = /^Number\([\w.]+\)$/;
 
