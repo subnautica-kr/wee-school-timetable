@@ -129,7 +129,7 @@ test('경로: 동시 맡기 20건 중 1건만 성공 · 후보 등급 · 형평�
   const MON = '2026-11-16';
   const FUT = futureMonday();
   const app = createApp(pool, { testMode: true, cookieSecure: false, loginLimit: 1000, apiLimit: 10000 });
-  const server = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
+  const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   t.after(async () => {
     server.close();

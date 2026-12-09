@@ -18,7 +18,7 @@ test('미리 압축 정적 제공', async (t) => {
   const app = express();
   app.use(preCompressed(dir));
   app.use(express.static(dir));
-  const server = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
+  const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
   t.after(() => { server.close(); fs.rmSync(dir, { recursive: true, force: true }); });
   const get = (p, ae) => fetch(`http://127.0.0.1:${server.address().port}${p}`, { headers: ae ? { 'accept-encoding': ae } : { 'accept-encoding': 'identity' } });
 

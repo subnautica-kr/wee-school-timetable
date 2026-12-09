@@ -88,7 +88,7 @@ test('경로: 우리 학교 낱말 저장·불러오기 · 고를 수 없는 말
   await mk('adm', '기관관리자');
   await mk('stf', '교직원');
   const app = createApp(pool, { testMode: true, cookieSecure: false, loginLimit: 1000, apiLimit: 10000 });
-  const server = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
+  const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   tt.after(async () => { server.close(); await cleanupOrgs(pool, [org], tag); await pool.end(); });
   const client = async (login) => {

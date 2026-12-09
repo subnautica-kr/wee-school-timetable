@@ -23,7 +23,7 @@ test('고르기 전 세션도 killSessions 가 끊는다', { skip: !HAS_DB && 'D
   const sa = await org('가');
   const sb = await org('나');
   const app = createApp(pool, { testMode: true, cookieSecure: false, loginLimit: 1000, apiLimit: 10000 });
-  const server = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
+  const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   t.after(async () => {
     server.close();

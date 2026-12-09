@@ -25,7 +25,7 @@ test('T-1349 로그인 풀림 뒤 같은 탭 다시 로그인 → 다시 저장'
   const u = (await pool.query(`INSERT INTO app_user (name, login_id, password_hash, must_change_password) VALUES ($1,$2,$3,FALSE) RETURNING id`, ['stf', loginId, await argon2.hash(PW)])).rows[0].id;
   await pool.query(`INSERT INTO membership (org_id, user_id, role) VALUES ($1,$2,'교직원')`, [org, u]);
   const app = createApp(pool, { testMode: true, cookieSecure: false, loginLimit: 1000, apiLimit: 10000 });
-  const server = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
+  const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
 
   // 한 브라우저 = 쿠키 하나를 두 탭이 같이 쓴다

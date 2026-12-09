@@ -26,7 +26,7 @@ test('학교 고르기는 DB 의 지금 소속·상태·역할로만 세션을 �
   const sa = await org('가');
   const sb = await org('나');
   const app = createApp(pool, { testMode: true, cookieSecure: false, loginLimit: 1000, apiLimit: 10000 });
-  const server = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
+  const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   t.after(async () => {
     server.close();

@@ -58,7 +58,7 @@ test('경로: 시수표 block 칸 저장 · 생성 재료로 넘김 · 가중 �
   const m = (await pool.query(`INSERT INTO membership (org_id, user_id, role) VALUES ($1,$2,'기관관리자') RETURNING id`, [org, u])).rows[0].id;
   await pool.query(`INSERT INTO term (org_id, year, semester) VALUES ($1, 2026, 2)`, [org]);
   const app = createApp(pool, { testMode: true, cookieSecure: false, loginLimit: 1000, apiLimit: 10000 });
-  const server = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
+  const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   t.after(async () => {
     server.close();

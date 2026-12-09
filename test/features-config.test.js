@@ -30,7 +30,7 @@ test('경로: features 저장·유지·거부 · 새 기관 1단계', { skip: !H
   const su = (await pool.query(`INSERT INTO app_user (name, login_id, password_hash, must_change_password) VALUES ($1,$2,$3,FALSE) RETURNING id`, ['sys', `${tag}-sys`, hash])).rows[0].id;
   await pool.query(`INSERT INTO membership (org_id, user_id, role) VALUES ($1,$2,'시스템관리자')`, [edu, su]);
   const app = createApp(pool, { testMode: true, cookieSecure: false, loginLimit: 1000, apiLimit: 10000 });
-  const server = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
+  const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   t.after(async () => { server.close(); await cleanupOrgs(pool, [org, edu], tag); await pool.end(); });
   let cookie = ''; let csrf = '';

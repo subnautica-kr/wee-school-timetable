@@ -119,7 +119,7 @@ test('경로: 출력 3종 · 벽시계 · 반 비교 · 취합본 올리기(교�
   const tt = Number((await pool.query(`INSERT INTO timetable (org_id, term_id, name, status, starts_on) VALUES ($1,$2,'확정본','확정','2026-09-01') RETURNING id`, [org, term])).rows[0].id);
   await pool.query(`INSERT INTO cell (org_id, timetable_id, classroom_id, weekday, period, subject_id, membership_id) VALUES ($1,$2,$3,1,1,$4,$5)`, [org, tt, cl, sub, stf.m]);
   const app = createApp(pool, { testMode: true, cookieSecure: false, loginLimit: 1000, apiLimit: 10000 });
-  const server = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
+  const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   t.after(async () => {
     server.close();

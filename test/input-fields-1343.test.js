@@ -54,7 +54,7 @@ test('가입: 틀린 칸을 한 번에 다 알려 준다(이름·생년월일·�
   const pool = createPool();
   await migrate(pool);
   const app = createApp(pool, { testMode: true, cookieSecure: false, loginLimit: 1000, apiLimit: 10000, signupCodeLimit: 1000, signupDailyLimit: 1000 });
-  const server = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
+  const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
   t2.after(async () => { server.close(); await pool.end(); });
   const base = `http://127.0.0.1:${server.address().port}`;
   let cookie = ''; let csrf = '';

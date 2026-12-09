@@ -10,7 +10,7 @@ test('요청 폭주', { skip: !HAS_DB && 'DB 없음' }, async (t) => {
   await t.test('로그인 IP 제한: 한도 넘으면 429(맞는 비번이어도)', async () => {
     const { createApp } = await import('../server/app.js');
     const app = createApp(f.pool, { testMode: true, cookieSecure: false, loginLimit: 5, apiLimit: 30 });
-    const server = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
+    const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
     t.after(() => server.close());
     const base = `http://127.0.0.1:${server.address().port}`;
     const s = await fetch(base + '/api/auth/session');
@@ -29,7 +29,7 @@ test('요청 폭주', { skip: !HAS_DB && 'DB 없음' }, async (t) => {
   await t.test('비번 바꾸기 IP 제한: 성공은 세지 않고 실패만 센다', async () => {
     const { createApp } = await import('../server/app.js');
     const app = createApp(f.pool, { testMode: true, cookieSecure: false, loginLimit: 3, apiLimit: 1000 });
-    const server = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
+    const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
     t.after(() => server.close());
     const base = `http://127.0.0.1:${server.address().port}`;
     const s = await fetch(base + '/api/auth/session');

@@ -151,7 +151,7 @@ test('DB: 오늘 적용 확정본 고르기 · 겸임 다른 기관 겹침 · �
   // B 기관 「지금」 확정본: 월 1교시(09:30~10:10) 겸임 교사 수업 · 옛 확정본엔 월 2교시
   await pool.query(`INSERT INTO cell (org_id, timetable_id, classroom_id, weekday, period, membership_id) VALUES ($1,$2,$3,1,1,$4), ($1,$5,$3,1,2,$4)`, [orgB, curB, clsB, mB, oldB]);
   const app = createApp(pool, { testMode: true, cookieSecure: false, loginLimit: 1000, apiLimit: 10000 });
-  const server = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
+  const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   t.after(async () => {
     server.close();

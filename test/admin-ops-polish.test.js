@@ -17,7 +17,7 @@ test('1 건강 확인: 살아 있으면 200 · DB 가 실패하거나 느리면 
 
   const serve = async (fake, opts) => {
     const pool = new Proxy(f.pool, { get: (o, k) => (k === 'query' ? fake : o[k]) });
-    const s = await new Promise((r) => { const x = createApp(pool, { testMode: true, ...opts }).listen(0, () => r(x)); });
+    const s = await new Promise((r) => { const x = createApp(pool, { testMode: true, ...opts }).listen(0, '127.0.0.1', () => r(x)); });
     t.after(() => s.close());
     return `http://127.0.0.1:${s.address().port}/healthz/db`;
   };
