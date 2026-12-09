@@ -15,7 +15,8 @@ const CELLS = [cell(10, 1, 1, 7), cell(10, 1, 2, null), cell(11, 1, 1, 7, 2), ce
 test('갈래별 수: 켜짐 → 섞인 날 · 방을 나눠 쓴 날이 맞게 셈', () => {
   const sc = makeSoftScore({ ...base, options: { roomDaySplit: true } });
   const k = sc.kindCounts({ cells: CELLS });
-  assert.deepEqual(k, { mixedDays: 1, scatteredRoomDays: 0, sharedRoomDays: 2 });
+  // 선생님 10·11 둘 다 특별실 날이 2일인데 시수(각 3·2칸)로는 하루면 충분 → 흩어진 날 1+1
+  assert.deepEqual(k, { mixedDays: 1, scatteredRoomDays: 2, sharedRoomDays: 2 });
 });
 
 test('갈래별 수: 꺼짐·수위 끔 → null', () => {
