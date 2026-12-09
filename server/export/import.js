@@ -1,10 +1,11 @@
 import ExcelJS from 'exceljs';
 import JSZip from 'jszip';
 import { t, liveText, bothWords } from '../../shared/text/index.js';
-import { dutyFromText, loadConfig } from '../orgConfig.js';
+import { CEIL, dutyFromText, loadConfig } from '../orgConfig.js';
 import { loadsSpec, pinsSpec } from './loadsImport.js';
 import { gradeSpec, roomsSpec } from './schoolImport.js';
 import { EXAMPLE_ROW, headed } from './sheetHead.js';
+import { DAY_MODE } from '../../shared/codes.js';
 
 // 담임 과목 취합본 읽기 — 엑셀(.xlsx) · 한글(.hwpx). 못 읽은 줄은 버리지 않고 ok:false 로 돌려 화면이 빨강으로 보인다.
 // 머리 글자는 문구 파일 output.import_head 한 곳 — 올리면 parseRows 가 이 낱말(학년·반·교과·시수)로 열을 다시 찾는다
@@ -130,10 +131,24 @@ export const gatherOn = async (db, orgId) => !!(await db.query(`SELECT 1 FROM te
 const GATHER_YES = /^(○|예|y|yes|o|1|true|켬)$/i;
 const GATHER_NO = /^(×|x|n|no|0|false|끔|아니요|아니오)$/i;
 const readGather = (s) => (!s || GATHER_NO.test(s) ? { set: { gather_by_subject: false } } : GATHER_YES.test(s) ? { set: { gather_by_subject: true } } : { error: t('roster.excel_err.gather') });
+// 선생님마다 다른 생성 세부값 넷(T-1457) — 칸이 하나라도 찬 학교인가. 엑셀 열이 이 학교 파일에만 나온다(읽기는 열이 있으면 언제나).
+export const genPrefsOn = async (db, orgId) => !!(await db.query(
+  `SELECT 1 FROM membership WHERE org_id = $1 AND deleted_at IS NULL AND (gen_max_consec IS NOT NULL OR gen_max_per_day IS NOT NULL OR gen_day_mode IS NOT NULL OR gen_one_subject_day IS NOT NULL) LIMIT 1`, [orgId])).rows[0];
+// 빈칸 = NULL(학교 기본) · 열이 아예 없는 옛 파일(noColumn)은 새 줄에도 손 안 댐 · 틀린 값은 keep — 그 칸만 오류로 하고 줄의 나머지는 들어간다
+const readGenNum = (col, labelKey) => (s, ctx, cells, noColumn) => {
+  if (noColumn) return { set: {} };
+  if (!s) return { set: { [col]: null } };
+  const n = /^\d+$/.test(s) ? Number(s) : 0;
+  return n >= 1 && n <= CEIL.periods ? { set: { [col]: n } } : { error: t('roster.excel_err.gen_num', { 칸: t(labelKey), 최대: CEIL.periods }), keep: true };
+};
+const DAY_MODES = Object.values(DAY_MODE);
+const readGenMode = (s, ctx, cells, noColumn) => (noColumn ? { set: {} } : !s ? { set: { gen_day_mode: null } } : DAY_MODES.includes(s) ? { set: { gen_day_mode: s } } : { error: t('roster.excel_err.gen_day_mode'), keep: true });
+const readGenOne = (s, ctx, cells, noColumn) => (noColumn ? { set: {} } : !s ? { set: { gen_one_subject_day: null } } : GATHER_YES.test(s) ? { set: { gen_one_subject_day: true } } : GATHER_NO.test(s) ? { set: { gen_one_subject_day: false } } : { error: t('roster.excel_err.gen_one_subject'), keep: true });
+const GEN_KEYS = ['genConsec', 'genPerDay', 'genDayMode', 'genOneSubject'];
 export const rosterSpec = {
   name: 'roster',
   get sheet() { return t('roster.excel.sheet'); },
-  get help() { return t('roster.excel.help'); },
+  get help() { return `${t('roster.excel.help')} ${t('roster.excel.help_gen')}`; }, // 도움말 시트엔 새 열 이름을 늘 적는다(값 없는 학교도 열을 더해 적을 수 있게)
   table: 'membership',
   removable: false, // 명단 줄 지우기는 관리자 잠김 위험이 있어 엑셀로는 안 연다(명단 탭 지우기 길이 맡는다)
   cols: [
@@ -153,9 +168,14 @@ export const rosterSpec = {
       } }),
     // 맨 끝 열 — 읽을 땐 늘 있다(열이 있으면 어느 학교든 읽음). 내려받기엔 colsFor 가 낱개 모으기 켠 학교에만 낸다.
     headed(RO, 'gather', true, { dbcols: ['gather_by_subject'], read: readGather }),
+    // 선생님마다 다른 생성 세부값 넷(T-1457) — 맨 끝 · 값이 하나라도 있는 학교의 파일에만 내려받기 열이 나온다
+    headed(RO, 'genConsec', true, { dbcols: ['gen_max_consec'], read: readGenNum('gen_max_consec', 'roster.gen_field.max_consec') }, 'gen_consec'),
+    headed(RO, 'genPerDay', true, { dbcols: ['gen_max_per_day'], read: readGenNum('gen_max_per_day', 'roster.gen_field.max_per_day') }, 'gen_per_day'),
+    headed(RO, 'genDayMode', true, { dbcols: ['gen_day_mode'], list: () => DAY_MODES, read: readGenMode }, 'gen_day_mode'),
+    headed(RO, 'genOneSubject', true, { dbcols: ['gen_one_subject_day'], list: () => [t('school.excel.yes_mark'), '×'], read: readGenOne }, 'gen_one_subject'),
   ],
-  colsFor(ctx) { return ctx?.gatherOn ? this.cols : this.cols.filter((c) => c.key !== 'gather'); },
-  context: async (db, orgId) => ({ cfg: await loadConfig(db, orgId), rooms: await homeRooms(db, orgId), gatherOn: await gatherOn(db, orgId) }),
+  colsFor(ctx) { return this.cols.filter((c) => (c.key === 'gather' ? ctx?.gatherOn : !GEN_KEYS.includes(c.key) || ctx?.genPrefsOn)); },
+  context: async (db, orgId) => ({ cfg: await loadConfig(db, orgId), rooms: await homeRooms(db, orgId), gatherOn: await gatherOn(db, orgId), genPrefsOn: await genPrefsOn(db, orgId) }),
   // 같은 반을 두 줄 이상이 적었으면 그 줄들의 담임 반 칸만 오류(한 칸에 둘 = 물리) — { 줄 → { homeroom: 사유 } } · 다른 칸·다른 반은 그대로 들어간다
   scan: (ctx, rows, cols) => {
     const at = cols.homeroom;
@@ -193,13 +213,16 @@ export const rosterSpec = {
     const rooms = await homeRooms(db, orgId);
     const homeOf = (id) => rooms.filter((r) => r.home === id).map((r) => `${r.grade}-${r.class_no}`).join(', ');
     return (await db.query(
-    `SELECT m.id, m.name, m.duty, to_char(m.birth_date, 'YYYY-MM-DD') AS birth, u.login_id, m.gather_by_subject AS gather FROM membership m LEFT JOIN app_user u ON u.id = m.user_id AND u.deleted_at IS NULL WHERE m.org_id = $1 AND m.deleted_at IS NULL AND m.role <> '시스템관리자' ORDER BY m.name, m.id`, // 문구-예외: 저장 값
+    `SELECT m.id, m.name, m.duty, to_char(m.birth_date, 'YYYY-MM-DD') AS birth, u.login_id, m.gather_by_subject AS gather, m.gen_max_consec, m.gen_max_per_day, m.gen_day_mode, m.gen_one_subject_day FROM membership m LEFT JOIN app_user u ON u.id = m.user_id AND u.deleted_at IS NULL WHERE m.org_id = $1 AND m.deleted_at IS NULL AND m.role <> '시스템관리자' ORDER BY m.name, m.id`, // 문구-예외: 저장 값
     [orgId],
-  )).rows.map((r) => ({ id: Number(r.id), text: { name: r.name ?? '', duty: r.duty ?? '', homeroom: homeOf(Number(r.id)), birth: r.birth ?? '', loginId: r.login_id ?? '', gather: r.gather ? t('school.excel.yes_mark') : '' }, set: { name: r.name, duty: r.duty, birth_date: r.birth, gather_by_subject: !!r.gather } }));
+  )).rows.map((r) => ({ id: Number(r.id), text: { name: r.name ?? '', duty: r.duty ?? '', homeroom: homeOf(Number(r.id)), birth: r.birth ?? '', loginId: r.login_id ?? '', gather: r.gather ? t('school.excel.yes_mark') : '',
+    genConsec: r.gen_max_consec == null ? '' : String(r.gen_max_consec), genPerDay: r.gen_max_per_day == null ? '' : String(r.gen_max_per_day), genDayMode: r.gen_day_mode ?? '',
+    genOneSubject: r.gen_one_subject_day == null ? '' : r.gen_one_subject_day ? t('school.excel.yes_mark') : '×' },
+    set: { name: r.name, duty: r.duty, birth_date: r.birth, gather_by_subject: !!r.gather, gen_max_consec: r.gen_max_consec, gen_max_per_day: r.gen_max_per_day, gen_day_mode: r.gen_day_mode, gen_one_subject_day: r.gen_one_subject_day } }));
   },
   insert: async (db, orgId, set) => Number((await db.query(
-    `INSERT INTO membership (org_id, role, name, duty, birth_date, gather_by_subject) VALUES ($1, '교직원', $2, $3, $4, $5) RETURNING id`, // 문구-예외: 저장 값
-    [orgId, set.name, set.duty ?? null, set.birth_date ?? null, set.gather_by_subject ?? false],
+    `INSERT INTO membership (org_id, role, name, duty, birth_date, gather_by_subject, gen_max_consec, gen_max_per_day, gen_day_mode, gen_one_subject_day) VALUES ($1, '교직원', $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`, // 문구-예외: 저장 값
+    [orgId, set.name, set.duty ?? null, set.birth_date ?? null, set.gather_by_subject ?? false, set.gen_max_consec ?? null, set.gen_max_per_day ?? null, set.gen_day_mode ?? null, set.gen_one_subject_day ?? null],
   )).rows[0].id),
 };
 

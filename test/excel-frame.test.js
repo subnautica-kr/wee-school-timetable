@@ -20,7 +20,7 @@ test('엑셀 틀: 관리 번호 맨 끝·회색 · 메모 · 드롭다운 · 도
   assert.ok(ws.getCell(1, head.length).note, '관리 번호 머리 메모');
   assert.ok(!ws.sheetProtection, '시트 보호(잠금)를 걸지 않는다');
   // 머리 메모 — 낱말 풀이는 메모로
-  rosterSpec.cols.forEach((c, i) => assert.ok(ws.getCell(1, i + 1).note, `머리 메모 ${c.key}`));
+  rosterSpec.colsFor(ctx[rosterSpec.name]).forEach((c, i) => assert.ok(ws.getCell(1, i + 1).note, `머리 메모 ${c.key}`)); // 이 학교 파일에 나온 열만(값 없는 학교는 선택 열이 빠진다)
   // 드롭다운 — 담당 열에 목록, 경고 꼴
   const dutyAt = rosterSpec.cols.findIndex((c) => c.key === 'duty') + 1;
   const dv = Object.values(ws.dataValidations.model).find((v) => v.type === 'list');
