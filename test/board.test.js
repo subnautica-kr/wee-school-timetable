@@ -218,3 +218,25 @@ test('비슷한 글: 제목 낱말이 둘 겹쳐야 · 묶인 글은 빠진다',
   assert.deepEqual(await sim('오류 보고'), []); // 낱말이 둘이면 둘 다 겹쳐야 한다(오류 하나만으론 안 됨)
   assert.equal((await who.adminB.call('GET', '/api/board/similar')).status, 400);
 });
+
+// 첨부(T-1482) — 글 공개 범위 × 보는 사람 표를 첨부 내려받기·올리기에도 건다(error-log.test.js 는 한 칸씩만 본다)
+test('첨부: 공개 범위 넷 × 보는 사람 넷 — 내려받기는 글을 볼 수 있는 사람만, 올리기는 글쓴이만', { skip }, async (t) => {
+  const { who, write } = await world(t);
+  const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('x')]);
+  const up = (c, pid) => c.call('POST', `/api/board/posts/${pid}/attachments?name=a.png`, PNG, { 'content-type': 'application/octet-stream' });
+  const bad = [];
+  for (const [vis, row] of Object.entries(TABLE)) {
+    const pid = await write(who.author, vis, `첨부표 ${vis}`);
+    const a = await up(who.author, pid);
+    assert.equal(a.status, 201, a.text);
+    for (const [name, want] of Object.entries(row)) {
+      const dl = await who[name].call('GET', `/api/board/attachments/${a.json.id}`);
+      if ((dl.status === 200) !== want) bad.push(`내려받기 ${vis} × ${name}: ${dl.status}`);
+      if (name === 'author') continue;
+      const put = await up(who[name], pid);
+      const wantPut = want ? 403 : 404; // 보이는 글은 글쓴이 아님 403 · 안 보이는 글은 있는 줄도 모른다 404
+      if (put.status !== wantPut) bad.push(`올리기 ${vis} × ${name}: ${put.status}`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
