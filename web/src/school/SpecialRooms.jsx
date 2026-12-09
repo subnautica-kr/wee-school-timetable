@@ -98,11 +98,12 @@ function RoomRules({ P, admin, rooms }) {
 }
 
 // 학교 기본 › 특별실(정원 고치기) · 특별실 묶음(만들기·이름·방 고르기·지우기)
-export default function SpecialRooms({ P, admin }) {
+export default function SpecialRooms({ P, admin, seed }) {
   const [rooms, setRooms] = useState(null);
   const [groups, setGroups] = useState(null);
   const [room, setRoom] = useState({ name: '', purpose: PURPOSES[0] });
-  const [grp, setGrp] = useState({ name: '', room_ids: [] });
+  const [grp, setGrp] = useState({ name: '', room_ids: (seed?.ids || []).map(String) });
+  useEffect(() => { if (seed?.ids) setGrp((g) => ({ ...g, room_ids: seed.ids.map(String) })); }, [seed?.n]); // eslint-disable-line
   const [notes, setNotes] = useState([]);
   const [error, setError] = useState('');
   const [del, delBox] = useDelete();

@@ -14,6 +14,7 @@ import { applyWhole, heldReply, previewWhole, sheetCounts, wholeWorkbook } from 
 import { currentTerm } from './school.js';
 import { expandMaster, isIncomplete, mergeRuleRooms, roomRulesOf } from './loads.js';
 import { t } from '../../shared/text/index.js';
+import { similarKey, similarRooms } from '../../shared/roomKind.js';
 
 // 「학교 자료 넣기」 일곱 단계의 서버(T-1308). 단계마다 내려받기·올리기(올리면 바로 저장 + 되돌리기) · 「넣은 것 확인」은 서버가 센다.
 // 올리기 틀은 엑셀 바닥(import.js)을 그대로 부른다 — 이 파일은 단계 → 스펙 연결, 권한, 세기만 한다.
@@ -70,6 +71,7 @@ export function schoolSetupRouter(pool) {
     const pc = (await pool.query(`SELECT period_config FROM org WHERE id = $1`, [orgId])).rows[0]?.period_config ?? {};
     const rooms = (await pool.query(`SELECT id, grade, class_no, homeroom_membership_id FROM classroom WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL ORDER BY grade, class_no`, [orgId, term.id])).rows;
     const people = (await pool.query(`SELECT id, name, duty FROM membership WHERE org_id = $1 AND deleted_at IS NULL AND status = '사용' AND role <> '시스템관리자' ORDER BY name, id`, [orgId])).rows; // 문구-예외: 저장 값
+    const dismissed = (await pool.query(`SELECT similar_room_dismissed AS d FROM org WHERE id = $1`, [orgId])).rows[0]?.d ?? [];
     const special = (await pool.query(`SELECT id, name, capacity FROM special_room WHERE org_id = $1 AND deleted_at IS NULL ORDER BY id`, [orgId])).rows;
     const groups = (await pool.query(`SELECT id, name, room_ids FROM special_room_group WHERE org_id = $1 AND deleted_at IS NULL ORDER BY id`, [orgId])).rows;
     const lines = (await pool.query(`SELECT id, membership_id, second_membership_id, second_hours, subject_id, classroom_id, special_room_id, room_group_id, room_hours, weekly_hours FROM teaching_load WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL ORDER BY id`, [orgId, term.id])).rows
@@ -147,11 +149,27 @@ export function schoolSetupRouter(pool) {
       { no: 6, key: 'check', label: t('school.setup_step.check'), count: issueTotal, empty: false, done: filled && issueTotal === 0 },
       { no: 7, key: 'generate', label: t('school.setup_step.generate'), count: ttN, empty: ttN === 0, done: ttN > 0 },
     ];
-    return { term: { id: Number(term.id), year: term.year, semester: term.semester }, steps, checks, issueTotal, ready: filled };
+    // 이름이 비슷한 방 — 알림일 뿐(건수·준비 판정에 안 들어간다 · T-1439). 이미 묶음에 든 조합·「따로 써요」로 닫은 조합은 뺀다
+    const similar = similarRooms(special, groups, dismissed).map((g) => ({ ...g, text: t('school.setup_similar.notice', { 이름: g.names.join('·') }) }));
+    return { term: { id: Number(term.id), year: term.year, semester: term.semester }, steps, checks, issueTotal, ready: filled, similar };
   }
 
   r.get('/school-setup/status', view, async (req, res, next) => {
     try { res.json(await status(req.orgId)); } catch (e) { next(e); }
+  });
+
+  // 「따로 써요」 — 그 방 조합은 이 학교에서 다시 안 알린다(학교 단위로 서버에 적는다 · T-1439)
+  r.post('/school-setup/similar-rooms/dismiss', requireOrgAction('school.manage'), async (req, res, next) => {
+    try {
+      const p = z.object({ room_ids: z.array(z.coerce.number().int().positive()).min(2).max(200) }).safeParse(req.body);
+      if (!p.success) return fail(res, 400, 'admin.err.bad_input');
+      const key = similarKey(p.data.room_ids);
+      const ids = key.split(',').map(Number);
+      const have = (await pool.query(`SELECT count(*)::int AS n FROM special_room WHERE org_id = $1 AND id = ANY($2::bigint[]) AND deleted_at IS NULL`, [req.orgId, ids])).rows[0].n;
+      if (have !== ids.length) return nf(res);
+      await pool.query(`UPDATE org SET similar_room_dismissed = similar_room_dismissed || to_jsonb($2::text) WHERE id = $1 AND NOT similar_room_dismissed @> to_jsonb($2::text)`, [req.orgId, key]);
+      res.json({ ok: true });
+    } catch (e) { next(e); }
   });
 
   // ── 시수표 가로표(T-1386w) — 올리기 두 걸음. 일반 단계(:step)보다 먼저 걸어 이름이 겹쳐도 이쪽이 받는다 ──

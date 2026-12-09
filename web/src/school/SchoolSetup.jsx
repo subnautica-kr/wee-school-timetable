@@ -341,7 +341,7 @@ function StepCard({ S, P, step, onChanged, goOld }) {
   );
 }
 
-export default function SchoolSetup({ P, goOld, go }) {
+export default function SchoolSetup({ P, goOld, go, onMakeGroup }) {
   const S = `${P}/school-setup`;
   const [st, setSt] = useState(null);
   const [err, setErr] = useState('');
@@ -375,6 +375,17 @@ export default function SchoolSetup({ P, goOld, go }) {
           </Group>
           <Text size="sm" c="dimmed"><T k="school.wizard_step.check" /></Text>
           {st.issueTotal === 0 ? <Text size="sm" c="green">{t('school.wizard_check.all_ok')}</Text> : <Text size="sm" c="orange">{issuesText}</Text>}
+          {(st.similar || []).map((g) => (
+            <Alert key={g.key} color="blue" data-testid="similar-room">
+              <Stack gap={4}>
+                <Text size="sm">{g.text}</Text>
+                <Group>
+                  <Button size="xs" onClick={() => onMakeGroup?.(g.room_ids)}>{t('school.setup_similar.make')}</Button>
+                  <Button size="xs" variant="default" onClick={() => api('POST', `${S}/similar-rooms/dismiss`, { room_ids: g.room_ids }).then(load).catch((e) => setErr(e.message))}>{t('school.setup_similar.apart')}</Button>
+                </Group>
+              </Stack>
+            </Alert>
+          ))}
           {st.checks.filter((c) => c.count > 0).map((c) => (
             <div key={c.key}>
               <Text size="sm" fw={500}>{t(`school.setup_issue.${c.key}`)} · {countText(c)}</Text>

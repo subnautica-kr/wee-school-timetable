@@ -683,8 +683,8 @@ export function roundRobin(prep) {
 }
 
 // best-of-K: 전략·씨앗을 바꿔 K 개를 만들고 [성립(못 놓은 시수) · 진도 위반 · 권장 점수] 순으로 줄 세운다
-// 방 이름에서 번호·「제1」·끝의 영문 한 글자(과학A실)를 떼고 남은 이름 — 생성기는 이걸로 묶지 않는다(T-1437) · 비슷한 이름 알림용으로 남김
-export const roomKind = (name) => String(name ?? '').replace(/제\s*\d+/g, '').replace(/\d+/g, '').replace(/(?<=[가-힣])\s*[A-Za-z](?=실?$)/, '').trim();
+// 방 이름 종류 — 정의는 shared/roomKind.js (생성기는 이걸로 묶지 않는다 · T-1437)
+export { roomKind } from '../../../shared/roomKind.js';
 export function generate(input, { k = 8, perMs = 3000, seed = 1, softScore = () => 0, onProgress, init = null } = {}) {
   const prep = prepare(input);
   const out = [];
