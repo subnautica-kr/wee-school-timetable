@@ -250,7 +250,7 @@ test('경로: 동시 맡기 20건 중 1건만 성공 · 후보 등급 · 형평�
   // ── T-1341 보결 흐름 ──
   const userOf = async (m) => Number((await pool.query(`SELECT user_id FROM membership WHERE id = $1`, [m])).rows[0].user_id);
   const newsOf = async (kind, userId = null) => (await pool.query(`SELECT user_id, audience, text, link FROM notification WHERE org_id = $1 AND kind = $2 AND ($3::bigint IS NULL OR user_id = $3)`, [org, kind, userId])).rows;
-  const NEXT_MON = '2026-12-07';
+  const NEXT_MON = futureMonday(); // 돌리는 날(KST) 기준 다음 주 월요일 — 박은 날짜는 지나면 「오늘부터」 범위에서 빠진다
 
   await t.test('본인 맡기 거절: 결강자가 자기 보결을 맡으려 하면 409 · 관리자 지정도 같다', async () => {
     const r = await absC('POST', `${P}/substitutes/${sid}/take`);
@@ -267,9 +267,9 @@ test('경로: 동시 맡기 20건 중 1건만 성공 · 후보 등급 · 형평�
     assert.ok(r.json.error.includes('5교시') && r.json.error.includes(NEXT_MON));
     const wrongRoom = await absC('POST', `${P}/substitutes`, { on_date: NEXT_MON, items: [{ period: 2, classroom_id: Number(c11) }] });
     assert.equal(wrongRoom.status, 400);
-    const tue = await absC('POST', `${P}/substitutes`, { on_date: '2026-12-08', items: [{ period: 2 }] }); // 화요일엔 수업이 없다
+    const tue = await absC('POST', `${P}/substitutes`, { on_date: futureMonday(1), items: [{ period: 2 }] }); // 화요일엔 수업이 없다
     assert.equal(tue.status, 400);
-    assert.equal((await pool.query(`SELECT count(*)::int AS n FROM substitute WHERE org_id = $1 AND on_date >= '2026-12-01'`, [org])).rows[0].n, 0);
+    assert.equal((await pool.query(`SELECT count(*)::int AS n FROM substitute WHERE org_id = $1 AND on_date >= $2`, [org, NEXT_MON])).rows[0].n, 0);
   });
 
   await t.test('고르기 목록: 그 날 내 수업만 · 이미 올린 건 표시 · 남의 목록은 관리자만', async () => {
