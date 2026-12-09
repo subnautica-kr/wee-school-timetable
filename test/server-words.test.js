@@ -55,7 +55,7 @@ test('경로: 낱말을 바꾼 학교의 서버 응답이 고른 낱말 · 기�
   await mk(orgA, 'a');
   await mk(orgB, 'b');
   const app = createApp(pool, { testMode: true, cookieSecure: false, loginLimit: 1000, apiLimit: 10000 });
-  const server = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
+  const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   tt.after(async () => { server.close(); await cleanupOrgs(pool, [orgA, orgB], tag); await pool.end(); });
   const client = async (org, login) => {

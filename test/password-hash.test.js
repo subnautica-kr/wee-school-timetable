@@ -25,7 +25,7 @@ test('SPA 폴백(/가짜경로)도 압축본', async (t) => {
   process.env.WEB_DIST = dir;
   const { createApp } = await import('../server/app.js');
   const app = createApp({ query: async () => ({ rows: [] }) }, { testMode: true, cookieSecure: false });
-  const server = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
+  const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
   t.after(() => { server.close(); delete process.env.WEB_DIST; fs.rmSync(dir, { recursive: true, force: true }); });
   const r = await fetch(`http://127.0.0.1:${server.address().port}/`, { headers: { 'accept-encoding': 'br' } });
   assert.equal(r.status, 200);
@@ -47,7 +47,7 @@ test('빠른 시작: 시안이 이미 있으면 새로 안 만든다', { skip: !
   const u = (await pool.query(`INSERT INTO app_user (name, login_id, password_hash, must_change_password) VALUES ('adm',$1,$2,FALSE) RETURNING id`, [`${tag}-adm`, hash])).rows[0].id;
   await pool.query(`INSERT INTO membership (org_id, user_id, role) VALUES ($1,$2,'기관관리자')`, [org, u]);
   const app = createApp(pool, { testMode: true, cookieSecure: false, loginLimit: 1000, apiLimit: 10000 });
-  const server = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
+  const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   t.after(async () => { server.close(); await cleanupOrgs(pool, [org], tag); await pool.end(); });
   const st = { cookie: '', csrf: '' };

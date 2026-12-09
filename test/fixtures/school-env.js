@@ -18,7 +18,9 @@ export async function setupSchoolEnv(t, label = 'sch') {
   const uid = (await pool.query(`INSERT INTO app_user (name, login_id, password_hash, must_change_password) VALUES ('가관리자', $1, $2, FALSE) RETURNING id`, [`${tag}-adm`, hash])).rows[0].id;
   const adminMid = Number((await pool.query(`INSERT INTO membership (org_id, user_id, role) VALUES ($1,$2,'기관관리자') RETURNING id`, [orgId, uid])).rows[0].id);
   const app = createApp(pool, { testMode: true, cookieSecure: false, loginLimit: 1000, apiLimit: 100000 });
-  const server = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
+  // T-1495 받는 주소를 127.0.0.1 로 못박는다 — `::` 로 받으면 맥에선 다른 프로세스가 같은 포트의 127.0.0.1 을
+  // 찍어서 묶을 수 있고(SO_REUSEADDR), 그러면 우리가 127.0.0.1 로 보낸 요청을 그쪽이 받아 404 를 낸다(전체 시험 가끔 빨강의 뿌리)
+  const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   t.after(async () => {
     server.close();
@@ -39,6 +41,6 @@ export async function setupSchoolEnv(t, label = 'sch') {
   };
   await call('GET', '/api/auth/session');
   const login = await call('POST', '/api/auth/login', { orgId, loginId: `${tag}-adm`, password: fixturePassword });
-  if (login.status !== 200) throw new Error(`관리자 로그인 실패 ${login.status}`);
-  return { pool, tag, orgId, adminMid, call, blocked, P: `/api/orgs/${orgId}` };
+  if (login.status !== 200) throw new Error(`관리자 로그인 실패 ${login.status} ${JSON.stringify(login.json)}`);
+  return { pool, tag, orgId, adminMid, call, blocked, P: `/api/orgs/${orgId}`, server };
 }

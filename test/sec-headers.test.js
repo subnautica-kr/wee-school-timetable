@@ -72,7 +72,7 @@ test('응답 헤더', { skip: !HAS_DB && 'DB 없음' }, async (t) => {
       const { createApp } = await import('../server/app.js');
       const app = createApp(f.pool, { testMode: true, cookieSecure: secure });
       if (prev === undefined) delete process.env.TRUST_PROXY; else process.env.TRUST_PROXY = prev;
-      const s = await new Promise((r) => { const x = app.listen(0, () => r(x)); });
+      const s = await new Promise((r) => { const x = app.listen(0, '127.0.0.1', () => r(x)); });
       t.after(() => s.close());
       return `http://127.0.0.1:${s.address().port}`;
     };
@@ -96,7 +96,7 @@ test('응답 헤더', { skip: !HAS_DB && 'DB 없음' }, async (t) => {
     const { createApp } = await import('../server/app.js');
     const app = createApp(f.pool, { testMode: true });
     if (prev !== undefined) process.env.COOKIE_SECURE = prev;
-    const s = await new Promise((r) => { const x = app.listen(0, () => r(x)); });
+    const s = await new Promise((r) => { const x = app.listen(0, '127.0.0.1', () => r(x)); });
     t.after(() => s.close());
     const r = await fetch(`http://127.0.0.1:${s.address().port}/api/auth/session`, { headers: { 'x-forwarded-proto': 'https' } });
     assert.match(r.headers.getSetCookie()[0] || '', /; Secure/i);

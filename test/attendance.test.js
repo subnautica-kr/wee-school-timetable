@@ -49,7 +49,7 @@ test('경로: 허용 교과 알림 · 마감 뒤 재확인 · 메모는 DB 에 �
   const view = await mk('view', '보기만');
   const sub = (await pool.query(`INSERT INTO subject (org_id, name) VALUES ($1,'영어') RETURNING id`, [org])).rows[0].id;
   const app = createApp(pool, { testMode: true, cookieSecure: false, loginLimit: 1000, apiLimit: 10000 });
-  const server = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
+  const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   t.after(async () => {
     server.close();

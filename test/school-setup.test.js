@@ -50,7 +50,7 @@ test('경로: 저장은 되고 알림만 남는다 · 권한 · 같은 것이 �
   const admin = await mkUser('admin', '기관관리자', null);
   const teacher = await mkUser('tch', '교직원', '전담·비교과');
   const app = createApp(pool, { testMode: true, cookieSecure: false, loginLimit: 1000, apiLimit: 10000 });
-  const server = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
+  const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   t.after(async () => {
     server.close();

@@ -119,7 +119,7 @@ export async function setup(t, appOpts = {}) {
   f.A = A;
 
   const app = createApp(pool, { testMode: true, cookieSecure: false, loginLimit: 1000, apiLimit: 100000, ...appOpts });
-  const server = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
+  const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
   f.base = `http://127.0.0.1:${server.address().port}`;
   f.app = app;
 

@@ -20,7 +20,7 @@ test('빠른 시작 경로', { skip: !HAS_DB && 'DB 없음 — 건너뜀' }, asy
     await pool.query(`INSERT INTO membership (org_id, user_id, role) VALUES ($1,$2,$3)`, [org, u, role]);
   }
   const app = createApp(pool, { testMode: true, cookieSecure: false, loginLimit: 1000, apiLimit: 10000 });
-  const server = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
+  const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   t.after(async () => { server.close(); await cleanupOrgs(pool, [org, ...extra], tag); await pool.end(); });
   const extra = [];

@@ -119,7 +119,7 @@ test('경로: 설정 읽기·쓰기 권한 · 상한 넘으면 경고로 저장 
   const stf = await mk('stf', '교직원', '담임');
   const ro = await mk('ro', '보기만');
   const app = createApp(pool, { testMode: true, cookieSecure: false, loginLimit: 1000, apiLimit: 10000 });
-  const server = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
+  const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   t.after(async () => {
     server.close();

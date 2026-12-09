@@ -28,7 +28,7 @@ test('보결: 시안만 있고 확정 없으면 수업 목록 has_timetable=fals
   const draft = await build('draft', '시안');
   const done = await build('done', '확정');
   const app = createApp(pool, { testMode: true, cookieSecure: false, loginLimit: 1000, apiLimit: 10000 });
-  const server = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
+  const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   t.after(async () => { server.close(); await cleanupOrgs(pool, [draft.org, done.org], tag); await pool.end(); });
   const client = async (o, login) => {

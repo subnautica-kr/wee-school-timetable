@@ -135,7 +135,7 @@ test('기관 경계: 다른 기관 ID 로 조회하면 404', { skip: !HAS_DB && 
   const attB = (await pool.query(`INSERT INTO attendance (org_id, term_id, membership_id, on_date, hours) VALUES ($1,$2,$3,'2026-11-03',1) RETURNING id`, [orgB, termB, memB])).rows[0].id;
 
   const app = createApp(pool, { testMode: true, cookieSecure: false, loginLimit: 1000, apiLimit: 10000 });
-  const server = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
+  const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   t.after(async () => {
     server.close();

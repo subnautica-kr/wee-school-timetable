@@ -24,7 +24,7 @@ test('감사 로그 보기: 자기 기관 것만 · 남의 기관/교직원 거�
   await ins(A, adminA, 'b.two');
   await ins(B, null, 'other.org');
   const app = createApp(pool, { testMode: true, cookieSecure: false, loginLimit: 1000, apiLimit: 10000 });
-  const server = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
+  const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   t.after(async () => { server.close(); await cleanupOrgs(pool, [A, B], tag); await pool.end(); });
   const client = async (org, n) => {

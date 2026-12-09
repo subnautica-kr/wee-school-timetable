@@ -17,7 +17,7 @@ async function boot(t) {
   const orgs = [];
   const mkOrg = async (name, config = {}) => { const id = (await pool.query(`INSERT INTO org (name, kind, config) VALUES ($1,'초',$2::jsonb) RETURNING id`, [`${tag}-${name}`, JSON.stringify(config)])).rows[0].id; orgs.push(id); return id; };
   const app = createApp(pool, { testMode: true, cookieSecure: false, loginLimit: 1000, apiLimit: 10000 });
-  const server = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
+  const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   const superBefore = await getSetting(pool, SETTING.CONTACT_SUPER);
   t.after(async () => {
