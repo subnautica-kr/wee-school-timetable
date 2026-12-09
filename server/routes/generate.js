@@ -124,13 +124,17 @@ export function generateRouter(pool) {
     return (await pool.query(`SELECT id, term_id, name, status, starts_on FROM timetable WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL AND ($3::boolean OR status = $4)`, [tid.data, req.orgId, ...draftParams(req)])).rows[0] ?? null;
   };
   const myMembership = async (req) => (await pool.query(`SELECT id FROM membership WHERE org_id = $1 AND user_id = $2 AND deleted_at IS NULL`, [req.orgId, req.session.userId])).rows[0];
-  // 칸들이 가리키는 id 중 이 기관 것이 아닌(반은 이 학기 것이 아닌) 칸을 가려낸다 — 틀린 칸만 빼고 저장(T-1476 · 런8·15)
+  // 칸들이 가리키는 id 중 틀린(반은 이 학기 것이 아닌) 칸을 가려낸다. 남의 기관 것이 하나라도 있으면 null — 틀린 칸만 빼고 저장(T-1476 · 런8·15)
   async function badRefCells(orgId, termId, cells) {
     const bad = new Set();
     for (const [col, table] of Object.entries(REF_TABLE)) {
       const ids = [...new Set(cells.map((c) => c[col]).filter(Boolean).map(Number))];
       if (!ids.length) continue;
-      const { rows } = await pool.query(`SELECT id FROM ${table} WHERE id = ANY($1::bigint[]) AND org_id = $2 AND deleted_at IS NULL${col === 'classroom_id' ? ' AND term_id = $3' : ''}`, col === 'classroom_id' ? [ids, orgId, termId] : [ids, orgId]);
+      // 남의 기관 것을 가리키면 기관 경계 — 저장 안 하고 404(null). 우리 기관 안의 틀림(지난 학기 반·지운 것·없는 id)만 칸을 뺀다
+      if ((await pool.query(`SELECT 1 FROM ${table} WHERE id = ANY($1::bigint[]) AND org_id <> $2 LIMIT 1`, [ids, orgId])).rowCount) return null;
+      const { rows } = col === 'classroom_id'
+        ? await pool.query(`SELECT id FROM ${table} WHERE id = ANY($1::bigint[]) AND org_id = $2 AND deleted_at IS NULL AND term_id = $3`, [ids, orgId, termId])
+        : await pool.query(`SELECT id FROM ${table} WHERE id = ANY($1::bigint[]) AND org_id = $2 AND deleted_at IS NULL`, [ids, orgId]);
       const ok = new Set(rows.map((x) => Number(x.id)));
       for (const c of cells) if (c[col] && !ok.has(Number(c[col]))) bad.add(c);
     }
@@ -230,6 +234,7 @@ export function generateRouter(pool) {
       }
       // 참조가 틀린 칸(남의 기관 것 · 지난 학기 반 · 지운 것)도 통째 거부 대신 그 칸만 뺀다
       const badSet = await badRefCells(req.orgId, (await currentTerm(pool, req.orgId)).id, cells);
+      if (!badSet) return notFound(res);
       if (badSet.size) {
         for (const c of badSet) dropped.push({ classroom_id: c.classroom_id, weekday: c.weekday, period: c.period, why: 'ref' });
         cells.splice(0, cells.length, ...cells.filter((c) => !badSet.has(c)));
