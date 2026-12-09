@@ -118,6 +118,13 @@ test('4 캡차 스위치: 저장하면 가입 쪽이 읽고(켜면 캡차 값 �
   assert.equal(now.suspicious - base.suspicious, 6);
   assert.equal(now.sources - base.sources, 1);
   assert.equal(now.attempts - base.attempts, 8);
+  // T-1438: 맞는 코드로 학교 한도에 세는 줄(org_id 가 참)은 주소별 의심 집계에서 뺀다
+  const oid = (await one(pool, `SELECT id FROM org ORDER BY id LIMIT 1`)).id;
+  await pool.query(`INSERT INTO signup_attempt (ip_hash, org_id) SELECT $1, $2 FROM generate_series(1, 7)`, [`${tag}-school`, oid]);
+  const after = (await sys.call('GET', '/api/admin/signup-watch')).json;
+  assert.equal(after.attempts, now.attempts, '학교 몫은 안 센다');
+  assert.equal(after.suspicious, now.suspicious);
+  assert.equal(after.sources, now.sources);
   await pool.query(`DELETE FROM signup_attempt WHERE ip_hash LIKE $1`, [`${tag}-%`]);
 });
 
