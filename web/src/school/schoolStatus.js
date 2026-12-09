@@ -40,3 +40,18 @@ export function schoolOneLineKey(st) {
   const classes = st?.steps?.find((s) => s.key === 'school')?.extra?.classes ?? 0;
   return classes > 0 ? 'school.oneline.school_has_class' : 'school.oneline.school_no_class';
 }
+
+// 시수표 탭 한 줄 — 줄이 없으면 받는 법, 있으면 줄 수. 아직 못 받았으면 늘 맞는 풀이 한 줄
+export function loadsOneLine(st) {
+  const n = st?.steps?.find((s) => s.key === 'loads')?.count;
+  if (n == null) return { key: 'loads_plain', vars: {} };
+  return n > 0 ? { key: 'loads_has', vars: { 줄: n } } : { key: 'loads_none', vars: {} }; // 문구-예외: 문구 변수 이름
+}
+
+// 자동 생성 화면 한 줄 — 시간표가 있으면 개수, 시수표가 다 들어 준비되면 만들기 안내, 아니면 시수표 안내
+export function genOneLine(st) {
+  if (!st) return { key: 'gen_wait', vars: {} };
+  const n = st.steps?.find((s) => s.key === 'generate')?.count ?? 0;
+  if (n > 0) return { key: 'gen_has', vars: { 개수: n } }; // 문구-예외: 문구 변수 이름
+  return { key: st.ready ? 'gen_ready' : 'gen_none', vars: {} };
+}

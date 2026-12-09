@@ -65,7 +65,7 @@ test('화면 약속: 확인창은 모달 · 탭 이름표에 낱말 풀이 없�
   assert.ok(!/window\.confirm/.test(src('web/src/grid/Guide.jsx')));
   const sp = src('web/src/school/SchoolPage.jsx');
   assert.ok(!/<Tabs\.Tab[^>]*><Term/.test(sp));
-  for (const tab of ['loads', 'pins', 'rules']) assert.ok(sp.includes(`<TabIntro tab="${tab}"`));
+  for (const id of ['loads-one-line', 'pins-one-line', 'rules-one-line']) assert.ok(sp.includes(id), id); // 소개 상자 대신 한 줄(T-1478)
   assert.ok(src('web/src/operations/Rooms.jsx').includes('rooms-empty'));
   const ag = src('shared/text/generate.js');
   assert.ok(ag.includes(tx('generate.gen_intro.soft_off')));

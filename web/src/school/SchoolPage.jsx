@@ -9,9 +9,9 @@ import { GRADE_CEIL, periodsMax } from '../../../shared/periods.js';
 
 // 학교 기본 · 전담·비교과 · 시수표 · 고정·금지 · 규칙 수위 거부 없이 저장하고 알림만 띄운다.
 import { useOrgConfig } from '../orgConfig.js';
-import Term from '../Term.jsx';
 import { SCHOOL_TAB_FEATURE, visibleTabs } from '../features.js';
-import { MenuIntro } from '../grid/Guide.jsx';
+import OneLine from '../OneLine.jsx';
+import { schoolStatusStore, loadsOneLine, useSchoolStatus } from './schoolStatus.js';
 import { useConfirm } from '../Confirm.jsx';
 import { cascadeOpts, useDelete } from '../DeleteDialog.jsx';
 import { pickerRows } from '../admin/teacherSettingsView.js';
@@ -255,7 +255,8 @@ function ClassTable({ P, admin, classes, reload, setError }) {
 function Basics({ P, admin, seed }) {
   const org = useOrgConfig(P); // 기관 설정: 학기 시작 달·상한(넘으면 경고만 — 입력은 막지 않음)
   const [term, reloadTerm] = useLoad(`${P}/term`);
-  const [classes, reloadC] = useLoad(`${P}/classrooms`);
+  const [classes, reloadClasses] = useLoad(`${P}/classrooms`);
+  const reloadC = () => { schoolStatusStore.refresh(P); return reloadClasses(); }; // 반 수가 바뀌면 한 줄 상태도 새로
   const [cfg, reloadCfg] = useLoad(`${P}/school/periods`);
   const [del, delBox] = useDelete();
   const [grade, setGrade] = useState(1);
@@ -387,7 +388,8 @@ function VacantBox({ P, admin, people, focus, onChanged }) {
 
 function Loads({ P, admin, focus, classId, onAllClasses }) {
   const org = useOrgConfig(P);
-  const [d, reload, err] = useLoad(`${P}/loads`);
+  const [d, reloadLoads, err] = useLoad(`${P}/loads`);
+  const reload = () => { schoolStatusStore.refresh(P); return reloadLoads(); }; // 시수표가 바뀌면 한 줄 상태도 새로
   const [people] = useLoad(`${P}/specialists`);
   const [subjects] = useLoad(`${P}/subjects`);
   const [classes] = useLoad(`${P}/classrooms`);
@@ -514,7 +516,8 @@ function Loads({ P, admin, focus, classId, onAllClasses }) {
 function Pins({ P, admin, kind }) {
   const org = useOrgConfig(P);
   const DAYS = org.weekdays;
-  const [pins, reload, err] = useLoad(`${P}/pins?target_kind=${encodeURIComponent(kind)}`);
+  const [pins, reloadPins, err] = useLoad(`${P}/pins?target_kind=${encodeURIComponent(kind)}`);
+  const reload = () => { schoolStatusStore.refresh(P); return reloadPins(); };
   const [people] = useLoad(`${P}/specialists`);
   const [classes] = useLoad(`${P}/classrooms`);
   const [rooms] = useLoad(`${P}/special-rooms`);
@@ -580,8 +583,13 @@ function Rules({ P, admin }) {
   );
 }
 
-// 하위 탭 첫 방문 카드 — 그 탭 기능(loads·pins·levels) 소개. 메뉴 안내와 따로 한 번씩
-const TabIntro = ({ tab, user, features }) => <MenuIntro menu={`school:${tab}`} pitchKey={SCHOOL_TAB_FEATURE[tab]} user={user} features={features} />;
+// 하위 탭 위 한 줄 — 소개 상자 대신(T-1478). 시수표 탭만 상태(줄 수)에 따라 바뀐다
+const TabLine = ({ k, testid }) => <OneLine text={t(`school.oneline.${k}`)} helpScreen={SCHOOL_TAB_FEATURE[k]} testid={testid} />;
+function LoadsLine({ P }) {
+  const { st } = useSchoolStatus(P);
+  const { key, vars } = loadsOneLine(st);
+  return <OneLine text={t(`school.oneline.${key}`, vars)} helpScreen="loads" testid="loads-one-line" />;
+}
 
 export default function SchoolPage({ user, goTab, focus, setupGo }) {
   const P = `/orgs/${user.orgId}`;
@@ -621,16 +629,16 @@ export default function SchoolPage({ user, goTab, focus, setupGo }) {
       {admin && <Tabs.Panel value="setup" pt="md"><SchoolSetup P={P} goOld={goOld} go={go} onMakeGroup={makeGroup} /></Tabs.Panel>}
       {has('basic') && <Tabs.Panel value="basic" pt="md"><Basics P={P} admin={admin} seed={groupSeed} /></Tabs.Panel>}
       {has('spec') && <Tabs.Panel value="spec" pt="md"><Specialists P={P} admin={admin} /></Tabs.Panel>}
-      {has('loads') && <Tabs.Panel value="loads" pt="md"><TabIntro tab="loads" user={user} features={features} /><Text size="sm" c="dimmed" mb="sm"><Term k={t('school.tabs.loads')}>{t('school.tabs.loads')}</Term>{t('school.tabs.loads_intro')}</Text><SetupLink step="loads" onGo={goSetup} /><Loads P={P} admin={admin} focus={focus} classId={route[0] === 'school' && route[1] === 'loads' ? route[2] : null} onAllClasses={() => setTab('loads')} /></Tabs.Panel>}
+      {has('loads') && <Tabs.Panel value="loads" pt="md"><LoadsLine P={P} /><SetupLink step="loads" onGo={goSetup} /><Loads P={P} admin={admin} focus={focus} classId={route[0] === 'school' && route[1] === 'loads' ? route[2] : null} onAllClasses={() => setTab('loads')} /></Tabs.Panel>}
       {has('pins') && <Tabs.Panel value="pins" pt="md">
-        <TabIntro tab="pins" user={user} features={features} />
+        <TabLine k="pins" testid="pins-one-line" />
         <SetupLink step="pins" onGo={goSetup} />
         <Tabs value={pinKind} onChange={(k) => goRoute(['school', 'pins', k])} keepMounted={false}>
           <Tabs.List>{[PIN.TEACHER, PIN.CLASS, PIN.ROOM].map((k) => <Tabs.Tab key={k} value={k}>{valueName('pin.target_kind', k)}</Tabs.Tab>)}</Tabs.List>
           {[PIN.TEACHER, PIN.CLASS, PIN.ROOM].map((k) => <Tabs.Panel key={k} value={k} pt="md"><Pins P={P} admin={admin} kind={k} /></Tabs.Panel>)}
         </Tabs>
       </Tabs.Panel>}
-      {has('rules') && <Tabs.Panel value="rules" pt="md"><TabIntro tab="rules" user={user} features={features} /><Rules P={P} admin={admin} /></Tabs.Panel>}
+      {has('rules') && <Tabs.Panel value="rules" pt="md"><TabLine k="rules" testid="rules-one-line" /><Rules P={P} admin={admin} /></Tabs.Panel>}
     </Tabs>
   );
 }

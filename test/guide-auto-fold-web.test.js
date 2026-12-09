@@ -25,16 +25,14 @@ test('배지 숫자: 안내성 소식은 빼고 할 일 건수 + 내가 할 일 
   assert.ok(ACTION_KINDS.length >= 3);
 });
 
-test('닫기를 눌러야 사라지는 다섯이 없다 — 순서 안내·소개 상자·홈 화면 추가·새 버전 점·종의 새', () => {
+test('닫기를 눌러야 사라지는 다섯이 없다 — 순서 안내·홈 화면 추가·새 버전 점·종의 새', () => {
   const screens = src('web/src/admin/Screens.jsx');
   assert.ok(!/ORDER_KEY[^;]*localStorage\.setItem|setItem\(ORDER_KEY|setItem\(A2HS_KEY/.test(screens), '직접 쓰는 닫기 저장이 없다');
   assert.match(screens, /useSeenOnce\(ORDER_KEY/);
   assert.match(screens, /useSeenOnce\(A2HS_KEY/);
   assert.ok(!/withCloseButton onClose=\{close\}/.test(screens));
   const guide = src('web/src/grid/Guide.jsx');
-  assert.match(guide, /isFirstView\(readSeen\(key\)\)/);
-  assert.match(guide, /useEffect\(\(\) => \{ if \(first && k\) writeSeen\(key\)/, '처음 보는 순간 「봤다」를 적는다');
-  assert.match(guide, /useState\(first\)/, '처음에만 펼쳐 있다');
+  assert.doesNotMatch(guide, /MenuIntro|isFirstView|writeSeen\(/, '소개 상자와 「처음 봤나」 기억을 걷었다(T-1478)');
   const hist = src('web/src/admin/VersionHistory.jsx');
   assert.match(hist, /writeSeenVersion\(__APP_VERSION__\)/);
   const bell = src('web/src/admin/Bell.jsx');

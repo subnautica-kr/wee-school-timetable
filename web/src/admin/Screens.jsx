@@ -24,9 +24,11 @@ import BoardModal from '../board/BoardModal.jsx';
 import { hasNewVersion } from '../changelog.js';
 import { onSeenVersion, readSeenVersion } from '../seenVersion.js';
 import { useSeenOnce } from '../useSeenOnce.js';
+import OneLine from '../OneLine.jsx';
+import { genOneLine, useSchoolStatus } from '../school/schoolStatus.js';
 import { useWelcomeState } from '../welcomeState.js';
 import FeatureBoard from '../settings/FeatureBoard.jsx';
-import { HelpModal, MenuIntro, Welcome } from '../grid/Guide.jsx';
+import { HelpModal, Welcome } from '../grid/Guide.jsx';
 import { orderLine } from '../../../shared/feature-guide.js';
 import Attendance from '../attendance/Attendance.jsx';
 import Substitute from '../operations/Substitute.jsx';
@@ -59,12 +61,25 @@ function OrderHint({ features }) {
   return <Text size="sm" c="dimmed" mb="sm" className="no-print">{orderText(features)}</Text>;
 }
 
-const IntroCtx = createContext(null); // 첫 방문 안내 카드에 필요한 {user, features}
+const IntroCtx = createContext(null); // 화면 위 한 줄에 필요한 {user, features, admin}
+// 화면 위 한 줄(T-1478) — 소개 상자 대신. 글 한 줄 + 「도움말에서 보기」(그 화면 소개로 열린다). 관리자에게만 「도움말에서 보기」가 붙는다
+const LINE = { roster: 'school.oneline.roster', softset: 'school.oneline.softset' }; // 상태와 상관없이 늘 같은 줄인 화면
+const HELP_KEY = { roster: 'setup', gen: 'gen', softset: 'soft', orgcfg: 'orgcfg', out: 'output', att: 'att', sub: 'sub', rooms: 'rooms', audit: 'audit' }; // 화면 → 도움말 소개 키(없으면 도움말 맨 위)
+// 자동 생성 화면의 한 줄은 상태에 따라 바뀐다 — 상태 공용 자리를 쓴다
+function GenLine({ P, help }) {
+  const { st } = useSchoolStatus(P);
+  const { key, vars } = genOneLine(st);
+  return <OneLine text={t(`school.oneline.${key}`, vars)} helpScreen={help} testid="gen-one-line" />;
+}
 function Panel({ v, hint, children }) {
   const ctx = useContext(IntroCtx);
-  // 기능 소개 카드는 기능을 켜고 끄는 관리자에게만 — 교직원 첫 화면은 내 시간표가 맨 위(T-1342)
-  // 화면마다 설명은 한 줄(hint) — 소개 상자는 그 줄 곁 단추로 펴고 접는다(처음 한 번만 펼쳐 있다 · T-1409w)
-  return <Tabs.Panel value={v}>{ctx?.admin ? <MenuIntro menu={v} user={ctx.user} features={ctx.features} hint={hint} /> : hint && <Text size="sm" c="dimmed" mb="sm" className="no-print">{hint}</Text>}{children}</Tabs.Panel>;
+  // 교직원 화면은 지금도 한 줄(탭 힌트)뿐이라 그대로(T-1342). 학교 자료는 안쪽 탭마다 자기 한 줄을 단다
+  const help = HELP_KEY[v] ?? '';
+  let top = null;
+  if (ctx?.admin && v === 'gen') top = <GenLine P={`/orgs/${ctx.user.orgId}`} help={help} />;
+  else if (ctx?.admin && v !== 'school') top = <OneLine text={LINE[v] ? t(LINE[v]) : hint} helpScreen={help} testid="screen-one-line" />;
+  else if (!ctx?.admin && hint) top = <Text size="sm" c="dimmed" className="no-print">{hint}</Text>;
+  return <Tabs.Panel value={v}>{top && <div className="no-print" style={{ marginBottom: 'var(--mantine-spacing-sm)' }}>{top}</div>}{children}</Tabs.Panel>;
 }
 
 // 기관 화면 탭 — 폰도 위쪽 탭 한 줄을 그대로 두고 가로로 밀어 넘긴다. 메뉴를 보여 주는 곳은 이 한 줄뿐(「내 정보」 안 나머지 메뉴 카드는 같은 메뉴를 두 번 보여 줘서 뺐다, T-1215)
