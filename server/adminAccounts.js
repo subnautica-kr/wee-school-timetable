@@ -51,7 +51,7 @@ export function adminAccounts(pool) {
     // 최근 하루 가입 시도 — 한 곳에서 SUSPECT_TRIES 번 넘게 두드린 것을 의심으로 센다. 캡차 스위치 상태도 같이.
     watch: wrap(async (req, res) => {
       const s = (await pool.query(
-        `WITH a AS (SELECT ip_hash, count(*)::int AS n FROM signup_attempt WHERE at > now() - interval '1 day' GROUP BY ip_hash)
+        `WITH a AS (SELECT ip_hash, count(*)::int AS n FROM signup_attempt WHERE org_id IS NULL AND at > now() - interval '1 day' GROUP BY ip_hash)
          SELECT COALESCE(sum(n), 0)::int AS attempts,
                 COALESCE(sum(n) FILTER (WHERE n >= $1), 0)::int AS suspicious,
                 (count(*) FILTER (WHERE n >= $1))::int AS sources FROM a`,

@@ -11,9 +11,9 @@ export async function audit(db, { orgId = null, userId = null, action, table = n
   }
 }
 
-// 그 사람의 세션을 다 끊는다(keepSid 는 남김). 비밀번호 변경·초기화·역할 내림·잠금 때.
+// 그 사람의 세션을 다 끊는다(keepSid 는 남김). 학교 고르기 전 세션(pending.id)도 포함(T-1438). 비밀번호 변경·초기화·역할 내림·잠금 때.
 export async function killSessions(db, userId, keepSid = null) {
-  await db.query(`DELETE FROM session WHERE (sess->>'userId') = $1 AND sid <> COALESCE($2, '')`, [String(userId), keepSid]);
+  await db.query(`DELETE FROM session WHERE ((sess->>'userId') = $1 OR (sess->'pending'->>'id') = $1) AND sid <> COALESCE($2, '')`, [String(userId), keepSid]);
 }
 
 // 그 기관으로 로그인한 세션을 다 끊는다(기관 중지 때 — 로그인만 막으면 열린 세션이 계속 산다).
