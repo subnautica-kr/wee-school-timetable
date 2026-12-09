@@ -419,7 +419,7 @@ export default function SchoolSetup({ P, goOld, go, onMakeGroup, onHelp }) {
             <Button variant="subtle" size="xs" onClick={load}>{t('school.wizard_btn.recheck')}</Button>
           </Group>
           <Text size="sm" c="dimmed"><T k="school.wizard_step.check" /></Text>
-          {st.issueTotal === 0 ? <Text size="sm" c="green">{t('school.wizard_check.all_ok')}</Text> : <Text size="sm" c="orange">{issuesText}</Text>}
+          {chk.unchecked ? <Text size="sm" c="dimmed" data-testid="check-nothing">{t('school.wizard_check.nothing')}</Text> : st.issueTotal === 0 ? <Text size="sm" c="green">{t('school.wizard_check.all_ok')}</Text> : <Text size="sm" c="orange">{issuesText}</Text>}
           {(st.similar || []).map((g) => (
             <Alert key={g.key} color="blue" data-testid="similar-room">
               <Stack gap={4}>
