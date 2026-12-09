@@ -133,7 +133,7 @@ const GATHER_NO = /^(×|x|n|no|0|false|끔|아니요|아니오)$/i;
 const readGather = (s) => (!s || GATHER_NO.test(s) ? { set: { gather_by_subject: false } } : GATHER_YES.test(s) ? { set: { gather_by_subject: true } } : { error: t('roster.excel_err.gather') });
 // 선생님마다 다른 생성 세부값 넷(T-1457) — 칸이 하나라도 찬 학교인가. 엑셀 열이 이 학교 파일에만 나온다(읽기는 열이 있으면 언제나).
 export const genPrefsOn = async (db, orgId) => !!(await db.query(
-  `SELECT 1 FROM membership WHERE org_id = $1 AND deleted_at IS NULL AND (gen_max_consec IS NOT NULL OR gen_max_per_day IS NOT NULL OR gen_day_mode IS NOT NULL OR gen_one_subject_day IS NOT NULL) LIMIT 1`, [orgId])).rows[0];
+  `SELECT 1 FROM membership WHERE org_id = $1 AND deleted_at IS NULL AND (gen_max_consec IS NOT NULL OR gen_max_per_day IS NOT NULL OR gen_day_mode IS NOT NULL OR gen_one_subject_day IS NOT NULL OR tier IS NOT NULL) LIMIT 1`, [orgId])).rows[0];
 // 빈칸 = NULL(학교 기본) · 열이 아예 없는 옛 파일(noColumn)은 새 줄에도 손 안 댐 · 틀린 값은 keep — 그 칸만 오류로 하고 줄의 나머지는 들어간다
 const readGenNum = (col, labelKey) => (s, ctx, cells, noColumn) => {
   if (noColumn) return { set: {} };
@@ -144,7 +144,9 @@ const readGenNum = (col, labelKey) => (s, ctx, cells, noColumn) => {
 const DAY_MODES = Object.values(DAY_MODE);
 const readGenMode = (s, ctx, cells, noColumn) => (noColumn ? { set: {} } : !s ? { set: { gen_day_mode: null } } : DAY_MODES.includes(s) ? { set: { gen_day_mode: s } } : { error: t('roster.excel_err.gen_day_mode'), keep: true });
 const readGenOne = (s, ctx, cells, noColumn) => (noColumn ? { set: {} } : !s ? { set: { gen_one_subject_day: null } } : GATHER_YES.test(s) ? { set: { gen_one_subject_day: true } } : GATHER_NO.test(s) ? { set: { gen_one_subject_day: false } } : { error: t('roster.excel_err.gen_one_subject'), keep: true });
-const GEN_KEYS = ['genConsec', 'genPerDay', 'genDayMode', 'genOneSubject'];
+// 교사 티어(T-1465) — 1·2·3 · 빈칸 = 미정(NULL) · 열이 없는 옛 파일은 새 줄에도 손 안 댐 · 틀린 값은 그 칸만 오류
+const readTier = (s, ctx, cells, noColumn) => (noColumn ? { set: {} } : !s ? { set: { tier: null } } : /^[123]$/.test(s) ? { set: { tier: Number(s) } } : { error: t('roster.excel_err.tier'), keep: true });
+const GEN_KEYS = ['genConsec', 'genPerDay', 'genDayMode', 'genOneSubject', 'tier'];
 export const rosterSpec = {
   name: 'roster',
   get sheet() { return t('roster.excel.sheet'); },
@@ -173,6 +175,7 @@ export const rosterSpec = {
     headed(RO, 'genPerDay', true, { dbcols: ['gen_max_per_day'], read: readGenNum('gen_max_per_day', 'roster.gen_field.max_per_day') }, 'gen_per_day'),
     headed(RO, 'genDayMode', true, { dbcols: ['gen_day_mode'], list: () => DAY_MODES, read: readGenMode }, 'gen_day_mode'),
     headed(RO, 'genOneSubject', true, { dbcols: ['gen_one_subject_day'], list: () => [t('school.excel.yes_mark'), '×'], read: readGenOne }, 'gen_one_subject'),
+    headed(RO, 'tier', true, { dbcols: ['tier'], list: () => ['1', '2', '3'], read: readTier }),
   ],
   colsFor(ctx) { return this.cols.filter((c) => (c.key === 'gather' ? ctx?.gatherOn : !GEN_KEYS.includes(c.key) || ctx?.genPrefsOn)); },
   context: async (db, orgId) => ({ cfg: await loadConfig(db, orgId), rooms: await homeRooms(db, orgId), gatherOn: await gatherOn(db, orgId), genPrefsOn: await genPrefsOn(db, orgId) }),
@@ -213,16 +216,16 @@ export const rosterSpec = {
     const rooms = await homeRooms(db, orgId);
     const homeOf = (id) => rooms.filter((r) => r.home === id).map((r) => `${r.grade}-${r.class_no}`).join(', ');
     return (await db.query(
-    `SELECT m.id, m.name, m.duty, to_char(m.birth_date, 'YYYY-MM-DD') AS birth, u.login_id, m.gather_by_subject AS gather, m.gen_max_consec, m.gen_max_per_day, m.gen_day_mode, m.gen_one_subject_day FROM membership m LEFT JOIN app_user u ON u.id = m.user_id AND u.deleted_at IS NULL WHERE m.org_id = $1 AND m.deleted_at IS NULL AND m.role <> '시스템관리자' ORDER BY m.name, m.id`, // 문구-예외: 저장 값
+    `SELECT m.id, m.name, m.duty, to_char(m.birth_date, 'YYYY-MM-DD') AS birth, u.login_id, m.gather_by_subject AS gather, m.gen_max_consec, m.gen_max_per_day, m.gen_day_mode, m.gen_one_subject_day, m.tier FROM membership m LEFT JOIN app_user u ON u.id = m.user_id AND u.deleted_at IS NULL WHERE m.org_id = $1 AND m.deleted_at IS NULL AND m.role <> '시스템관리자' ORDER BY m.name, m.id`, // 문구-예외: 저장 값
     [orgId],
   )).rows.map((r) => ({ id: Number(r.id), text: { name: r.name ?? '', duty: r.duty ?? '', homeroom: homeOf(Number(r.id)), birth: r.birth ?? '', loginId: r.login_id ?? '', gather: r.gather ? t('school.excel.yes_mark') : '',
     genConsec: r.gen_max_consec == null ? '' : String(r.gen_max_consec), genPerDay: r.gen_max_per_day == null ? '' : String(r.gen_max_per_day), genDayMode: r.gen_day_mode ?? '',
-    genOneSubject: r.gen_one_subject_day == null ? '' : r.gen_one_subject_day ? t('school.excel.yes_mark') : '×' },
-    set: { name: r.name, duty: r.duty, birth_date: r.birth, gather_by_subject: !!r.gather, gen_max_consec: r.gen_max_consec, gen_max_per_day: r.gen_max_per_day, gen_day_mode: r.gen_day_mode, gen_one_subject_day: r.gen_one_subject_day } }));
+    genOneSubject: r.gen_one_subject_day == null ? '' : r.gen_one_subject_day ? t('school.excel.yes_mark') : '×', tier: r.tier == null ? '' : String(r.tier) },
+    set: { name: r.name, duty: r.duty, birth_date: r.birth, gather_by_subject: !!r.gather, gen_max_consec: r.gen_max_consec, gen_max_per_day: r.gen_max_per_day, gen_day_mode: r.gen_day_mode, gen_one_subject_day: r.gen_one_subject_day, tier: r.tier } }));
   },
   insert: async (db, orgId, set) => Number((await db.query(
-    `INSERT INTO membership (org_id, role, name, duty, birth_date, gather_by_subject, gen_max_consec, gen_max_per_day, gen_day_mode, gen_one_subject_day) VALUES ($1, '교직원', $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`, // 문구-예외: 저장 값
-    [orgId, set.name, set.duty ?? null, set.birth_date ?? null, set.gather_by_subject ?? false, set.gen_max_consec ?? null, set.gen_max_per_day ?? null, set.gen_day_mode ?? null, set.gen_one_subject_day ?? null],
+    `INSERT INTO membership (org_id, role, name, duty, birth_date, gather_by_subject, gen_max_consec, gen_max_per_day, gen_day_mode, gen_one_subject_day, tier) VALUES ($1, '교직원', $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`, // 문구-예외: 저장 값
+    [orgId, set.name, set.duty ?? null, set.birth_date ?? null, set.gather_by_subject ?? false, set.gen_max_consec ?? null, set.gen_max_per_day ?? null, set.gen_day_mode ?? null, set.gen_one_subject_day ?? null, set.tier ?? null],
   )).rows[0].id),
 };
 
