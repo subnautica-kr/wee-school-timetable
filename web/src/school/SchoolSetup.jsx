@@ -110,7 +110,8 @@ export function WidePanel({ S, P, onChanged, others, seed, bare }) {
   const dropText = pv?.drop > 0 ? t('school.wide_up.ask_drop', { 개수: pv.drop }) : '';
   const newText = newNames.length ? t('school.load_upload.new_names', { 개수: newNames.length, 이름: newNames.join(', ') }) : '';
   const maybeText = pv?.similar?.length ? t('school.setup_names.maybe_same', { 쌍: pairText(pv.similar) }) : '';
-  const errLines = (pv?.errors || []).slice(0, 8).map((x) => t('school.wizard_msg.error_line', { 줄: x.line, 칸: x.col ?? '', 사유: x.msg ?? '' })); // 문구-예외: 문구 변수 이름
+  // 「새로 만들 이름」 줄이 이미 말한 이름은 줄별 「찾지 못했어요」에서 뺀다(T-1492 ⑧)
+  const errLines = (pv?.errors || []).filter((x) => !(x.unknown && newNames.includes(x.unknown.value))).slice(0, 8).map((x) => t('school.wizard_msg.error_line', { 줄: x.line, 칸: x.col ?? '', 사유: x.msg ?? '' })); // 문구-예외: 문구 변수 이름
   const goText = t(pv?.drop > 0 ? 'school.wide_up.apply_drop' : 'school.wide_up.apply');
   const total = pv ? pv.add + pv.change + pv.remove : 0;
   return (

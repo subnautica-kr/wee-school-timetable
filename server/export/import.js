@@ -311,7 +311,11 @@ export async function makeWorkbook(specs, data, { ctx = {}, path = 'board', cust
 // 엑셀 → { 시트 이름: 줄[][] } (칸은 글자로)
 export async function readWorkbook(buf) {
   const wb = new ExcelJS.Workbook();
-  try { await wb.xlsx.load(buf); } catch { throw err(400, 'school.excel_err.not_xlsx'); }
+  try { await wb.xlsx.load(buf); } catch (e) {
+    // log only the original error kind (name + first 120 chars of message) before it is folded into not_xlsx; never file content or school names (T-1492)
+    console.warn(`[readWorkbook] xlsx.load failed: ${e?.name ?? typeof e}: ${String(e?.message ?? '').slice(0, 120)}`);
+    throw err(400, 'school.excel_err.not_xlsx');
+  }
   const out = {};
   for (const ws of wb.worksheets) {
     const rows = [];
