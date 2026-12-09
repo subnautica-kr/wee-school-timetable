@@ -584,11 +584,11 @@ function Rules({ P, admin }) {
 }
 
 // 하위 탭 위 한 줄 — 소개 상자 대신(T-1478). 시수표 탭만 상태(줄 수)에 따라 바뀐다
-const TabLine = ({ k, testid }) => <OneLine text={t(`school.oneline.${k}`)} helpScreen={SCHOOL_TAB_FEATURE[k]} testid={testid} />;
-function LoadsLine({ P }) {
+const TabLine = ({ k, testid, link }) => <OneLine text={t(`school.oneline.${k}`)} helpScreen={SCHOOL_TAB_FEATURE[k]} testid={testid} link={link} />;
+function LoadsLine({ P, link }) {
   const { st } = useSchoolStatus(P);
   const { key, vars } = loadsOneLine(st);
-  return <OneLine text={t(`school.oneline.${key}`, vars)} helpScreen="loads" testid="loads-one-line" />;
+  return <OneLine text={t(`school.oneline.${key}`, vars)} helpScreen="loads" testid="loads-one-line" link={link} />;
 }
 
 export default function SchoolPage({ user, goTab, focus, setupGo }) {
@@ -629,10 +629,9 @@ export default function SchoolPage({ user, goTab, focus, setupGo }) {
       {admin && <Tabs.Panel value="setup" pt="md"><SchoolSetup P={P} goOld={goOld} go={go} onMakeGroup={makeGroup} /></Tabs.Panel>}
       {has('basic') && <Tabs.Panel value="basic" pt="md"><Basics P={P} admin={admin} seed={groupSeed} /></Tabs.Panel>}
       {has('spec') && <Tabs.Panel value="spec" pt="md"><Specialists P={P} admin={admin} /></Tabs.Panel>}
-      {has('loads') && <Tabs.Panel value="loads" pt="md"><LoadsLine P={P} /><SetupLink step="loads" onGo={goSetup} /><Loads P={P} admin={admin} focus={focus} classId={route[0] === 'school' && route[1] === 'loads' ? route[2] : null} onAllClasses={() => setTab('loads')} /></Tabs.Panel>}
+      {has('loads') && <Tabs.Panel value="loads" pt="md"><LoadsLine P={P} link={<SetupLink step="loads" onGo={goSetup} />} /><Loads P={P} admin={admin} focus={focus} classId={route[0] === 'school' && route[1] === 'loads' ? route[2] : null} onAllClasses={() => setTab('loads')} /></Tabs.Panel>}
       {has('pins') && <Tabs.Panel value="pins" pt="md">
-        <TabLine k="pins" testid="pins-one-line" />
-        <SetupLink step="pins" onGo={goSetup} />
+        <TabLine k="pins" testid="pins-one-line" link={<SetupLink step="pins" onGo={goSetup} />} />
         <Tabs value={pinKind} onChange={(k) => goRoute(['school', 'pins', k])} keepMounted={false}>
           <Tabs.List>{[PIN.TEACHER, PIN.CLASS, PIN.ROOM].map((k) => <Tabs.Tab key={k} value={k}>{valueName('pin.target_kind', k)}</Tabs.Tab>)}</Tabs.List>
           {[PIN.TEACHER, PIN.CLASS, PIN.ROOM].map((k) => <Tabs.Panel key={k} value={k} pt="md"><Pins P={P} admin={admin} kind={k} /></Tabs.Panel>)}

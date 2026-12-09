@@ -394,10 +394,8 @@ export default function SchoolSetup({ P, goOld, go, onMakeGroup, onHelp }) {
   if (startCard.current === null) startCard.current = (byKey.school?.extra?.classes ?? 0) === 0; // 반이 없던 학교만 — 올린 뒤 카드가 사라지면 결과·되돌리기도 같이 사라지니 이 화면을 여는 동안은 그대로 둔다
   return (
     <Stack gap="sm" data-testid="school-setup">
-      <OneLine text={t(schoolOneLineKey(st))} onHelp={onHelp} testid="school-one-line" />
+      <OneLine text={`${t(schoolOneLineKey(st))} (${termText})`} onHelp={onHelp} testid="school-one-line" />
       {actErr && <Alert color="red">{actErr}</Alert>}
-      <Text size="sm"><T k="school.wizard.lead" /></Text>
-      <Text size="xs" c="dimmed">{termText}</Text>
       {startCard.current && (
         <Card withBorder padding="sm" data-testid="start-card">
           <Stack gap="xs">

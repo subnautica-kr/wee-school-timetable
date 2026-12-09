@@ -49,3 +49,15 @@ test('한 줄 문구에 「먼저」·「명단 … 다 넣었으면」 꼴이 �
 test('도움말 연결 키는 소개 글이 있는 키다', () => {
   for (const k of ['setup', 'gen', 'soft', 'orgcfg', 'output', 'att', 'sub', 'rooms', 'audit', 'loads', 'pins', 'levels']) assert.ok(PITCH[k], k);
 });
+
+test('T-1485 화면 위 안내는 한 줄: 넣기 링크는 한 줄 안 · 학교 자료 긴 문단 없음 · 올리기 설명은 접힘 안', () => {
+  const p = src('web/src/school/SchoolPage.jsx');
+  assert.doesNotMatch(p, /<\/?[A-Za-z]*Line [^>]*\/>\s*<SetupLink/, '링크가 한 줄 밖에 따로 서면 안 된다');
+  assert.equal((p.match(/link=\{<SetupLink/g) || []).length, 2, '시수표·고정 금지 둘 다 한 줄 안 링크');
+  assert.match(src('web/src/OneLine.jsx'), /wrap="wrap"/, '좁은 폭에서 줄바꿈');
+  const s = src('web/src/school/SchoolSetup.jsx');
+  assert.doesNotMatch(s, /school\.wizard\.lead/);
+  assert.match(s, /\(\$\{termText\}\)/, '학기 표시는 한 줄 안');
+  const u = src('web/src/school/LoadUpload.jsx');
+  assert.ok(u.indexOf('<Collapse') < u.indexOf('load_upload.intro_a'), '올리기 긴 설명은 접힘 안');
+});
