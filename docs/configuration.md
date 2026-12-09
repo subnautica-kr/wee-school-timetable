@@ -8,9 +8,9 @@
 |---|---|---|
 | `DATABASE_URL` | 없음(필수) | PostgreSQL 접속 주소. 없으면 서버가 시작하지 못한다(`server/db.js`) |
 | `SESSION_SECRET` | 없음(필수) | 세션 쿠키 서명 키. 쉼표로 여러 개를 주면 앞이 새 키, 뒤는 옛 키로 교체용이다(`server/app.js`) |
-| `DATA_KEY` | `SESSION_SECRET` 의 첫 값 | DB 에 넣는 일부 글(보결 사유·근태 메모)을 AES-256-GCM 으로 암호화하는 키의 근원. 잃으면 그 칸을 열 수 없다(`server/seal.js`). 둘 다 없으면 시험용 고정값을 쓰므로 운영에서는 반드시 설정한다 |
+| `DATA_KEY` | `SESSION_SECRET` 의 첫 값 | DB 에 넣는 일부 글(보결 사유·근태 메모)을 AES-256-GCM 으로 암호화하는 키의 근원. 잃으면 그 칸을 열 수 없다(`server/seal.js`). 둘 다 없으면 시험용 고정값을 쓰므로 운영에서는 반드시 설정한다. 비우거나 `.env.example` 의 예시 값 그대로면 서버 시작 때 경고 한 줄을 남긴다(값은 안 찍고 이름만) |
 | `<이름>_FILE` | 없음 | `DATABASE_URL`·`SESSION_SECRET`·`DATA_KEY` 는 값 대신 파일 경로를 `DATABASE_URL_FILE` 처럼 줄 수 있다. 파일이 있으면 그 내용(앞뒤 공백 제거)이 우선한다(`server/db.js` 의 `secret`) |
-| `PORT` | `3000` | 서버가 듣는 포트(`server/index.js`) |
+| `PORT` | `3000` | 서버가 듣는 포트(`server/index.js`). 건강 확인 주소는 둘이다: `/` 는 서버만, `/healthz/db` 는 DB 까지(`SELECT 1` 을 2초 안에 · 실패면 503). Render 의 건강 확인은 `/` 그대로 둔다 |
 | `COOKIE_SECURE` | `true` | 세션 쿠키의 `Secure` 속성. `false` 라고 적을 때만 끈다. HTTPS 가 아닌 개발 환경용(`server/app.js`) |
 | `TRUST_PROXY` | `1` | Express `trust proxy` 값. 숫자(프록시 단수) · `true` · `false` · `loopback` 같은 이름이나 주소 목록. 요청 제한이 클라이언트 IP 를 제대로 보려면 앞단 프록시 구성과 맞춘다(`server/app.js`) |
 | `WEB_DIST` | `web/dist` | 빌드된 화면 파일 폴더(`server/app.js`) |
