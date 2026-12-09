@@ -17,6 +17,7 @@ import { fail, failInput, inputFailer } from '../fail.js';
 import { t, 값이름 } from '../../shared/text/index.js';
 import { MEMBER_STATUS, MEMBER_STATUS_LOGIN, ROLE, USER_STATUS, DORMANT_REASON, TRANSFER_STATUS, UNLINKED_REASON, INVITE_KIND, LOGIN_STATE } from '../../shared/codes.js';
 import { linkAccount, unlinkAccount, withTx, hasPrimaryLine } from '../link.js';
+import { sendLinkRequest, orgRequests, withdrawLinkRequest, LINK_REQUEST_KIND } from '../linkRequest.js';
 import { homeOrgOf, requestTransfer } from './transfer.js';
 import { notify } from '../notify.js';
 import { resolveUntil, notifyConcurrent } from '../concurrent.js';
@@ -132,18 +133,20 @@ export function rosterRouter(pool) {
     }
   });
 
-  // 겸임 데려오기 — 다른 기관 사람을 ID 로 찾아 이 기관 소속으로 더한다(계정·비밀번호는 그대로). 감사 로그에 남는다.
+  // 겸임 데려오기 — 다른 기관 사람을 ID 로 찾아 이 기관 소속으로 더한다(계정·비밀번호는 그대로).
+  // 바로 더하지 않고 계정 주인에게 연결 요청(T-1440) — 주인이 승낙하면 그때 줄이 선다. 없는 아이디도 똑같이 202 { requested, requestId, loginId }.
+  // 이미 이 학교 명단에 있는 계정만 409 account_in_org(명단에 아이디가 보이는 사람이라 새로 드러나는 것이 없다).
   r.post('/concurrent', async (req, res, next) => {
     try {
       const p = z.object({ loginId: z.string().trim().regex(ID_RE), role: z.enum(ROLES).default(ROLE.STAFF) }).safeParse(req.body);
       if (!p.success) return fail(res, 400, 'common.err.bad_input');
-      const u = (await pool.query(`SELECT login_id, name FROM app_user WHERE lower(login_id) = lower($1) AND deleted_at IS NULL`, [p.data.loginId])).rows[0];
-      const none = () => fail(res, 404, 'roster.err.cannot_bring'); // 없음·이미 소속·실패를 한 응답으로(ID 존재 여부를 드러내지 않는다)
-      if (!u) return none();
-      const a = await createAccount(pool, { orgId: req.orgId, name: '', loginId: u.login_id, role: p.data.role, existing: 'add' });
-      if (a.error) return none();
-      await audit(pool, { ...me(req), action: 'roster.concurrent-add', table: 'membership', rowId: a.membershipId, after: { loginId: u.login_id, role: p.data.role } });
-      res.status(201).json({ id: a.membershipId, loginId: u.login_id, name: u.name, role: p.data.role });
+      const u = await userByLogin(p.data.loginId);
+      if (u && (await inOrg(pool, u.id, req.orgId))) return fail(res, 409, 'roster.err.account_in_org');
+      const out = await withTx(pool, (c) => sendLinkRequest(c, {
+        orgId: req.orgId, loginId: p.data.loginId, kind: LINK_REQUEST_KIND.CONCURRENT, role: p.data.role, byUserId: req.session.userId,
+      }));
+      if (out.error) return fail(res, out.status, out.error);
+      res.status(202).json(out);
     } catch (e) {
       next(e);
     }
@@ -293,9 +296,12 @@ export function rosterRouter(pool) {
   };
   const userByLogin = async (loginId) =>
     (await pool.query(`SELECT id, login_id, name FROM app_user WHERE lower(login_id) = lower($1) AND deleted_at IS NULL`, [loginId])).rows[0];
+  const inOrg = async (db, userId, orgId) =>
+    !!(await db.query(`SELECT 1 FROM membership WHERE user_id = $1 AND org_id = $2 AND deleted_at IS NULL`, [userId, orgId])).rows[0];
   const linkIn = z.object({ loginId: z.string().trim().regex(ID_RE), force: z.boolean().optional(), concurrent: z.boolean().optional(), until: z.string().trim().optional() });
 
   // 대조 경고 둘(이름·생년월일 다름 / 같은 사람 계정이 또 있음) — 막지 않고 알린다. 경고가 있으면 409 needConfirm, force 면 그대로 잇는다.
+  // 지금은 「연결 안 된 계정」 묶음 → 명단에 연결 길만 쓴다(이미 이 학교에 있던 계정 · 아이디로 연결은 T-1440 부터 연결 요청)
   // force 여도 경고는 잰다 — 경고를 넘긴 전출 요청은 보내는 학교가 자동 승인을 켰어도 사람 승인으로 돌린다(런11-다 · T-1435)
   const linkChecked = async (req, res, ln, user, force, concurrent = false, until = null) => {
     if (ln.user_id != null) return fail(res, 409, Number(ln.user_id) === Number(user.id) ? 'roster.err.already_linked' : 'roster.err.line_taken');
@@ -303,7 +309,7 @@ export function rosterRouter(pool) {
     {
       const m = await matchPerson(pool, { name: ln.name, birthDate: ln.birth_date, userId: user.id });
       const warnings = [];
-      if (m.check?.name === false) warnings.push({ code: 'name', text: t('roster.link_warn.name', { 계정이름: user.name ?? '' }) });
+      if (m.check?.name === false) warnings.push({ code: 'name', text: t('roster.link_warn.name') });
       if (m.check?.birth === false) warnings.push({ code: 'birth', text: t('roster.link_warn.birth') });
       const others = m.candidates.filter((x) => x.userId !== Number(user.id));
       if (others.length) {
@@ -341,9 +347,12 @@ export function rosterRouter(pool) {
     res.json({ ...out, loginId: user.login_id });
   };
 
-  // 갈래 ① 아이디로 연결 — { loginId, force?, concurrent?(「겸임으로 연결」) } → { ok, membershipId, userId, isConcurrent, loginId } · 경고면 409 { needConfirm, warnings }
-  //   다른 학교 재직 계정이고 concurrent 가 아니면 202 { transferRequested, requestId, expiresAt, loginId }(전출 요청 · 승인 대기)
-  //   보내는 학교가 자동 승인을 켰으면 그 자리에서 옮겨 와 200 { ok, …, autoApproved: true }
+  // 갈래 ① 아이디로 연결 — { loginId, concurrent?(「겸임으로 연결」), until? } — 바로 잇지 않는다(T-1440 · 코드 없이 가입한 사람을 아이디만으로 끌어가지 못하게)
+  //   없는 아이디 · 소속 없는 계정 · 겸임으로 연결은 똑같이 202 { requested, requestId, loginId } — 계정 주인이 「내 정보」에서 승낙하면 이어진다.
+  //   이 길에선 경고 단계(409 needConfirm)도 계정 이름도 내지 않는다(아이디가 있는지 갈리지 않게 · force 는 받아도 안 쓴다).
+  //   다른 학교 재직 계정이고 concurrent 가 아니면 전출 요청 그대로 202 { transferRequested, requestId, expiresAt, loginId } —
+  //   대조 경고는 서버가 재서 warned 로만 넘긴다(경고가 있으면 자동 승인 대신 사람 승인). 보내는 학교가 자동 승인이면 200 { ok, …, autoApproved: true }
+  //   줄에 이미 계정이 있으면 409 line_taken/already_linked · 이 학교 명단에 이미 있는 계정이면 409 account_in_org · 한도면 429
   r.post('/:mid/link', async (req, res, next) => {
     try {
       const ln = await lineFor(req.params.mid, req.orgId);
@@ -351,8 +360,49 @@ export function rosterRouter(pool) {
       const p = linkIn.safeParse(req.body);
       if (!p.success) return badIn(res, p.error);
       const user = await userByLogin(p.data.loginId);
-      if (!user) return fail(res, 404, 'roster.err.account_not_found');
-      await linkChecked(req, res, ln, user, p.data.force, p.data.concurrent, p.data.until);
+      if (ln.user_id != null) return fail(res, 409, user && Number(ln.user_id) === Number(user.id) ? 'roster.err.already_linked' : 'roster.err.line_taken');
+      const cu = resolveUntil(p.data.until);
+      if (cu.error) return fail(res, 400, cu.error);
+      const by = req.session.userId;
+      if (user) {
+        if (await inOrg(pool, user.id, req.orgId)) return fail(res, 409, 'roster.err.account_in_org');
+        const home = await homeOrgOf(pool, user.id, req.orgId);
+        if (home != null && !p.data.concurrent) {
+          const m = await matchPerson(pool, { name: ln.name, birthDate: ln.birth_date, userId: user.id });
+          const warned = m.check?.name === false || m.check?.birth === false || m.candidates.some((x) => x.userId !== Number(user.id));
+          const out = await withTx(pool, (c) => requestTransfer(c, { fromOrg: home, toOrg: req.orgId, userId: user.id, toMembershipId: ln.id, byUserId: by, warned }));
+          if (out.error) return fail(res, out.status === 404 ? 409 : out.status ?? 409, out.error);
+          if (out.autoApproved) return res.json({ ok: true, membershipId: out.membershipId, userId: out.userId, isConcurrent: false, loginId: user.login_id, autoApproved: true });
+          return res.status(202).json({ transferRequested: true, requestId: out.requestId, expiresAt: out.expiresAt, loginId: user.login_id });
+        }
+      }
+      const kind = p.data.concurrent ? LINK_REQUEST_KIND.CONCURRENT : LINK_REQUEST_KIND.LINK;
+      const out = await withTx(pool, (c) => sendLinkRequest(c, {
+        orgId: req.orgId, membershipId: ln.id, loginId: p.data.loginId, kind, role: ln.role, until: p.data.concurrent ? cu.until : null, byUserId: by,
+      }));
+      if (out.error) return fail(res, out.status, out.error);
+      res.status(202).json(out);
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  // 이 학교가 보낸 연결 요청(T-1440) — [{ id, loginId, kind, role, lineId, lineName, since, stale }] · 거절된 것도 「요청 보냄」과 같게
+  r.get('/link-requests', async (req, res, next) => {
+    try {
+      res.json(await orgRequests(pool, req.orgId));
+    } catch (e) {
+      next(e);
+    }
+  });
+  // 거두기 → { ok } · 없거나 닫힌 요청은 404
+  r.delete('/link-requests/:id', async (req, res, next) => {
+    try {
+      const p = idParam.safeParse(req.params.id);
+      if (!p.success) return nf(res);
+      const out = await withTx(pool, (c) => withdrawLinkRequest(c, { id: p.data, orgId: req.orgId, byUserId: req.session.userId }));
+      if (out.error) return fail(res, out.status, out.error);
+      res.json(out);
     } catch (e) {
       next(e);
     }
@@ -976,7 +1026,7 @@ export function rosterRouter(pool) {
 
   // ── 일괄 연결(T-1322b②-D) — 계정 여럿을 명단 줄에 한 번에 잇는다. 줄마다 거래를 따로 걸어 한 줄이 막혀도 나머지는 간다.
   //   입력 { rows:[{ membershipId?|name, loginId }], concurrent? } → { results:[{ index, membershipId, name, loginId, group, code?, msg, ... }], counts:{ linked, pending, check } }
-  //   group: linked(연결됨) · pending(다른 학교 재직 → 전출 요청 보냄, 승인 대기 · requestId·expiresAt) · check(확인 필요 — code 와 한 줄 msg)
+  //   group: linked(연결됨) · pending(승인 대기 — 다른 학교 재직이면 전출 요청 requestId·expiresAt, 그 밖은 연결 요청 requested·requestId · T-1440) · check(확인 필요 — code 와 한 줄 msg)
   //   보내는 학교가 자동 승인을 켜 둔 전출 요청은 그 자리에서 연결되어 group linked + autoApproved. 경고 판정은 「아이디로 연결」과 같은 matchPerson.
   const bulkRow = z.object({
     membershipId: z.coerce.number().int().positive().optional().catch(undefined),
@@ -1002,24 +1052,30 @@ export function rosterRouter(pool) {
     base.membershipId = Number(ln.id);
     base.name = ln.name ?? base.name;
     const user = (await c.query(`SELECT id, login_id, name FROM app_user WHERE lower(login_id) = lower($1) AND deleted_at IS NULL`, [base.loginId])).rows[0];
-    if (!user) return check('account_not_found');
-    if (ln.user_id != null) return check(Number(ln.user_id) === Number(user.id) ? 'already_linked' : 'line_taken');
-    if ((await c.query(`SELECT 1 FROM membership WHERE user_id = $1 AND org_id = $2 AND deleted_at IS NULL`, [user.id, orgId])).rows[0]) return check('account_in_org');
-    const m = await matchPerson(c, { name: ln.name, birthDate: ln.birth_date, userId: user.id });
-    if (m.check?.name === false) return check('name');
-    if (m.check?.birth === false) return check('birth');
-    const others = m.candidates.filter((x) => x.userId !== Number(user.id));
-    if (others.length) return check('other', { accounts: others.map((x) => ({ loginId: x.loginId, linkedCount: x.linkedCount })) });
-    const home = await homeOrgOf(c, user.id, orgId);
-    if (home != null && !concurrent) {
-      const out = await requestTransfer(c, { fromOrg: home, toOrg: orgId, userId: user.id, toMembershipId: ln.id, byUserId: by });
-      if (out.error) return { error: out.error, check: check('transfer_failed') };
-      if (out.autoApproved) return { ...base, group: 'linked', autoApproved: true, msg: t('roster.bulk_link.linked') };
-      return { ...base, group: 'pending', requestId: out.requestId, expiresAt: out.expiresAt, msg: t('roster.bulk_link.pending') };
+    if (ln.user_id != null) return check(user && Number(ln.user_id) === Number(user.id) ? 'already_linked' : 'line_taken');
+    if (user) {
+      if (await inOrg(c, user.id, orgId)) return check('account_in_org');
+      // 다른 학교 재직 계정 — 전출 요청 그대로(경고면 하나씩 확인으로 돌린다)
+      const home = await homeOrgOf(c, user.id, orgId);
+      if (home != null && !concurrent) {
+        const m = await matchPerson(c, { name: ln.name, birthDate: ln.birth_date, userId: user.id });
+        if (m.check?.name === false) return check('name');
+        if (m.check?.birth === false) return check('birth');
+        const others = m.candidates.filter((x) => x.userId !== Number(user.id));
+        if (others.length) return check('other', { accounts: others.map((x) => ({ loginId: x.loginId, linkedCount: x.linkedCount })) });
+        const out = await requestTransfer(c, { fromOrg: home, toOrg: orgId, userId: user.id, toMembershipId: ln.id, byUserId: by });
+        if (out.error) return { error: out.error, check: check('transfer_failed') };
+        if (out.autoApproved) return { ...base, group: 'linked', autoApproved: true, msg: t('roster.bulk_link.linked') };
+        return { ...base, group: 'pending', requestId: out.requestId, expiresAt: out.expiresAt, msg: t('roster.bulk_link.pending') };
+      }
     }
-    const l = await linkAccount(c, { membershipId: ln.id, userId: user.id, byUserId: by, concurrent: home != null });
-    if (l.error) return { error: l.error, check: check('link_failed', { reason: l.error }) };
-    return { ...base, group: 'linked', isConcurrent: !!l.isConcurrent, msg: t('roster.bulk_link.linked') };
+    // 그 밖(없는 아이디 · 소속 없는 계정 · 겸임)은 연결 요청(T-1440) — 아이디가 있든 없든 같은 꼴
+    const out = await sendLinkRequest(c, {
+      orgId, membershipId: ln.id, loginId: base.loginId, kind: concurrent ? LINK_REQUEST_KIND.CONCURRENT : LINK_REQUEST_KIND.LINK,
+      role: ln.role, until: concurrent ? resolveUntil(null).until : null, byUserId: by,
+    });
+    if (out.error) return { error: out.error, check: check('limit') };
+    return { ...base, group: 'pending', requested: true, requestId: out.requestId, msg: t('roster.bulk_link.requested') };
   };
   r.post('/bulk-link', async (req, res, next) => {
     try {

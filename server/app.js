@@ -32,6 +32,7 @@ import { backupRouter } from './routes/backup.js';
 import { trashRouter } from './routes/trash.js';
 import { notificationsRouter } from './routes/notifications.js';
 import { meRouter } from './routes/me.js';
+import { linkRequestRouter } from './routes/linkRequest.js';
 import { boardRouter, recordServerError } from './routes/board.js';
 import { transferRouter } from './routes/transfer.js';
 import { preCompressed } from './precompressed.js';
@@ -111,6 +112,7 @@ export function createApp(pool, opts = {}) {
   app.use('/api/admin', adminRouter(pool));
   app.use('/api/notifications', notificationsRouter(pool));
   app.use('/api/me', meRouter(pool));
+  app.use('/api/link-requests', linkRequestRouter(pool)); // 본인에게 온 연결 요청(T-1440)
   app.use('/api/board', boardRouter(pool));
   // 지난(보관) 학기 자료 고치기는 막지 않고 되묻는다 — 409 needConfirm, 화면이 force 를 실어 다시 보내면 허용(T-1368)
   app.use('/api/orgs/:orgId/timetables/:tid', async (req, res, next) => {

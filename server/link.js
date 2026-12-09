@@ -26,6 +26,10 @@ export async function withTx(db, fn) {
 
 const UNLINKED_DAYS = 30;
 
+// 연결 요청 상태(T-1440 · 요청 함수는 linkRequest.js) — 관리자에게 「요청 보냄」으로 보이는 것은 열림·거절 둘(거절도 같게)
+export const LINK_REQUEST_STATUS = Object.freeze({ OPEN: 'open', ACCEPTED: 'accepted', DECLINED: 'declined', WITHDRAWN: 'withdrawn', VOID: 'void' });
+export const SHOWN_STATUS = [LINK_REQUEST_STATUS.OPEN, LINK_REQUEST_STATUS.DECLINED];
+
 // 이 계정에 본 소속(겸임 아님 · 재직/휴직 · 총괄관리자 줄 빼고) 줄이 이미 있나 — exceptId 줄은 안 센다.
 // 겸임 판정은 이 함수 하나로 한다(013 트리거의 「저절로 겸임」 갈래를 017 이 걷어 냈다 · T-1322b②).
 // 연결·겸임 데려오기·재직으로 되돌리기·보관함 되살리기가 줄을 본 소속으로 세우기 전에 부른다.
@@ -73,6 +77,11 @@ export async function linkAccount(db, { membershipId, userId, byUserId = null, c
     await c.query(
       `UPDATE invite_code SET revoked_at = now() WHERE membership_id = $1 AND used_at IS NULL AND revoked_at IS NULL`,
       [membershipId],
+    );
+    // 이 줄을 가리키던 연결 요청은 닫는다 — 다른 길(초대 코드·승인·승낙)로 이어졌으니 남은 요청을 승낙해도 갈 데가 없다(T-1440)
+    await c.query(
+      `UPDATE link_request SET status = $2, decided_at = now() WHERE membership_id = $1 AND status = ANY($3::text[])`,
+      [membershipId, LINK_REQUEST_STATUS.VOID, SHOWN_STATUS],
     );
     // 이 계정의 「연결 안 된 계정」 묶음 줄 닫기(승인 대기·연결 해제 — 어느 학교든)
     await c.query(`UPDATE unlinked_account SET resolved_at = now() WHERE user_id = $1 AND resolved_at IS NULL`, [userId]);

@@ -1,6 +1,7 @@
 // T-1322b②c 겸임 연결·기간·종료 — 기본 기한(한국 시간·윤년) · 연결 때 기한·양쪽 소식 · 기간 늘리기 · 30일 전 알림 한 번 · 기한이 지나면 연결 풀림. DB 필요.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { acceptRequest } from './fixtures/link-accept.js';
 import argon2 from 'argon2';
 import { cleanupOrgs } from './sec-helpers.js';
 const HAS_DB = !!(process.env.DATABASE_URL || process.env.DATABASE_URL_FILE);
@@ -105,7 +106,13 @@ async function scene(t) {
   const u = await f.user(nm);
   const LF = await f.line(F, nm, null, u.id);
   const LT = await f.line(T, nm);
-  const link = (extra = {}) => aT.call('POST', `/api/orgs/${T}/roster/${LT}/link`, { loginId: u.login, force: true, concurrent: true, ...extra });
+  // 「겸임으로 연결」은 연결 요청(202)이 서고 계정 주인이 승낙해야 이어진다(T-1440) — 승낙까지 한 번에 하고 승낙 결과를 200 으로 돌려준다
+  const link = async (extra = {}) => {
+    const q = await aT.call('POST', `/api/orgs/${T}/roster/${LT}/link`, { loginId: u.login, force: true, concurrent: true, ...extra });
+    if (q.status !== 202 || !q.json?.requested) return q;
+    const a = await acceptRequest(f.pool, q.json.requestId);
+    return { status: a.error ? 409 : 200, json: a };
+  };
   const row = async () => (await f.pool.query(
     `SELECT user_id, is_concurrent, to_char(concurrent_until,'YYYY-MM-DD') AS until, to_char(concurrent_warned_until,'YYYY-MM-DD') AS warned FROM membership WHERE id = $1`, [LT])).rows[0];
   const news = async (org, kind) => (await f.pool.query(`SELECT text FROM notification WHERE org_id = $1 AND kind = $2 ORDER BY id`, [org, kind])).rows;
