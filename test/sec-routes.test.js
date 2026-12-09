@@ -44,6 +44,7 @@ test('기관 경계(전 경로): A 세션으로 B 기관·B 자원을 두드리�
       if (r.path.includes('/special-room-rules/')) return B.rule;
       if (r.path.includes('/classrooms/')) return B.class;
       if (r.file === 'admin.js') return f.orgB;
+      if (r.path.includes('/link-requests/')) return B.linkReq; // T-1440 연결 요청 번호 — B 학교 것
       if (r.file === 'transfer.js') return B.mem; // 전출 요청 번호 — 남의 기관 것이든 없는 것이든 404
     }
     throw new Error(`모르는 매개변수 ${name} (${r.method} ${r.path}) — 이 시험의 idFor 에 더할 것`);
@@ -151,6 +152,7 @@ test('기관 경계(전 경로): A 세션으로 B 기관·B 자원을 두드리�
   assert.equal((await one(`SELECT deleted_at FROM pin WHERE id = $1`, B.pin)).deleted_at, null);
   assert.equal((await one(`SELECT tier FROM membership WHERE id = $1`, B.mem)).tier, null);
   assert.equal((await one(`SELECT count(*)::int AS n FROM cell WHERE classroom_id = $1`, B.class)).n, 0);
+  assert.equal((await one(`SELECT status FROM link_request WHERE id = $1`, B.linkReq)).status, 'open');
 });
 
 test('org-boundary CASES 대비 빠진 경로 수(참고 · 위 시험이 전부 덮는다)', () => {
