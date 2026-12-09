@@ -19,6 +19,7 @@ async function download(path, fallback) {
   URL.revokeObjectURL(a.href);
 }
 
+const NOWRAP = { whiteSpace: 'nowrap' }; // 「4시수」·「연강」·「1-1」 이 칸 안에서 줄바꿈으로 잘리지 않게(T-1492 ㉕) — 좁으면 표 안에서만 가로로 민다
 export default function LoadUpload({ P, onDone }) {
   const [pv, setPv] = useState(null);
   const [file, setFile] = useState(null);
@@ -94,16 +95,16 @@ export default function LoadUpload({ P, onDone }) {
           <Group><Badge color="green">{t('school.load_upload.read_badge', { 개수: pv.ok })}</Badge><Badge color="red">{t('school.load_upload.unread_badge', { 개수: pv.unread })}</Badge></Group>
           {newNames.length > 0 && <Text size="sm" c="blue" data-testid="load-new-names">{t('school.load_upload.new_names', { 개수: newNames.length, 이름: newList })}</Text>}
           {pv.similar?.length > 0 && <Text size="sm" c="orange" data-testid="load-maybe-same">{maybeText(pv.similar)}</Text>}
-          <Table withTableBorder>
-            <Table.Thead><Table.Tr><Table.Th>{t('school.load_upload.col_line')}</Table.Th><Table.Th>{t('school.load_upload.col_teacher')}</Table.Th><Table.Th>{t('school.load_upload.col_subject')}</Table.Th><Table.Th>{t('school.load_upload.col_class')}</Table.Th><Table.Th>{t('school.load_upload.col_hours')}</Table.Th><Table.Th>{t('school.load_upload.col_block')}</Table.Th><Table.Th>{t('school.load_upload.col_second')}</Table.Th><Table.Th>{t('school.load_upload.col_note')}</Table.Th></Table.Tr></Table.Thead>
+          <Table.ScrollContainer minWidth={0} type="native"><Table withTableBorder>
+            <Table.Thead><Table.Tr><Table.Th>{t('school.load_upload.col_line')}</Table.Th><Table.Th>{t('school.load_upload.col_teacher')}</Table.Th><Table.Th>{t('school.load_upload.col_subject')}</Table.Th><Table.Th style={NOWRAP}>{t('school.load_upload.col_class')}</Table.Th><Table.Th style={NOWRAP}>{t('school.load_upload.col_hours')}</Table.Th><Table.Th style={NOWRAP}>{t('school.load_upload.col_block')}</Table.Th><Table.Th>{t('school.load_upload.col_second')}</Table.Th><Table.Th>{t('school.load_upload.col_note')}</Table.Th></Table.Tr></Table.Thead>
             <Table.Tbody>
               {pv.rows.map((x) => (
                 <Table.Tr key={x.line} style={x.ok ? undefined : x.fill ? { background: 'var(--mantine-color-blue-0)' } : { color: 'var(--mantine-color-red-7)', background: 'var(--mantine-color-red-0)' }}>
-                  <Table.Td>{x.line}</Table.Td><Table.Td>{x.teacher || '?'}</Table.Td><Table.Td>{x.subject || '?'}</Table.Td><Table.Td>{x.target}</Table.Td><Table.Td>{x.hours ?? '?'}</Table.Td><Table.Td>{x.block > 1 ? t('school.load_upload.block_cell', { 연강: x.block }) : ''}</Table.Td><Table.Td>{x.second_teacher ? `${x.second_teacher}${x.second_hours != null ? t('school.load_upload.second_with', { 시수: x.second_hours }) : ''}` : ''}</Table.Td><Table.Td>{x.fill ? t('school.load_upload.fill_note', { 이름: rowNames(x) }) : x.reason}</Table.Td>
+                  <Table.Td>{x.line}</Table.Td><Table.Td>{x.teacher || '?'}</Table.Td><Table.Td>{x.subject || '?'}</Table.Td><Table.Td style={NOWRAP}>{x.target}</Table.Td><Table.Td style={NOWRAP}>{x.hours ?? '?'}</Table.Td><Table.Td style={NOWRAP}>{x.block > 1 ? t('school.load_upload.block_cell', { 연강: x.block }) : ''}</Table.Td><Table.Td>{x.second_teacher ? `${x.second_teacher}${x.second_hours != null ? t('school.load_upload.second_with', { 시수: x.second_hours }) : ''}` : ''}</Table.Td><Table.Td>{x.fill ? t('school.load_upload.fill_note', { 이름: rowNames(x) }) : x.reason}</Table.Td>
                 </Table.Tr>
               ))}
             </Table.Tbody>
-          </Table>
+          </Table></Table.ScrollContainer>
           {pv.blankTeacher > 0 && <Checkbox checked={blank} onChange={(e) => setBlank(e.currentTarget.checked)} label={t('school.load_upload.blank_label', { 개수: pv.blankTeacher })} />}
           {ask && (
             <Alert color="yellow" data-testid="load-names-ask">

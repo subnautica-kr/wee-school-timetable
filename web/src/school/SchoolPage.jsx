@@ -627,8 +627,8 @@ export default function SchoolPage({ user, goTab, focus, setupGo }) {
         {has('rules') && <Tabs.Tab value="rules">{t('school.tabs.rules')}</Tabs.Tab>}
       </Tabs.List>
       {admin && <Tabs.Panel value="setup" pt="md"><SchoolSetup P={P} goOld={goOld} go={go} onMakeGroup={makeGroup} /></Tabs.Panel>}
-      {has('basic') && <Tabs.Panel value="basic" pt="md"><Basics P={P} admin={admin} seed={groupSeed} /></Tabs.Panel>}
-      {has('spec') && <Tabs.Panel value="spec" pt="md"><Specialists P={P} admin={admin} /></Tabs.Panel>}
+      {has('basic') && <Tabs.Panel value="basic" pt="md"><TabLine k="basic" testid="basic-one-line" /><Basics P={P} admin={admin} seed={groupSeed} /></Tabs.Panel>}
+      {has('spec') && <Tabs.Panel value="spec" pt="md"><TabLine k="spec" testid="spec-one-line" /><Specialists P={P} admin={admin} /></Tabs.Panel>}
       {has('loads') && <Tabs.Panel value="loads" pt="md"><LoadsLine P={P} link={<SetupLink step="loads" onGo={goSetup} />} /><Loads P={P} admin={admin} focus={focus} classId={route[0] === 'school' && route[1] === 'loads' ? route[2] : null} onAllClasses={() => setTab('loads')} /></Tabs.Panel>}
       {has('pins') && <Tabs.Panel value="pins" pt="md">
         <TabLine k="pins" testid="pins-one-line" link={<SetupLink step="pins" onGo={goSetup} />} />

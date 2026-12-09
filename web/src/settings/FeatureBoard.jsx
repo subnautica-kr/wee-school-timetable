@@ -39,10 +39,10 @@ function Card1({ f, on, admin, busy, onToggle, onTry }) {
     <Card withBorder padding="sm" data-testid={`feat-${f.key}`}>
       <Group justify="space-between" wrap="nowrap" align="flex-start">
         <div>
-          <Group gap="xs"><Text fw={600}>{f.name}</Text>{!admin && <Badge variant="light" color={on ? 'teal' : 'gray'} size="sm">{on ? t('settings.feature_card.on') : t('settings.feature_card.off')}</Badge>}</Group>
+          <Group gap="xs"><Text fw={600} {...(admin ? { component: 'label', htmlFor: `feat-switch-${f.key}`, style: { cursor: 'pointer' } } : {})}>{f.name}</Text>{!admin && <Badge variant="light" color={on ? 'teal' : 'gray'} size="sm">{on ? t('settings.feature_card.on') : t('settings.feature_card.off')}</Badge>}</Group>
           <Text size="sm" c="dimmed">{p?.line || f.why}</Text>
         </div>
-        {admin && <Switch checked={on} disabled={busy} onChange={(e) => onToggle(f.key, e.currentTarget.checked)} aria-label={switchLabel(f.name)} />}
+        {admin && <Switch id={`feat-switch-${f.key}`} checked={on} disabled={busy} onChange={(e) => onToggle(f.key, e.currentTarget.checked)} aria-label={switchLabel(f.name)} />}
       </Group>
       <Button variant="subtle" size="compact-xs" mt={4} onClick={() => setOpen((o) => !o)}>{open ? t('settings.feature_card.fold') : t('settings.feature_card.unfold')}</Button>
       <Collapse in={open}>
