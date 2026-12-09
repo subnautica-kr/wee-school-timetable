@@ -27,3 +27,6 @@ export const requestByLine = (items) => Object.fromEntries((items || []).filter(
 
 // 본인 쪽 요청 줄 문구 갈래 — 겸임이면 겸임 문구, 기한이 있으면 기한 줄도
 export const mineAskKind = (r) => (r?.kind === 'concurrent' || r?.concurrentUntil ? 'ask_concurrent' : 'ask');
+
+// 줄 곁 배지 갈래 — 요청이 걸렸으면 sent, 오래됐으면 stale 도(문구 키 roster.link_wait.<갈래>)
+export const requestBadgeKeys = (reqOf, lineId) => (reqOf[lineId] ? (reqOf[lineId].stale ? ['sent', 'stale'] : ['sent']) : []);

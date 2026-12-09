@@ -38,3 +38,11 @@ test('연결 요청 판별 · 줄별 묶기 · 본인 문구 갈래', () => {
   assert.equal(mineAskKind({ kind: 'link', concurrentUntil: '2027-02-28' }), 'ask_concurrent');
   assert.equal(mineAskKind({ kind: 'link', concurrentUntil: null }), 'ask');
 });
+
+import { requestBadgeKeys } from '../web/src/admin/linkView.js';
+test('T-1445 줄 배지 — 요청 있으면 sent(+오래되면 stale) · 없으면 빈 목록', () => {
+  const reqOf = requestByLine([{ id: 1, lineId: 7, stale: false }, { id: 2, lineId: 8, stale: true }]);
+  assert.deepEqual(requestBadgeKeys(reqOf, 7), ['sent']);
+  assert.deepEqual(requestBadgeKeys(reqOf, 8), ['sent', 'stale']);
+  assert.deepEqual(requestBadgeKeys(reqOf, 9), []);
+});
