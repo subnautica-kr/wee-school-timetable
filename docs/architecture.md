@@ -112,7 +112,7 @@ flowchart TD
 
 ### 점수
 
-`soft.js` 의 `SOFT_RULES` 는 권장 규칙을 묶음(`거의필수`·`중요`·`선호`)으로 나눈다. 점수는 묶음 가중(`DEFAULT_WEIGHTS.bands`: 100·20·3) × 교사 티어 배수이고, 낮을수록 좋다. 회피 선호는 티어별 배수가 따로 있다(`avoidanceTierMult`). 기관 설정 `org.soft_weights` 가 기본 가중을 덮는다.
+`soft.js` 의 `SOFT_RULES` 는 권장 규칙을 묶음(`거의필수`·`중요`·`선호`)으로 나눈다. 점수는 묶음 가중(`DEFAULT_WEIGHTS.bands`: 100·20·3) × 교사 티어 배수이고, 낮을수록 좋다. 회피 선호는 티어별 배수가 따로 있다(`avoidanceTierMult`). 기관 설정 `org.soft_weights` 가 기본 가중을 덮는다. 화면 이름은 강하게·보통·약하게(`shared/text/rules.js` 의 `rules.band`), 저장 값은 옛 낱말 그대로(`거의필수`→강하게 · `중요`→보통 · `선호`→약하게).
 
 ### 손대는 곳
 

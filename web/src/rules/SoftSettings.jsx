@@ -6,7 +6,7 @@ import { diffFromDefault } from './diff.js';
 import { RULE_TEXT } from './ruleText.js';
 import { OPTION_SPEC, PARAM_SPEC, avoidKey, avoidParse, extraFrom, extraToWeights } from './extra.js';
 
-// 자동 생성 설정(기관 관리자) — 권장 규칙 묶음 가중 · 규칙별 묶음 · 교사 티어 배수 · 사람 티어 · 소규모교.
+// 자동 생성 설정(기관 관리자) — 권장 규칙 세기 · 규칙별 세기 · 교사 티어 배수 · 사람 티어 · 소규모교.
 // 기본값은 soft.js 상수다. 여기서 바꾼 것만 서버(org.soft_weights)에 저장한다.
 import { useOrgConfig } from '../orgConfig.js';
 import T, { t } from '../T.jsx';
@@ -17,6 +17,16 @@ const TIER_LABEL = { 1: t('rules.tier.t1'), 2: t('rules.tier.t2'), 3: t('rules.t
 // 묶음·요일 배치 고르개: 값은 저장 값(soft.js 상수), 보이는 글은 문구 키
 const BAND_LABEL = { [BAND.MUST]: t('rules.band.must'), [BAND.IMPORTANT]: t('rules.band.important'), [BAND.PREFER]: t('rules.band.prefer') };
 const BAND_OPTS = BANDS.map((b) => ({ value: b, label: BAND_LABEL[b] }));
+// 세기 막대: 칸 셋 중 채운 칸 수(강하게 3 · 보통 2 · 약하게 1). 글자 없는 그림이라 읽기 프로그램에는 숨기고 낱말이 말한다.
+const BAND_FILL = { [BAND.MUST]: 3, [BAND.IMPORTANT]: 2, [BAND.PREFER]: 1 };
+export function BandBar({ band }) {
+  return (
+    <span aria-hidden="true" data-band-bar={BAND_FILL[band] ?? 0} style={{ display: 'inline-flex', gap: 2, flex: 'none' }}>
+      {[1, 2, 3].map((i) => <span key={i} style={{ width: 8, height: 12, borderRadius: 2, background: i <= (BAND_FILL[band] ?? 0) ? 'var(--mantine-color-blue-6)' : 'var(--mantine-color-gray-3)' }} />)}
+    </span>
+  );
+}
+const renderBandOption = ({ option }) => <Group gap={6} wrap="nowrap"><BandBar band={option.value} /><span>{option.label}</span></Group>;
 const defaultPh = (v) => t('rules.detail.default_ph', { 값: v }); // 문구-예외: 문구 변수 이름
 const newGroupName = (n) => t('rules.small.new_name', { 번호: n }); // 문구-예외: 문구 변수 이름
 const DAY_MODE_OPTS = [{ value: DAY_MODE.SPREAD, label: t('rules.day_mode.spread') }, { value: DAY_MODE.PACK, label: t('rules.day_mode.pack') }];
@@ -71,7 +81,7 @@ export default function SoftSettings({ P }) {
           {Object.entries(SOFT_RULES).map(([code, m]) => (
             <Table.Tr key={code}>
               <Table.Td><Text size="sm">{code === 'roundSync' ? <T k="rules.rule_name.round_sync" /> : (RULE_TEXT[code]?.[0] ?? m.label)}{m.optional ? t('rules.weights.optional') : ''}</Text>{RULE_TEXT[code] && <Text size="xs" c="dimmed">{RULE_TEXT[code][1]}</Text>}</Table.Td>
-              <Table.Td><Select data={BAND_OPTS} value={w.ruleBand[code] || m.band} onChange={(v) => setW({ ...w, ruleBand: { ...w.ruleBand, [code]: v } })} w={130} allowDeselect={false} /></Table.Td>
+              <Table.Td><Group gap={6} wrap="nowrap"><BandBar band={w.ruleBand[code] || m.band} /><Select data={BAND_OPTS} value={w.ruleBand[code] || m.band} onChange={(v) => setW({ ...w, ruleBand: { ...w.ruleBand, [code]: v } })} renderOption={renderBandOption} w={110} allowDeselect={false} /></Group></Table.Td>
             </Table.Tr>
           ))}
         </Table.Tbody></Table>
