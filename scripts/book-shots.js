@@ -67,6 +67,25 @@ function mdFiles(dir) {
   });
 }
 
+// id 꼴 — `<권>-<장>-<쪽>-<a~z>`(예 2-8-3-a). 부록은 `<A~Z>-<쪽>-<a~z>`. 밑줄로 시작하는 파일(_시범·_사진 틀)은 견본이라 자유 꼴도 받는다.
+const ID_BOOK = /^([1-5])-(\d+)-\d+-[a-z]$/;
+const ID_APPX = /^[A-Z]-\d+-[a-z]$/;
+function idProblems(id, file) {
+  const base = path.basename(file);
+  if (base.startsWith('_')) return [];
+  const m = id.match(ID_BOOK);
+  if (!m && !ID_APPX.test(id)) return [`id 「${id}」 꼴이 <권>-<장>-<쪽>-<a~z> 가 아님(예 2-8-3-a)`];
+  const f = file.split(path.sep).join('/').match(/\/([1-5])권\/(\d+)-[^/]*$/);
+  if (m && f && (m[1] !== f[1] || Number(m[2]) !== Number(f[2]))) return [`id 「${id}」 의 권·장이 파일 위치(${f[1]}권 ${Number(f[2])}장)와 다름`];
+  return [];
+}
+// 그림 이름 — 표식 바로 다음의 그림 파일 이름은 `<id>.png`
+function pngProblems(id, img) {
+  if (!img) return [];
+  const name = path.posix.basename(img[1]);
+  return name === `${id}.png` ? [] : [`그림 이름 「${name}」 이 id 와 다름(${id}.png 여야 함)`];
+}
+
 export function scanFile(file, src = fs.readFileSync(file, 'utf8')) {
   const lines = src.split('\n');
   const out = [];
@@ -77,10 +96,17 @@ export function scanFile(file, src = fs.readFileSync(file, 'utf8')) {
     const m = line.match(/<!--\s*그림:\s*(.*?)\s*-->/);
     if (!m) return;
     const mk = parseMarker(m[1]);
+    mk.cells = m[1].split('|').map((x) => x.trim());
     const after = line.slice(line.indexOf('-->') + 3);
     const img = (after.match(/!\[[^\]]*\]\(([^)]+)\)/) || (lines[n + 1] || '').match(/!\[[^\]]*\]\(([^)]+)\)/));
     const problems = [];
     if (!mk.id) problems.push('id 없음');
+    // 칸 수 — 앞 4칸(id | 경로 | 누를 곳 | 설명)이 다 있어야 한다. 누를 곳만은 비워 둘 수 있다(도해 등)
+    if (mk.cells.length < 4) problems.push(`칸이 모자람 — 앞 4칸(id | 경로 | 누를 곳 | 설명) 중 ${mk.cells.length}칸뿐`);
+    else {
+      if (!mk.desc) problems.push('설명 칸이 빔');
+    }
+    if (mk.id) problems.push(...idProblems(mk.id, file), ...pngProblems(mk.id, img));
     if (!img) problems.push('바로 다음 줄에 ![…](그림/…png) 없음');
     if (!STATES[mk.state]) problems.push(`모르는 상태 「${mk.state}」`);
     if (!WINDOWS[mk.window] && !/^\d+x\d+$/.test(mk.window)) problems.push(`모르는 창 「${mk.window}」`);
@@ -93,7 +119,18 @@ export function scanFile(file, src = fs.readFileSync(file, 'utf8')) {
   return out;
 }
 
-const scanAll = () => mdFiles(BOOK).sort().flatMap((f) => scanFile(f));
+// 겹친 id — 같은 id 가 여러 자리에 나오면 뒤쪽 것들에 문제를 단다
+export function markDuplicates(items) {
+  const first = new Map();
+  for (const it of items) {
+    if (!it.id) continue;
+    const at = first.get(it.id);
+    if (at) it.problems.push(`id 겹침 — ${at.file}:${at.line} 에도 있음`);
+    else first.set(it.id, it);
+  }
+  return items;
+}
+const scanAll = () => markDuplicates(mdFiles(BOOK).sort().flatMap((f) => scanFile(f)));
 
 // ── 플레이라이트 들여오기(레포 의존성을 늘리지 않는다) ──
 function loadPlaywright() {
