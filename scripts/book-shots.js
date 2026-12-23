@@ -68,11 +68,14 @@ function mdFiles(dir) {
 }
 
 // id 꼴 — `<권>-<장>-<쪽>-<a~z>`(예 2-8-3-a). 부록은 `<A~Z>-<쪽>-<a~z>`. 밑줄로 시작하는 파일(_시범·_사진 틀)은 견본이라 자유 꼴도 받는다.
+// 머리말(docs/설명서/머리말.md)만 권·장이 없어 `0-0-<쪽>-<a~z>`(예 0-0-2-a).
 const ID_BOOK = /^([1-5])-(\d+)-\d+-[a-z]$/;
 const ID_APPX = /^[A-Z]-\d+-[a-z]$/;
+const ID_PREFACE = /^0-0-\d+-[a-z]$/;
 function idProblems(id, file) {
   const base = path.basename(file);
   if (base.startsWith('_')) return [];
+  if (path.resolve(file) === path.join(BOOK, '머리말.md') && ID_PREFACE.test(id)) return [];
   const m = id.match(ID_BOOK);
   if (!m && !ID_APPX.test(id)) return [`id 「${id}」 꼴이 <권>-<장>-<쪽>-<a~z> 가 아님(예 2-8-3-a)`];
   const f = file.split(path.sep).join('/').match(/\/([1-5])권\/(\d+)-[^/]*$/);
