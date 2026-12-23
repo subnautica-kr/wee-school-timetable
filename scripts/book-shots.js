@@ -5,7 +5,7 @@
 //   <!-- 그림: <id> | <화면 경로 #/…> | <누를 곳 글자, 쉼표로> | <설명> [| 계정=… | 창=… | 상태=… | 누름=…] -->
 //   ![설명](그림/<id>.png)      ← 같은 줄 또는 바로 다음 줄. 경로는 그 md 파일 폴더 기준
 // 확장 칸(없으면 기본값):
-//   상태=빈학교 | 견본 | 시간표있음 | 선생님        (기본 견본) — 아래 STATES
+//   상태=빈학교 | 견본 | 시간표있음 | 선생님 | 총괄 (기본 견본) — 아래 STATES
 //   계정=<로그인 ID> | 없음                          (기본은 상태마다 · 없음 = 로그인 안 한 화면)
 //   창=기본(1280×800) | 폰(390×844) | <폭>x<높이>     (기본 기본)
 //   누름=<글자>><글자>                               찍기 전에 차례로 누를 곳(창 열기 등) — `>` 로 잇는다
@@ -34,6 +34,7 @@ export const STATES = {
   견본: { seed: 'screen', account: 'hanbit-admin', note: '한빛중학교 — 교사 4 · 1학년 2반 · 시수 8줄' },
   시간표있음: { seed: 'gen', account: 'hanbit-admin', note: '견본 + 자동 생성 1순위 시안을 저장해 둔 상태' },
   선생님: { seed: 'gen', account: 'hanbit-t1', note: '시간표있음 자료에 교사(문이슬) 계정으로 로그인' },
+  총괄: { seed: 'screen', account: 'admin', note: '견본 자료에 총괄관리자(「상위 기관」 시스템관리자) 계정으로 로그인' },
 };
 export const WINDOWS = { 기본: { width: 1280, height: 800 }, 폰: { width: 390, height: 844, phone: true } };
 const ROLES = ['button', 'tab', 'link', 'menuitem', 'checkbox', 'radio', 'switch', 'textbox', 'combobox', 'spinbutton'];
