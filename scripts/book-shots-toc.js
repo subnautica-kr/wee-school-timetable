@@ -56,7 +56,7 @@ function build() {
     const figs = items.reduce((s, i) => s + i.figs, 0);
     out.push(`## ${g.name}` + (g.vol ? ` (장 ${chapters} · 그림 ${figs})` : ` (그림 ${figs})`), '');
     for (const it of items) {
-      const enc = it.rel.split('/').map(encodeURIComponent).join('/');
+      const enc = it.rel.replace(/ /g, '%20');
       for (const h of it.heads) {
         const ind = h.lv === 1 ? '' : '  ';
         out.push(`${ind}- [${h.text.replace(/([\[\]|])/g, '\\$1')}](${enc}#${slug(h.text)})`);
@@ -74,7 +74,7 @@ function verify(text) {
   let n = 0;
   for (const m of text.matchAll(/^\s*- \[(.+)\]\(([^)#]+)#([^)]*)\)$/gm)) {
     n++;
-    const rel = decodeURIComponent(m[2]);
+    const rel = m[2].replace(/%20/g, ' ');
     const fp = path.join(DIR, rel);
     if (!fs.existsSync(fp)) { bad.push(`파일 없음: ${rel}`); continue; }
     cache[rel] = cache[rel] || scan(fp).heads.map((h) => slug(h.text));
