@@ -4,9 +4,9 @@
 //    · 시안 1(빈 것) + 확정 시간표 「확정본」(학기 첫날부터 적용) · 보결·특별실·근태 스위치 켬(설명서 9장 사진이 기본 탭으로 안 찍히게, T-1519)
 //    · 설명서 사진용 덧자료(T-1556): 특별실 2(과학실 수업용·컴퓨터실 예약용)와 예약·잠금 · 보결 2(구하는 중·맡음) · 근태 2줄
 //      · 낱개 모으기 켠 시수 줄 1 · 겸임(서하람 → 푸른솔중) · 승인 대기 가입(한가람) · 임시 비밀번호(오세린) · 연결 요청(강다온)
-//      · 재직 아닌 줄(휴직 윤바다·퇴직 고은별) · 겹친 칸이 든 시안 「겹침 연습」 · 지운 것 보관함 1(교과 음악) · 도움 글 1 · 전출 요청(채소율 → 푸른솔중)
+//      · 재직 아닌 줄(휴직 윤바다 — 1학년 2반 담임으로 걸림(T-1569) · 퇴직 고은별) · 겹친 칸이 든 시안 「겹침 연습」 · 지운 것 보관함 1(교과 음악) · 도움 글 1 · 전출 요청(채소율 → 푸른솔중)
 // 2) 「솔바람초」를 빈 학교로 둔다(이미 있으면 비움): 학교 관리자 solbaram-admin 하나뿐 · 반·선생님·시수표 0
-// 3) 「푸른솔중」(겸임·전출 상대 학교, 관리자 pureunsol-admin) · 총괄관리자 admin(「상위 기관」 소속 — 있으면 비밀번호만 견본 값으로 되돌림)
+// 3) 「푸른솔중」(겸임·전출 상대 학교, 관리자 pureunsol-admin · 초대 코드 PS7K2QWM 1개) · 총괄관리자 admin(「상위 기관」 소속 — 있으면 비밀번호만 견본 값으로 되돌림)
 // 계정 비밀번호는 둘 다 Sample-4cha! (고정 — 로컬 전용). 이름은 전부 지어낸 것.
 // 🔴 안전줄: DATABASE_URL 의 호스트가 localhost·127.0.0.1 이 아니면 아무것도 안 하고 exit 1(운영 주소 거부).
 import argon2 from 'argon2';
@@ -120,6 +120,9 @@ async function seedExtra(c, { one, user, hb, term, mem, uid, subj, classes, seq,
   await c.query(`INSERT INTO attendance_allowed (org_id, membership_id, subject_id) VALUES ($1,$2,$3), ($1,$4,$5)`, [hb, mem['hanbit-t3'], subj['영어'], mem['hanbit-t4'], subj['과학']]);
   // 낱개 모으기 — 1학년 2반 영어 줄 하나만 켬(이 학교에 「교과별로 따로 모으기」 칸이 보이게)
   await c.query(`UPDATE teaching_load SET gather_singles = TRUE WHERE classroom_id = $1 AND subject_id = $2`, [classes[1], subj['영어']]);
+  // 담당이 빈 담임(T-1569) — 1학년 2반 담임을 휴직 중인 윤바다로(시수표 맨 위 「담당이 빈 담임·수업」 목록이 뜨게).
+  // 수업 줄이 아니라 담임으로 둔다 — 시수 줄은 자동 생성 재료·생성 전 점검 줄까지 바꾸지만 담임은 빈 교사 칸 채우기에만 쓰여 견본 시수가 다 차 있으면 영향 없음
+  await c.query(`UPDATE classroom SET homeroom_membership_id = $1 WHERE id = $2`, [mem['윤바다'], classes[1]]);
   // 승인 대기 가입 — 한가람(hanbit-new)이 코드로 가입했는데 생년월일이 명단과 달라 기관 관리자 승인을 기다림
   const nu = await user('hanbit-new', '한가람');
   await c.query(`UPDATE app_user SET signed_up_at = now() WHERE id = $1`, [nu]);
@@ -234,6 +237,8 @@ async function main() {
       await c.query(`INSERT INTO membership (org_id, user_id, role, duty, is_concurrent, concurrent_until, linked_at) VALUES ($1,$2,'교직원','전담·비교과',TRUE,(now() + interval '60 days')::date, now())`, [ps, uid['hanbit-t3']]);
       const toLine = await one(`INSERT INTO membership (org_id, user_id, role, duty, name) VALUES ($1,NULL,'교직원','전담·비교과','채소율') RETURNING id`, [ps]);
       await c.query(`INSERT INTO transfer_request (from_org, to_org, user_id, to_membership_id, created_by) VALUES ($1,$2,$3,$4,$5)`, [hb, ps, uid['hanbit-t4'], toLine, pa]);
+      // 코드 링크 첫 갈래(설명서 1-3-4-a, T-1569) — 살아 있는 초대 코드가 있어야 그 화면이 뜬다. 한빛 명단엔 안 보이게 푸른솔 채소율 줄에 건다
+      await c.query(`INSERT INTO invite_code (org_id, membership_id, kind, code, created_by) VALUES ($1,$2,'move_in','PS7K2QWM',$3)`, [ps, toLine, pa]);
       await seedSysadmin(c, hash);
       await c.query('COMMIT');
       console.log(`한빛중학교 되돌림(기관 id ${hb}): 교사 4 · 1학년 2반 · 시수 ${HANBIT_LOADS.length * 2}줄 · 확정본 ${2 * HANBIT_LOADS.reduce((n, l) => n + l[2], 0)}칸 / 솔바람초 비움(기관 id ${sb}): 관리자 1`);

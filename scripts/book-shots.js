@@ -9,8 +9,14 @@
 //   계정=<로그인 ID> | 없음                          (기본은 상태마다 · 없음 = 로그인 안 한 화면)
 //   창=기본(1280×800) | 폰(390×844) | <폭>x<높이>     (기본 기본)
 //   누름=<글자>><글자>                               찍기 전에 차례로 누를 곳(창 열기 등) — `>` 로 잇는다
+//     · <글자>@<줄 글자> = 그 글자가 든 줄(표 줄·묶음)의 것만 — 명단 「더 보기@한가람」 (누를 곳 칸에도 쓴다)
+//     · <칸 이름>=<값>   = 그 칸에 값을 적는다(누름 안에서만) — 「아이디=solbaram-admin」
 //   (화면 경로 자리에 `도해` = 손으로 그려 넣는 그림 — --list 로 세고 꼴만 보며 찍지 않는다. 누를 곳이 없으면 칸을 비운다 · `-`·①②③ ⛔)
 //   기다림=<글자>                                    그 글자가 보일 때까지 기다렸다 찍는다(최대 120초 — 자동 생성 결과 등)
+// 화면 경로: `#/…` 은 앱 안 화면 · `/…`(예 `/?code=…`)은 주소 그대로 연다.
+// 견본 되돌리기(T-1569): 묶음(screen·gen)마다 씨앗·로그인을 마친 DB 를 같은 DB 안 book_snap 스키마에 떠 두고,
+//   그림마다 찍기 전에 public 표를 그 떠 둔 꼴로 되돌린다(TRUNCATE + 넣기 · 일련번호 맞춤) — 한 그림의 누름이 뒤 그림을 바꾸지 않게.
+//   BOOK_NO_RESET=1 이면 되돌리지 않는다(검산용).
 // 누를 곳 글자로 요소를 찾아(역할·이름 → 라벨 → 글자) 빨간 테두리와 번호 동그라미를 그려 넣고 찍는다.
 // 못 찾으면 그 글자는 번호 없이 찍고 「못 찾음」 목록에 올린다(멈추지 않는다).
 // 결과: 표식의 png 경로 + /tmp/book-shots/결과.json. 끝 코드: 0 다 찍음 · 2 못 찾음 있음 · 1 찍기 실패 있음.
@@ -37,7 +43,7 @@ export const STATES = {
   총괄: { seed: 'screen', account: 'admin', note: '견본 자료에 총괄관리자(「상위 기관」 시스템관리자) 계정으로 로그인' },
 };
 export const WINDOWS = { 기본: { width: 1280, height: 800 }, 폰: { width: 390, height: 844, phone: true } };
-const ROLES = ['button', 'tab', 'link', 'menuitem', 'checkbox', 'radio', 'switch', 'textbox', 'combobox', 'spinbutton'];
+const ROLES = ['button', 'tab', 'link', 'menuitem', 'checkbox', 'radio', 'switch', 'textbox', 'combobox', 'spinbutton', 'option'];
 
 // ── 표식 긁기 ──
 export function parseMarker(text) {
@@ -118,6 +124,9 @@ export function scanFile(file, src = fs.readFileSync(file, 'utf8')) {
     if (mk.route !== '도해' && !/^#?\//.test(mk.route)) problems.push(`화면 경로 「${mk.route}」 — #/… 이나 도해`);
     if (mk.targets.includes('-')) problems.push('누를 곳이 없으면 칸을 비워 둔다(「-」 ⛔)');
     if (mk.targets.some((x) => /[①-⑳]/.test(x))) problems.push('누를 곳에 ①②③ ⛔ — 화면 글자를 쉼표로');
+    for (const x of [...mk.targets, ...mk.clicks]) if (/@/.test(x) && !/^[^@]+@[^@]+$/.test(x.split('=')[0])) problems.push(`줄 고르기 「${x}」 — <글자>@<줄 글자> 꼴`);
+    if (mk.targets.some((x) => x.includes('=') )) problems.push('누를 곳 칸엔 「칸=값」 ⛔ — 적기는 누름에만');
+    for (const x of mk.clicks) if (/^=|=$/.test(x)) problems.push(`누름 「${x}」 — 적기는 <칸 이름>=<값>`);
     out.push({ ...mk, file: path.relative(ROOT, file), line: n + 1, png: img ? path.resolve(path.dirname(file), img[1]) : null, problems });
   });
   return out;
@@ -168,6 +177,26 @@ function seed(dbUrl) {
   if (r.status !== 0) throw new Error(`seed-screen 실패: ${r.stderr || r.stdout}`);
 }
 
+// ── 견본 되돌리기(T-1569) ──
+// 떠 두기: public 표(마이그레이션 장부 빼고)를 book_snap 스키마에 베끼고 일련번호 값을 적어 둔다. 세션 표도 같이 — 로그인을 다 마친 뒤 뜬다.
+async function snapshotDb(dbUrl) {
+  const pg = (await import('pg')).default;
+  const c = new pg.Client({ connectionString: dbUrl });
+  await c.connect();
+  const tables = (await c.query(`SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename NOT LIKE '%migration%' ORDER BY tablename`)).rows.map((r) => r.tablename);
+  const seqs = (await c.query(`SELECT sequencename AS name, last_value, (last_value IS NOT NULL) AS called FROM pg_sequences WHERE schemaname = 'public'`)).rows;
+  await c.query('DROP SCHEMA IF EXISTS book_snap CASCADE; CREATE SCHEMA book_snap');
+  for (const t of tables) await c.query(`CREATE TABLE book_snap."${t}" AS SELECT * FROM public."${t}"`);
+  const list = tables.map((t) => `public."${t}"`).join(', ');
+  const fill = tables.map((t) => `INSERT INTO public."${t}" OVERRIDING SYSTEM VALUE SELECT * FROM book_snap."${t}";`).join('\n');
+  const setv = seqs.map((q) => `SELECT setval('public."${q.name}"', ${q.last_value ?? 1}, ${q.called});`).join('\n');
+  const sql = `BEGIN; SET LOCAL session_replication_role = replica; TRUNCATE ${list}; ${fill} ${setv} COMMIT;`;
+  return {
+    restore: async () => { try { await c.query(sql); } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } },
+    close: async () => { await c.query('DROP SCHEMA IF EXISTS book_snap CASCADE').catch(() => {}); await c.end(); },
+  };
+}
+
 // ── 브라우저 ──
 function viewportOf(w) {
   if (WINDOWS[w]) return WINDOWS[w];
@@ -211,16 +240,30 @@ async function makeTimetable(browser, base, st) {
   await ctx.close();
 }
 
-async function firstVisible(loc) {
-  for (const el of await loc.all()) if (await el.isVisible().catch(() => false)) return el;
+// 줄 고르기 — 요소에서 위로 올라가며 처음 만나는 「줄 글자를 품은 조상」이 이 요소와 같은 꼴(태그·글자)의 요소를 하나만 품으면 그 줄의 것
+async function inRow(el, rowText) {
+  return el.evaluate((node, row) => {
+    const same = (a) => a.tagName === node.tagName && a.textContent.trim() === node.textContent.trim() && a.getAttribute('aria-label') === node.getAttribute('aria-label') && a.value === node.value;
+    for (let p = node.parentElement; p && p !== document.body; p = p.parentElement) {
+      if (!p.textContent.includes(row)) continue;
+      return [...p.querySelectorAll(node.tagName)].filter(same).length === 1;
+    }
+    return false;
+  }, rowText).catch(() => false);
+}
+
+async function firstVisible(loc, rowText) {
+  for (const el of await loc.all()) if (await el.isVisible().catch(() => false) && (!rowText || await inRow(el, rowText))) return el;
   return null;
 }
 
-// 누를 곳 글자 → 화면 요소. 역할+이름(딱 맞음) → 라벨·글자(딱 맞음) → 라벨(포함 — 필수 칸 「*」) → 단추·탭(포함) → 글자(포함)
-export async function findTarget(page, text) {
-  for (const role of ROLES) { const el = await firstVisible(page.getByRole(role, { name: text, exact: true })); if (el) return el; }
-  for (const loc of [page.getByLabel(text, { exact: true }), page.getByText(text, { exact: true }), page.getByLabel(text), page.getByRole('button', { name: text }), page.getByRole('tab', { name: text }), page.getByText(text)]) {
-    const el = await firstVisible(loc);
+// 누를 곳 글자 → 화면 요소. 역할+이름(딱 맞음) → 라벨·글자(딱 맞음) → 라벨(포함 — 필수 칸 「*」) → 단추·탭(포함) → 글자(포함) → 값이 그 글자인 입력 칸(고르개)
+// `<글자>@<줄 글자>` 면 그 줄의 것만 고른다
+export async function findTarget(page, spec) {
+  const [text, rowText] = spec.split('@').map((s) => s.trim());
+  for (const role of ROLES) { const el = await firstVisible(page.getByRole(role, { name: text, exact: true }), rowText); if (el) return el; }
+  for (const loc of [page.getByLabel(text, { exact: true }), page.getByText(text, { exact: true }), page.getByLabel(text), page.getByRole('button', { name: text }), page.getByRole('tab', { name: text }), page.getByText(text), page.locator(`input[value="${text.replace(/["\\]/g, '\\$&')}"]`)]) {
+    const el = await firstVisible(loc, rowText);
     if (el) return el;
   }
   return null;
@@ -253,12 +296,13 @@ async function shoot(browser, base, mk, st) {
   const ctx = await newContext(browser, mk.window, st);
   const page = await ctx.newPage();
   try {
-    await page.goto(`${base}/${mk.route.startsWith('#') ? mk.route : `#${mk.route}`}`);
+    await page.goto(mk.route.startsWith('#') ? `${base}/${mk.route}` : `${base}${mk.route}`); // `/…` 은 주소 그대로(T-1569)
     await settle(page);
     for (const c of mk.clicks) {
-      const el = await findTarget(page, c);
+      const eq = c.indexOf('=');
+      const el = await findTarget(page, eq > 0 ? c.slice(0, eq) : c);
       if (!el) throw new Error(`누름 「${c}」 못 찾음`);
-      await el.click();
+      if (eq > 0) await el.fill(c.slice(eq + 1).trim()); else await el.click();
       await settle(page);
     }
     if (mk.wait) { await page.getByText(mk.wait).first().waitFor({ timeout: 120_000 }); await settle(page); }
@@ -317,18 +361,25 @@ async function main() {
       if (!group.length) continue;
       const sessions = {};
       const sessionOf = async (acc) => (sessions[acc] ??= await login(browser, server.url, acc));
+      let snap = null;
       try {
         seed(dbUrl);
         if (kind === 'gen') await makeTimetable(browser, server.url, await sessionOf('hanbit-admin'));
+        // 쓸 계정을 다 로그인해 둔 뒤 뜬다 — 되돌려도 세션이 살아 있게. 로그인이 안 되는 계정은 그 그림에서 실패로 적힌다
+        for (const acc of new Set(group.map((m) => m.account || STATES[m.state].account))) if (acc !== '없음') await sessionOf(acc).catch((e) => { sessions[acc] = Promise.reject(e); sessions[acc].catch(() => {}); });
+        if (process.env.BOOK_NO_RESET !== '1') snap = await snapshotDb(dbUrl);
       } catch (e) { // 처음 꼴을 못 만들면 그 묶음은 다 실패로 적고 다음 묶음으로
         for (const mk of group) results.push({ id: mk.id, 결과: '실패', 오류: `상태 준비 실패: ${e.message.split('\n')[0]}`, 못찾음: [], 초: 0 });
         console.log(`× ${kind} 상태 준비 실패 — ${e.message.split('\n')[0]}`);
         continue;
       }
+      let dirty = false; // 앞 그림이 누름으로 자료를 바꿨을 수 있음 → 되돌린다
       for (const mk of group) {
         const t0 = Date.now();
         const acc = mk.account || STATES[mk.state].account;
         try {
+          if (snap && dirty) await snap.restore();
+          dirty = mk.clicks.length > 0;
           const st = acc === '없음' ? undefined : await sessionOf(acc);
           const missing = await shoot(browser, server.url, mk, st);
           results.push({ id: mk.id, 결과: '성공', 파일: path.relative(ROOT, mk.png), 못찾음: missing, 초: (Date.now() - t0) / 1000 });
@@ -338,6 +389,7 @@ async function main() {
         const r = results.at(-1);
         console.log(`${r.결과 === '성공' ? (r.못찾음.length ? '△' : '○') : '×'} ${r.id} ${r.초.toFixed(1)}초${r.못찾음.length ? ` 못 찾음: ${r.못찾음.join(', ')}` : ''}${r.오류 ? ` ${r.오류}` : ''}`);
       }
+      await snap?.close();
     }
   } finally {
     await browser.close();
