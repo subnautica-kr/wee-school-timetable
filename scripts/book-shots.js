@@ -5,7 +5,7 @@
 //   <!-- 그림: <id> | <화면 경로 #/…> | <누를 곳 글자, 쉼표로> | <설명> [| 계정=… | 창=… | 상태=… | 누름=…] -->
 //   ![설명](그림/<id>.png)      ← 같은 줄 또는 바로 다음 줄. 경로는 그 md 파일 폴더 기준
 // 확장 칸(없으면 기본값):
-//   상태=빈학교 | 견본 | 시간표있음 | 선생님 | 총괄 (기본 견본) — 아래 STATES
+//   상태=빈학교 | 견본 | 시간표있음 | 선생님 | 총괄 | 문제있음 (기본 견본) — 아래 STATES
 //   계정=<로그인 ID> | 없음                          (기본은 상태마다 · 없음 = 로그인 안 한 화면)
 //   창=기본(1280×800) | 폰(390×844) | <폭>x<높이>     (기본 기본)
 //   누름=<글자>><글자>                               찍기 전에 차례로 누를 곳(창 열기 등) — `>` 로 잇는다
@@ -13,6 +13,8 @@
 //     · <칸 이름>=<값>   = 그 칸에 값을 적는다(누름 안에서만) — 「아이디=solbaram-admin」
 //   (화면 경로 자리에 `도해` = 손으로 그려 넣는 그림 — --list 로 세고 꼴만 보며 찍지 않는다. 누를 곳이 없으면 칸을 비운다 · `-`·①②③ ⛔)
 //   기다림=<글자>                                    그 글자가 보일 때까지 기다렸다 찍는다(최대 120초 — 자동 생성 결과 등)
+//   올림=<단추 글자>:<파일 이름>                      누름 뒤에 그 단추를 눌러 뜨는 파일 고르기 창에 scripts/책견본/<파일 이름> 을 넣는다(T-1572)
+//     · 견본 파일은 `node scripts/book-xlsx.js` 가 만든다(시수표 올리기.xlsx · 명단 고치기.xlsx — 빨간 줄이 나오게 틀린 줄 포함)
 // 화면 경로: `#/…` 은 앱 안 화면 · `/…`(예 `/?code=…`)은 주소 그대로 연다.
 // 견본 되돌리기(T-1569): 묶음(screen·gen)마다 씨앗·로그인을 마친 DB 를 같은 DB 안 book_snap 스키마에 떠 두고,
 //   그림마다 찍기 전에 public 표를 그 떠 둔 꼴로 되돌린다(TRUNCATE + 넣기 · 일련번호 맞춤) — 한 그림의 누름이 뒤 그림을 바꾸지 않게.
@@ -41,8 +43,10 @@ export const STATES = {
   시간표있음: { seed: 'gen', account: 'hanbit-admin', note: '견본 + 자동 생성 1순위 시안을 저장해 둔 상태' },
   선생님: { seed: 'gen', account: 'hanbit-t1', note: '시간표있음 자료에 교사(문이슬) 계정으로 로그인' },
   총괄: { seed: 'screen', account: 'admin', note: '견본 자료에 총괄관리자(「상위 기관」 시스템관리자) 계정으로 로그인' },
+  문제있음: { seed: 'problem', account: 'hanbit-admin', note: '견본 + 시수 넘침·고정·금지·못 놓은 수업·겹친 칸이 든 시안(seed-screen.js --문제)' },
 };
 export const WINDOWS = { 기본: { width: 1280, height: 800 }, 폰: { width: 390, height: 844, phone: true } };
+const XLSX_DIR = path.join(ROOT, 'scripts', '책견본'); // 올림= 파일 자리(book-xlsx.js 와 같음)
 const ROLES = ['button', 'tab', 'link', 'menuitem', 'checkbox', 'radio', 'switch', 'textbox', 'combobox', 'spinbutton', 'option'];
 
 // ── 표식 긁기 ──
@@ -62,7 +66,8 @@ export function parseMarker(text) {
     window: opt['창'] || '기본',
     clicks: opt['누름'] ? opt['누름'].split('>').map((s) => s.trim()).filter(Boolean) : [],
     wait: opt['기다림'] || '',
-    unknown: Object.keys(opt).filter((k) => !['상태', '계정', '창', '누름', '기다림'].includes(k)),
+    upload: opt['올림'] || '',
+    unknown: Object.keys(opt).filter((k) => !['상태', '계정', '창', '누름', '기다림', '올림'].includes(k)),
   };
 }
 
@@ -127,10 +132,18 @@ export function scanFile(file, src = fs.readFileSync(file, 'utf8')) {
     for (const x of [...mk.targets, ...mk.clicks]) if (/@/.test(x) && !/^[^@]+@[^@]+$/.test(x.split('=')[0])) problems.push(`줄 고르기 「${x}」 — <글자>@<줄 글자> 꼴`);
     if (mk.targets.some((x) => x.includes('=') )) problems.push('누를 곳 칸엔 「칸=값」 ⛔ — 적기는 누름에만');
     for (const x of mk.clicks) if (/^=|=$/.test(x)) problems.push(`누름 「${x}」 — 적기는 <칸 이름>=<값>`);
+    if (mk.upload) {
+      const [btn, file] = splitUpload(mk.upload);
+      if (!btn || !file) problems.push(`올림 「${mk.upload}」 — <단추 글자>:<파일 이름> 꼴`);
+      else if (!fs.existsSync(path.join(XLSX_DIR, file))) problems.push(`올림 파일 「${file}」 이 scripts/책견본 에 없음(node scripts/book-xlsx.js)`);
+    }
     out.push({ ...mk, file: path.relative(ROOT, file), line: n + 1, png: img ? path.resolve(path.dirname(file), img[1]) : null, problems });
   });
   return out;
 }
+
+// 올림 칸 — 마지막 「:」 앞이 단추 글자, 뒤가 파일 이름
+export function splitUpload(v) { const i = v.lastIndexOf(':'); return i > 0 ? [v.slice(0, i).trim(), v.slice(i + 1).trim()] : [v.trim(), '']; }
 
 // 겹친 id — 같은 id 가 여러 자리에 나오면 뒤쪽 것들에 문제를 단다
 export function markDuplicates(items) {
@@ -172,8 +185,8 @@ async function serve(dbUrl) {
   return { url: `http://127.0.0.1:${srv.address().port}`, close: async () => { srv.closeAllConnections?.(); await new Promise((r) => srv.close(r)); await pool.end(); } };
 }
 
-function seed(dbUrl) {
-  const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'seed-screen.js')], { env: { ...process.env, DATABASE_URL: dbUrl }, encoding: 'utf8', timeout: 120_000 });
+function seed(dbUrl, kind) {
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'seed-screen.js'), ...(kind === 'problem' ? ['--문제'] : [])], { env: { ...process.env, DATABASE_URL: dbUrl }, encoding: 'utf8', timeout: 120_000 });
   if (r.status !== 0) throw new Error(`seed-screen 실패: ${r.stderr || r.stdout}`);
 }
 
@@ -305,6 +318,14 @@ async function shoot(browser, base, mk, st) {
       if (eq > 0) await el.fill(c.slice(eq + 1).trim()); else await el.click();
       await settle(page);
     }
+    if (mk.upload) {
+      const [btn, file] = splitUpload(mk.upload);
+      const el = await findTarget(page, btn);
+      if (!el) throw new Error(`올림 단추 「${btn}」 못 찾음`);
+      const [chooser] = await Promise.all([page.waitForEvent('filechooser', { timeout: 10_000 }), el.click()]);
+      await chooser.setFiles(path.join(XLSX_DIR, file));
+      await settle(page);
+    }
     if (mk.wait) { await page.getByText(mk.wait).first().waitFor({ timeout: 120_000 }); await settle(page); }
     if (mk.targets[0]) await page.getByText(mk.targets[0]).first().waitFor({ timeout: 5_000 }).catch(() => {});
     const found = [];
@@ -355,15 +376,15 @@ async function main() {
   const browser = await chromium.launch();
   const results = [];
   try {
-    // 같은 seed 끼리 묶어 한 번만 심는다(screen → gen 순)
-    for (const kind of ['screen', 'gen']) {
+    // 같은 seed 끼리 묶어 한 번만 심는다(screen → gen → problem 순)
+    for (const kind of ['screen', 'gen', 'problem']) {
       const group = marks.filter((m) => STATES[m.state].seed === kind);
       if (!group.length) continue;
       const sessions = {};
       const sessionOf = async (acc) => (sessions[acc] ??= await login(browser, server.url, acc));
       let snap = null;
       try {
-        seed(dbUrl);
+        seed(dbUrl, kind);
         if (kind === 'gen') await makeTimetable(browser, server.url, await sessionOf('hanbit-admin'));
         // 쓸 계정을 다 로그인해 둔 뒤 뜬다 — 되돌려도 세션이 살아 있게. 로그인이 안 되는 계정은 그 그림에서 실패로 적힌다
         for (const acc of new Set(group.map((m) => m.account || STATES[m.state].account))) if (acc !== '없음') await sessionOf(acc).catch((e) => { sessions[acc] = Promise.reject(e); sessions[acc].catch(() => {}); });
@@ -379,7 +400,7 @@ async function main() {
         const acc = mk.account || STATES[mk.state].account;
         try {
           if (snap && dirty) await snap.restore();
-          dirty = mk.clicks.length > 0;
+          dirty = mk.clicks.length > 0 || !!mk.upload;
           const st = acc === '없음' ? undefined : await sessionOf(acc);
           const missing = await shoot(browser, server.url, mk, st);
           results.push({ id: mk.id, 결과: '성공', 파일: path.relative(ROOT, mk.png), 못찾음: missing, 초: (Date.now() - t0) / 1000 });

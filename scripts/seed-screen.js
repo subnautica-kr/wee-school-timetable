@@ -1,5 +1,5 @@
 // 로컬 화면 판용 씨앗 한 벌 — 같은 출발점에서 화면을 보게 한다.
-//   [DATABASE_URL=postgres://...@localhost/...] node scripts/seed-screen.js
+//   [DATABASE_URL=postgres://...@localhost/...] node scripts/seed-screen.js [--문제]
 // 1) 「한빛중학교」를 처음 꼴로 되돌린다(지우고 다시 심음): 학교 관리자 hanbit-admin · 교사 4 · 1학년 2반 · 시수 8줄
 //    · 시안 1(빈 것) + 확정 시간표 「확정본」(학기 첫날부터 적용) · 보결·특별실·근태 스위치 켬(설명서 9장 사진이 기본 탭으로 안 찍히게, T-1519)
 //    · 설명서 사진용 덧자료(T-1556): 특별실 2(과학실 수업용·컴퓨터실 예약용)와 예약·잠금 · 보결 2(구하는 중·맡음) · 근태 2줄
@@ -15,6 +15,7 @@ import { migrate } from '../server/migrate.js';
 import { removeWithCascade } from '../server/cascade.js';
 
 const PW = 'Sample-4cha!';
+const PROBLEM = process.argv.includes('--문제'); // 문제 있는 견본을 더한다(T-1572)
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1']);
 
 export function isLocalUrl(url) {
@@ -146,6 +147,31 @@ async function seedExtra(c, { one, user, hb, term, mem, uid, subj, classes, seq,
   return `특별실 2 · 예약 2 · 잠금 1 · 보결 ${[open, taken].filter(Boolean).length} · 근태 2 · 덧명단 ${HANBIT_EXTRA.length} · 승인 대기 1 · 연결 요청 1 · 겹침 시안 1 · 보관함 1 · 도움 글 1`;
 }
 
+// 문제 있는 견본(T-1572 · book-shots 상태=문제있음) — `--문제` 로 돌릴 때만. 견본·시간표있음 사진이 안 바뀌게 따로 둔다(T-1556 판단).
+// 앱이 저장하는 꼴 그대로: 시수표 줄(teaching_load) · 고정·금지(pin, routes/pins.js INSERT) · 시안의 gen_info.unplaced(routes/generate.js 저장 꼴)
+//   · 시수 넘침 — 1학년 2반에 체육 16시간(채소율)을 더해 주 30교시보다 많게(31) → #/gen 점검 줄 · 생성 후보마다 못 놓은 시수
+//   · 고정·금지 2칸 — 1학년 1반 월 1교시 국어 고정 · 문이슬 금 6교시 금지 → #/feat 고정·금지 끌 때 「(2칸)」
+//   · 시안 「고치는 중」(맨 나중 시안 = #/grid 가 먼저 여는 것) — 확정본을 베끼고 1반 국어 한 칸을 빼고 2반 월 1교시를 1반과 겹치게.
+//     gen_info.unplaced 에 1반 국어 1 · 2반 체육 16 → 격자 곁 「못 놓은 수업」 2줄 · 겹친 칸 1곳
+// 못 만드는 것: 「중단된 생성」 상자는 브라우저 저장소(AutoGen savePartial)에만 있어 DB 로 못 만든다.
+async function seedProblem(c, { one, hb, term, mem, subj, classes, tt }) {
+  const pe = await one(`INSERT INTO subject (org_id, name) VALUES ($1,'체육') RETURNING id`, [hb]);
+  await c.query(`INSERT INTO teaching_load (org_id, term_id, membership_id, subject_id, classroom_id, weekly_hours) VALUES ($1,$2,$3,$4,$5,16)`, [hb, term, mem['hanbit-t4'], pe, classes[1]]);
+  await c.query(`INSERT INTO pin (org_id, term_id, target_kind, target_id, weekday, period, kind, subject_id) VALUES ($1,$2,'반',$3,1,1,'고정',$4), ($1,$2,'교사',$5,5,6,'금지',NULL)`, [hb, term, classes[0], subj['국어'], mem['hanbit-t1']]);
+  const unplaced = [
+    { classroom_id: classes[0], subject_id: subj['국어'], membership_id: mem['hanbit-t1'], hours: 1 },
+    { classroom_id: classes[1], subject_id: pe, membership_id: mem['hanbit-t4'], hours: 16 },
+  ];
+  const fx = await one(`INSERT INTO timetable (org_id, term_id, name, created_by, gen_info) VALUES ($1,$2,'고치는 중',$3,$4) RETURNING id`, [hb, term, mem['hanbit-admin'], JSON.stringify({ rank: 1, hard: 0, rr: 0, unplaced })]);
+  await c.query(`INSERT INTO cell (org_id, timetable_id, classroom_id, weekday, period, subject_id, membership_id, special_room_id)
+                 SELECT org_id, $2, classroom_id, weekday, period, subject_id, membership_id, special_room_id FROM cell WHERE timetable_id = $1`, [tt, fx]);
+  await c.query(`DELETE FROM cell WHERE id = (SELECT id FROM cell WHERE timetable_id = $1 AND classroom_id = $2 AND subject_id = $3 ORDER BY weekday DESC, period DESC LIMIT 1)`, [fx, classes[0], subj['국어']]);
+  await c.query(`UPDATE cell x SET subject_id = a.subject_id, membership_id = a.membership_id FROM cell a
+                  WHERE x.timetable_id = $1 AND a.timetable_id = $1 AND a.classroom_id = $2 AND x.classroom_id = $3
+                    AND x.weekday = 1 AND x.period = 1 AND a.weekday = 1 AND a.period = 1`, [fx, classes[0], classes[1]]);
+  return '문제 견본: 시수 넘침 1-2(체육 16 더함) · 고정·금지 2칸 · 시안 「고치는 중」(못 놓은 수업 2줄 · 겹침 1곳)';
+}
+
 // 총괄관리자 — 「상위 기관」 한 곳의 시스템관리자 줄. 계정이 이미 있으면 비밀번호를 견본 값으로 되돌리고 잠금을 푼다(로컬 전용).
 async function seedSysadmin(c, hash) {
   let top = (await c.query(`SELECT id FROM org WHERE kind = '상위 기관' AND deleted_at IS NULL ORDER BY id LIMIT 1`)).rows[0]?.id;
@@ -222,6 +248,7 @@ async function main() {
       }
 
       const extra = await seedExtra(c, { one, user, hb, term, mem, uid, subj, classes, seq, tt });
+      const problem = PROBLEM ? await seedProblem(c, { one, hb, term, mem, subj, classes, tt }) : '';
 
       // 2) 솔바람 — 빈 학교(학교 관리자만)
       for (const o of (await c.query(`SELECT id FROM org WHERE name = $1`, [SOLBARAM])).rows) await wipeOrg(c, o.id);
@@ -243,6 +270,7 @@ async function main() {
       await c.query('COMMIT');
       console.log(`한빛중학교 되돌림(기관 id ${hb}): 교사 4 · 1학년 2반 · 시수 ${HANBIT_LOADS.length * 2}줄 · 확정본 ${2 * HANBIT_LOADS.reduce((n, l) => n + l[2], 0)}칸 / 솔바람초 비움(기관 id ${sb}): 관리자 1`);
       console.log(`덧자료: ${extra} / 푸른솔중(기관 id ${ps}): 관리자 1 · 겸임 1 · 전출 요청 1 / 총괄관리자 ${SYSADMIN_LOGIN}`);
+      if (problem) console.log(problem);
       console.log(`ID: hanbit-admin · solbaram-admin · pureunsol-admin · ${SYSADMIN_LOGIN} / 비밀번호=${PW}`);
     } catch (e) {
       await c.query('ROLLBACK').catch(() => {});
