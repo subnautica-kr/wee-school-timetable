@@ -9,6 +9,7 @@
 //   계정=<로그인 ID> | 없음                          (기본은 상태마다 · 없음 = 로그인 안 한 화면)
 //   창=기본(1280×800) | 폰(390×844) | <폭>x<높이>     (기본 기본)
 //   누름=<글자>><글자>                               찍기 전에 차례로 누를 곳(창 열기 등) — `>` 로 잇는다
+//   (화면 경로 자리에 `도해` = 손으로 그려 넣는 그림 — --list 로 세고 꼴만 보며 찍지 않는다. 누를 곳이 없으면 칸을 비운다 · `-`·①②③ ⛔)
 //   기다림=<글자>                                    그 글자가 보일 때까지 기다렸다 찍는다(최대 120초 — 자동 생성 결과 등)
 // 누를 곳 글자로 요소를 찾아(역할·이름 → 라벨 → 글자) 빨간 테두리와 번호 동그라미를 그려 넣고 찍는다.
 // 못 찾으면 그 글자는 번호 없이 찍고 「못 찾음」 목록에 올린다(멈추지 않는다).
@@ -84,6 +85,9 @@ export function scanFile(file, src = fs.readFileSync(file, 'utf8')) {
     if (!STATES[mk.state]) problems.push(`모르는 상태 「${mk.state}」`);
     if (!WINDOWS[mk.window] && !/^\d+x\d+$/.test(mk.window)) problems.push(`모르는 창 「${mk.window}」`);
     if (mk.unknown.length) problems.push(`모르는 칸 ${mk.unknown.join(',')}`);
+    if (mk.route !== '도해' && !/^#?\//.test(mk.route)) problems.push(`화면 경로 「${mk.route}」 — #/… 이나 도해`);
+    if (mk.targets.includes('-')) problems.push('누를 곳이 없으면 칸을 비워 둔다(「-」 ⛔)');
+    if (mk.targets.some((x) => /[①-⑳]/.test(x))) problems.push('누를 곳에 ①②③ ⛔ — 화면 글자를 쉼표로');
     out.push({ ...mk, file: path.relative(ROOT, file), line: n + 1, png: img ? path.resolve(path.dirname(file), img[1]) : null, problems });
   });
   return out;
@@ -255,6 +259,7 @@ async function main() {
     for (const m of bad) console.error(`꼴 틀림 ${m.file}:${m.line} ${m.id} — ${m.problems.join(' · ')}`);
     process.exit(1);
   }
+  marks = marks.filter((m) => m.route !== '도해'); // 도해는 손으로 그려 넣는 그림 — 세기만 하고 찍지 않는다
   if (!marks.length) { console.log('찍을 표식 없음'); return; }
 
   const dbUrl = process.env.BOOK_DATABASE_URL || 'postgres://localhost:5432/tt_book';
