@@ -318,7 +318,6 @@ export default {
     "restore_timetable": "같은 이름의 시간표({이름})가 이미 있어 되살릴 수 없어요",
     "restore_term": "같은 학기({이름})가 있거나 이미 진행 중인 다른 학기가 있어 되살릴 수 없어요",
     "already_restored": "이미 되살린 묶음이에요",
-    "archived_restore": "보관된 학기는 되살릴 수 없어요",
     "restore_dup": "같은 것이 이미 있어 되살릴 수 없어요. 지금 있는 같은 이름의 것을 먼저 지우거나 이름을 바꾼 뒤 다시 되살려 주세요",
     "archived_clear": "지난 학기를 비워요",
     "confirmed_clear": "확정된 시간표 {수}개가 함께 비워져요",
