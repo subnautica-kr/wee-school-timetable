@@ -12,7 +12,7 @@ import { quickPeriods, hasSchoolClasses } from './quickDefaults.js';
 import { ClearTermButton } from '../settings/DangerZone.jsx';
 import { emptyCount, confirmText } from '../../../shared/ttConfirm.js';
 import { GRADE_CEIL, outsideCells, periodsMax, periodsOn } from '../../../shared/periods.js';
-import { roomWeek, isClash, movePreview } from '../../../shared/ttDrag.js';
+import { roomWeek, isClash, movePreview, dropSwap } from '../../../shared/ttDrag.js';
 import { placeView, anyRoom } from '../../../shared/sheetCalc.js';
 import UnplacedList from './UnplacedList.jsx';
 import { findById, nthClash, clashSpots, pickOrFirst, sameId, loadPick, savePick } from './pick.js';
@@ -194,10 +194,9 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
   // 이 칸이 걸린 위반(빨강/노랑 색은 수위가 정한다)
   const hit = (c, w, p) => d.violations.find((v) => v.weekday === w && v.period === p && v.classroom_ids?.some((x) => sameId(x, c)));
 
-  async function save(cell, { record = true } = {}) {
+  // 쓰기 한 번 = 되돌리기 한 줄 · 확정본 재확인 창도 한 번(끌어 옮기기는 두 칸을 맞바꿈 한 번으로 보낸다)
+  async function write(send, undoEntry) {
     setError('');
-    const key = `${cell.classroom_id}:${cell.weekday}:${cell.period}`;
-    const prev = cellMap.get(key) || { ...cell, subject_id: null, membership_id: null, second_membership_id: null, special_room_id: null };
     if (d.timetable.status === CONFIRMED && levelOf('edit_confirmed') === RECHECK) {
       const a = await ask(t('grid.confirm.edit_ask'), { yes: t('grid.confirm.edit_unlock'), alt: t('grid.confirm.edit_keep'), no: t('grid.confirm.no') });
       if (!a) return;
@@ -206,16 +205,24 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
       }
     }
     try {
-      const r = await api('PUT', `${P}/timetables/${tid}/cells`, cell);
-      if (record) setUndo((u) => [...u.slice(-(UNDO_MAX - 1)), prev]);
+      const r = await send();
+      if (undoEntry) setUndo((u) => [...u.slice(-(UNDO_MAX - 1)), undoEntry]);
       setMsg(r.violations.length ? { head: t('grid.confirm.saved'), list: r.violations } : null);
       await load();
     } catch (e) { setError(e.message); }
   }
+  async function save(cell, { record = true } = {}) {
+    const key = `${cell.classroom_id}:${cell.weekday}:${cell.period}`;
+    const prev = cellMap.get(key) || { ...cell, subject_id: null, membership_id: null, second_membership_id: null, special_room_id: null };
+    await write(() => api('PUT', `${P}/timetables/${tid}/cells`, cell), record ? prev : null);
+  }
+  // 맞바꿈은 저 자신이 되돌리기다 — 같은 두 칸을 한 번 더 맞바꾸면 둘 다 돌아온다
+  const swapCells = (req, { record = true } = {}) => write(() => api('POST', `${P}/timetables/${tid}/cells/swap`, req), record ? { swap: req } : null);
   const undoOnce = async () => {
     const prev = undo[undo.length - 1];
     if (!prev) return;
     setUndo((u) => u.slice(0, -1));
+    if (prev.swap) return swapCells(prev.swap, { record: false });
     await save({ classroom_id: prev.classroom_id, weekday: prev.weekday, period: prev.period, subject_id: prev.subject_id ?? null, membership_id: prev.membership_id ?? null, second_membership_id: prev.second_membership_id ?? null, special_room_id: prev.special_room_id ?? null }, { record: false });
   };
   const open = (w, p) => {
@@ -274,16 +281,14 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
   const redCount = d.violations.filter((v) => v.color === 'red').length;
   const clashCount = clashSpots(d.violations).length || redCount; // 「n곳」 = 배지가 도는 칸 수(칸 없는 빨강만 있으면 위반 수)
   const gradeOf = Object.fromEntries(d.classrooms.map((k) => [k.id, k.grade]));
+  const roomCapOf = (id) => findById(d.rooms, id)?.capacity ?? 1; // 특별실 주간 보기 겹침도 끌기 미리보기처럼 정원을 본다
   const pv = drag && over ? movePreview(d.cells, { classroom_id: cls.id, ...drag }, { classroom_id: cls.id, ...over }, { periods: d.periods, gradeOf, roomCap: Object.fromEntries(d.rooms.filter((r) => r.capacity != null).map((r) => [r.id, r.capacity])) }) : null;
   const drop = async (w, p) => {
     const from = drag; setDrag(null); setOver(null);
     if (!admin || !from || (from.weekday === w && from.period === p)) return;
     const src = cellMap.get(`${cls.id}:${from.weekday}:${from.period}`);
     if (!src) return;
-    const dst = cellMap.get(`${cls.id}:${w}:${p}`);
-    const body = (x) => ({ subject_id: x?.subject_id ?? null, membership_id: x?.membership_id ?? null, second_membership_id: x?.second_membership_id ?? null, special_room_id: x?.special_room_id ?? null });
-    await save({ classroom_id: cls.id, weekday: w, period: p, ...body(src) });
-    await save({ classroom_id: cls.id, weekday: from.weekday, period: from.period, ...body(dst) }); // 맞바꿈이면 옛 칸 내용, 아니면 비움
+    await swapCells(dropSwap(cls.id, from, { weekday: w, period: p })); // 놓을 자리에 칸이 있으면 맞바꿈, 없으면 옛 칸이 빈다 — 저장·되돌리기 한 번
   };
 
   // 끌어 옮기기는 포인터 이벤트(마우스·터치 공통). 손가락은 처음 눌린 칸에 묶이니 좌표로 칸을 찾는다.
@@ -367,7 +372,7 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
                           {offDay(w, p) && <Text size="xs" c="orange" fw={700}>{t('grid.cell.off_period')}</Text>}
                         </>
                       ) : <Text size="xs" c="dimmed">{offDay(w, p) ? t('grid.cell.off_day') : ' '}</Text>}
-                      {here && <Text size="xs" fw={700} c={bad ? 'red' : 'green'} data-testid="drag-preview">{bad ? t('grid.cell.drag_overlap', vOver(pv.overlaps.join(' · '))) : t('grid.cell.drag_ok')}{pv.vacates ? t('grid.cell.drag_vacate') : t('grid.cell.drag_swap')}</Text>}
+                      {here && <Text size="xs" fw={700} c={bad ? 'red' : 'green'} data-testid="drag-preview" lineClamp={2} style={{ width: 0, minWidth: '100%' }}>{bad ? t('grid.cell.drag_overlap', vOver(pv.overlaps.join(' · '))) : t('grid.cell.drag_ok')}{pv.vacates ? t('grid.cell.drag_vacate') : t('grid.cell.drag_swap')}</Text>}
                     </Table.Td>
                   );
                 })}
@@ -390,7 +395,7 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
                     <Table.Td ta="center" fw={600}>{p}</Table.Td>
                     {DAYS.map((_x, wi) => {
                       const list = wk.get(`${wi + 1}:${p}`);
-                      const clash = isClash(list);
+                      const clash = isClash(list, roomCapOf(roomView));
                       return (
                         <Table.Td key={wi} style={{ background: clash ? 'var(--mantine-color-red-1)' : undefined }}>
                           {list?.map((c) => {

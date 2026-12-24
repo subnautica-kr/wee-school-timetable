@@ -36,7 +36,7 @@ export function CodeGate({ code, onLogin, onSignup }) {
     api('GET', `/signup/code/${encodeURIComponent(code)}`).then(setInfo).catch(() => setInfo(null));
   }, [code]);
   if (info === undefined) return null;
-  const inviteVars = { 학교: info.orgName }; // 문구-예외: 문구 변수 이름
+  const inviteVars = { 학교: info?.orgName }; // 문구-예외: 문구 변수 이름
   return (
     <Shell>
       <Stack>

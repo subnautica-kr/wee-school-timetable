@@ -11,7 +11,7 @@ import { appliedTimetable } from './applied.js';
 import { loadConfig } from './orgConfig.js';
 import { t } from '../shared/text/index.js';
 
-import { periodTime, combinedOf, findOverlaps as sharedOverlaps } from '../shared/overlap.js';
+import { periodTime, combinedOf, findOverlaps as sharedOverlaps, weekdayName } from '../shared/overlap.js';
 import { teachersOf } from '../shared/cellTeachers.js';
 
 export { periodTime };
@@ -27,7 +27,7 @@ export function findOverlaps(cells, ctx = {}) {
   if (weekdays) {
     const out = new Map();
     for (const c of cells) if (c.weekday > weekdays) (out.get(c.weekday) ?? out.set(c.weekday, []).get(c.weekday)).push(c);
-    for (const [wd, list] of out) found.push({ rule: 'weekday_range', weekday: wd, period: Math.min(...list.map((c) => c.period)), classroom_ids: [...new Set(list.map((c) => c.classroom_id))], detail: t('rules.violation.weekday_out', { 요일: wd, 요일수: weekdays, 수: list.length }) });
+    for (const [wd, list] of out) found.push({ rule: 'weekday_range', weekday: wd, period: Math.min(...list.map((c) => c.period)), classroom_ids: [...new Set(list.map((c) => c.classroom_id))], detail: t('rules.violation.weekday_out', { 요일: weekdayName(wd), 요일수: weekdays, 수: list.length }) });
   }
   for (const { cells: _cells, ...f } of sharedOverlaps(cells, ctx)) found.push(f);
 
@@ -45,7 +45,7 @@ export function findOverlaps(cells, ctx = {}) {
           const k = `${tid}:${c.classroom_id}:${c.weekday}:${c.period}`;
           if (seen.has(k)) continue;
           seen.add(k);
-          found.push({ rule: 'teacher_overlap', other_org: true, weekday: c.weekday, period: c.period, membership_id: tid, ...(second ? { second: true } : {}), classroom_ids: [c.classroom_id], detail: second ? t('rules.violation.other_org_second', { 요일: c.weekday, 교시: c.period }) : t('rules.violation.other_org', { 요일: c.weekday, 교시: c.period }) });
+          found.push({ rule: 'teacher_overlap', other_org: true, weekday: c.weekday, period: c.period, membership_id: tid, ...(second ? { second: true } : {}), classroom_ids: [c.classroom_id], detail: second ? t('rules.violation.other_org_second', { 요일: weekdayName(c.weekday), 교시: c.period }) : t('rules.violation.other_org', { 요일: weekdayName(c.weekday), 교시: c.period }) });
         }
       }
     }
