@@ -182,6 +182,7 @@ function Generator({ P, input, list = [], onSaved, onGoVacant, onGoLoads }) {
       <Group align="end">
         <Button onClick={() => start(false)} loading={!!run} disabled={!input.classrooms.length}>{startText(opt)}</Button>
         <Button variant="light" data-testid="rough-gen" onClick={() => start(false, allOff())} loading={!!run} disabled={!input.classrooms.length}>{t('generate.gen_relax.rough')}</Button>
+        {res && <Button variant="default" data-testid="prev-cand" disabled={!!run || rank === 0} onClick={() => setRank(rank - 1)}>{t('generate.gen_run.prev')}</Button>}
         {res && <Button variant="default" disabled={!!run || rank + 1 >= res.candidates.length} onClick={() => setRank(rank + 1)}>{t('generate.gen_run.next')}</Button>}
       </Group>
       <Notes items={notes} open={notesOpen} setOpen={setNotesOpen} />

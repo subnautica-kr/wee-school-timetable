@@ -44,7 +44,7 @@ export default function Mine({ P }) {
   return (
     <Stack>
       <Group className="no-print" align="end" justify="space-between">
-        <Text size="sm" c="dimmed">{data.timetable ? t('grid.mine.now', vNow(data.timetable)) : t('grid.mine.none')}</Text>
+        <Text size="sm" c="dimmed">{data.timetable ? t(off ? 'grid.mine.that_week' : 'grid.mine.now', vNow(data.timetable)) : t('grid.mine.none')}</Text>
         <Group gap="xs">
           <Button variant="default" size="xs" onClick={() => setOff(off - 1)}>{t('grid.mine.prev_week')}</Button>
           <Text size="sm">{t('grid.mine.week_range', { 시작: wk.from, 끝: wk.to })}</Text>

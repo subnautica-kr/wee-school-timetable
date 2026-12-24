@@ -5,6 +5,10 @@
 import { teachersOf } from './cellTeachers.js';
 import { t } from './text/index.js';
 import { LEVEL } from './codes.js';
+import { DEFAULT_WEEKDAYS } from './sheetCalc.js';
+
+// 요일 번호(1=월) → 문구용 글자 — 문구가 「{요일}요일」이라 숫자를 그대로 넘기면 「1요일」이 된다
+export const weekdayName = (wd) => DEFAULT_WEEKDAYS[wd - 1] ?? wd;
 
 const toMin = (s) => {
   const m = /^(\d{1,2}):(\d{2})$/.exec(String(s ?? ''));
@@ -73,7 +77,7 @@ export function findOverlaps(cells, ctx = {}) {
         if (cap != null) {
           const n = classes.size;
           inCap = n <= cap;
-          if (n > cap) found.push({ rule: 'room_capacity', cells: cur.map((x) => x.c), weekday: cur[0].c.weekday, period: Math.min(...cur.map((x) => x.c.period)), special_room_id: cur[0].c[key], classroom_ids: [...classes], detail: t('generate.overlap.room_cap', { 수: t('generate.overlap.cap_classes', { 수: n }), 정원: cap, 요일: cur[0].c.weekday, 교시: [...new Set(cur.map((x) => x.c.period))].sort((a, b) => a - b).join('·') }) });
+          if (n > cap) found.push({ rule: 'room_capacity', cells: cur.map((x) => x.c), weekday: cur[0].c.weekday, period: Math.min(...cur.map((x) => x.c.period)), special_room_id: cur[0].c[key], classroom_ids: [...classes], detail: t('generate.overlap.room_cap', { 수: t('generate.overlap.cap_classes', { 수: n }), 정원: cap, 요일: weekdayName(cur[0].c.weekday), 교시: [...new Set(cur.map((x) => x.c.period))].sort((a, b) => a - b).join('·') }) });
         }
         if (classes.size < 2 || inCap || isCombined(cur.map((x) => x.c))) return;
         if (isMixed && !(cur.some((x) => timeOf(x.c)) && cur.some((x) => !timeOf(x.c)))) return;
@@ -81,7 +85,7 @@ export function findOverlaps(cells, ctx = {}) {
         const second = cur.some((x) => String(x.c[key]) !== String(v));
         const when = byTime ? ` ${hhmm(cur[0].s)}~${hhmm(Math.max(...cur.map((x) => x.e)))}` : '';
         const ps = [...new Set(cur.map((x) => x.c.period))].sort((a, b) => a - b).join('·');
-        found.push({ rule, cells: cur.map((x) => x.c), weekday: first.weekday, period: Math.min(...cur.map((x) => x.c.period)), [key]: v, ...(second ? { second: true } : {}), classroom_ids: [...classes], detail: t('generate.overlap.detail', { 종류: label, 둘째: second ? t('generate.overlap.second_mark') : '', 요일: first.weekday, 교시: ps, 시각: when, 혼합: isMixed ? ' ' + t('generate.overlap.mixed_note') : '' }), ...(isMixed ? { level: LEVEL.RECHECK } : {}) });
+        found.push({ rule, cells: cur.map((x) => x.c), weekday: first.weekday, period: Math.min(...cur.map((x) => x.c.period)), [key]: v, ...(second ? { second: true } : {}), classroom_ids: [...classes], detail: t('generate.overlap.detail', { 종류: label, 둘째: second ? t('generate.overlap.second_mark') : '', 요일: weekdayName(first.weekday), 교시: ps, 시각: when, 혼합: isMixed ? ' ' + t('generate.overlap.mixed_note') : '' }), ...(isMixed ? { level: LEVEL.RECHECK } : {}) });
       };
       for (const it of items) {
         if (cur.length && it.s >= curEnd) { flush(); cur = []; curEnd = -Infinity; }

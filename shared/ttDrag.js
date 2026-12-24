@@ -11,7 +11,12 @@ export function roomWeek(cells, roomId) {
   }
   return m;
 }
-export const isClash = (list) => !!list && new Set(list.map((c) => String(c.classroom_id))).size > 1;
+// cap: 방 정원(한 번에 들어가는 반 수 · 없거나 0 이면 1 — shared/overlap.js 정원 셈과 같다)
+export const isClash = (list, cap = 1) => !!list && new Set(list.map((c) => String(c.classroom_id))).size > (cap > 0 ? cap : 1);
+
+// 끌어 옮기기 한 번 = 맞바꿈 요청 하나(POST cells/swap). 놓을 자리가 비었으면 옛 칸이 빈다.
+// 맞바꿈은 같은 요청을 한 번 더 보내면 되돌아가므로 되돌리기 한 줄로 두 칸이 다 돌아온다.
+export const dropSwap = (classroom_id, from, to) => ({ from: { classroom_id, weekday: from.weekday, period: from.period }, to: { classroom_id, weekday: to.weekday, period: to.period } });
 
 // 칸 from → to(같은 반)로 옮기면? 놓을 자리에 생기는 겹침 문구와, 보내는 쪽이 비는지.
 // 놓을 자리에 이미 칸이 있으면 맞바꿈으로 본다(보내는 쪽이 비지 않는다).
