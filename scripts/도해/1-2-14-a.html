@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><link rel="stylesheet" href="_공통.css">
+<!-- 근거: shared/text/glossary.js 명단·명단 줄·계정·계정 연결·연결 안 된 계정 · server/schema.sql membership.user_id(계정 없는 줄 허용, 013) · 본문 2.14 계정 연결 세 길 -->
+<style>
+  .판 { display: grid; grid-template-columns: 400px 1fr 300px; gap: 12px 0; align-items: center; }
+  .칸머리 { font-size: 16px; font-weight: 800; color: var(--회색); margin-bottom: 2px; }
+  .명단줄 { border: 2px solid var(--파랑); background: var(--파랑-옅음); border-radius: 10px; padding: 9px 14px; display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: 18px; color: var(--파랑-짙음); }
+  .명단줄 .곁 { font-size: 14px; font-weight: 700; color: var(--글-옅음); }
+  .계정 { border: 2px solid var(--보라); background: var(--보라-옅음); border-radius: 10px; padding: 9px 14px; font-weight: 800; font-size: 17px; color: var(--보라-짙음); }
+  .계정 code { background: #fff; }
+  .계정.홀로 { border-style: dashed; }
+  .빈자리 { border: 2px dashed var(--회색-선); border-radius: 10px; padding: 9px 14px; color: var(--회색); font-size: 16px; text-align: center; }
+  .잇기 { position: relative; height: 40px; }
+  .잇기 .선 { position: absolute; left: 0; right: 0; top: 19px; height: 3px; background: var(--초록); }
+  .잇기 .선.점 { background: repeating-linear-gradient(90deg, var(--회색-선) 0 8px, transparent 8px 14px); }
+  .잇기 .말 { position: absolute; left: 50%; top: 0; transform: translateX(-50%); background: #fff; padding: 2px 10px; font-size: 15px; font-weight: 800; white-space: nowrap; }
+  .아래 { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 28px; }
+  .길 { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+</style></head>
+<body><main class="도해">
+  <div class="머리">명단 줄은 계정 없이도 섭니다 — 계정은 나중에 짝지어 붙입니다</div>
+  <div class="판">
+    <div class="칸머리">명단 줄 (학교 자료 › 명단)</div><div></div><div class="칸머리">계정 (아이디 · 비밀번호)</div>
+
+    <div class="명단줄">서하람 <span class="곁">선생님 권한</span></div>
+    <div class="잇기"><div class="선"></div><div class="말" style="color:var(--초록-짙음)">연결됨 · 가입 승인</div></div>
+    <div class="계정"><code>haram01</code></div>
+
+    <div class="명단줄">문이슬 <span class="곁">선생님 권한</span></div>
+    <div class="잇기"><div class="선"></div><div class="말" style="color:var(--초록-짙음)">연결됨 · 초대 코드</div></div>
+    <div class="계정"><code>iseul.m</code></div>
+
+    <div class="명단줄">나라온 <span class="곁">선생님 권한</span></div>
+    <div class="잇기"><div class="선 점"></div><div class="말" style="color:var(--회색)">아직 계정 없음 — 시간표엔 그대로 듭니다</div></div>
+    <div class="빈자리">계정 없음</div>
+
+    <div class="명단줄" style="border-style:dashed;background:#fff;color:var(--회색)">(줄 없음)</div>
+    <div class="잇기"><div class="선 점"></div><div class="말" style="color:var(--보라-짙음)">연결 해제하면 여기로</div></div>
+    <div class="계정 홀로"><code>guest77</code> <span class="꼬리">연결 안 된 계정</span></div>
+  </div>
+
+  <div class="아래">
+    <div class="상자 파랑 작게">
+      <div class="이름">명단 줄을 가리키는 것</div>
+      시수표 · 고정·금지 · 시간표 칸 · 보결 · 권한 — 그래서 명단만 있으면 확정까지 합니다
+    </div>
+    <div class="상자 초록 작게">
+      <div class="이름">계정 연결 세 길</div>
+      <div class="길"><span class="알약 초록">초대 코드 발급 (7일)</span><span class="알약 초록">아이디로 연결</span><span class="알약 초록">계정 만들어 주기</span></div>
+    </div>
+  </div>
+</main></body></html>
