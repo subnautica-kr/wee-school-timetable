@@ -16,7 +16,7 @@ export const DEFAULTS = {
   duties: [DUTY.HOMEROOM, DUTY.SPECIALIST, DUTY.NONCLASS],
   roleLabels: {},
   attendanceMonthlyCap: null,
-  // 권장 규칙 17 의 숫자 기본값 — 기관이 바꾸고 org.soft_weights.params 가 또 덮는다. lunchAfter 는 학교 기본에 점심 자리가 없는 학년의 값.
+  // 권장 규칙의 숫자 기본값 — 기관이 바꾸고 org.soft_weights.params 가 또 덮는다. lunchAfter 는 학교 기본에 점심 자리가 없는 학년의 값.
   softParams: { maxConsec: 6, dailySubjectCap: 6, amTolerance: 3, maxPerDay: 6, teacherDayMode: '분산', earlyTiers: [1, 2], lunchAfter: 4 }, // 문구-예외: 저장 값
   features: Object.fromEntries(FEATURES.map((f) => [f.key, true])), // 기능 스위치 — 기본은 전부 켬(지금 쓰는 기관이 그대로 보인다). 새 기관만 NEW_ORG_FEATURES 를 심는다
   // 한 칸에 교사 둘(둘째 교사)을 학교가 어떻게 다룰지. inSubstitute: 둘째 교사로만 든 칸도 그 교사 결강(하루 결강)에 넣나 · inSoftScore: 자동 생성의 권장 점수(연강·하루 수업 수 등)가 둘째 교사 칸도 세나

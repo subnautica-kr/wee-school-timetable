@@ -15,7 +15,7 @@ export default {
     "active_org": "사용 중인 기관은 지울 수 없어요. 먼저 중지하세요",
     "delete_self": "자기 자신은 지울 수 없어요",
     "delete_last_sys": "마지막 총괄관리자는 지울 수 없어요",
-    "confirm_login": "확인 글자가 달라요. 아이디 「{아이디}」를 그대로 입력해 주세요",
+    "confirm_login": "확인 글자가 달라요. 아이디 「{아이디}」(을/를) 그대로 입력해 주세요",
     "clear_input": "단계와 확인 글자(학기 이름)를 보내 주세요"
   },
   "accounts": {
@@ -92,7 +92,7 @@ export default {
   },
   "trash": {
     "_자리": "기관 관리 › 지운 것 보관함 › 지운 묶음을 보고 되살릴 때",
-    "restored": "「{이름}」을 되살렸어요. 열려 있는 다른 화면은 다시 열면 반영돼요.",
+    "restored": "「{이름}」(을/를) 되살렸어요. 열려 있는 다른 화면은 다시 열면 반영돼요.",
     "title": "지운 것 보관함",
     "lead": "반·선생님 소속·{낱말:교과}·{낱말:특별실}·시간표를 지우거나 학기를 비우면 여기에 한 묶음으로 남아요. 「되살리기」를 누르면 딸려 사라졌던 것까지 함께 돌아와요. 같은 이름이 이미 다시 생겼으면 되살릴 수 없고, 이유가 나와요.",
     "none": "지운 것이 없어요.",
@@ -133,14 +133,14 @@ export default {
     "register": "기관 등록",
     "col_org": "기관",
     "col_admins": "관리자",
-    "col_users": "사용자",
+    "col_users": "계정",
     "col_last": "마지막 활동",
     "col_status": "상태",
     "stop": "중지",
     "to_use": "사용으로",
     "first_button": "첫 관리자 만들기",
     "conc_button": "겸임 소속 추가",
-    "manage_button": "관리자 관리(비번·빼기·지우기)",
+    "manage_button": "관리자 관리(비밀번호·빼기·지우기)",
     "delete_button": "지우기",
     "first_modal": "{기관} — 첫 관리자 만들기",
     "person_name": "이름",
@@ -161,14 +161,13 @@ export default {
     "existing_note": "이미 있는 계정에 소속을 더했어요. 비밀번호는 그대로예요.",
     "close_warn": "이 창을 닫으면 다시 볼 수 없어요. 본인에게 전한 뒤 닫으세요.",
     "csv_name": "아이디·임시 비밀번호.csv",
-    "csv_button": "이번 목록 내려받기(엑셀/CSV)",
+    "csv_button": "이번 목록 내려받기(CSV · 엑셀로 열려요)",
     "close": "닫기"
   },
   "screens": {
     "_자리": "기관 화면 › 맨 위 줄·탭 목록·탭 위 안내 한 줄 › 로그인한 뒤 어느 탭에서나",
     "a2hs": "홈 화면에 추가해 두면 앱처럼 바로 열려요. 브라우저 메뉴(공유 또는 ⋮)에서 「홈 화면에 추가」를 누르세요.",
     "order_hint": "처음이면 이 순서로: {순서}. 시안은 시간표 격자에서 손볼 수 있어요",
-    "close": "닫기",
     "group_prep": "준비",
     "group_make": "만들기",
     "group_result": "결과",
@@ -241,7 +240,7 @@ export default {
     "migrate_fail": "스키마 적용 실패:",
     "audit_fail": "감사 로그 실패",
     "data_key_missing": "DATA_KEY 가 없어서 SESSION_SECRET 으로 메모 암호화 열쇠를 대신해요. SESSION_SECRET 을 바꾸면 저장된 메모({낱말:보결} 사유·{낱말:근태} 메모)가 안 읽혀요. DATA_KEY 를 따로 정해 두세요.",
-    "data_key_default": "DATA_KEY 가 예시 값 그대로예요. 누구나 아는 값이라 메모 암호가 지켜지지 않아요. 새 값으로 정하세요."
+    "data_key_default": "DATA_KEY 가 예시 값 그대로예요. 누구나 아는 값이라 메모가 안전하게 잠기지 않아요. 새 값으로 정하세요."
   },
   "user_delete": {
     "_자리": "총괄관리자 화면 › 계정 지우기 창 › 지우기 전 미리보기와 지운 뒤 학교 소식",
@@ -323,7 +322,7 @@ export default {
     "restore_dup": "같은 것이 이미 있어 되살릴 수 없어요. 지금 있는 같은 이름의 것을 먼저 지우거나 이름을 바꾼 뒤 다시 되살려 주세요",
     "archived_clear": "지난 학기를 비워요",
     "confirmed_clear": "확정된 시간표 {수}개가 함께 비워져요",
-    "confirm_mismatch": "확인 글자가 달라요. 「{이름}」을 그대로 입력해 주세요",
+    "confirm_mismatch": "확인 글자가 달라요. 「{이름}」(을/를) 그대로 입력해 주세요",
     "nothing_clear": "비울 것이 없어요"
   },
   "clear_level": {

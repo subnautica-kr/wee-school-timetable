@@ -173,7 +173,7 @@ export default {
     "edit_confirmed": "확정된 시간표 고치기",
     "edit_closed_month": "마감된 달 고치기",
     "duty_unknown": "명단 담당 구분이 기관 설정 목록 밖",
-    "hide_roster": "명단 숨김"
+    "hide_roster": "명단에서 퇴직으로 바꾸기"
   },
   "violation": {
     "_자리": "시간표 화면 › 저장 뒤 알림 줄 › 위반 내용을 적을 때",

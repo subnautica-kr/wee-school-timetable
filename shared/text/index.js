@@ -30,7 +30,8 @@ export const LABELS = labels;
 const env = globalThis.process?.env ?? {};
 export const STRICT = Boolean(env.NODE_TEST_CONTEXT) || env.NODE_ENV === 'test';
 
-const VAR = /\{([^{}\s]+)\}(\((?:을\/를|를\/을|이\/가|가\/이|은\/는|는\/은|와\/과|과\/와|으로\/로|로\/으로|이랑\/랑|아\/야|이에요\/예요)\))?/g;
+// 변수와 조사 표시 사이에 닫는 꺾쇠·괄호(」 』 ))가 하나 끼어도 받는다: 「{이름}」(을/를) → 「학교」를
+const VAR = /\{([^{}\s]+)\}(?:([」』)])?(\((?:을\/를|를\/을|이\/가|가\/이|은\/는|는\/은|와\/과|과\/와|으로\/로|로\/으로|이랑\/랑|아\/야|이에요\/예요)\)))?/g;
 const PAIRS = { // [받침 있을 때, 없을 때]
   '을/를': ['을', '를'], '를/을': ['을', '를'], '이/가': ['이', '가'], '가/이': ['이', '가'],
   '은/는': ['은', '는'], '는/은': ['은', '는'], '와/과': ['과', '와'], '과/와': ['과', '와'],
@@ -40,6 +41,7 @@ const PAIRS = { // [받침 있을 때, 없을 때]
 const DIGIT_JONG = { 0: 21, 1: 8, 2: 0, 3: 16, 4: 0, 5: 0, 6: 1, 7: 8, 8: 8, 9: 0 };
 function jongOf(word) {
   const s = String(word).trim();
+  if (!s) return 0; // 빈 글(시험이 이름을 비워 부르는 경우)은 받침 없음
   const c = s.charCodeAt(s.length - 1);
   if (c >= 0xac00 && c <= 0xd7a3) return (c - 0xac00) % 28;
   const ch = s[s.length - 1];
@@ -109,7 +111,7 @@ export function liveText(make) {
 // 고른 말 → 기본 낱말(낱말 풀이를 찾을 때). 모르는 말은 그대로.
 export const wordBase = (word) => WORD_SLOTS.find((b) => wordOk(b, word)) ?? word;
 // 글 안의 {낱말:…} 만 채운다(다른 변수는 그대로)
-export const fillWords = (s) => String(s).replace(VAR, (whole, name, pair) => (name.startsWith(WORD) ? fill(whole, {}) : whole));
+export const fillWords = (s) => String(s).replace(VAR, (whole, name, closer, pair) => (name.startsWith(WORD) ? fill(whole, {}) : whole));
 
 // 문구 안의 변수 이름 목록(같은 이름은 한 번 · {낱말:…} 은 넘길 변수가 아니라 빠진다)
 export function varsOf(s) {
@@ -137,7 +139,7 @@ export function makeLookup(areas) {
 
 // 변수 채우기(꾸밈은 그대로 둔다 — <T> 가 그린다)
 export function fill(raw, vars = {}, key = '', strict = STRICT) {
-  return raw.replace(VAR, (whole, name, pair) => {
+  return raw.replace(VAR, (whole, name, closer, pair) => {
     if (name.startsWith(WORD)) {
       const base = name.slice(WORD.length);
       if (!(base in WORD_TABLE)) {
@@ -145,14 +147,14 @@ export function fill(raw, vars = {}, key = '', strict = STRICT) {
         return whole;
       }
       const w = schoolWord(base);
-      return pair ? w + josa(w, pair.slice(1, -1)) : w;
+      return pair ? w + (closer ?? '') + josa(w, pair.slice(1, -1)) : w;
     }
     if (!(name in vars) || vars[name] == null) {
       if (strict) throw new Error(`text var missing: ${key} {${name}}`);
       return whole;
     }
     const v = String(vars[name]);
-    return pair ? v + josa(v, pair.slice(1, -1)) : v;
+    return pair ? v + (closer ?? '') + josa(v, pair.slice(1, -1)) : v;
   });
 }
 
