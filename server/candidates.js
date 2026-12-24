@@ -23,7 +23,7 @@ const DEFAULT_SUB = { order: ['A', 'B', 'C', 'D'], assistants: 'warn', lunchDuty
 
 // ctx: { weekday, period, periodConfig, cells:[{classroom_id,weekday,period,subject_id,membership_id}],
 //   members:[{id,name,duty,homeroom:{id,grade}|null}], dutyById, absentIds:Set(그 날 그 교시 결강·종일 결강),
-//   pins:[{target_id,weekday,period}] (교사 금지), takenIds:Set(같은 날 같은 교시 이미 맡음), exclude:Set(결강자) }
+//   pins:[{target_id,weekday,period}] (교사 금지), takenIds:Set(같은 날 같은 교시 이미 맡음), takeCounts:Map(명단 사람→이번 학기 맡은 횟수, 없으면 0), exclude:Set(결강자) }
 export function rankCandidates(ctx) {
   const { weekday, period, periodConfig, cells, members, absentIds, pins, takenIds } = ctx;
   const at = (cid) => cells.find((c) => c.classroom_id === cid && c.weekday === weekday && c.period === period);
@@ -69,7 +69,8 @@ export function rankCandidates(ctx) {
   }
   // 등급 순서는 기관 설정. 목록에 없는 등급은 맨 뒤. 경고가 달린 후보는 같은 등급 안에서 뒤로 보낸다.
   const rank = Object.fromEntries(['A', 'B', 'C', 'D'].map((g) => [g, sub.order.includes(g) ? sub.order.indexOf(g) : 99]));
-  candidates.sort((a, b) => !!a.warn - !!b.warn || rank[a.grade] - rank[b.grade] || a.name.localeCompare(b.name, 'ko'));
+  const tk = (c) => ctx.takeCounts?.get(Number(c.membership_id)) ?? 0; // 이번 학기 대타 횟수 — 적게 간 사람이 앞(같으면 이름 순)
+  candidates.sort((a, b) => !!a.warn - !!b.warn || rank[a.grade] - rank[b.grade] || tk(a) - tk(b) || a.name.localeCompare(b.name, 'ko'));
   return { candidates, excluded };
 }
 

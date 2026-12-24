@@ -122,7 +122,7 @@ export function substituteRouter(pool, opts = {}) {
     const pins = (await pool.query(`SELECT target_id, weekday, period FROM pin WHERE org_id = $1 AND target_kind = '${PIN_TARGET.TEACHER}' AND kind = '${PIN_KIND.BAN}' AND deleted_at IS NULL`, [orgId])).rows.map((p) => ({ ...p, target_id: Number(p.target_id) }));
     return {
       tt: !!tt,
-      ...rankCandidates({ config: await loadConfig(pool, orgId), weekday, period: s.period, periodConfig, cells, members, absentIds, pins, takenIds, exclude: new Set([N(s.absent_membership_id)]) }),
+      ...rankCandidates({ config: await loadConfig(pool, orgId), weekday, period: s.period, periodConfig, cells, members, absentIds, pins, takenIds, takeCounts: await termTakeCounts(orgId), exclude: new Set([N(s.absent_membership_id)]) }),
     };
   }
 

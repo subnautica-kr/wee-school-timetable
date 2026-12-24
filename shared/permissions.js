@@ -31,8 +31,8 @@ export const PERMISSIONS = {
 
   // 0.3.0 계정 연결·승인(T-1320b) — 계정·도움·요청은 기능 스위치가 아니라 늘 켜진 바닥
   'member.link': [ADMIN], // 계정 연결·연결 해제·초대 코드 발급·연결 안 된 계정 내보내기
-  'member.approve': [ADMIN], // 가입 승인·받은 전출 요청 승인·거절
-  'member.transfer': [ADMIN], // 다른 학교에 전출 요청 보내기
+  'member.approve': [ADMIN], // 가입 승인(실제 길목은 명단 탭의 school.manage — 전출 요청 승인·거절은 member.transfer)
+  'member.transfer': [ADMIN], // 전출 요청 보내기·받은 전출 요청 승인·거절·자동 승인 설정
   'notify.read': [ADMIN, STAFF, VIEW], // 종(학교·개인 소식 읽기·읽음 표시)
 
   // 도움·요청(학교 쪽) — 기관 관리자의 처리 상태 바꾸기는 공개 범위 「우리 학교 기관 관리자만」 글뿐(길목에서 가름)
