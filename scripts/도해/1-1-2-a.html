@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><link rel="stylesheet" href="_공통.css">
+<!-- 근거: shared/permissions.js PERMISSIONS · shared/text/labels.js role.name · shared/text/glossary.js 사람·권한 -->
+<style>
+  .위층 { display: flex; justify-content: center; }
+  .위층 .상자 { width: 640px; }
+  .학교 { border: 2.5px dashed var(--파랑); border-radius: 16px; padding: 20px 22px 22px; background: #fcfdff; }
+  .학교 > .이름 { font-weight: 800; color: var(--파랑-짙음); margin-bottom: 14px; font-size: 18px; }
+  .셋 { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 18px; }
+  .셋 .상자 { padding-bottom: 12px; }
+  .바닥 { margin-top: 16px; text-align: center; }
+  .내림 { display: flex; justify-content: center; align-items: center; gap: 14px; }
+</style></head>
+<body><main class="도해">
+  <div class="머리">네 권한 — 학교 바깥 하나 · 학교 안 셋</div>
+
+  <div class="위층">
+    <div class="상자 보라">
+      <div class="이름">총괄관리자 <span class="알약 보라">상위 기관</span></div>
+      <ul class="점">
+        <li>학교를 등록하고 사용·중지를 정합니다</li>
+        <li>첫 기관 관리자 계정을 만들고 비밀번호를 초기화합니다</li>
+        <li class="못함">학교 안 시간표·명단 보기</li>
+      </ul>
+    </div>
+  </div>
+  <div class="내림"><div class="화살 아래" data-글="학교 등록 · 첫 기관 관리자"></div></div>
+
+  <div class="학교">
+    <div class="이름">한 학교 안 (예: 한빛중학교)</div>
+    <div class="셋">
+      <div class="상자 파랑">
+        <div class="이름">기관 관리자</div>
+        <div class="풀이">시간표를 맡은 선생님</div>
+        <ul class="점">
+          <li>학교 자료 · 명단 · 계정 연결</li>
+          <li>시수표 · 자동 생성 · 시안 · 확정</li>
+          <li>보결 지정 · 특별실 잠금</li>
+          <li>근태 마감 · 학교 자료 내려받기</li>
+          <li>기록 보기 · 도움·요청 답글</li>
+        </ul>
+      </div>
+      <div class="상자 초록">
+        <div class="이름">선생님</div>
+        <div class="풀이">학교의 다른 선생님</div>
+        <ul class="점">
+          <li>시간표 보기 · 내려받기</li>
+          <li>보결 올리기 · 맡기</li>
+          <li>특별실 예약</li>
+          <li>내 근태 넣기</li>
+          <li class="못함">시간표 칸 고치기</li>
+        </ul>
+      </div>
+      <div class="상자 회색">
+        <div class="이름">보기만</div>
+        <div class="풀이">열람만 할 분</div>
+        <ul class="점">
+          <li>시간표 보기 · 내려받기</li>
+          <li class="못함">보결 · 예약 · 근태</li>
+          <li class="못함">시간표 칸 고치기</li>
+        </ul>
+      </div>
+    </div>
+    <div class="바닥"><span class="알약 회색">학교 안 세 권한 모두 — 시간표 보기 · 도움·요청 글쓰기 · 소식 읽기</span></div>
+  </div>
+  <div class="범례"><span>줄 그은 글 = 그 권한은 못 하는 일 · 서버가 권한마다 검사하므로 단추가 없는 일은 해도 막힙니다</span></div>
+</main></body></html>
