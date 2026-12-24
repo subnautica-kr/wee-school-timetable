@@ -239,6 +239,11 @@ test('경로: 동시 맡기 20건 중 1건만 성공 · 후보 등급 · 형평�
     assert.equal(lockNo.json.locked, true);
     assert.equal(lockNo.json.code, 'operations.err.book_locked_note');
     assert.ok(lockNo.json.error.includes('과학 고정'));
+    // 빈 방 조회가 잠금을 겹침과 갈라 내려 준다 — 선생님은 blocked · 기관 관리자는 locked 만
+    const frLock = (await u1('GET', `${P}/rooms/free?on_date=${FUT}&period=5`)).json[0];
+    assert.equal(frLock.locked, true);
+    assert.equal(frLock.blocked, true);
+    assert.equal((await A('GET', `${P}/rooms/free?on_date=${FUT}&period=5`)).json[0].blocked, false);
     const lockAsk = await A('POST', `${P}/bookings`, { special_room_id: Number(room), on_date: FUT, period: 5 });
     assert.equal(lockAsk.status, 409);
     assert.equal(lockAsk.json.needConfirm, true);

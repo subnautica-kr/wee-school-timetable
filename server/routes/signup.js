@@ -154,7 +154,7 @@ export function signupRouter(pool, opts = {}) {
     `SELECT count(*)::int AS n FROM membership WHERE org_id = $1 AND deleted_at IS NULL`, [orgId])).rows[0].n + ORG_LIMIT_EXTRA;
   const captchaOn = () => captchaState(pool, opts.signupCaptcha); // 총괄관리자 스위치(app_setting) > 환경변수 · 끔이 기본
   const ipHash = (req) => crypto.createHmac('sha256', secret('SESSION_SECRET') || 'test-secret').update(String(req.ip)).digest('hex');
-  const codeLimit = rateLimit({ windowMs: 15 * 60_000, limit: opts.signupCodeLimit ?? 60, standardHeaders: true, legacyHeaders: false });
+  const codeLimit = rateLimit({ windowMs: 15 * 60_000, limit: opts.signupCodeLimit ?? 60, standardHeaders: true, legacyHeaders: false, message: { error: t('common.api.too_many') } });
 
   // 가입 화면이 켜진 스위치를 알아야 한다
   r.get('/config', async (req, res, next) => {
