@@ -84,7 +84,6 @@ export default function Approve({ orgId, onCount, onChanged }) {
       await after();
     } catch (e) {
       if (e.status === 409 && e.body?.lineTaken) await takenAgain(it);
-      else if (e.message === t('roster.err.other_active')) setHint((h) => ({ ...h, [it.userId]: t('roster.approve.other_active_hint') }));
       else setErr(e.message);
     } finally { setBusy(false); }
   };

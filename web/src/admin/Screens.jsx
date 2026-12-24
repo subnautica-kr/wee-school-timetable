@@ -123,7 +123,7 @@ function OrgTabs({ user, admin, P, phone, tabProps, onUser, onLogout, features, 
     Promise.all([api('GET', `${base}/roster/approvals`), api('GET', `${base}/transfers`)])
       .then(([a, r]) => setPending((a?.length ?? 0) + (r?.received?.length ?? 0))).catch(() => setPending(0));
   }, [admin, user.orgId]);
-  const groups = groupedMenus(all, features, { pending, current: want }); // 권한(show) AND 기관 스위치 AND 다섯 묶음. 「기능 고르기」는 MENU_FEATURES 에 없어 늘 보인다
+  const groups = groupedMenus(all, features, { pending, current: want, admin }); // 권한(show) AND 기관 스위치 AND 다섯 묶음. 「기능 고르기」는 MENU_FEATURES 에 없어 늘 보인다
   const items = groups.flatMap((x) => x.items);
   useEffect(() => { if (jump) { setTab(jump.v); if (jump.f) setFocus(Date.now()); } }, [jump]); // eslint-disable-line react-hooks/exhaustive-deps
   // // 도움말 같은 바깥 화면이 시키는 탭 이동

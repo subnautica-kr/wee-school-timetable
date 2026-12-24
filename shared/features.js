@@ -29,17 +29,20 @@ export const featuresUpTo = (n) => Object.fromEntries(FEATURES.map((f) => [f.key
 
 // 메뉴(탭 값) → 켜져야 보이는 스위치 키(하나라도 켜지면 보임). 목록에 없는 메뉴(grid·me·mine)는 0단계라 늘 보인다.
 export const MENU_FEATURES = {
-  roster: ['setup'], school: ['setup', 'loads', 'pins', 'levels'],
+  roster: ['setup'], school: ['setup', 'loads', 'pins'],
   gen: ['gen'], softset: ['soft', 'small'], orgcfg: ['orgcfg'], out: ['output', 'import'],
   att: ['att'], sub: ['sub'], rooms: ['rooms'], audit: ['audit'],
 };
 
+// 관리자에게만 더해지는 스위치 — 학교 자료의 「규칙」 탭(levels)은 관리자에게만 보여서, 선생님 쪽 메뉴 판정엔 안 센다(T-1599).
+export const ADMIN_MENU_FEATURES = { school: ['levels'] };
+
 // 빠진 키는 켬(스위치가 생기기 전 기관 호환) — 명시적 false 만 끈다.
 export const featureOn = (features, key) => features?.[key] !== false;
-export const menuOn = (features, v) => !MENU_FEATURES[v] || MENU_FEATURES[v].some((k) => featureOn(features, k));
+export const menuOn = (features, v, { admin = true } = {}) => !MENU_FEATURES[v] || [...MENU_FEATURES[v], ...(admin ? ADMIN_MENU_FEATURES[v] ?? [] : [])].some((k) => featureOn(features, k));
 
 // 메뉴 목록 [{v, show}] 에서 보일 것만. 권한(show)과 AND.
-export const visibleMenus = (items, features) => items.filter((i) => i.show && menuOn(features, i.v));
+export const visibleMenus = (items, features, opt) => items.filter((i) => i.show && menuOn(features, i.v, opt));
 
 // 윗메뉴 다섯 묶음(T-1406w) — 묶음 키 → 안에 든 메뉴(탭 값, 보이는 차례). 주소(#/탭값)는 그대로라 옛 링크가 열린다.
 // 가입 승인은 준비(명단 곁), 기록·내 정보는 설정에 둔다. 묶음 이름은 guide 가 아니라 admin.screens.group_<키>.
@@ -54,8 +57,8 @@ export const MENU_GROUPS = [
 export const firstTab = ({ admin, phone, schoolEmpty, features }) => (admin ? (schoolEmpty && menuOn(features, 'school') ? 'school' : phone ? 'grid' : 'roster') : 'mine');
 // 보일 메뉴를 묶음으로 [{g, items}] — 비는 묶음은 안 낸다. 가입 승인(approve)은 승인 대기(pending)가 있을 때만(지금 그 화면에 있으면 current 로 남겨 둔다).
 // 묶음에 없는 메뉴는 마지막(설정) 묶음에 붙여 빠지지 않게 한다.
-export function groupedMenus(items, features, { pending = 0, current = null } = {}) {
-  const vis = visibleMenus(items, features).filter((i) => i.v !== 'approve' || pending > 0 || current === 'approve');
+export function groupedMenus(items, features, { pending = 0, current = null, admin = true } = {}) {
+  const vis = visibleMenus(items, features, { admin }).filter((i) => i.v !== 'approve' || pending > 0 || current === 'approve');
   const known = new Set(MENU_GROUPS.flatMap(([, vs]) => vs));
   const last = MENU_GROUPS.length - 1;
   return MENU_GROUPS.map(([g, vs], n) => ({
@@ -90,7 +93,7 @@ export function offNotice(key, n) {
 }
 
 // 「써 보기」가 데려갈 메뉴(탭 값). intro·메뉴 없는 키는 시간표 격자.
-export const tryMenu = (key) => Object.keys(MENU_FEATURES).find((v) => MENU_FEATURES[v].includes(key)) || 'grid';
+export const tryMenu = (key) => Object.keys(MENU_FEATURES).find((v) => MENU_FEATURES[v].includes(key) || ADMIN_MENU_FEATURES[v]?.includes(key)) || 'grid';
 
 // 단계 묶음 [{stage, items}] — 스위치판이 그린다(1~6).
 export const featureStages = () => [1, 2, 3, 4, 5, 6].map((s) => ({ stage: s, items: FEATURES.filter((f) => f.stage === s) }));
