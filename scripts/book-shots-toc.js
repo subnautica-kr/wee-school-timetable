@@ -49,7 +49,7 @@ function build() {
   for (let v = 1; v <= 5; v++) groups.push({ name: `${v}권 ${volName[v] || ''}`.trim(), list: files(path.join(DIR, v + '권')).map((n) => v + '권/' + n), vol: true });
   groups.push({ name: '부록', list: files(path.join(DIR, '부록')).map((n) => '부록/' + n) });
 
-  const out = [`# ${book} 목차`, '', '> `scripts/book-shots-toc.js` 가 만든 결과다. 손으로 고치지 않는다. 책이 바뀌면 다시 돌린다(`--check` 로 낡음 확인).', ''];
+  const out = [`# ${book} 목차`, '', '> `scripts/book-shots-toc.js` 가 만든 결과다. 손으로 고치지 않는다. 책이 바뀌면 다시 돌린다(`--check` 로 낡음 확인).', '', '낱말로 찾으려면 [찾아보기](찾아보기.md)를 봅니다.', ''];
   for (const g of groups) {
     const items = g.list.map((rel) => ({ rel, ...scan(path.join(DIR, rel)) }));
     const chapters = items.reduce((s, i) => s + i.heads.filter((h) => h.lv === 1).length, 0);
