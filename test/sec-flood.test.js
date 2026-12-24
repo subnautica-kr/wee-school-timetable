@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { HAS_DB, setup, PW } from './sec-helpers.js';
+import { t as t2 } from '../shared/text/index.js';
 
 test('요청 폭주', { skip: !HAS_DB && 'DB 없음' }, async (t) => {
   const f = await setup(t);
@@ -20,7 +21,9 @@ test('요청 폭주', { skip: !HAS_DB && 'DB 없음' }, async (t) => {
     const codes = [];
     for (let i = 0; i < 5; i++) codes.push((await login('wrong')).status);
     assert.deepEqual(codes, [401, 401, 401, 401, 401]);
-    assert.equal((await login(PW)).status, 429);
+    const lim = await login(PW);
+    assert.equal(lim.status, 429);
+    assert.equal((await lim.json()).error, t2('common.api.too_many')); // 한국어 문구(T-1593 · 38번)
     // API 전체 제한(30/분) — 세션 조회를 몰아친다
     const many = await Promise.all(Array.from({ length: 40 }, () => fetch(base + '/api/auth/orgs').then((r) => r.status)));
     assert.ok(many.includes(429), `429 없음: ${many.join(',')}`);

@@ -64,6 +64,8 @@ async function findVisible(pool, w, postId) {
 
 // 총괄관리자는 보이는 글 모두, 기관 관리자는 우리 학교 글 가운데 자기가 볼 수 있는 글만
 const mayManage = (w, p) => w.sys || (w.admin && p.orgId != null && String(p.orgId) === String(w.orgId));
+// 답글 — 관리할 수 있는 사람 또는 그 글을 쓴 본인(「더 알려 주세요」에 글쓴이가 답한다)
+const mayReply = (w, p) => mayManage(w, p) || (p.authorId != null && String(p.authorId) === String(w.uid));
 
 // ── 오류 기록(자동 수집) — 서버에서 가린 뒤 싣는다 ─────────────────────────
 const MASK = t('board.errlog.mask');
@@ -243,7 +245,7 @@ export function boardRouter(pool) {
     );
     const { orgId, authorId, ...head } = show(post);
     res.json({
-      post: { ...head, canManage: mayManage(w, post), canStage: w.sys || (mayManage(w, post) && post.visibility === 'org_admins'), canReply: mayManage(w, post) },
+      post: { ...head, canManage: mayManage(w, post), canStage: w.sys || (mayManage(w, post) && post.visibility === 'org_admins'), canReply: mayReply(w, post) },
       comments: cm.rows.map((c) => ({ ...c, id: Number(c.id) })),
       grouped: kids.rows.map((k) => ({ ...k, id: Number(k.id) })),
       attachments: att.rows.map((a) => ({ ...a, id: Number(a.id) })),
@@ -270,7 +272,7 @@ export function boardRouter(pool) {
     res.status(201).json({ id: postId });
   }));
 
-  // 답글 — 총괄관리자 · 기관 관리자(우리 학교 글 가운데 내가 볼 수 있는 글만)
+  // 답글 — 총괄관리자 · 기관 관리자(우리 학교 글 가운데 내가 볼 수 있는 글만) · 글쓴이 본인
   r.post('/posts/:id/comments', guard(async (req, res) => {
     const pid = id.safeParse(req.params.id);
     const p = z.object({ body: z.string().trim().min(1).max(5000) }).safeParse(req.body);
@@ -279,7 +281,7 @@ export function boardRouter(pool) {
     const w = who(req);
     const post = await findVisible(pool, w, pid.data);
     if (!post) return missing(res);
-    if (!mayManage(w, post)) return fail(res, 403, 'board.err.forbidden');
+    if (!mayReply(w, post)) return fail(res, 403, 'board.err.forbidden');
     const ins = await pool.query(`INSERT INTO board_comment (post_id, author_user_id, body) VALUES ($1,$2,$3) RETURNING id`, [pid.data, w.uid, p.data.body]);
     await pool.query(`UPDATE board_post SET updated_at = now() WHERE id = $1`, [pid.data]);
     if (post.authorId != null && String(post.authorId) !== String(w.uid)) {

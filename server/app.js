@@ -115,7 +115,7 @@ export function createApp(pool, opts = {}) {
   // API 응답은 개인·기관 자료라 브라우저·중간 캐시에 남기지 않는다
   app.use('/api', (req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 
-  const apiLimit = rateLimit({ windowMs: 60_000, limit: opts.apiLimit ?? 300, standardHeaders: true, legacyHeaders: false });
+  const apiLimit = rateLimit({ windowMs: 60_000, limit: opts.apiLimit ?? 300, standardHeaders: true, legacyHeaders: false, message: { error: t('common.api.too_many') } });
   app.use('/api', apiLimit);
   app.use('/api', wordsScope(pool)); // 서버가 만드는 글도 그 학교가 고른 낱말로(T-1364)
 
@@ -128,6 +128,7 @@ export function createApp(pool, opts = {}) {
   app.use('/api/board', boardRouter(pool));
   // 지난(보관) 학기 자료 고치기는 막지 않고 되묻는다 — 409 needConfirm, 화면이 force 를 실어 다시 보내면 허용(T-1368)
   app.use('/api/orgs/:orgId/timetables/:tid', async (req, res, next) => {
+    if (!req.session?.userId || String(req.session.orgId) !== req.params.orgId) return next(); // 남의 학교·세션 없음은 되묻지 않고 뒤 권한 길목(401·404)으로
     if (req.method === 'GET' || req.method === 'HEAD' || !/^\d+$/.test(req.params.tid) || !/^\d+$/.test(req.params.orgId)) return next();
     try {
       const { rows } = await pool.query(`SELECT 1 FROM timetable tt JOIN term t ON t.id = tt.term_id WHERE tt.id = $1 AND tt.org_id = $2 AND t.status = '보관'`, [req.params.tid, req.params.orgId]); // 문구-예외: 저장 값
@@ -143,6 +144,7 @@ export function createApp(pool, opts = {}) {
   };
   app.use('/api/orgs/:orgId/:kind/:id', async (req, res, next) => {
     const sql = Object.hasOwn(ARCHIVED_SQL, req.params.kind) && ARCHIVED_SQL[req.params.kind];
+    if (!req.session?.userId || String(req.session.orgId) !== req.params.orgId) return next(); // 남의 학교·세션 없음은 되묻지 않고 뒤 권한 길목(401·404)으로
     if (!sql || req.method === 'GET' || req.method === 'HEAD' || !/^\d+$/.test(req.params.id) || !/^\d+$/.test(req.params.orgId)) return next();
     try {
       const { rows } = await pool.query(sql, [req.params.id, req.params.orgId]);

@@ -29,6 +29,7 @@ export function requireOrgAction(action) {
 export function requireSystemAction(action) {
   return (req, res, next) => {
     if (!req.session.userId || !can(req.session.role, action)) return res.status(404).json({ error: t('admin.err.not_found') });
+    if (req.session.mustChange) return res.status(403).json({ error: t('admin.srv_guard.change_pw_first'), mustChange: true }); // 임시 비밀번호를 안 바꾼 총괄관리자도 막는다
     next();
   };
 }
