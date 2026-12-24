@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><link rel="stylesheet" href="_공통.css">
+<!-- 근거: docs/설명서/2권/11-안 나와요.md 11.1 표 11-1(일곱 증상 → 11.2~11.8) · 첫 갈림 「자동 생성을 돌리기 전인가, 뒤인가」 · 확정 뒤 선생님 화면은 오른쪽 갈래(11.6·11.7) -->
+<style>
+  .시작 { width: 520px; margin: 0 auto; text-align: center; }
+  .갈래들 { display: flex; gap: 22px; align-items: stretch; }
+  .갈래 { flex: 1; display: flex; flex-direction: column; gap: 12px; }
+  .갈래 > .상자.묶음 { flex: 1; display: flex; flex-direction: column; gap: 12px; }
+  .증상 { display: flex; align-items: center; gap: 10px; background: #fff; border: 1.5px solid var(--회색-선); border-radius: 10px; padding: 10px 12px; font-size: 17px; }
+  .증상 .글 { flex: 1; }
+  .증상 .볼곳 { display: block; font-size: 14px; color: var(--글-옅음); margin-top: 2px; }
+  .절 { flex: none; font-weight: 800; font-size: 17px; border-radius: 8px; padding: 4px 10px; background: var(--글); color: #fff; }
+  .가지 { display: flex; gap: 22px; } .가지 > div { flex: 1; }
+  .누가 { font-size: 15px; color: var(--글-옅음); }
+</style></head>
+<body><main class="도해">
+  <div class="머리">무엇이 안 나오나 — 증상에서 읽을 절로</div>
+  <div class="상자 회색 시작"><div class="이름" style="justify-content:center">지금 안 나오는 것을 한 줄로 말해 봅니다</div>
+    <div class="풀이">첫 갈림: 자동 생성을 돌리기 <b>전</b>인가, <b>뒤</b>인가</div></div>
+  <div class="가지"><div><div class="화살 아래"></div></div><div><div class="화살 아래"></div></div><div><div class="화살 아래"></div></div></div>
+  <div class="갈래들">
+    <div class="갈래">
+      <div class="상자 묶음 노랑"><div class="이름">① 돌리기 전 — 점검 줄·학교 자료</div>
+        <div class="증상"><div class="글">노란 점검 줄이 떴다<span class="볼곳">「시수 … &gt; 한 주 교시 …」 줄</span></div><span class="절">11.2</span></div>
+        <div class="증상"><div class="글">엑셀을 올렸는데 안 들어갔다<span class="볼곳">반영 미리 보기의 줄별 오류</span></div><span class="절">11.8</span></div>
+        <div class="누가">고치는 사람: 기관 관리자</div>
+      </div>
+    </div>
+    <div class="갈래">
+      <div class="상자 묶음 파랑"><div class="이름">② 돌린 뒤 — 후보 배지·격자</div>
+        <div class="증상"><div class="글">못 놓은 시수가 0이 아니다<span class="볼곳">후보 결과 배지</span></div><span class="절">11.3</span></div>
+        <div class="증상"><div class="글">저장한 시안에 빈 칸이 남았다<span class="볼곳">격자 위 못 놓은 수업 목록</span></div><span class="절">11.4</span></div>
+        <div class="증상"><div class="글">격자에 빨간 칸이 있다<span class="볼곳">겹침 {수}곳 배지</span></div><span class="절">11.5</span></div>
+        <div class="누가">고치는 사람: 기관 관리자</div>
+      </div>
+    </div>
+    <div class="갈래">
+      <div class="상자 묶음 초록"><div class="이름">③ 확정 뒤 — 선생님 화면</div>
+        <div class="증상"><div class="글">내 시간표가 비었다<span class="볼곳">빈 화면 안내 제목</span></div><span class="절">11.6</span></div>
+        <div class="증상"><div class="글">있던 메뉴가 없다<span class="볼곳">기능 고르기</span></div><span class="절">11.7</span></div>
+        <div class="누가">앞부분은 선생님 혼자 확인 · 고침은 기관 관리자에게 알림</div>
+      </div>
+    </div>
+  </div>
+  <div class="범례">
+    <span>증상이 둘 이상이면 표 11-1의 위쪽(11.2)부터 풉니다 — 시수가 넘친 반을 두면 아래 증상이 따라 생깁니다</span>
+  </div>
+</main></body></html>

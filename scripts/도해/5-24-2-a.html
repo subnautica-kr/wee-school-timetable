@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><link rel="stylesheet" href="_공통.css">
+<!-- 근거: docs/설명서/5권/24-스택과 흐름.md 24.2 표 24-2 길목 차례(server/app.js 일곱 단계) · 코드 24-1 requireOrgAction 네 단계(server/guard.js) · 통과하면 req.orgId = 세션의 orgId -->
+<style>
+  .길목 { display: flex; align-items: center; gap: 12px; border: 1.5px solid var(--회색-선); border-radius: 10px; background: #fff; padding: 8px 12px; font-size: 17px; }
+  .길목 .글 { flex: 1; }
+  .막힘 { flex: none; font-size: 15px; font-weight: 800; color: var(--빨강-짙음); background: var(--빨강-옅음); border: 1.5px solid var(--빨강); border-radius: 8px; padding: 1px 9px; white-space: nowrap; }
+  .막힘.회 { color: var(--글-옅음); background: var(--회색-옅음); border-color: var(--회색-선); }
+  .왼 { width: 590px; display: flex; flex-direction: column; gap: 0; }
+  .왼 .화살.아래 { height: 14px; margin: 2px 0 2px 26px; }
+  .오른 { width: 470px; display: flex; flex-direction: column; gap: 0; }
+  .오른 .화살.아래 { height: 14px; margin: 2px 0 2px 26px; }
+  .강조 { border-color: var(--파랑); background: var(--파랑-옅음); }
+  .통과 { border: 2px solid var(--초록); background: var(--초록-옅음); border-radius: 10px; padding: 10px 14px; font-size: 17px; font-weight: 700; color: var(--초록-짙음); }
+</style></head>
+<body><main class="도해">
+  <div class="머리">요청 하나가 라우터에 닿기까지 — 앞 길목이 답하면 뒤 길목은 돌지 않습니다</div>
+  <div class="줄 위">
+    <div class="칸">
+      <div class="꼬리 굵">길목 차례 <code>server/app.js</code> 의 <code>app.use</code> 줄 차례</div>
+      <div class="왼">
+        <div class="길목"><span class="번호 파랑">1</span><span class="글"><code>helmet</code> · 본문 읽기(1MB) · NUL 글자 검사</span><span class="막힘">400</span></div>
+        <div class="화살 아래"></div>
+        <div class="길목"><span class="번호 파랑">2</span><span class="글">세션(쿠키 <code>sid</code>) · 요청 확인(GET·HEAD·OPTIONS 밖)</span><span class="막힘">403</span></div>
+        <div class="화살 아래"></div>
+        <div class="길목"><span class="번호 파랑">3</span><span class="글">요청 제한(<code>/api</code> 1분 300번)</span><span class="막힘">429</span></div>
+        <div class="화살 아래"></div>
+        <div class="길목"><span class="번호 파랑">4</span><span class="글">학교 밖 라우터(<code>/api/auth</code> · <code>/api/me</code> 등)</span><span class="막힘 회">라우터마다</span></div>
+        <div class="화살 아래"></div>
+        <div class="길목"><span class="번호 파랑">5</span><span class="글">지난 학기 되묻기</span><span class="막힘">409</span></div>
+        <div class="화살 아래"></div>
+        <div class="길목 강조"><span class="번호 파랑">6</span><span class="글">학교 안 라우터 + <code>requireOrgAction</code></span><span class="막힘">401·404·403</span></div>
+        <div class="화살 아래"></div>
+        <div class="길목"><span class="번호 파랑">7</span><span class="글">오류 처리 — 응답엔 기록 번호만</span><span class="막힘">500</span></div>
+      </div>
+    </div>
+    <div class="화살 파랑" style="margin-top:388px"></div>
+    <div class="칸">
+      <div class="꼬리 굵">6번을 펼치면 — <code>requireOrgAction</code> 이 보는 차례 <code>server/guard.js</code></div>
+      <div class="상자 묶음 파랑 오른">
+        <div class="길목"><span class="번호">1</span><span class="글">세션에 <code>userId</code> 가 없다</span><span class="막힘">401</span></div>
+        <div class="화살 아래"></div>
+        <div class="길목"><span class="번호">2</span><span class="글">세션의 <code>orgId</code> ≠ 주소의 <code>:orgId</code></span><span class="막힘">404 「없어요」</span></div>
+        <div class="화살 아래"></div>
+        <div class="길목"><span class="번호">3</span><span class="글">권한이 그 동작을 못 한다(<code>can</code>)</span><span class="막힘">404 「없어요」</span></div>
+        <div class="화살 아래"></div>
+        <div class="길목"><span class="번호">4</span><span class="글">비밀번호를 먼저 바꿔야 한다</span><span class="막힘">403</span></div>
+        <div class="화살 아래"></div>
+        <div class="통과">통과하면 <code>req.orgId</code> = 세션의 <code>orgId</code><div class="꼬리" style="font-weight:400;margin-top:4px">라우터는 주소가 아니라 <code>req.orgId</code> 로 쿼리하고 <code>org_id</code> 조건 · <code>deleted_at IS NULL</code> 을 겁니다</div></div>
+      </div>
+      <div class="꼬리">2·3번이 404 인 까닭 — 남의 학교에 무엇이 있는지조차 알리지 않으려고</div>
+    </div>
+  </div>
+</main></body></html>
