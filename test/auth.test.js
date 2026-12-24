@@ -127,7 +127,7 @@ test('로그인 흐름', { skip: !HAS_DB && 'DB 없음 — 건너뜀' }, async (
     assert.equal(im.json.failed, 2);
     assert.equal(im.json.results[0].temp.length, 8);
     assert.match(im.json.results[1].error, /이름/);
-    assert.match(im.json.results[2].error, /역할/);
+    assert.match(im.json.results[2].error, /권한/);
   });
 
   await t.test('시스템 관리자: 기관 등록 → 첫 관리자 → 중지하면 로그인 막힘 · 비번 초기화 · 명단은 못 봄', async () => {
