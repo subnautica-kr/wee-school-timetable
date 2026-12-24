@@ -29,6 +29,19 @@ test('요청 폭주', { skip: !HAS_DB && 'DB 없음' }, async (t) => {
     assert.ok(many.includes(429), `429 없음: ${many.join(',')}`);
   });
 
+  await t.test('가입 코드 확인 한도: 429 와 한국어 문구', async () => {
+    const { createApp } = await import('../server/app.js');
+    const app = createApp(f.pool, { testMode: true, cookieSecure: false, loginLimit: 1000, apiLimit: 1000, signupCodeLimit: 2 });
+    const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
+    t.after(() => server.close());
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const st = [];
+    let last;
+    for (let i = 0; i < 4; i++) { last = await fetch(`${base}/api/signup/code/nope`); st.push(last.status); }
+    assert.ok(st.includes(429), `429 없음: ${st.join(',')}`);
+    assert.equal((await last.json()).error, t2('common.api.too_many'));
+  });
+
   await t.test('비번 바꾸기 IP 제한: 성공은 세지 않고 실패만 센다', async () => {
     const { createApp } = await import('../server/app.js');
     const app = createApp(f.pool, { testMode: true, cookieSecure: false, loginLimit: 3, apiLimit: 1000 });

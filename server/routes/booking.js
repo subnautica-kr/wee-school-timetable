@@ -179,7 +179,8 @@ export function bookingRouter(pool) {
         const slots = rm.capacity > 0 ? rm.capacity : 1;
         const used = u.lessons.filter((l) => String(l.room) === String(rm.id)).length + u.books.filter((b) => String(b.room) === String(rm.id)).length;
         const locked = u.locks.some((l) => String(l.room) === String(rm.id));
-        return { ...rm, free: !locked && used < slots, busy: why, used, slots };
+        // locked: 잠긴 칸 · blocked: 이 사람은 잠금을 못 넘는다(기관 관리자가 아니면) — 화면이 겹침 창 없이 바로 거절
+        return { ...rm, free: !locked && used < slots, busy: why, used, slots, locked, blocked: locked && !can(req.session.role, 'booking.manage') };
       }));
     } catch (e) { next(e); }
   });
