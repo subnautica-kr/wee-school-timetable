@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><link rel="stylesheet" href="_공통.css">
+<!-- 근거: docs/설명서/5권/25-지도.md 25.2 표 25-4 · 「org 아래 membership 과 term, 학기 아래 반·시수표·시간표, cell 은 timetable 에 딸리고 선생님을 app_user 가 아니라 membership 으로 가리킴(013)」 · 학교 자료 표엔 org_id, 학기에 딸린 표엔 term_id -->
+<style>
+  .판 { position: relative; width: 1168px; height: 560px; }
+  .판 svg { position: absolute; left: 0; top: 0; }
+  .표상자 { position: absolute; border: 2px solid var(--회색-선); border-radius: 12px; background: #fff; padding: 10px 14px; text-align: center; }
+  .표상자 code { font-size: 19px; font-weight: 800; background: none; border: 0; padding: 0; }
+  .표상자 .뜻 { display: block; font-size: 16px; color: var(--글-옅음); margin-top: 2px; }
+  .표상자.파랑 { border-color: var(--파랑); background: var(--파랑-옅음); } .표상자.파랑 code { color: var(--파랑-짙음); }
+  .표상자.초록 { border-color: var(--초록); background: var(--초록-옅음); } .표상자.초록 code { color: var(--초록-짙음); }
+  .표상자.노랑 { border-color: var(--노랑); background: var(--노랑-옅음); } .표상자.노랑 code { color: var(--노랑-짙음); }
+  .표상자.보라 { border-color: var(--보라); background: var(--보라-옅음); } .표상자.보라 code { color: var(--보라-짙음); }
+  .선글 { position: absolute; font-size: 15px; font-weight: 700; color: var(--글-옅음); background: #fff; padding: 0 6px; }
+  .선글.빨강 { color: var(--빨강-짙음); }
+</style></head>
+<body><main class="도해">
+  <div class="머리">표 사이의 큰 관계 — 줄기는 하나: 학교 → 학기 → 시간표 → 칸</div>
+  <div class="판">
+    <svg width="1168" height="560" viewBox="0 0 1168 560">
+      <defs>
+        <marker id="끝" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#868e96"/></marker>
+        <marker id="끝빨" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#fa5252"/></marker>
+      </defs>
+      <g fill="none" stroke="#868e96" stroke-width="3">
+        <!-- org → membership · term -->
+        <path d="M585 72 V110 H155 V146" marker-end="url(#끝)"/>
+        <path d="M585 110 H757 V146" marker-end="url(#끝)"/>
+        <!-- membership → app_user -->
+        <path d="M155 232 V316" marker-end="url(#끝)"/>
+        <!-- term → 넷 -->
+        <path d="M757 232 V265 H465 V296" marker-end="url(#끝)"/>
+        <path d="M660 265 V296" marker-end="url(#끝)"/>
+        <path d="M757 265 H855 V296" marker-end="url(#끝)"/>
+        <path d="M855 265 H1050 V296" marker-end="url(#끝)"/>
+        <!-- timetable → cell -->
+        <path d="M1050 382 V456" marker-end="url(#끝)"/>
+      </g>
+      <!-- cell → membership (선생님) -->
+      <path d="M963 495 H330 V190 H276" fill="none" stroke="#fa5252" stroke-width="3" stroke-dasharray="10 7" marker-end="url(#끝빨)"/>
+    </svg>
+
+    <div class="표상자 회색" style="left:480px;top:0;width:210px;background:var(--회색-옅음)"><code>org</code><span class="뜻">학교 · <code style="font-size:15px;font-weight:600">config</code></span></div>
+
+    <div class="표상자 초록" style="left:40px;top:150px;width:230px"><code>membership</code><span class="뜻">명단 줄 — 계정 없이도 섭니다</span></div>
+    <div class="선글" style="left:165px;top:258px">계정이 이어지면</div>
+    <div class="표상자 초록" style="left:40px;top:320px;width:230px"><code>app_user</code><span class="뜻">계정</span></div>
+
+    <div class="표상자 파랑" style="left:657px;top:150px;width:200px"><code>term</code><span class="뜻">학기</span></div>
+
+    <div class="표상자 노랑" style="left:380px;top:300px;width:170px"><code>classroom</code><span class="뜻">반</span></div>
+    <div class="표상자 노랑" style="left:575px;top:300px;width:170px"><code>teaching_load</code><span class="뜻">시수표 줄</span></div>
+    <div class="표상자 노랑" style="left:770px;top:300px;width:170px"><code>pin</code><span class="뜻">고정·금지·피하기</span></div>
+    <div class="표상자 보라" style="left:965px;top:300px;width:170px"><code>timetable</code><span class="뜻">시안·확정</span></div>
+
+    <div class="표상자 보라" style="left:965px;top:460px;width:170px"><code>cell</code><span class="뜻">칸</span></div>
+    <div class="선글 빨강" style="left:420px;top:507px">칸의 선생님은 <code>app_user</code> 가 아니라 <code>membership</code> 을 가리킵니다(013)</div>
+  </div>
+  <div class="범례">
+    <span>화살표: 위 표 아래에 딸린 표</span>
+    <span>학교 자료 표엔 모두 <code>org_id</code> · 학기에 딸린 표엔 <code>term_id</code> 도 — 질의는 늘 <code>org_id</code> 로 거릅니다</span>
+  </div>
+</main></body></html>
