@@ -92,6 +92,11 @@ export function bookingRouter(pool) {
       if (d.on_date < todayKST()) notices.push(t('operations.book_notice.past'));
       if (d.period > maxPeriod) notices.push(t('operations.book_notice.period', { 교시: maxPeriod }));
       const levels = await getRuleLevels(pool, req.orgId);
+      // 관리자가 잠근 칸은 「그래도 예약」으로도 못 넘는다 — 기관 관리자만 아래 되묻기를 거쳐 넣는다
+      if (!can(req.session.role, 'booking.manage')) {
+        const lock = (await usage(req.orgId, d.on_date, d.period, d.special_room_id)).locks[0];
+        if (lock) return fail(res, 409, lock.note ? 'operations.err.book_locked_note' : 'operations.err.book_locked', { 메모: lock.note }, { locked: true });
+      }
       if (!force) { // 겹치면 막지 않고 재확인 — 화면이 같은 「그래도 예약」을 띄우고 force 로 다시 보낸다
         const hit = (await warningsFor(req.orgId, d, levels)).filter((w) => w.rule === 'room_overlap');
         if (hit.length) return fail(res, 409, 'operations.err.book_overlap', undefined, { needConfirm: true, overlaps: hit.map((w) => w.detail) });

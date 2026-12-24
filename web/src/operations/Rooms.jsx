@@ -86,7 +86,7 @@ export default function Rooms({ P, admin, onGo }) {
             <Card key={b.id} withBorder padding="sm">
               <Group justify="space-between" wrap="nowrap">
                 <Text fw={600}>{bookLine(b)}</Text>
-                {(b.mine || admin) && <Button size="compact-xs" variant="subtle" color="red" onClick={() => run(() => api('DELETE', `${P}/bookings/${b.id}`))}>{t('operations.rooms_book.cancel')}</Button>}
+                {(b.mine || admin) && <Button size="compact-xs" variant="subtle" color="red" onClick={async () => { if (await ask(t('operations.rooms_book.cancel_ask', { 줄: bookLine(b) }))) run(() => api('DELETE', `${P}/bookings/${b.id}`)); }}>{t('operations.rooms_book.cancel')}</Button>} {/* 문구-예외: 문구 변수 이름 */}
               </Group>
               <Text size="sm">{b.who}{b.grade ? ` · ${b.grade}-${b.class_no}` : ''}</Text>
               {b.warnings.map((w, i) => <Badge key={i} mt={4} mr={4} color={w.color} variant="light" style={{ whiteSpace: 'normal', height: 'auto' }}>{w.detail}</Badge>)}

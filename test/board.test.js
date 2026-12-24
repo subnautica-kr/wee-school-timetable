@@ -153,12 +153,16 @@ test('답글: 총괄관리자 · 우리 학교 기관 관리자(볼 수 있는 �
   assert.equal((await reply(who.sys, pub)).status, 201);
   assert.equal((await reply(who.adminB, pub)).status, 403); // 보이지만 남의 학교 글
   assert.equal((await reply(who.viewA, pub)).status, 403);
-  assert.equal((await reply(who.author, pub)).status, 403);
+  assert.equal((await reply(who.author, pub)).status, 201); // 글쓴이 본인도 자기 글에 답한다(T-1593 · 23번)
+  assert.equal((await who.author.call('GET', `/api/board/posts/${pub}`)).json.post.canReply, true);
+  const other = await write(who.adminA, 'public', '남이 쓴 글');
+  assert.equal((await reply(who.author, other)).status, 403); // 남의 글에는 여전히 못 단다
+  assert.equal((await who.author.call('GET', `/api/board/posts/${other}`)).json.post.canReply, false);
   assert.equal((await reply(who.adminA, sysOnly)).status, 404);
   assert.equal((await reply(who.sys, sysOnly)).status, 201);
   assert.equal((await reply(who.sys, pub, '  ')).status, 400);
   const cs = (await who.author.call('GET', `/api/board/posts/${pub}`)).json.comments;
-  assert.deepEqual(cs.map((c) => c.bySysadmin), [false, true]);
+  assert.deepEqual(cs.map((c) => c.bySysadmin), [false, true, false]);
   const n = await f.pool.query(`SELECT 1 FROM notification WHERE kind = 'board.reply' AND link = $1 AND user_id = $2`, [`board:${pub}`, f.users.staffA.uid]);
   assert.equal(n.rowCount, 2);
 });

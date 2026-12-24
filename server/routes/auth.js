@@ -9,6 +9,7 @@ import { audit, killSessions } from '../audit.js';
 import { ARGON } from '../accounts.js';
 import { MEMBER_STATUS_LOGIN, ORG_STATUS, USER_STATUS, ORG_KIND } from '../../shared/codes.js';
 import { fail } from '../fail.js';
+import { t } from '../../shared/text/index.js';
 
 const MAX_FAILS = 10;
 const LOCK_MINUTES = 15;
@@ -60,7 +61,7 @@ export async function noOrgKind(pool, u) {
 export function authRouter(pool, opts = {}) {
   const r = express.Router();
   // 실패한 로그인만 센다 — 공유기 IP 하나인 학교에서 성공 로그인이 한도를 먹지 않게
-  const loginLimit = rateLimit({ windowMs: 15 * 60_000, limit: opts.loginLimit ?? 30, standardHeaders: true, legacyHeaders: false, skipSuccessfulRequests: true });
+  const loginLimit = rateLimit({ windowMs: 15 * 60_000, limit: opts.loginLimit ?? 30, standardHeaders: true, legacyHeaders: false, skipSuccessfulRequests: true, message: { error: t('common.api.too_many') } });
 
   // 로그인 화면의 기관 고르기 목록 — 이름만(사용 중인 기관)
   r.get('/orgs', async (req, res, next) => {
@@ -229,7 +230,7 @@ export function authRouter(pool, opts = {}) {
   });
 
   // 비밀번호 바꾸기 — 첫 로그인 강제 변경도 이 길. 성공하면 내 다른 세션은 전부 끊는다.
-  const pwLimit = rateLimit({ skipSuccessfulRequests: true, windowMs: 15 * 60_000, limit: opts.loginLimit ?? 30, standardHeaders: true, legacyHeaders: false });
+  const pwLimit = rateLimit({ skipSuccessfulRequests: true, windowMs: 15 * 60_000, limit: opts.loginLimit ?? 30, standardHeaders: true, legacyHeaders: false, message: { error: t('common.api.too_many') } });
   r.post('/password', pwLimit, requireLogin, async (req, res, next) => {
     try {
       const p = z.object({ current: z.string().min(1).max(200), next: z.string().max(200) }).safeParse(req.body);

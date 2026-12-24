@@ -232,7 +232,17 @@ test('경로: 동시 맡기 20건 중 1건만 성공 · 후보 등급 · 형평�
     assert.ok(b3.json.warnings.some((w) => w.rule === 'room_capacity'));
     assert.equal((await u1('POST', `${P}/room-locks`, { special_room_id: Number(room), weekday: 1, period: 5 })).status, 404);
     assert.equal((await A('POST', `${P}/room-locks`, { special_room_id: Number(room), weekday: 1, period: 5, note: '과학 고정' })).status, 201);
-    const b4 = await u1('POST', `${P}/bookings`, { special_room_id: Number(room), on_date: FUT, period: 5, force: true });
+    // 잠근 칸(T-1593 · 9번): 선생님은 「그래도 예약」(force)으로도 못 넘는다 — 되묻지 않고 거절 · 기관 관리자만 되묻고 넣는다
+    const lockNo = await u1('POST', `${P}/bookings`, { special_room_id: Number(room), on_date: FUT, period: 5, force: true });
+    assert.equal(lockNo.status, 409);
+    assert.equal(lockNo.json.needConfirm, undefined);
+    assert.equal(lockNo.json.locked, true);
+    assert.equal(lockNo.json.code, 'operations.err.book_locked_note');
+    assert.ok(lockNo.json.error.includes('과학 고정'));
+    const lockAsk = await A('POST', `${P}/bookings`, { special_room_id: Number(room), on_date: FUT, period: 5 });
+    assert.equal(lockAsk.status, 409);
+    assert.equal(lockAsk.json.needConfirm, true);
+    const b4 = await A('POST', `${P}/bookings`, { special_room_id: Number(room), on_date: FUT, period: 5, force: true });
     assert.equal(b4.status, 201);
     assert.ok(b4.json.warnings.some((w) => w.detail.includes('잠근')));
     const fr = (await u1('GET', `${P}/rooms/free?on_date=${FUT}&period=6`)).json;

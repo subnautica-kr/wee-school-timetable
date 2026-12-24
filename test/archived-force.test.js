@@ -51,3 +51,26 @@ test('보관 학기: 휴지통 되살리기 · 학기 비우기는 되묻고 for
   assert.equal(okClear.status, 200, JSON.stringify(okClear.json));
   assert.ok((await q(`SELECT 1 FROM audit_log WHERE org_id = $1 AND action = 'term.clear' AND (after->>'force') = 'true'`, [f.orgA])).length >= 1, '비우기 감사에 force');
 });
+
+// T-1593 · 1번: 보관 학기 되묻기는 권한 길목 뒤에 — 남의 학교 세션·세션 없음은 409(보관 여부)를 알려 주지 않고 감사 줄도 안 남긴다
+test('보관 학기 되묻기: 남의 학교 세션·세션 없음 → 409 아님 · 감사 줄 0', { skip: !HAS_DB && 'DB 없음 — 건너뜀' }, async (t) => {
+  const f = await setup(t);
+  const { pool, A } = f;
+  const P = `/api/orgs/${f.orgA}`;
+  const own = await f.as('adminA');
+  const cls = (await pool.query(`SELECT id FROM classroom WHERE term_id = $1 AND deleted_at IS NULL ORDER BY id LIMIT 1`, [A.term])).rows[0];
+  assert.equal((await own.call('POST', `${P}/terms/new-semester`, { confirm: true })).status, 200);
+  assert.equal((await own.call('DELETE', `${P}/classrooms/${cls.id}`)).status, 409); // 제 학교는 되묻는다
+  const audits = async () => (await pool.query(`SELECT count(*)::int AS n FROM audit_log WHERE org_id = $1 AND action = 'archived.force_edit'`, [f.orgA])).rows[0].n;
+  const before = await audits();
+  const other = await f.as('adminB');
+  for (const path of [`${P}/classrooms/${cls.id}?force=1`, `${P}/timetables/${A.tt}?force=1`]) {
+    const r = await other.call('DELETE', path);
+    assert.notEqual(r.status, 409, path);
+    assert.equal(r.status, 404, path);
+  }
+  const anon = await f.client();
+  const r = await anon.call('DELETE', `${P}/classrooms/${cls.id}`);
+  assert.notEqual(r.status, 409);
+  assert.equal(await audits(), before);
+});
