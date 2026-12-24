@@ -15,6 +15,11 @@
 //   기다림=<글자>                                    그 글자가 보일 때까지 기다렸다 찍는다(최대 120초 — 자동 생성 결과 등)
 //   올림=<단추 글자>:<파일 이름>                      누름 뒤에 그 단추를 눌러 뜨는 파일 고르기 창에 scripts/책견본/<파일 이름> 을 넣는다(T-1572)
 //     · 견본 파일은 `node scripts/book-xlsx.js` 가 만든다(시수표 올리기.xlsx · 명단 고치기.xlsx — 빨간 줄이 나오게 틀린 줄 포함)
+//   저장소=<IndexedDB 이름>/<저장 칸>:<json 파일>   화면을 연 뒤 브라우저 IndexedDB 에 값 하나를 넣고 다시 열어 찍는다(T-1575 — DB 로 못 만드는 「중단된 생성」 상자)
+//     · json 은 scripts/책견본/<파일> — {"키": …, "값": …}. 값은 JSON 글로 넣는다(앱 savePartial 과 같은 꼴)
+//     · 글 안의 {기관}·{학기} 는 화면이 받은 `/orgs/<n>/…` 주소와 응답의 term.id 로 바꾼다
+//   끌기=<칸>-><칸>                                  누름 뒤에 앞 칸을 눌러 뒤 칸까지 끌고 놓지 않은 채 찍는다(T-1575 — 놓을 자리 미리보기)
+//     · <칸> = <요일><교시>(예 월1 → 격자 data-w·data-p) 또는 누를 곳 글자
 // 화면 경로: `#/…` 은 앱 안 화면 · `/…`(예 `/?code=…`)은 주소 그대로 연다.
 // 견본 되돌리기(T-1569): 묶음(screen·gen)마다 씨앗·로그인을 마친 DB 를 같은 DB 안 book_snap 스키마에 떠 두고,
 //   그림마다 찍기 전에 public 표를 그 떠 둔 꼴로 되돌린다(TRUNCATE + 넣기 · 일련번호 맞춤) — 한 그림의 누름이 뒤 그림을 바꾸지 않게.
@@ -67,7 +72,9 @@ export function parseMarker(text) {
     clicks: opt['누름'] ? opt['누름'].split('>').map((s) => s.trim()).filter(Boolean) : [],
     wait: opt['기다림'] || '',
     upload: opt['올림'] || '',
-    unknown: Object.keys(opt).filter((k) => !['상태', '계정', '창', '누름', '기다림', '올림'].includes(k)),
+    store: opt['저장소'] || '',
+    drag: opt['끌기'] || '',
+    unknown: Object.keys(opt).filter((k) => !['상태', '계정', '창', '누름', '기다림', '올림', '저장소', '끌기'].includes(k)),
   };
 }
 
@@ -137,6 +144,12 @@ export function scanFile(file, src = fs.readFileSync(file, 'utf8')) {
       if (!btn || !file) problems.push(`올림 「${mk.upload}」 — <단추 글자>:<파일 이름> 꼴`);
       else if (!fs.existsSync(path.join(XLSX_DIR, file))) problems.push(`올림 파일 「${file}」 이 scripts/책견본 에 없음(node scripts/book-xlsx.js)`);
     }
+    if (mk.store) {
+      const [where, file] = splitUpload(mk.store);
+      if (!/^[^/]+\/[^/]+$/.test(where) || !file) problems.push(`저장소 「${mk.store}」 — <IndexedDB 이름>/<저장 칸>:<json 파일> 꼴`);
+      else if (!fs.existsSync(path.join(XLSX_DIR, file))) problems.push(`저장소 파일 「${file}」 이 scripts/책견본 에 없음`);
+    }
+    if (mk.drag && mk.drag.split('->').map((x) => x.trim()).filter(Boolean).length !== 2) problems.push(`끌기 「${mk.drag}」 — <칸>-><칸> 꼴`);
     out.push({ ...mk, file: path.relative(ROOT, file), line: n + 1, png: img ? path.resolve(path.dirname(file), img[1]) : null, problems });
   });
   return out;
@@ -282,6 +295,14 @@ export async function findTarget(page, spec) {
   return null;
 }
 
+// 끌기 칸 — `월1` 은 격자 칸(data-w·data-p), 그 밖은 누를 곳 글자
+const DAY_NO = { 월: 1, 화: 2, 수: 3, 목: 4, 금: 5, 토: 6 };
+async function dragCell(page, spec) {
+  const m = spec.match(/^([월화수목금토])(\d+)$/);
+  return m ? firstVisible(page.locator(`[data-w="${DAY_NO[m[1]]}"][data-p="${m[2]}"]`)) : findTarget(page, spec);
+}
+const center = async (el) => { const b = await el.boundingBox(); return b && { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+
 async function settle(page) {
   await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {});
   await page.evaluate(() => document.fonts?.ready).catch(() => {});
@@ -308,9 +329,28 @@ async function drawMarks(page, boxes) {
 async function shoot(browser, base, mk, st) {
   const ctx = await newContext(browser, mk.window, st);
   const page = await ctx.newPage();
+  const seen = {}; // 저장소 글의 {기관}·{학기} — 화면이 받은 응답에서 줍는다
+  if (mk.store) page.on('response', async (r) => {
+    const o = r.url().match(/\/orgs\/(\d+)\//); if (o) seen.기관 ??= o[1];
+    if (seen.학기 == null && (r.headers()['content-type'] || '').includes('json')) { const j = await r.json().catch(() => null); if (j?.term?.id != null) seen.학기 = String(j.term.id); }
+  });
   try {
     await page.goto(mk.route.startsWith('#') ? `${base}/${mk.route}` : `${base}${mk.route}`); // `/…` 은 주소 그대로(T-1569)
     await settle(page);
+    if (mk.store) {
+      const [where, file] = splitUpload(mk.store);
+      const [db, st] = where.split('/');
+      const txt = fs.readFileSync(path.join(XLSX_DIR, file), 'utf8').replace(/\{(기관|학기)\}/g, (_, k) => { if (seen[k] == null) throw new Error(`저장소 {${k}} 를 화면 응답에서 못 주움`); return seen[k]; });
+      const { 키, 값 } = JSON.parse(txt);
+      await page.evaluate(([db, st, key, val]) => new Promise((ok, no) => {
+        const r = indexedDB.open(db);
+        r.onupgradeneeded = () => r.result.createObjectStore(st);
+        r.onerror = () => no(r.error);
+        r.onsuccess = () => { const d = r.result; const t = d.transaction(st, 'readwrite'); t.objectStore(st).put(val, key); t.oncomplete = () => { d.close(); ok(); }; t.onerror = () => no(t.error); };
+      }), [db, st, 키, typeof 값 === 'string' ? 값 : JSON.stringify(값)]);
+      await page.reload();
+      await settle(page);
+    }
     for (const c of mk.clicks) {
       const eq = c.indexOf('=');
       const el = await findTarget(page, eq > 0 ? c.slice(0, eq) : c);
@@ -325,6 +365,16 @@ async function shoot(browser, base, mk, st) {
       const [chooser] = await Promise.all([page.waitForEvent('filechooser', { timeout: 10_000 }), el.click()]);
       await chooser.setFiles(path.join(XLSX_DIR, file));
       await settle(page);
+    }
+    if (mk.drag) {
+      const [a, b] = mk.drag.split('->').map((x) => x.trim());
+      const from = await dragCell(page, a); const to = await dragCell(page, b);
+      if (!from || !to) throw new Error(`끌기 칸 「${!from ? a : b}」 못 찾음`);
+      await from.scrollIntoViewIfNeeded().catch(() => {});
+      const p = await center(from); const q = await center(to);
+      await page.mouse.move(p.x, p.y); await page.mouse.down();
+      await page.mouse.move(q.x, q.y, { steps: 8 }); // 놓지 않는다 — 미리보기가 뜬 채 찍는다
+      await page.waitForTimeout(300);
     }
     if (mk.wait) { await page.getByText(mk.wait).first().waitFor({ timeout: 120_000 }); await settle(page); }
     if (mk.targets[0]) await page.getByText(mk.targets[0]).first().waitFor({ timeout: 5_000 }).catch(() => {});

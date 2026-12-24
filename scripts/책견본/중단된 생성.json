@@ -1,0 +1,12 @@
+{
+  "키": "org{기관}:term{학기}:ttnew",
+  "값": {
+    "v": 1,
+    "key": "org{기관}:term{학기}:ttnew",
+    "at": "2026-03-03T01:20:00.000Z",
+    "relaxed": [],
+    "done": 4,
+    "k": 10,
+    "candidates": [{ "rank": 0, "hard": 0, "rr": 0, "gaps": 0, "soft": 12, "cells": [], "unplaced": [], "warnings": [] }]
+  }
+}
