@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><link rel="stylesheet" href="_공통.css">
+<!-- 근거: shared/text/glossary.js 고정·금지·피하기 · shared/text/labels.js pin · server/schema.sql pin.kind · PIN_AVOID_TARGETS(피하기는 선생님 줄만) · 본문 2.8 표 2-2와 예를 들면 -->
+<style>
+  .셋 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+  .셋 .상자 { display: flex; flex-direction: column; gap: 12px; }
+  .말 { font-size: 26px; font-weight: 800; text-align: center; padding: 4px 0; }
+  table.격자 { margin: 0 auto; }
+  table.격자 th, table.격자 td { width: 58px; height: 38px; font-size: 14px; padding: 1px; }
+  table.격자 th.교시 { width: 40px; }
+  td.고 { background: var(--파랑); color: #fff; font-weight: 800; }
+  td.금 { background: repeating-linear-gradient(135deg, var(--빨강-옅음) 0 6px, #ffc9c9 6px 12px); color: var(--빨강-짙음); font-weight: 800; }
+  td.피 { background: var(--노랑-옅음); color: var(--노랑-짙음); font-weight: 800; border: 2.5px dashed var(--노랑) !important; }
+  .예 { font-size: 16px; color: var(--글-옅음); text-align: center; }
+  .표기 { display: grid; grid-template-columns: 100px 1fr; gap: 6px 10px; font-size: 17px; border-top: 1.5px solid rgba(0,0,0,.08); padding-top: 10px; }
+  .표기 b { color: var(--글-옅음); font-size: 15px; }
+  .세기 { display: flex; align-items: center; gap: 8px; }
+  .막대 { height: 10px; border-radius: 5px; flex: 1; background: #e9ecef; overflow: hidden; }
+  .막대 i { display: block; height: 100%; }
+</style></head>
+<body><main class="도해">
+  <div class="머리">세 약속 — 학교 자료 › 고정·금지에서 칸마다 겁니다</div>
+  <div class="셋">
+    <div class="상자 파랑">
+      <div class="말" style="color:var(--파랑-짙음)">고정 「꼭 이 칸」</div>
+      <table class="격자">
+        <tr><th class="교시"></th><th>화</th><th>수</th><th>목</th></tr>
+        <tr><th class="교시">4</th><td></td><td></td><td></td></tr>
+        <tr><th class="교시">5</th><td></td><td class="고">회의</td><td></td></tr>
+      </table>
+      <div class="예">문이슬 선생님 — 수요일 5교시 부장 회의</div>
+      <div class="표기">
+        <b>걸 수 있는 줄</b><span>선생님 · 반 · 특별실</span>
+        <b>자동 생성</b><span class="세기">반드시 지킵니다 <span class="막대"><i style="width:100%;background:var(--파랑)"></i></span></span>
+      </div>
+    </div>
+    <div class="상자 빨강">
+      <div class="말" style="color:var(--빨강-짙음)">금지 「이 칸은 안 됨」</div>
+      <table class="격자">
+        <tr><th class="교시"></th><th>수</th><th>목</th><th>금</th></tr>
+        <tr><th class="교시">1</th><td></td><td></td><td class="금">금지</td></tr>
+        <tr><th class="교시">2</th><td></td><td></td><td class="금">금지</td></tr>
+      </table>
+      <div class="예">나라온 선생님 — 금요일엔 학교에 오지 않음</div>
+      <div class="표기">
+        <b>걸 수 있는 줄</b><span>선생님 · 반 · 특별실</span>
+        <b>자동 생성</b><span class="세기">반드시 비웁니다 <span class="막대"><i style="width:100%;background:var(--빨강)"></i></span></span>
+      </div>
+    </div>
+    <div class="상자 노랑">
+      <div class="말" style="color:var(--노랑-짙음)">피하기 「되도록 말고」</div>
+      <table class="격자">
+        <tr><th class="교시"></th><th>월</th><th>화</th><th>수</th></tr>
+        <tr><th class="교시">1</th><td class="피">피하기</td><td></td><td></td></tr>
+        <tr><th class="교시">2</th><td></td><td></td><td></td></tr>
+      </table>
+      <div class="예">서하람 선생님 — 월요일 1교시는 비워 달라는 부탁</div>
+      <div class="표기">
+        <b>걸 수 있는 줄</b><span>선생님만</span>
+        <b>자동 생성</b><span class="세기">되도록 비웁니다 <span class="막대"><i style="width:55%;background:var(--노랑)"></i></span></span>
+      </div>
+    </div>
+  </div>
+  <div class="범례"><span>꼭 막아야 하는 칸은 금지로, 희망은 피하기로 받습니다 — 피하기는 다른 규칙과 부딪쳐 어려우면 그 칸에도 수업이 들어갑니다</span></div>
+</main></body></html>
