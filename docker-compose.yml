@@ -22,12 +22,15 @@ services:
       DATABASE_URL: postgres://timetable:${DB_PASSWORD}@db:5432/timetable
       SESSION_SECRET: ${SESSION_SECRET:?.env 에 SESSION_SECRET 이 필요}
       DATA_KEY: ${DATA_KEY:?.env 에 DATA_KEY 가 필요}
+      SIGNUP_DAILY_LIMIT: ${SIGNUP_DAILY_LIMIT:-}
+      SIGNUP_ORG_DAILY_LIMIT: ${SIGNUP_ORG_DAILY_LIMIT:-}
+      SIGNUP_CAPTCHA: ${SIGNUP_CAPTCHA:-}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       TRUST_PROXY: ${TRUST_PROXY:-1}
       PORT: "3000"
     ports: ["${BIND:-127.0.0.1}:${APP_PORT:-3000}:3000"]
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz/db').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 10s
       timeout: 5s
       retries: 6

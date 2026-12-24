@@ -315,7 +315,7 @@ export const roomsSpec = {
   undo: { special_room_rule: RULE_COLS },
   cols: [
     headed(RG, 'name', false, { dbcols: ['name'], required: true, max: 40,
-      read: (s) => (s.length > 40 ? { error: t('school.excel_err.number', { 칸: t('school.excel_rooms.name'), 최소: 1, 최대: 40 }) } : { set: { name: s } }) }),
+      read: (s) => (s.length > 40 ? { error: t('school.excel_err.too_long', { 칸: t('school.excel_rooms.name'), 최대: 40 }) } : { set: { name: s } }) }),
     headed(RG, 'purpose', true, { dbcols: ['purpose'], list: () => PURPOSES,
       read: (s) => (!s ? { set: { purpose: PURPOSES[0] } } : PURPOSES.includes(s) ? { set: { purpose: s } } : { error: t('school.excel_err.purpose') }) }),
     headed(RG, 'capacity', true, { dbcols: ['capacity'],

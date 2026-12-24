@@ -8,7 +8,7 @@
 |---|---|---|
 | `DATABASE_URL` | 없음(필수) | PostgreSQL 접속 주소. 없으면 서버가 시작하지 못한다(`server/db.js`) |
 | `SESSION_SECRET` | 없음(필수) | 세션 쿠키 서명 키. 쉼표로 여러 개를 주면 앞이 새 키, 뒤는 옛 키로 교체용이다(`server/app.js`) |
-| `DATA_KEY` | `SESSION_SECRET` 의 첫 값 | DB 에 넣는 일부 글(보결 사유·근태 메모)을 AES-256-GCM 으로 암호화하는 키의 근원. 잃으면 그 칸을 열 수 없다(`server/seal.js`). 둘 다 없으면 시험용 고정값을 쓰므로 운영에서는 반드시 설정한다. 비우거나 `.env.example` 의 예시 값 그대로면 서버 시작 때 경고 한 줄을 남긴다(값은 안 찍고 이름만) |
+| `DATA_KEY` | `SESSION_SECRET` 의 첫 값 | DB 에 넣는 일부 글(보결 사유·근태 메모)을 AES-256-GCM 으로 암호화하는 키의 근원. 잃으면 그 칸을 열 수 없다(`server/seal.js`). 둘 다 없으면 시험용 고정값을 쓰므로 운영에서는 반드시 설정한다. compose 설치에서는 꼭 넣어야 한다(없으면 compose 가 멈춘다). 비우거나 `.env.example` 의 예시 값 그대로면 서버 시작 때 경고 한 줄을 남긴다(값은 안 찍고 이름만) |
 | `<이름>_FILE` | 없음 | `DATABASE_URL`·`SESSION_SECRET`·`DATA_KEY` 는 값 대신 파일 경로를 `DATABASE_URL_FILE` 처럼 줄 수 있다. 파일이 있으면 그 내용(앞뒤 공백 제거)이 우선한다(`server/db.js` 의 `secret`) |
 | `PORT` | `3000` | 서버가 듣는 포트(`server/index.js`). 건강 확인 주소는 둘이다: `/` 는 서버만, `/healthz/db` 는 DB 까지(`SELECT 1` 을 2초 안에 · 실패면 503). Render 의 건강 확인은 `/` 그대로 둔다 |
 | `COOKIE_SECURE` | `true` | 세션 쿠키의 `Secure` 속성. `false` 라고 적을 때만 끈다. HTTPS 가 아닌 개발 환경용(`server/app.js`) |
@@ -43,7 +43,7 @@ DB 를 쓰는 스크립트는 `server/db.js` 를 거치므로 `DATABASE_URL`(또
 | `BIND` | `127.0.0.1` | 앱 포트를 여는 주소 |
 | `APP_PORT` | `3000` | 호스트 쪽 포트 |
 
-`SESSION_SECRET`·`DATA_KEY`·`COOKIE_SECURE`·`TRUST_PROXY` 도 같은 `.env` 에서 앱 환경변수로 넘어간다. `DATABASE_URL` 은 compose 가 `DB_PASSWORD` 로 스스로 만들고, `PORT` 는 컨테이너 안에서 3000 으로 고정이다.
+`SESSION_SECRET`·`DATA_KEY`·`COOKIE_SECURE`·`TRUST_PROXY`·`SIGNUP_DAILY_LIMIT`·`SIGNUP_ORG_DAILY_LIMIT`·`SIGNUP_CAPTCHA` 도 같은 `.env` 에서 앱 환경변수로 넘어간다. `DATABASE_URL` 은 compose 가 `DB_PASSWORD` 로 스스로 만들고, `PORT` 는 컨테이너 안에서 3000 으로 고정이다.
 
 ## 시험이 읽는 값
 

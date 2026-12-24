@@ -118,8 +118,9 @@ export async function restoreDb(url, file, { force = false, log = () => {}, warn
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   const file = args.find((a) => !a.startsWith('--'));
-  const url = process.env.DATABASE_URL;
-  if (!file || !url) { console.error('쓰는 법: DATABASE_URL=... node scripts/restore-db.js <파일> [--force]'); process.exit(1); }
+  const { secret } = await import('../server/db.js'); // DATABASE_URL_FILE 도 읽는다(서버와 같은 길)
+  const url = secret('DATABASE_URL');
+  if (!file || !url) { console.error('쓰는 법: DATABASE_URL=... (또는 DATABASE_URL_FILE=...) node scripts/restore-db.js <파일> [--force]'); process.exit(1); }
   try {
     console.log('표                          줄 수');
     await restoreDb(url, file, { force: args.includes('--force'), log: console.log, warn: console.warn });

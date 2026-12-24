@@ -22,7 +22,7 @@ flowchart LR
 |---|---|
 | `server/` | 앱 조립(`app.js`)·진입점(`index.js`)·DB 연결(`db.js`)·마이그레이션(`migrate.js`)·권한 표(`permissions.js`)·로그인 확인(`guard.js`)·비밀번호 규칙(`passwords.js`)·감사 기록(`audit.js`)·암호화(`seal.js`) |
 | `server/routes/` | 기능별 라우터 한 파일씩(`auth.js`, `school.js`, `timetables.js`, `generate.js`, `substitute.js`, `booking.js`, `attendance.js`, `export.js` 등). `org.js` 머리 주석이 새 경로를 만드는 본보기다 |
-| `server/migrations/` | `001`~`010` 번호 순으로 적용하는 SQL. 모두 여러 번 돌려도 안전한 꼴(`IF NOT EXISTS` 등)이다 |
+| `server/migrations/` | `NNN_이름.sql` 을 번호 순으로 적용하는 SQL. 모두 여러 번 돌려도 안전한 꼴(`IF NOT EXISTS` 등)이다 |
 | `server/export/` | 내려받기(xlsx·pdf·hwpx)와 가져오기 |
 | `server/presets/` | 기본 교과 목록(`subjects.json`) |
 | `shared/` | 서버와 화면이 같이 쓰는 순수 코드(겹침 판정 `overlap.js`, 기능 목록 `features.js`, 확정 `ttConfirm.js` 등) |

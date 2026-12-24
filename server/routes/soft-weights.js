@@ -6,7 +6,7 @@ import { fail } from '../fail.js';
 import { BAND, DAY_MODE } from '../../shared/codes.js';
 import { CEIL } from '../orgConfig.js';
 
-// 권장 규칙 17의 가중(기관 설정 JSON) · 교사 티어 · 소규모교 설정.
+// 권장 규칙의 가중(기관 설정 JSON) · 교사 티어 · 소규모교 설정.
 // 기본값은 web/src/gen/soft.js 의 DEFAULT_WEIGHTS 다 — 서버 이미지엔 web/src 가 없어 여기엔 「바꾼 것만」 저장한다(비면 기본값).
 // 거부하는 건 형식뿐이다.
 const bad = (res) => fail(res, 400, 'common.err.bad_input');

@@ -1,5 +1,5 @@
 // DB 통째 백업(pg_dump 가 없을 때): public 스키마 전 표를 gzip JSON 하나로 뜬다. 비밀 열도 빼지 않는다(통째 복구용 — 파일은 쥔님 PC 에만).
-//   DATABASE_URL=... node scripts/dump-db.js [--out 파일]
+//   DATABASE_URL=... (또는 DATABASE_URL_FILE=파일 경로) node scripts/dump-db.js [--out 파일]
 // DB 주소는 자격증명이라 출력·로그·파일에 남기지 않고 오류 메시지에서도 가린다.
 // 값은 전부 ::text 로 읽어 되넣을 때 ::형 으로 되돌린다(시각 마이크로초·numeric·jsonb 가 깎이지 않는다).
 import fs from 'node:fs';
@@ -82,8 +82,9 @@ export async function dumpDb(url, outFile, log = () => {}) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const i = process.argv.indexOf('--out');
   const out = i > 0 ? process.argv[i + 1] : `dbdump-${stamp()}.json.gz`;
-  const url = process.env.DATABASE_URL;
-  if (!url) { console.error('DATABASE_URL 환경변수가 없다'); process.exit(1); }
+  const { secret } = await import('../server/db.js'); // DATABASE_URL_FILE 도 읽는다(서버와 같은 길)
+  const url = secret('DATABASE_URL');
+  if (!url) { console.error('DATABASE_URL(또는 DATABASE_URL_FILE) 환경변수가 없다'); process.exit(1); }
   try {
     console.log('표                          줄 수');
     await dumpDb(url, out, console.log);

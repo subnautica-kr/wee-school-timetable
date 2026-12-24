@@ -128,3 +128,20 @@ test('DB 통째 백업·되넣기', { skip: (!HAS_DB && 'DB 없음') || (!SAFE_D
     assert.match(warns[0], /새 마이그레이션/);
   });
 });
+
+test('백업·되넣기 명령이 DATABASE_URL_FILE 도 읽는다(T-1595)', () => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), 'dbdump-file-'));
+  try {
+    const f = path.join(tmp, 'url');
+    writeFileSync(f, 'postgres://u:pw@127.0.0.1:1/none\n'); // 닿지 않는 주소 — 「주소가 없다」가 아니라 접속 실패까지 가야 한다
+    const run = (script, args) => {
+      try { execFileSync(process.execPath, [script, ...args], { env: { PATH: process.env.PATH, DATABASE_URL_FILE: f }, stdio: 'pipe', timeout: 20000 }); return ''; } catch (e) { return String(e.stderr); }
+    };
+    const a = run('scripts/dump-db.js', ['--out', path.join(tmp, 'x.gz')]);
+    assert.match(a, /백업 실패/);
+    assert.doesNotMatch(a, /환경변수가 없다/);
+    assert.doesNotMatch(a, /pw@/);
+    const b = run('scripts/restore-db.js', [path.join(tmp, 'x.gz')]);
+    assert.doesNotMatch(b, /쓰는 법/);
+  } finally { rmSync(tmp, { recursive: true, force: true }); }
+});
