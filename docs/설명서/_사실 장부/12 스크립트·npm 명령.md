@@ -57,4 +57,4 @@
 1. **운영 DB 를 거부하는 장치는 `seed-screen.js` 하나뿐**이다(호스트 `localhost`·`127.0.0.1` 만 · `::1` 은 안 받음). `seed-sample.js --reset`·`measure-wide-loads.js --seed`·`npm test`·`bench-roster.js`·`measure-hash.js`·`load/node-basic.js` 는 준 `DATABASE_URL` 에 그대로 쓴다(뒤 넷은 만든 것만 지운다는 이름표 정리). **부분 닫힘 — c06545d**: `npm test` 앞에 `scripts/test-guard.js` 가 운영처럼 보이는 DB 를 거부한다(나머지 스크립트는 그대로).
 2. `NODE_ENV` 검사·「정말 할까요」 확인 깃발은 어느 스크립트에도 없다. 확인 성격의 깃발은 `restore-db.js --force`(빈 DB 검사 건너뛰기)·`seed-sample.js --reset`·`text-scan.js --allow-up`·`text-sheet.js --dry`·이전 도구의 `preview`/`apply` 나눔이 전부다.
 3. `README.md` 의 설치 줄은 `npm run seed:admin` 만 npm 명령이고, 나머지 스크립트는 npm 이름이 없다 — `node scripts/…` 로 부른다.
-4. `scripts/load/README.md` 는 「로그인 한도는 풀어 두므로」라 하지만 `setup` 의 앱은 `loginLimit: 1000`(`test/sec-helpers.js:121`) — 푼 게 아니라 크게 올린 것.
+4. `scripts/load/README.md` 는 「로그인 한도는 풀어 두므로」라 하지만 `setup` 의 앱은 `loginLimit: 1000`(`test/sec-helpers.js:121`) — 푼 게 아니라 크게 올린 것. **닫힘 — T-1602**: README 를 「로그인 한도 1000회로 올린 시험 앱(실서버는 실패 15분 30회, `server/routes/auth.js:64`)」으로 고쳤다.
