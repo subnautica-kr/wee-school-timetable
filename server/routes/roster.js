@@ -709,7 +709,7 @@ export function rosterRouter(pool) {
   });
 
   // 「이 계정으로 연결」 — { userId(같은 사람으로 보이는 다른 계정), membershipId? } → { ok, userId, membershipId, loginId }
-  //   그 계정이 다른 학교에 재직 중이면 409 other_active(전출 요청은 1322b①) · 원래 대기 건은 닫힌다(새 중복 계정은 7일 정리가 맡음)
+  //   원래 대기 건은 닫힌다(새 중복 계정은 7일 정리가 맡음) · 다른 학교 재직 중 계정의 409 갈래는 없어졌다(전출 요청은 1322b①)
   r.post('/approvals/:uid/use-other', async (req, res, next) => {
     try {
       if (!(await pendingFor(pool, req.orgId, req.params.uid))) return nf(res); // 남의 기관 건이면 입력 검사보다 먼저 404

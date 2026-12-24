@@ -87,3 +87,14 @@ test('내 시간표: 다른 주로 넘기면 윗줄이 「오늘 적용 중」 �
   assert.ok(!other.includes('오늘 적용 중'), other);
   assert.ok(other.includes(t('grid.mine.that_week', { 이름: '1학기', 시작: t('grid.mine.since', { 날짜: '2026-03-02' }) })));
 });
+
+test('학교 요일 밖 칸 알림은 토·일도 글자로(주 5일 학교)', () => {
+  for (const [wd, name] of [[6, '토'], [7, '일']]) {
+    const r = findOverlaps([c(1, wd, 2, { membership_id: 1 })], { weekdays: 5 });
+    const w = r.find((x) => x.rule === 'weekday_range');
+    assert.ok(w);
+    assert.equal(w.detail, `${name}요일 칸 1개가 학교 요일(5일) 밖에 있어요`);
+    assert.doesNotMatch(w.detail, /\d요일/);
+    assert.equal(w.weekday, wd); // 칸 자리 값은 숫자 그대로
+  }
+});
