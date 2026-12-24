@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><link rel="stylesheet" href="_공통.css">
+<!-- 근거: shared/text/output.js load_head(양식 머리 줄) · shared/text/glossary.js 시수·시수표 · 본문 2.3 예를 들면(나라온 선생님 2학년 영어 주 3시간) -->
+<style>
+  .종이 { width: 300px; background: #fffdf5; border: 1.5px solid #e9dfc4; border-radius: 6px; padding: 18px 20px 20px; box-shadow: 4px 5px 0 #f1ead6; transform: rotate(-1.2deg); font-size: 18px; }
+  .종이 .제목 { font-weight: 800; color: #8a6d1f; margin-bottom: 10px; font-size: 17px; }
+  .종이 .글줄 { border-bottom: 1.5px dashed #e3d7b5; padding: 6px 0; }
+  .종이 .글줄.짚음 { background: var(--노랑-옅음); font-weight: 700; }
+  .가운데 table.표 td, .가운데 table.표 th { padding: 7px 10px; text-align: center; }
+  .가운데 table.표 th { font-size: 14px; line-height: 1.25; }
+  .비움 { color: var(--회색); font-style: italic; }
+  .펼침 table.표 td { padding: 7px 12px; text-align: center; }
+  .합 { margin-top: 12px; text-align: center; }
+</style></head>
+<body><main class="도해">
+  <div class="머리">손 시수표 한 줄이 시수표 줄이 되고, 반 칸을 비우면 그 학년 모든 반으로 펴집니다</div>
+  <div class="줄">
+    <div class="칸 가운데">
+      <div class="종이">
+        <div class="제목">교과별 시수 배정표 (손으로)</div>
+        <div class="글줄">서하람 · 1학년 1~3반 · 국어 · 주 5</div>
+        <div class="글줄 짚음">나라온 · 2학년 1·2·3반 · 영어 · 주 3</div>
+        <div class="글줄">문이슬 · 1학년 1~3반 · 과학 · 주 3</div>
+      </div>
+      <span class="꼬리">교과마다 한 줄씩 적던 종이</span>
+    </div>
+
+    <div class="화살" data-글="한 줄로"></div>
+
+    <div class="칸 가운데 가운데">
+      <table class="표">
+        <tr><th>선생님<br>(이름 또는 아이디)</th><th>교과</th><th>학년</th><th>반(비우면<br>그 학년 전체)</th><th>주당<br>시수</th></tr>
+        <tr><td class="파랑">나라온</td><td class="파랑">영어</td><td class="파랑">2</td><td class="비움">(비움)</td><td class="파랑">3</td></tr>
+      </table>
+      <span class="꼬리">시수표 양식의 한 줄 — 요일·교시 칸은 없습니다</span>
+    </div>
+
+    <div class="화살" data-글="펴기"></div>
+
+    <div class="칸 가운데 펼침">
+      <table class="표">
+        <tr><th>반</th><th>교과</th><th>주당 시수</th></tr>
+        <tr><td>2-1</td><td>영어</td><td>3</td></tr>
+        <tr><td>2-2</td><td>영어</td><td>3</td></tr>
+        <tr><td>2-3</td><td>영어</td><td>3</td></tr>
+      </table>
+      <div class="합"><span class="알약 초록">자동 생성이 놓을 칸 3 × 3 = 9개</span></div>
+    </div>
+  </div>
+  <div class="범례"><span>「몇 시간」만 적으면 「언제」는 자동 생성이 정합니다 · 다 채운 뒤 칸 수를 다시 세는 일은 앱이 맡습니다</span></div>
+</main></body></html>

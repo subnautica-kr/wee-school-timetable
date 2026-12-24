@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><link rel="stylesheet" href="_공통.css">
+<!-- 근거: shared/text/glossary.js 시안·확정 · shared/text/labels.js timetable.status · 확정 문구 confirm_ask 「「{이름}」을 {날짜}부터 확정해요. 확정하면 선생님 화면에 떠요.」 · server/applied.js(그날까지 온 확정본 가운데 가장 늦게 시작한 것) · 본문 2.10 예를 들면 -->
+<style>
+  .시안들 { display: flex; flex-direction: column; gap: 12px; width: 330px; }
+  .카드 { border: 2px solid var(--회색-선); border-radius: 10px; padding: 10px 14px; background: #fff; display: flex; align-items: center; justify-content: space-between; font-weight: 700; font-size: 18px; }
+  .카드.고름 { border-color: var(--파랑); background: var(--파랑-옅음); }
+  .카드 .곁 { font-size: 14px; color: var(--회색); font-weight: 700; }
+  .확정 { width: 400px; }
+  .말풍선 { border: 1.5px solid var(--회색-선); border-radius: 10px; padding: 10px 14px; font-size: 16px; background: #fff; margin-top: 10px; }
+  .줄기 { position: relative; margin-top: 34px; height: 120px; }
+  .줄기 .선 { position: absolute; left: 0; right: 0; top: 46px; height: 4px; background: var(--회색-선); border-radius: 2px; }
+  .구간 { position: absolute; top: 38px; height: 20px; border-radius: 6px; }
+  .눈금 { position: absolute; top: 0; transform: translateX(-50%); text-align: center; font-size: 15px; font-weight: 800; color: var(--글-옅음); }
+  .눈금::after { content: ""; display: block; width: 3px; height: 26px; background: var(--글-옅음); margin: 4px auto 0; }
+  .구간말 { position: absolute; top: 70px; font-size: 16px; font-weight: 700; }
+</style></head>
+<body><main class="도해">
+  <div class="머리">시안은 몇 개든 — 하나를 골라 적용 시작일과 함께 확정</div>
+  <div class="줄">
+    <div class="시안들">
+      <div class="카드">1학기 자동 1 <span class="알약 회색">시안</span></div>
+      <div class="카드">1학기 자동 2 <span class="알약 회색">시안</span></div>
+      <div class="카드 고름">1학기 손본 판 <span class="곁">자동 2 복제 · 격자에서 손봄</span></div>
+      <div class="꼬리">시안은 선생님 화면에 뜨지 않습니다</div>
+    </div>
+    <div class="화살 길게 파랑" data-글="적용 시작일 3월 2일"></div>
+    <div class="확정">
+      <div class="상자 파랑">
+        <div class="이름">1학기 손본 판 <span class="알약 파랑">확정</span></div>
+        <div class="풀이">3월 2일부터 선생님 화면에 뜹니다</div>
+        <div class="말풍선">「1학기 손본 판」을 3월 2일부터 확정해요. 확정하면 선생님 화면에 떠요.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="줄기">
+    <div class="선"></div>
+    <div class="구간" style="left:8%;width:52%;background:var(--파랑-옅음);border:2px solid var(--파랑)"></div>
+    <div class="구간" style="left:60%;width:38%;background:var(--초록-옅음);border:2px solid var(--초록)"></div>
+    <div class="눈금" style="left:8%">3월 2일</div>
+    <div class="눈금" style="left:60%">9월 1일</div>
+    <div class="구간말" style="left:9%;color:var(--파랑-짙음)">8월 31일까지 「1학기 손본 판」</div>
+    <div class="구간말" style="left:61%;color:var(--초록-짙음)">9월 1일부터 2학기 확정본</div>
+  </div>
+  <div class="범례"><span>확정본은 여럿일 수 있습니다 — 날마다 적용 시작일이 그날까지 온 확정본 가운데 가장 늦게 시작한 것을 씁니다</span></div>
+</main></body></html>

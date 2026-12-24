@@ -1,0 +1,99 @@
+/* 설명서 도해 공통 꼴(T-1582) — 모든 scripts/도해/<id>.html 이 건다.
+   색은 앱(Mantine 기본 판)의 파랑·빨강·노랑·초록·회색에 맞춘다. 상자·화살표·표 꼴은 여기 한 곳에서만 정한다. */
+:root {
+  --파랑: #228be6; --파랑-옅음: #e7f5ff; --파랑-짙음: #1864ab;
+  --빨강: #fa5252; --빨강-옅음: #fff5f5; --빨강-짙음: #c92a2a;
+  --노랑: #fab005; --노랑-옅음: #fff9db; --노랑-짙음: #e67700;
+  --초록: #40c057; --초록-옅음: #ebfbee; --초록-짙음: #2b8a3e;
+  --보라: #7950f2; --보라-옅음: #f3f0ff; --보라-짙음: #5f3dc4;
+  --회색: #868e96; --회색-옅음: #f8f9fa; --회색-선: #ced4da; --글: #212529; --글-옅음: #495057;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #fff; }
+main.도해 {
+  width: 1280px; padding: 44px 56px; background: #fff; color: var(--글);
+  font-family: "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Malgun Gothic", sans-serif;
+  font-size: 20px; line-height: 1.45; word-break: keep-all;
+}
+code, .코드 { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: .86em; background: var(--회색-옅음); border: 1px solid #e9ecef; border-radius: 5px; padding: 0 5px; }
+
+/* 맨 위 한 줄 머리(그림 안 제목) — 캡션과 겹치지 않게 「무엇을 보나」만 짧게 */
+.머리 { font-size: 17px; font-weight: 700; color: var(--글-옅음); letter-spacing: .02em; margin-bottom: 22px; display: flex; align-items: center; gap: 10px; }
+.머리::before { content: ""; width: 6px; height: 20px; border-radius: 3px; background: var(--파랑); }
+
+/* 배치 */
+.줄 { display: flex; align-items: center; gap: 18px; }
+.줄.위 { align-items: flex-start; }
+.줄.늘 { align-items: stretch; }
+.칸 { display: flex; flex-direction: column; gap: 14px; }
+.칸.가운데 { align-items: center; }
+.채움 { flex: 1; min-width: 0; }
+.사이 { height: 26px; }
+
+/* 상자 */
+.상자 { border: 2px solid var(--회색-선); border-radius: 12px; background: #fff; padding: 16px 20px; }
+.상자 > .이름 { font-weight: 800; font-size: 21px; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+.상자 > .풀이 { color: var(--글-옅음); font-size: 17px; }
+.상자.작게 { padding: 10px 14px; font-size: 18px; }
+.상자.파랑 { border-color: var(--파랑); background: var(--파랑-옅음); } .상자.파랑 > .이름 { color: var(--파랑-짙음); }
+.상자.빨강 { border-color: var(--빨강); background: var(--빨강-옅음); } .상자.빨강 > .이름 { color: var(--빨강-짙음); }
+.상자.노랑 { border-color: var(--노랑); background: var(--노랑-옅음); } .상자.노랑 > .이름 { color: var(--노랑-짙음); }
+.상자.초록 { border-color: var(--초록); background: var(--초록-옅음); } .상자.초록 > .이름 { color: var(--초록-짙음); }
+.상자.보라 { border-color: var(--보라); background: var(--보라-옅음); } .상자.보라 > .이름 { color: var(--보라-짙음); }
+.상자.회색 { border-color: var(--회색-선); background: var(--회색-옅음); }
+.상자.점선 { border-style: dashed; }
+.상자.흐림 { opacity: .55; }
+.상자.묶음 { padding: 14px 18px 18px; }
+.상자.묶음 > .이름 { font-size: 17px; color: var(--글-옅음); }
+
+/* 목록(상자 안 개조식) */
+ul.점 { margin: 4px 0 0; padding-left: 1.1em; font-size: 18px; }
+ul.점 li { margin: 3px 0; }
+ul.점 li.못함 { color: var(--회색); text-decoration: line-through; }
+
+/* 알약(작은 꼬리표) · 번호 동그라미 */
+.알약 { display: inline-block; border-radius: 999px; padding: 1px 12px; font-size: 15px; font-weight: 700; border: 1.5px solid currentColor; white-space: nowrap; }
+.알약.파랑 { color: var(--파랑-짙음); background: var(--파랑-옅음); }
+.알약.빨강 { color: var(--빨강-짙음); background: var(--빨강-옅음); }
+.알약.노랑 { color: var(--노랑-짙음); background: var(--노랑-옅음); }
+.알약.초록 { color: var(--초록-짙음); background: var(--초록-옅음); }
+.알약.회색 { color: var(--글-옅음); background: var(--회색-옅음); }
+.알약.보라 { color: var(--보라-짙음); background: var(--보라-옅음); }
+.번호 { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; flex: none; border-radius: 50%; background: var(--빨강); color: #fff; font-weight: 800; font-size: 17px; }
+.번호.파랑 { background: var(--파랑); }
+
+/* 화살표 — 가로(기본) · 아래. data-글 은 화살 위에 얹는 짧은 말 */
+.화살 { position: relative; flex: none; width: 64px; height: 3px; background: var(--회색); margin: 0 6px; }
+.화살::after { content: ""; position: absolute; right: -2px; top: 50%; transform: translateY(-50%); border: 9px solid transparent; border-left: 14px solid var(--회색); border-right: 0; }
+.화살.길게 { width: 110px; }
+.화살.짧게 { width: 36px; }
+.화살.양쪽::before { content: ""; position: absolute; left: -2px; top: 50%; transform: translateY(-50%); border: 9px solid transparent; border-right: 14px solid var(--회색); border-left: 0; }
+.화살[data-글]::before { content: attr(data-글); position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 15px; color: var(--글-옅음); font-weight: 700; }
+.화살.양쪽[data-글]::before { border: 0; }
+.화살.아래 { width: 3px; height: 34px; margin: 4px auto; }
+.화살.아래::after { right: auto; left: 50%; top: auto; bottom: -2px; transform: translateX(-50%); border: 9px solid transparent; border-top: 14px solid var(--회색); border-bottom: 0; }
+.화살.아래[data-글]::before { bottom: auto; top: 50%; left: 14px; transform: translateY(-50%); }
+.화살.파랑 { background: var(--파랑); } .화살.파랑::after { border-left-color: var(--파랑); } .화살.아래.파랑::after { border-left-color: transparent; border-top-color: var(--파랑); }
+.화살.빨강 { background: var(--빨강); } .화살.빨강::after { border-left-color: var(--빨강); } .화살.아래.빨강::after { border-left-color: transparent; border-top-color: var(--빨강); }
+
+/* 표 · 시간표 격자 */
+table.표 { border-collapse: collapse; font-size: 18px; background: #fff; }
+table.표 th, table.표 td { border: 1.5px solid var(--회색-선); padding: 8px 14px; text-align: left; vertical-align: middle; }
+table.표 th { background: var(--회색-옅음); font-weight: 800; color: var(--글-옅음); font-size: 16px; }
+table.격자 { border-collapse: collapse; font-size: 16px; table-layout: fixed; background: #fff; }
+table.격자 th, table.격자 td { border: 1.5px solid var(--회색-선); width: 92px; height: 44px; text-align: center; vertical-align: middle; padding: 2px 4px; }
+table.격자 th { background: var(--회색-옅음); color: var(--글-옅음); font-weight: 800; }
+table.격자 th.교시 { width: 62px; }
+table.격자 td.빈 { background: repeating-linear-gradient(135deg, #fff 0 6px, #f1f3f5 6px 12px); color: var(--회색); }
+td.파랑, th.파랑, span.칠.파랑 { background: var(--파랑-옅음) !important; color: var(--파랑-짙음); font-weight: 700; }
+td.빨강, th.빨강, span.칠.빨강 { background: var(--빨강-옅음) !important; color: var(--빨강-짙음); font-weight: 700; }
+td.노랑, th.노랑, span.칠.노랑 { background: var(--노랑-옅음) !important; color: var(--노랑-짙음); font-weight: 700; }
+td.초록, th.초록, span.칠.초록 { background: var(--초록-옅음) !important; color: var(--초록-짙음); font-weight: 700; }
+td.보라, th.보라, span.칠.보라 { background: var(--보라-옅음) !important; color: var(--보라-짙음); font-weight: 700; }
+td.굵은테 { outline: 3px solid var(--빨강); outline-offset: -3px; }
+
+/* 꼬리말 · 범례 */
+.꼬리 { color: var(--글-옅음); font-size: 16px; }
+.범례 { display: flex; gap: 22px; font-size: 16px; color: var(--글-옅음); margin-top: 18px; flex-wrap: wrap; }
+.범례 i { display: inline-block; width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid; vertical-align: -2px; margin-right: 6px; }
+.굵 { font-weight: 800; }

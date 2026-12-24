@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><link rel="stylesheet" href="_공통.css">
+<!-- 근거: shared/text/glossary.js 특별실 · shared/roomRules.js · 필수 규칙 「한 특별실 한 시각 한 반」 · 예약 겹침 이유 문구 lesson 「그 시각에 {학년}-{반} 수업이 잡혀 있어요」 · 본문 2.9 예를 들면(화요일 3교시 1-2반, 채소율 선생님 예약) -->
+<style>
+  table.격자 th, table.격자 td { width: 118px; height: 64px; font-size: 16px; }
+  table.격자 th.교시 { width: 140px; text-align: left; padding-left: 12px; }
+  .두칸 { display: flex; flex-direction: column; gap: 4px; padding: 4px; }
+  .두칸 span { border-radius: 6px; padding: 2px 4px; font-size: 14px; font-weight: 800; }
+  .수업 { background: var(--파랑-옅음); color: var(--파랑-짙음); border: 1.5px solid var(--파랑); }
+  .예약 { background: var(--빨강-옅음); color: var(--빨강-짙음); border: 1.5px dashed var(--빨강); }
+  td.겹침 { box-shadow: inset 0 0 0 3px var(--빨강); background: #fff !important; padding: 0 !important; }
+  .창 { width: 330px; border: 1.5px solid var(--회색-선); border-radius: 12px; box-shadow: 0 6px 18px rgba(0,0,0,.08); overflow: hidden; }
+  .창 .창머리 { background: var(--빨강-옅음); color: var(--빨강-짙음); font-weight: 800; padding: 10px 16px; font-size: 17px; }
+  .창 .창몸 { padding: 14px 16px; font-size: 17px; }
+  .단추들 { display: flex; gap: 8px; margin-top: 12px; }
+  .단추 { border-radius: 8px; padding: 5px 12px; font-size: 15px; font-weight: 700; border: 1.5px solid var(--회색-선); }
+  .단추.주 { background: var(--파랑); color: #fff; border-color: var(--파랑); }
+</style></head>
+<body><main class="도해">
+  <div class="머리">한빛중학교 과학실(하나) — 화요일 사용 칸</div>
+  <div class="줄 위">
+    <div class="칸">
+      <table class="격자">
+        <tr><th class="교시">과학실 · 화</th><th>1교시</th><th>2교시</th><th class="빨강">3교시</th><th>4교시</th></tr>
+        <tr><th class="교시">확정 시간표</th><td class="파랑">1-1 과학</td><td></td><td class="파랑">1-2 과학</td><td></td></tr>
+        <tr><th class="교시">예약</th><td></td><td class="초록">2-3 예약</td><td class="빨강">채소율 예약</td><td></td></tr>
+        <tr><th class="교시">한 칸에 든 반</th><td>1</td><td>1</td><td class="겹침"><div class="두칸"><span class="수업">1-2 수업</span><span class="예약">예약</span></div></td><td>0</td></tr>
+      </table>
+      <div class="꼬리">방 하나에 한 시각 한 반 — 정원을 비워 둔 방은 1반으로 셉니다. 3교시는 두 반이라 겹침입니다.</div>
+    </div>
+    <div class="화살 빨강" data-글="예약하면"></div>
+    <div class="창">
+      <div class="창머리">겹친 이유</div>
+      <div class="창몸">그 시각에 1-2 수업이 잡혀 있어요
+        <div class="단추들"><span class="단추">다른 교시 고르기</span><span class="단추 주">그대로 예약</span></div>
+        <div class="꼬리" style="margin-top:12px">그대로 저장하면 예약 카드 아래에 겹친 이유가 작은 배지로 남습니다</div>
+      </div>
+    </div>
+  </div>
+  <div class="범례">
+    <span><i style="background:var(--파랑-옅음);border-color:var(--파랑)"></i>자동 생성이 놓은 수업 — 여기엔 겹침이 없습니다</span>
+    <span><i style="background:var(--빨강-옅음);border-color:var(--빨강)"></i>사람이 손댄 칸(옮기기·예약)에서 겹침이 생깁니다 · 앱은 막지 않고 한 번 더 묻습니다</span>
+  </div>
+</main></body></html>

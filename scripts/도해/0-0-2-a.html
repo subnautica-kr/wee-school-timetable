@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><link rel="stylesheet" href="_공통.css">
+<!-- 근거: docs/설명서/머리말.md 표 0-2 독자별 읽는 순서 -->
+<style>
+  .판 { display: grid; grid-template-columns: 236px 1fr 1fr 160px; gap: 14px 18px; align-items: center; }
+  .칸머리 { font-size: 15px; font-weight: 800; color: var(--회색); letter-spacing: .04em; }
+  .독자 { border-radius: 12px; padding: 12px 16px; font-weight: 800; font-size: 19px; border: 2px solid; }
+  .길 { display: flex; align-items: center; gap: 0; flex-wrap: nowrap; }
+  .장 { border-radius: 8px; padding: 6px 12px; font-weight: 800; font-size: 18px; border: 2px solid; background: #fff; white-space: nowrap; }
+  .길 .화살 { width: 18px; margin: 0 9px 0 5px; }
+  .이어 .장 { border-style: dashed; font-weight: 700; }
+  .막힘 { font-size: 16px; color: var(--글-옅음); }
+  .권 { font-size: 14px; font-weight: 700; color: var(--회색); margin-left: 4px; }
+  .r1 { color: var(--초록-짙음); border-color: var(--초록); background: var(--초록-옅음); }
+  .r2 { color: var(--파랑-짙음); border-color: var(--파랑); background: var(--파랑-옅음); }
+  .r3 { color: var(--보라-짙음); border-color: var(--보라); background: var(--보라-옅음); }
+  .r4 { color: var(--노랑-짙음); border-color: var(--노랑); background: var(--노랑-옅음); }
+  .r5 { color: var(--글); border-color: var(--회색); background: var(--회색-옅음); }
+  .장.r1, .장.r2, .장.r3, .장.r4, .장.r5 { background: #fff; }
+</style></head>
+<body><main class="도해">
+  <div class="머리">내 자리를 찾아 그 줄의 장만 차례로 — 두 일을 맡으면 두 줄을 이어 읽습니다</div>
+  <div class="판">
+    <div class="칸머리">독자</div><div class="칸머리">먼저 읽을 장</div><div class="칸머리">이어서</div><div class="칸머리">막히면</div>
+
+    <div class="독자 r1">처음 쓰는 선생님<span class="권">1권</span></div>
+    <div class="길"><span class="장 r1">1장</span><span class="화살"></span><span class="장 r1">3장</span><span class="화살"></span><span class="장 r1">6장</span></div>
+    <div class="길 이어"><span class="장 r1">2장 가운데 궁금한 쪽</span></div>
+    <div class="막힘">부록 D.1</div>
+
+    <div class="독자 r2">시간표를 짜는 선생님<span class="권">1·2권</span></div>
+    <div class="길"><span class="장 r2">1장</span><span class="화살"></span><span class="장 r2">2장</span><span class="화살"></span><span class="장 r2">4장</span><span class="화살"></span><span class="장 r2">5장</span></div>
+    <div class="길 이어"><span class="장 r2">7장</span><span class="화살"></span><span class="장 r2">8장</span><span class="화살"></span><span class="장 r2">9장</span><span class="화살"></span><span class="장 r2">10장</span></div>
+    <div class="막힘">11장 · 부록 B</div>
+
+    <div class="독자 r3">기관 관리자<span class="권">3권</span></div>
+    <div class="길"><span class="장 r3">12장</span><span class="화살"></span><span class="장 r3">13장</span><span class="화살"></span><span class="장 r3">14장</span></div>
+    <div class="길 이어"><span class="장 r3">15장</span><span class="화살"></span><span class="장 r3">16장</span></div>
+    <div class="막힘">부록 D.3</div>
+
+    <div class="독자 r4">서버를 맡은 분<span class="권">4권</span></div>
+    <div class="길"><span class="장 r4">17장</span><span class="화살"></span><span class="장 r4">18장</span><span class="화살"></span><span class="장 r4">19장</span></div>
+    <div class="길 이어"><span class="장 r4">20장</span><span class="화살"></span><span class="장 r4">21장</span><span class="화살"></span><span class="장 r4">22장</span></div>
+    <div class="막힘">부록 B · 부록 D.3</div>
+
+    <div class="독자 r5">개발자<span class="권">5권</span></div>
+    <div class="길"><span class="장 r5">23장</span><span class="화살"></span><span class="장 r5">24장</span><span class="화살"></span><span class="장 r5">25장</span><span class="화살"></span><span class="장 r5">26장</span></div>
+    <div class="길 이어"><span class="장 r5">27장</span><span class="화살"></span><span class="장 r5">28장</span><span class="화살"></span><span class="장 r5">29장</span></div>
+    <div class="막힘">4권 18장</div>
+  </div>
+  <div class="범례"><span>실선 = 먼저 읽을 장 · 점선 = 이어서 읽을 장 · 부록 A 낱말 · B 화면 문장 · C 엑셀 양식 칸은 어느 줄에서든 함께 씁니다</span></div>
+</main></body></html>

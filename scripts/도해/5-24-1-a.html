@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><link rel="stylesheet" href="_공통.css">
+<!-- 근거: docs/설명서/5권/24-스택과 흐름.md 24.1 표 24-1(화면 / 서버 / DB / shared/) · 24.3 생성 일꾼(web/src/gen/worker.js, GET …/gen/input · POST …/timetables/generated) · 운영에서 Express 하나가 /api 와 web/dist 를 함께 냄 -->
+<style>
+  .브라우저 { width: 390px; }
+  .서버 { width: 330px; }
+  .디비 { width: 225px; }
+  .세로 { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+  .안상자 { border: 1.5px solid var(--회색-선); border-radius: 10px; background: #fff; padding: 10px 14px; font-size: 17px; }
+  .안상자 .굵 { display: block; margin-bottom: 2px; }
+  .안상자 .꼬리 { font-size: 15px; }
+  .말 { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--글-옅음); font-weight: 700; align-items: center; }
+  .공유 { width: 860px; margin-top: 4px; }
+</style></head>
+<body><main class="도해">
+  <div class="머리">세 칸짜리 웹앱 — 운영에서는 Express 서버 하나가 화면 파일과 /api 를 함께 냅니다</div>
+  <div class="줄 늘">
+    <div class="상자 묶음 파랑 브라우저 세로"><div class="이름">화면 · 브라우저 <span class="알약 파랑"><code>web/</code></span></div>
+      <div class="안상자"><span class="굵">React · Vite · Mantine</span><span class="꼬리">빌드한 파일 <code>web/dist</code> 를 서버에서 받아 뜹니다 · 서버 부르기는 <code>web/src/api.js</code> 한 곳</span></div>
+      <div class="안상자" style="border-style:dashed;border-color:var(--보라);background:var(--보라-옅음)"><span class="굵" style="color:var(--보라-짙음)">생성 일꾼(웹 워커)</span><span class="꼬리"><code>web/src/gen/worker.js</code> 가 <code>core.js</code> 의 <code>generate</code> 를 돌립니다 — 자동 생성 계산은 여기서만</span></div>
+    </div>
+    <div class="말"><span>JSON 요청</span><div class="화살 양쪽"></div><span><code>/api/…</code></span>
+      <span style="margin-top:14px">재료 받기</span><div class="화살 양쪽 보라" style="background:var(--보라)"></div><span><code>…/gen/input</code></span>
+    </div>
+    <div class="상자 묶음 초록 서버 세로"><div class="이름">서버 · Node 22 <span class="알약 초록"><code>server/</code></span></div>
+      <div class="안상자"><span class="굵">Express 4</span><span class="꼬리"><code>express-session</code> · <code>helmet</code> · <code>express-rate-limit</code> · <code>zod</code> · <code>argon2</code> · <code>pg</code></span></div>
+      <div class="안상자"><span class="꼬리">고른 시안 저장 <code>POST …/timetables/generated</code> — 생성 계산은 하지 않습니다</span></div>
+    </div>
+    <div class="말"><span>매개변수</span><div class="화살 양쪽"></div><span>쿼리</span></div>
+    <div class="상자 묶음 노랑 디비 세로"><div class="이름">DB</div>
+      <div class="안상자"><span class="굵">PostgreSQL</span><span class="꼬리">자료와 로그인 세션을 한 곳에</span></div>
+      <div class="안상자"><span class="꼬리"><code>server/schema.sql</code><br><code>server/migrations/</code></span></div>
+    </div>
+  </div>
+  <div class="사이"></div>
+  <div class="상자 묶음 회색 공유 세로" style="margin:0 auto"><div class="이름">함께 쓰는 코드 <span class="알약 회색"><code>shared/</code></span> — 화면과 서버가 같은 파일을 읽습니다</div>
+    <div class="꼬리" style="font-size:17px">권한 표 <code>shared/permissions.js</code> · 화면 문구 <code>shared/text/</code> · 칸 겹침 판정 — 여기를 고치면 두 쪽이 함께 바뀝니다</div>
+  </div>
+</main></body></html>

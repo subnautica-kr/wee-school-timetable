@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><link rel="stylesheet" href="_공통.css">
+<!-- 근거: shared/text/glossary.js 담임·전담·비교과 · 필수 규칙 「한 선생님 한 시각 한 반」 · 본문 2.4 예를 들면(솔바람초 5학년) -->
+<style>
+  table.격자 th, table.격자 td { width: 150px; height: 52px; font-size: 17px; }
+  table.격자 th.사람 { width: 230px; text-align: left; padding-left: 14px; }
+  .짚음 { position: relative; }
+  td.열 { box-shadow: inset 0 0 0 3px var(--빨강); }
+  .구분 td, .구분 th { border-top: 3px solid var(--글-옅음); }
+  .설명 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 24px; }
+</style></head>
+<body><main class="도해">
+  <div class="머리">월요일 오전 — 영어 전담 선생님이 5학년 1반에 들어간 2교시</div>
+  <table class="격자">
+    <tr><th class="사람">월요일</th><th>1교시</th><th class="빨강">2교시</th><th>3교시</th><th>4교시</th></tr>
+    <tr><th class="사람">5학년 1반</th><td>국어</td><td class="초록 열">영어</td><td>수학</td><td>사회</td></tr>
+    <tr><th class="사람">5학년 2반</th><td>수학</td><td class="열">국어</td><td class="초록">영어</td><td>체육</td></tr>
+    <tr class="구분"><th class="사람">영어 전담 선생님</th><td class="빈">빈 칸</td><td class="초록 열">5-1 영어</td><td class="초록">5-2 영어</td><td class="빈">빈 칸</td></tr>
+    <tr><th class="사람">5학년 1반 담임 선생님</th><td class="파랑">5-1 국어</td><td class="빈 열">수업 없음</td><td class="파랑">5-1 수학</td><td class="파랑">5-1 사회</td></tr>
+  </table>
+  <div class="설명">
+    <div class="상자 초록 작게"><div class="이름">전담</div>한 교과로 여러 반을 돕니다. 한 시각에 한 반만 — 5-2 영어는 3교시로 갑니다</div>
+    <div class="상자 파랑 작게"><div class="이름">담임</div>한 반의 대부분 교과를 맡습니다. 전담이 들어간 2교시엔 수업이 비어요</div>
+    <div class="상자 회색 작게"><div class="이름">비교과</div>보건·영양·사서·상담 — 교과 수업이 주 업무가 아닌 선생님</div>
+  </div>
+  <div class="범례"><span>반이 많고 전담이 여러 학년을 맡을수록 빈칸 찾기가 어려워집니다 — 자동 생성은 반 전체를 한꺼번에 놓고 풉니다</span></div>
+</main></body></html>
