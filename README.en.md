@@ -14,6 +14,18 @@ A self-hosted web app for building a school timetable and managing teacher, clas
 
 Note: the app's user interface and the docs under `docs/` are in Korean.
 
+> ## 📘 User manual (Korean)
+>
+> A book-length guide, "우리학교 시간표 완전 정복" (*Complete Guide to the Wee School Timetable*), with screenshots. Written in Korean.
+>
+> [Contents](docs/설명서/목차.md) · [Preface](docs/설명서/머리말.md) · [Index](docs/설명서/찾아보기.md)
+>
+> - [Vol. 1 — First-time users (처음 쓰는 분)](docs/설명서/1권/01-이%20앱은.md)
+> - [Vol. 2 — Everyday power users (잘 쓰는 분)](docs/설명서/2권/07-다듬기.md)
+> - [Vol. 3 — School administrators (학교 관리자)](docs/설명서/3권/12-권한.md)
+> - [Vol. 4 — System administrators: install, backup, security (시스템 관리자)](docs/설명서/4권/17-설치.md)
+> - [Vol. 5 — Structure and customizing (구조와 고치기)](docs/설명서/5권/23-기능%20지도.md)
+
 ## Features
 
 Every feature can be switched on or off. Start by filling the grid by hand, then turn features on as you get comfortable.
@@ -92,6 +104,7 @@ For a quick look only: the free plan sleeps and its database expires after 30 da
 - [Architecture](docs/architecture.md) — folders, request flow, data model
 - [Security](docs/security.md) — sessions, CSRF, encryption, audit log
 - [Development](docs/development.md) — dev setup and tests
+- [Manual, Vol. 4 (Korean)](docs/설명서/4권/17-설치.md) — install, updates and backups in depth; school admin is [Vol. 3](docs/설명서/3권/12-권한.md)
 
 ## Tech stack
 
