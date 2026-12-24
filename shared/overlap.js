@@ -7,8 +7,9 @@ import { t } from './text/index.js';
 import { LEVEL } from './codes.js';
 import { DEFAULT_WEEKDAYS } from './sheetCalc.js';
 
-// 요일 번호(1=월) → 문구용 글자 — 문구가 「{요일}요일」이라 숫자를 그대로 넘기면 「1요일」이 된다
-export const weekdayName = (wd) => DEFAULT_WEEKDAYS[wd - 1] ?? wd;
+// 요일 번호(1=월 … 6=토 · 7=일) → 문구용 글자 — 문구가 「{요일}요일」이라 숫자를 그대로 넘기면 「1요일」이 된다
+// 토·일은 학교 요일(주 5일) 밖 칸 알림에서 나온다. 출력 표가 쓰는 DEFAULT_WEEKDAYS(월~금)는 따로 둔다.
+export const weekdayName = (wd) => [...DEFAULT_WEEKDAYS, t('rules.violation.day_sat'), t('rules.violation.day_sun')][wd - 1] ?? wd;
 
 const toMin = (s) => {
   const m = /^(\d{1,2}):(\d{2})$/.exec(String(s ?? ''));
