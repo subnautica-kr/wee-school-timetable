@@ -112,6 +112,7 @@ export function pinsRouter(pool) {
         `INSERT INTO pin (org_id, term_id, target_kind, target_id, weekday, period, kind, subject_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING ${COLS}`,
         [req.orgId, t.id, d.target_kind, d.target_id, d.weekday, d.period, d.kind, d.subject_id ?? null],
       );
+      await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'pins.add', table: 'pin', rowId: rows[0].id, after: { weekday: d.weekday, period: d.period } });
       res.status(201).json(withWarnings(rows[0], limitWarnings(await loadConfig(pool, req.orgId), { periods: d.period })));
     } catch (e) {
       if (e.code === '23505') return fail(res, 409, 'common.err.duplicate');
@@ -160,8 +161,10 @@ export function pinsRouter(pool) {
     try {
       const pid = id.safeParse(req.params.id);
       if (!pid.success) return notFound(res);
-      const { rowCount } = await pool.query(`UPDATE pin SET deleted_at = now() WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [pid.data, req.orgId]);
-      rowCount ? res.json({ ok: true }) : notFound(res);
+      const { rows } = await pool.query(`UPDATE pin SET deleted_at = now() WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL RETURNING weekday, period`, [pid.data, req.orgId]);
+      if (!rows[0]) return notFound(res);
+      await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'pins.remove', table: 'pin', rowId: pid.data, before: { weekday: rows[0].weekday, period: rows[0].period } });
+      res.json({ ok: true });
     } catch (e) { next(e); }
   });
   return r;

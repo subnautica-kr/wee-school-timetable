@@ -71,8 +71,10 @@ export function softWeightsRouter(pool) {
   r.put('/soft-weights/tier', manage, guard(async (req, res) => {
     const p = z.object({ membership_id: idP, tier: z.union([z.literal(1), z.literal(2), z.literal(3), z.null()]) }).safeParse(req.body);
     if (!p.success) return bad(res);
-    const { rowCount } = await pool.query(`UPDATE membership SET tier = $3 WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [p.data.membership_id, req.orgId, p.data.tier]);
-    if (!rowCount) return notFound(res);
+    const old = await pool.query(`SELECT tier FROM membership WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [p.data.membership_id, req.orgId]);
+    if (!old.rows[0]) return notFound(res);
+    await pool.query(`UPDATE membership SET tier = $3 WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [p.data.membership_id, req.orgId, p.data.tier]);
+    await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'soft-weights.tier', table: 'membership', rowId: p.data.membership_id, before: { grade: old.rows[0].tier }, after: { grade: p.data.tier } });
     res.json({ membership_id: p.data.membership_id, tier: p.data.tier });
   }));
 

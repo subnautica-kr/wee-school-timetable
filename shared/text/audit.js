@@ -78,6 +78,12 @@ export default {
     "school_quick_start": "빠른 시작(반·교시 한 번에 만듦)",
     "small_school_save": "작은 학교 설정 저장",
     "soft_weights_save": "권장 규칙 설정 저장",
+    "soft_weights_tier": "사람 등급 바꿈",
+    "rules_save": "규칙 수위 바꿈",
+    "org_config": "기관 설정·기능 스위치 바꿈",
+    "pins_add": "고정·금지 한 칸 넣음",
+    "pins_remove": "고정·금지 한 칸 지움",
+    "attendance_allowed": "{낱말:근태} 허용 {낱말:교과} 바꿈",
     "substitute_assign": "{낱말:보결} 지정",
     "substitute_cancel": "{낱말:보결} 취소",
     "substitute_create": "{낱말:보결} 올림",
@@ -130,7 +136,8 @@ export default {
     "timetable": "시간표",
     "app_setting": "앱 설정",
     "transfer_request": "전출 요청",
-    "board_post": "도움·요청 글"
+    "board_post": "도움·요청 글",
+    "pin": "고정·금지 칸"
   },
   "field": {
     "_자리": "기록 탭 › 대상 칸 요약 › 항목 이름을 보일 때",
