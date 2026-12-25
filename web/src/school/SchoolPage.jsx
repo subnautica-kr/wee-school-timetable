@@ -173,6 +173,9 @@ function Subjects({ P, admin }) {
   );
 }
 
+// 못 넘긴 선생님이 1명 이상이면 알림 한 줄(앞에 빈칸 하나) — 아니면 빈 글
+const skipNote = (n) => (Number(n) >= 1 ? ` ${t('school.semester.skipped_teachers', { 명: Number(n) })}` : '');
+
 // 새 학기 시작(되돌릴 수 없음 — 한 번 더 묻는다) · 보관 학기 보기(읽기 전용)
 function Semester({ P, admin, term, classes, onDone }) {
   const [terms, , termsErr] = useLoad(`${P}/terms`);
@@ -184,7 +187,8 @@ function Semester({ P, admin, term, classes, onDone }) {
     setErr('');
     let need = null;
     try {
-      await api('POST', `${P}/terms/new-semester`, {});
+      const r0 = await api('POST', `${P}/terms/new-semester`, {});
+      setMsg(skipNote(r0?.copied?.skippedTeachers).trim());
     } catch (e) {
       if (e.status !== 409 || !e.body?.needConfirm) return setErr(e.message);
       need = e;
@@ -192,7 +196,7 @@ function Semester({ P, admin, term, classes, onDone }) {
     // 되물을 때 본 지금 학기(from)를 싣는다 — 그새 다른 관리자가 넘겼으면 서버가 409 로 다시 묻고, 새 학기 기준으로 한 번 더 묻는다
     while (need) {
       if (!(await ask(t('school.semester.confirm_ask', { 내용: need.message }), { yes: t('school.semester.start') }))) return;
-      try { await api('POST', `${P}/terms/new-semester`, { confirm: true, from: need.body?.current?.id }); return onDone(); } catch (e2) {
+      try { const r2 = await api('POST', `${P}/terms/new-semester`, { confirm: true, from: need.body?.current?.id }); setMsg(skipNote(r2?.copied?.skippedTeachers).trim()); return onDone(); } catch (e2) {
         if (e2.status === 409 && e2.body?.needConfirm) need = e2; else { setErr(e2.message); need = null; }
       }
     }
@@ -205,7 +209,7 @@ function Semester({ P, admin, term, classes, onDone }) {
       {msg && <Alert color="blue" withCloseButton onClose={() => setMsg('')} data-testid="import-prev-msg">{msg}</Alert>}
       <Group>
         {admin && <Button color="gray" variant="default" onClick={start}>{t('school.semester.start')}</Button>}
-        {admin && (terms || []).length > 1 && <Button variant="default" onClick={async () => { setErr(''); setMsg(''); try { const r = await api('POST', `${P}/terms/import-previous`, {}); const n = (r?.classrooms || 0) + (r?.loads || 0) + (r?.pins || 0); setMsg(n ? t('school.semester.import_done', { 반: r.classrooms || 0, 시수: r.loads || 0, 고정: r.pins || 0 }) : t('school.semester.import_none')); onDone(); } catch (e) { setErr(e.message); } }}>{t('school.semester.import_prev')}</Button>}
+        {admin && (terms || []).length > 1 && <Button variant="default" onClick={async () => { setErr(''); setMsg(''); try { const r = await api('POST', `${P}/terms/import-previous`, {}); const n = (r?.classrooms || 0) + (r?.loads || 0) + (r?.pins || 0); setMsg((n ? t('school.semester.import_done', { 반: r.classrooms || 0, 시수: r.loads || 0, 고정: r.pins || 0 }) : t('school.semester.import_none')) + skipNote(r?.skippedTeachers)); onDone(); } catch (e) { setErr(e.message); } }}>{t('school.semester.import_prev')}</Button>}
         <Select placeholder={t('school.semester.view_ph')} clearable w={200} onChange={view}
           data={(terms || []).filter((tm) => tm.id !== term?.id).map((tm) => ({ value: String(tm.id), label: t('school.semester.term_label', { 년: tm.year, 학기: tm.semester, 상태: termStatus(tm) }) }))} />
       </Group>
