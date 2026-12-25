@@ -47,6 +47,8 @@ const dayCol = (d) => headed(SG, `day_${d}`, false, { dbcols: [],
   } });
 
 const RG = 'school.excel_rooms';
+// 점심 뒤 교시는 하루 교시 수를 넘을 수 없다(교시 칸이 비었거나 숫자가 아니면 비교하지 않는다)
+export const lunchAfterFits = (after, periods) => !/^\d+$/.test(String(periods ?? '').trim()) || after <= Number(periods);
 export const gradeSpec = {
   name: 'school',
   get sheet() { return t('school.excel_school.sheet'); },
@@ -67,7 +69,7 @@ export const gradeSpec = {
     headed(SG, 'periods', false, { dbcols: [],
       read(s) { if (!s) return { set: {} }; const n = numIn(s, this.head, 1, CEIL.periods); return n.error ? n : { set: { periods: n.value } }; } }),
     headed(SG, 'lunch_after', true, { dbcols: [],
-      read(s) { if (!s) return { set: {} }; const n = numIn(s, this.head, 0, CEIL.periods); return n.error ? n : { set: { lunch_after: n.value } }; } }),
+      read(s, ctx, cells) { if (!s) return { set: {} }; const n = numIn(s, this.head, 0, CEIL.periods); return n.error ? n : lunchAfterFits(n.value, cells?.periods) ? { set: { lunch_after: n.value } } : { error: t('school.excel_err.lunch_after_over') }; } }),
     headed(SG, 'lunch', false, { dbcols: [],
       read(s) { if (!s) return { set: {} }; const v = parseTime(s); return v ? { set: { lunch: v } } : { error: t('school.excel_err.time', { 칸: this.head }) }; } }),
     ...DAYS.map(dayCol),
