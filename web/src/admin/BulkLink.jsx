@@ -6,6 +6,7 @@ import { useConfirm } from '../Confirm.jsx';
 import { dateText } from './linkView.js';
 import { bulkGroups, bulkRowsOf } from './forceView.js';
 
+const skipV = (xs) => ({ 수: xs.length, 이름: xs.map((x) => `${x.name}(${x.text})`).join(', ') }); // 문구-예외: 문구 변수 이름
 const countV = (n) => ({ 수: n }); // 문구-예외: 문구 변수 이름
 const dateV = (iso) => ({ 날짜: dateText(iso) }); // 문구-예외: 문구 변수 이름
 
@@ -73,6 +74,7 @@ export default function BulkLink({ base, lines, onClose: closeNow, onChanged }) 
         {inv && (
           <>
             <Text size="sm">{t('roster.invite_bulk.done', countV(inv.items.length))}</Text>
+            {inv.skipped?.length > 0 && <Alert color="orange" py={4} data-testid="invite-bulk-skipped">{t('roster.invite_bulk.skipped', skipV(inv.skipped))}</Alert>}
             <ScrollArea.Autosize mah={380}>
               <Table data-testid="invite-bulk-table">
                 <Table.Thead><Table.Tr><Table.Th>{t('roster.invite_bulk.col_name')}</Table.Th><Table.Th>{t('roster.invite_bulk.col_code')}</Table.Th><Table.Th>{t('roster.invite_bulk.col_expires')}</Table.Th></Table.Tr></Table.Thead>

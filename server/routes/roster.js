@@ -16,7 +16,7 @@ import { applyWhole, heldReply, previewWhole, wholeWorkbook } from '../export/wh
 import { nameText } from '../export/loadsImport.js';
 import { fail, failInput, inputFailer } from '../fail.js';
 import { t, 값이름 } from '../../shared/text/index.js';
-import { MEMBER_STATUS, MEMBER_STATUS_LOGIN, ROLE, USER_STATUS, DORMANT_REASON, TRANSFER_STATUS, UNLINKED_REASON, INVITE_KIND, LOGIN_STATE, DAY_MODE } from '../../shared/codes.js';
+import { MEMBER_STATUS, MEMBER_STATUS_LOGIN, ROLE, TERM_STATUS, USER_STATUS, DORMANT_REASON, TRANSFER_STATUS, UNLINKED_REASON, INVITE_KIND, LOGIN_STATE, DAY_MODE } from '../../shared/codes.js';
 import { linkAccount, unlinkAccount, withTx, hasPrimaryLine } from '../link.js';
 import { sendLinkRequest, orgRequests, withdrawLinkRequest, LINK_REQUEST_KIND } from '../linkRequest.js';
 import { homeOrgOf, requestTransfer } from './transfer.js';
@@ -73,6 +73,10 @@ export function rosterRouter(pool) {
   r.use(requireOrgAction('school.manage'));
   const nf = (res) => fail(res, 404, 'common.err.not_found');
   const me = (req) => ({ orgId: req.orgId, userId: req.session.userId });
+  // 반영이 이미 끝난 뒤의 기록 — 실패해도 응답(임시 비밀번호·되돌리기 번호)은 낸다(T-1781)
+  const auditSoft = async (entry) => {
+    try { await audit(pool, entry); } catch (e) { console.error('roster audit after commit failed', entry.action, e.message); }
+  };
 
   // 이 기관의 줄 하나(시스템관리자 줄 제외)
   const target = async (req, db = pool) => {
@@ -135,10 +139,15 @@ export function rosterRouter(pool) {
         await audit(pool, { ...me(req), action: 'roster.create-line', table: 'membership', rowId: l.membershipId, after: { name: d.name, role: d.role } });
         return res.status(201).json(withWarnings({ id: l.membershipId, loginId: null, temp: null }, await warn()));
       }
-      const a = await createAccount(pool, { orgId: req.orgId, name: d.name, loginId: d.loginId, role: d.role, duty: d.duty ?? null });
+      // 계정·줄·생년월일·기록을 한 거래로 — 가운데가 터지면 계정도 안 남는다(임시 비밀번호 없이 「이미 쓰는 아이디」가 되는 일 없게 · T-1781)
+      const a = await withTx(pool, async (c) => {
+        const x = await createAccount(c, { orgId: req.orgId, name: d.name, loginId: d.loginId, role: d.role, duty: d.duty ?? null });
+        if (x.error) return x;
+        if (d.birthDate) await c.query(`UPDATE membership SET birth_date = $2 WHERE id = $1`, [x.membershipId, d.birthDate]);
+        await audit(c, { ...me(req), action: 'roster.create', table: 'membership', rowId: x.membershipId, after: { loginId: d.loginId, role: d.role } });
+        return x;
+      });
       if (a.error) return res.status(409).json({ error: a.error });
-      if (d.birthDate) await pool.query(`UPDATE membership SET birth_date = $2 WHERE id = $1`, [a.membershipId, d.birthDate]);
-      await audit(pool, { ...me(req), action: 'roster.create', table: 'membership', rowId: a.membershipId, after: { loginId: d.loginId, role: d.role } });
       res.status(201).json(withWarnings({ id: a.membershipId, loginId: d.loginId, temp: a.temp }, await warn()));
     } catch (e) {
       next(e);
@@ -169,9 +178,11 @@ export function rosterRouter(pool) {
   // 반환 { id, name, before, status, homeroom, classes, unlinked } 또는 { error: '<문구 키>' }
   const changeStatus = async (c, orgId, byUserId, ln, status, force = false) => {
     const base = { id: Number(ln.id), name: ln.name, before: ln.m_status, status };
+    // 지금 학기 줄만 센다(소식 링크가 가는 「담당 빈」 목록과 같은 학기 · 둘째 교사 포함) — 학기를 새로 만들지 않게 읽기만
     const counts = async () => {
-      const h = (await c.query(`SELECT count(*)::int AS n FROM classroom WHERE org_id = $1 AND homeroom_membership_id = $2 AND deleted_at IS NULL`, [orgId, ln.id])).rows[0].n;
-      const l = (await c.query(`SELECT count(*)::int AS n FROM teaching_load WHERE org_id = $1 AND (membership_id = $2 OR second_membership_id = $2) AND deleted_at IS NULL`, [orgId, ln.id])).rows[0].n;
+      const term = `(SELECT id FROM term WHERE org_id = $1 AND status = '${TERM_STATUS.ACTIVE}' AND deleted_at IS NULL ORDER BY year DESC, semester DESC LIMIT 1)`;
+      const h = (await c.query(`SELECT count(*)::int AS n FROM classroom WHERE org_id = $1 AND homeroom_membership_id = $2 AND deleted_at IS NULL AND term_id = ${term}`, [orgId, ln.id])).rows[0].n;
+      const l = (await c.query(`SELECT count(*)::int AS n FROM teaching_load WHERE org_id = $1 AND (membership_id = $2 OR second_membership_id = $2) AND deleted_at IS NULL AND term_id = ${term}`, [orgId, ln.id])).rows[0].n;
       return { homeroom: h, classes: l };
     };
     if (ln.m_status === status) return { ...base, ...(await counts()), unlinked: false, same: true };
@@ -665,12 +676,21 @@ export function rosterRouter(pool) {
         [req.orgId, UNLINKED_REASON.PENDING_APPROVAL])).rows;
       const ids = rows.map((x) => Number(x.user_id));
       const orgs = await orgsOf(pool, ids);
+      // 건마다 따로 묻지 않게 계정·줄·코드 종류는 한 번씩(T-1781) — 계정 표와 명단 표는 따로 읽는다(name-source)
+      const users = new Map((await pool.query(
+        `SELECT id, login_id, name, birth_date, created_at FROM app_user WHERE id = ANY($1::bigint[]) AND deleted_at IS NULL`, [ids])).rows.map((u) => [Number(u.id), u]));
+      const lines = new Map((await pool.query(
+        `SELECT id, user_id, name, birth_date, duty FROM membership WHERE id = ANY($1::bigint[]) AND org_id = $2 AND deleted_at IS NULL`,
+        [rows.map((x) => x.membership_id).filter((x) => x != null), req.orgId])).rows.map((l) => [Number(l.id), l]));
+      const kinds = new Map((await pool.query(
+        `SELECT DISTINCT ON (used_by) used_by, kind FROM invite_code WHERE org_id = $1 AND used_by = ANY($2::bigint[]) AND used_at IS NOT NULL
+          ORDER BY used_by, used_at DESC, id DESC`, [req.orgId, ids])).rows.map((k) => [Number(k.used_by), k.kind]));
       const out = [];
       for (const x of rows) {
-        const user = await userRow(pool, x.user_id);
-        const ln = (await pool.query(`SELECT id, user_id, name, birth_date, duty FROM membership WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [x.membership_id, req.orgId])).rows[0];
+        const user = users.get(Number(x.user_id));
+        const ln = x.membership_id != null ? lines.get(Number(x.membership_id)) : undefined;
         if (!user) continue;
-        const kind = await codeKind(pool, req.orgId, user.id);
+        const kind = kinds.get(Number(user.id)) ?? null;
         const moveFrom = kind === INVITE_KIND.MOVE_IN ? (await moveInFrom(pool, user.id, req.orgId)).map((f) => f.org_name) : [];
         out.push({
           userId: Number(user.id),
@@ -710,7 +730,13 @@ export function rosterRouter(pool) {
       const done = [];
       const skipped = [];
       for (const uid of [...new Set(p.data.userIds)]) {
-        const out = await withTx(pool, (c) => approveOne(c, { orgId: req.orgId, uid, force: false, byUserId: req.session.userId }));
+        let out;
+        try {
+          out = await withTx(pool, (c) => approveOne(c, { orgId: req.orgId, uid, force: false, byUserId: req.session.userId }));
+        } catch (e) { // 한 건이 던져도 그 건만 빠진다 — 앞 건은 이미 승인됐다
+          console.error('roster.approve-bulk row failed', e.message);
+          out = { error: 'roster.err.row_error' };
+        }
         if (out.error) {
           const code = out.error.replace(/^roster\.err\./, '');
           const text = out.extra?.warnings ? out.extra.warnings.map((w) => w.text).join(' ') : t(out.error, out.vars);
@@ -741,12 +767,13 @@ export function rosterRouter(pool) {
         const m = await matchPerson(c, { name: ln.name, birthDate: ln.birth_date, userId: pend.user_id });
         const other = m.candidates.find((x) => x.userId === p.data.userId && x.userId !== Number(pend.user_id));
         if (!other) return { error: 'roster.err.other_not_found', status: 409 };
-        // 다른 학교 재직(본 소속) 계정이면 「아이디로 연결」과 같은 길 — 그 학교에 전출 요청(T-1322b①). 이 계정을 고른 순간 원래 대기 건은 닫는다.
+        // 다른 학교 재직(본 소속) 계정이면 「아이디로 연결」과 같은 길 — 그 학교에 전출 요청(T-1322b①).
+        // 원래 대기 건은 바로 이어졌을 때(자동 승인)만 닫는다 — 요청만 보낸 때는 남겨 두어, 거절·만료되면 이 건으로 다시 승인·거절한다(T-1781)
         const home = await homeOrgOf(c, other.userId, req.orgId);
         if (home != null) {
           const tr = await requestTransfer(c, { fromOrg: home, toOrg: req.orgId, userId: other.userId, toMembershipId: ln.id, byUserId: by });
           if (tr.error) return { ...tr, status: tr.status === 404 ? 409 : tr.status };
-          await c.query(`UPDATE unlinked_account SET resolved_at = now() WHERE id = $1 AND resolved_at IS NULL`, [pend.id]);
+          if (tr.autoApproved) await c.query(`UPDATE unlinked_account SET resolved_at = now() WHERE id = $1 AND resolved_at IS NULL`, [pend.id]);
           if (tr.autoApproved) return { ok: true, userId: other.userId, membershipId: Number(ln.id), loginId: other.loginId, autoApproved: true };
           return { transferRequested: true, requestId: tr.requestId, expiresAt: tr.expiresAt, loginId: other.loginId };
         }
@@ -761,6 +788,27 @@ export function rosterRouter(pool) {
       });
       if (out.error) return out.status === 404 ? nf(res) : sendFail(res, out);
       res.status(out.transferRequested ? 202 : 200).json(out);
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  // 가입 승인 거절(T-1781) — 계정은 남기고 이 학교 승인 대기 건만 닫는다 + 가입자에게 소식 한 줄 + 기록 → { ok, userId }
+  //   대기 표엔 상태 칸이 없어 「닫힘(resolved_at)」으로 닫는다 — 줄에 이어지지 않았으니 평균 승인 시간에도 안 든다(avgApprovalDays)
+  r.post('/approvals/:uid/reject', async (req, res, next) => {
+    try {
+      const by = req.session.userId;
+      const out = await withTx(pool, async (c) => {
+        const pend = await pendingFor(c, req.orgId, req.params.uid);
+        if (!pend) return { error: 'roster.err.pending_not_found', status: 404 };
+        await c.query(`UPDATE unlinked_account SET resolved_at = now() WHERE id = $1 AND resolved_at IS NULL`, [pend.id]);
+        await audit(c, { orgId: req.orgId, userId: by, action: 'roster.approve-reject', table: 'membership', rowId: pend.membership_id, after: { userId: Number(pend.user_id) } });
+        const 학교 = await orgName(c, req.orgId);
+        await notify(c, { userId: pend.user_id, orgId: req.orgId, kind: 'roster.approve-reject', text: t('roster.approve_notice.rejected', { 학교 }) });
+        return { ok: true, userId: Number(pend.user_id) };
+      });
+      if (out.error) return nf(res);
+      res.json(out);
     } catch (e) {
       next(e);
     }
@@ -781,12 +829,16 @@ export function rosterRouter(pool) {
     try {
       const t = await target(req);
       if (!t?.user_id) return nf(res); // 계정 없는 줄엔 비밀번호가 없다
-      if (t.user_id === req.session.userId) return fail(res, 409, 'roster.err.self_password');
+      if (Number(t.user_id) === Number(req.session.userId)) return fail(res, 409, 'roster.err.self_password');
       if (await sharedElsewhere(t)) return fail(res, 409, 'roster.err.shared_account');
       if (await freshTransfer(t)) return fail(res, 409, 'roster.err.fresh_transfer_password');
-      const temp = await resetPassword(pool, t.user_id);
-      await killSessions(pool, t.user_id);
-      await audit(pool, { ...me(req), action: 'roster.reset-password', table: 'app_user', rowId: t.user_id });
+      // 바꾸기·세션 끊기·기록을 한 거래로 — 뒤가 터지면 비밀번호도 안 바뀐다(임시 비밀번호를 못 받은 채 바뀌는 일 없게)
+      const temp = await withTx(pool, async (c) => {
+        const x = await resetPassword(c, t.user_id);
+        await killSessions(c, t.user_id);
+        await audit(c, { ...me(req), action: 'roster.reset-password', table: 'app_user', rowId: t.user_id });
+        return x;
+      });
       res.json({ loginId: t.login_id, temp });
     } catch (e) {
       next(e);
@@ -915,7 +967,7 @@ export function rosterRouter(pool) {
       const w = await applyWhole(pool, req.orgId, req.session.userId, req.body, { names: pickNames(req), dropOk: req.query.drop === 'ok', remove: removeOf(req), hooks: linkHooks(req.orgId, req.session.userId, run), alwaysBatch: true });
       if (w.held) return heldReply(res, w.held);
       const out = { ...w.total, created: w.created, links: run.links.map(hideIds) };
-      await audit(pool, { ...me(req), action: 'roster.excel', table: 'delete_batch', rowId: out.batchId, after: { added: out.added, changed: out.changed, removed: out.removed, failed: out.failed.length, requested: out.links.filter((x) => x.done && x.kind === 'requested').length } });
+      await auditSoft({ ...me(req), action: 'roster.excel', table: 'delete_batch', rowId: out.batchId, after: { added: out.added, changed: out.changed, removed: out.removed, failed: out.failed.length, requested: out.links.filter((x) => x.done && x.kind === 'requested').length } });
       res.json(out);
     } catch (e) { excelErr(res, next, e); }
   });
@@ -926,7 +978,7 @@ export function rosterRouter(pool) {
       if (!p.success) return fail(res, 400, 'school.excel_err.no_batch');
       // 규칙 ③ — 되돌리기는 줄 값만. 그사이 계정이 연결된 새 줄은 undoExcel 이 안 지운다(skipped · linked — 학교 준비 길과 같이 씀)
       const out = await inTx(pool, (c) => undoExcel(c, req.orgId, p.data.batchId));
-      await audit(pool, { ...me(req), action: 'roster.excel-undo', table: 'delete_batch', rowId: p.data.batchId, after: { undone: out.undone, skipped: out.skipped.length } });
+      await auditSoft({ ...me(req), action: 'roster.excel-undo', table: 'delete_batch', rowId: p.data.batchId, after: { undone: out.undone, skipped: out.skipped.length } });
       res.json(out);
     } catch (e) { excelErr(res, next, e); }
   });
@@ -1045,7 +1097,7 @@ export function rosterRouter(pool) {
       const rows = p.data.rows;
       for (let i = 0; i < rows.length; i += 8) results.push(...(await Promise.all(rows.slice(i, i + 8).map((raw, j) => doRow(raw, i + j)))));
       const made = results.filter((x) => x.ok).length;
-      await audit(pool, { ...me(req), action: 'roster.import', table: 'membership', after: { made, failed: results.length - made } });
+      await auditSoft({ ...me(req), action: 'roster.import', table: 'membership', after: { made, failed: results.length - made } }); // 임시 비밀번호는 응답에 한 번뿐 — 기록이 터져도 응답은 낸다
       const classMissing = results.filter((x) => x.classroom && !x.classroom.found).map((x) => ({ line: x.line, name: x.name, classroom: x.classroom.text }));
       const classTaken = results.filter((x) => x.classroom?.taken).map((x) => ({ line: x.line, name: x.name, classroom: x.classroom.text, text: t('roster.row_err.class_taken', { 반: x.classroom.text }) }));
       res.json(withWarnings({ results, made, failed: results.length - made, classMissing, classTaken }, warnings));
@@ -1114,12 +1166,19 @@ export function rosterRouter(pool) {
       if (!p.success) return fail(res, 400, 'roster.err.bad_input');
       const results = [];
       for (const [index, raw] of p.data.rows.entries()) {
-        const out = await withTx(pool, (c) => bulkOne(c, req.orgId, req.session.userId, raw, !!p.data.concurrent));
+        let out;
+        try {
+          out = await withTx(pool, (c) => bulkOne(c, req.orgId, req.session.userId, raw, !!p.data.concurrent));
+        } catch (e) { // 한 줄이 던져도(유일 색인 등) 그 줄만 「확인 필요」 — 앞 줄은 이미 반영됐다
+          console.error('roster.bulk-link row failed', e.message);
+          const rw = bulkRow.safeParse(raw ?? {}).data ?? {};
+          out = { check: { membershipId: rw.membershipId ?? null, name: rw.name ?? null, loginId: rw.loginId ?? null, group: 'check', code: 'row_error', msg: t('roster.bulk_link.row_error') } };
+        }
         results.push({ index, ...(out.check ?? out) });
       }
       const counts = { linked: 0, pending: 0, check: 0 };
       for (const x of results) counts[x.group]++;
-      await audit(pool, { ...me(req), action: 'roster.bulk-link', table: 'membership', after: { ...counts, concurrent: !!p.data.concurrent } });
+      await auditSoft({ ...me(req), action: 'roster.bulk-link', table: 'membership', after: { ...counts, concurrent: !!p.data.concurrent } });
       res.json({ results, counts });
     } catch (e) {
       next(e);
@@ -1127,23 +1186,26 @@ export function rosterRouter(pool) {
   });
 
   // 초대 코드 일괄 발급 — 계정 안 이어진 줄(또는 받은 lineIds)마다 코드 하나. 살아 있는 코드가 있으면 그대로 돌려준다(단건 /:mid/invite 는 늘 새로 낸다)
-  // → { items: [{ lineId, name, code, expiresAt }], xlsx: base64, xlsxName }
+  // → { items: [{ lineId, name, code, expiresAt }], skipped: [{ lineId, name, text }], xlsx: base64, xlsxName } · 로그인 되는 상태(재직·휴직) 줄만
   r.post('/invites/bulk', async (req, res, next) => {
     try {
       const p = z.object({ lineIds: z.array(idParam).max(2000).optional() }).safeParse(req.body ?? {});
       if (!p.success) return fail(res, 400, 'roster.err.bad_input');
+      const skipped = [];
       const items = await withTx(pool, async (c) => {
         const lines = (await c.query(
-          `SELECT id, name FROM membership
+          `SELECT id, name, status FROM membership
             WHERE org_id = $1 AND user_id IS NULL AND deleted_at IS NULL AND role <> $2 AND ($3::bigint[] IS NULL OR id = ANY($3::bigint[]))
             ORDER BY id`, [req.orgId, ROLE.SYSADMIN, p.data.lineIds ?? null])).rows;
         const out = [];
         for (const ln of lines) {
+          // 퇴직·전출 줄은 살아 있는 옛 코드도 안 돌려준다 — 건너뛴 까닭으로 싣는다
+          if (!MEMBER_STATUS_LOGIN.includes(ln.status)) { skipped.push({ lineId: Number(ln.id), name: ln.name, text: t('roster.err.invite_inactive') }); continue; }
           let live = (await c.query(
             `SELECT code, expires_at FROM invite_code WHERE membership_id = $1 AND used_at IS NULL AND revoked_at IS NULL AND expires_at > now()`, [ln.id])).rows[0];
           if (!live) {
             const i = await issueInvite(c, { orgId: req.orgId, membershipId: ln.id, byUserId: req.session.userId });
-            if (i.error) continue;
+            if (i.error) { skipped.push({ lineId: Number(ln.id), name: ln.name, text: t(i.error) }); continue; }
             live = { code: i.code, expires_at: i.expiresAt };
             await audit(c, { ...me(req), action: 'roster.invite', table: 'membership', rowId: ln.id });
           }
@@ -1157,7 +1219,7 @@ export function rosterRouter(pool) {
       for (const x of items) ws.addRow([x.name, x.code, todayKST(new Date(x.expiresAt))]);
       ws.getRow(1).font = { bold: true };
       ws.columns.forEach((c, i) => (c.width = [16, 14, 14][i]));
-      res.json({ items, xlsx: Buffer.from(await wb.xlsx.writeBuffer()).toString('base64'), xlsxName: t('roster.invite_bulk.file') });
+      res.json({ items, skipped, xlsx: Buffer.from(await wb.xlsx.writeBuffer()).toString('base64'), xlsxName: t('roster.invite_bulk.file') });
     } catch (e) {
       next(e);
     }
