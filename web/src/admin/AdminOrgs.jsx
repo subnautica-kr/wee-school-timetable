@@ -32,14 +32,17 @@ export default function AdminOrgs() {
   const [conc, setConc] = useState(null); // 겸임 소속 추가 대상 기관
   const [concForm, setConcForm] = useState({ loginId: '', role: ROLE.STAFF });
   const [reset, setReset] = useState(null); // { org, admins }
+  const [gone, setGone] = useState([]); // T-1772 지운 기관(되살리기)
+  const [note, setNote] = useState('');
   const [del, delBox] = useDelete();
   const [ask, confirmBox] = useConfirm();
   const [, askBox, guarded] = useLastAdmin();
 
-  const load = () => api('GET', '/admin/orgs').then(setOrgs).catch((e) => setErr(e.message));
+  const load = () => Promise.all([api('GET', '/admin/orgs').then(setOrgs), api('GET', '/admin/orgs-deleted').then(setGone)]).catch((e) => setErr(e.message));
   useEffect(() => { load(); }, []);
   const run = async (fn) => {
     setErr('');
+    setNote('');
     try { await fn(); await load(); } catch (e) { setErr(e.message); }
   };
 
@@ -54,7 +57,14 @@ export default function AdminOrgs() {
   const makeAdmin = (e) => {
     e.preventDefault();
     run(async () => {
-      const r = await api('POST', `/admin/orgs/${admin.id}/first-admin`, adminForm);
+      // T-1772 이미 있는 계정이면 서버가 409 needConfirm 으로 누구 계정인지 알려 준다 — 되물어 확인받았을 때만 붙인다
+      const send = (confirm) => api('POST', `/admin/orgs/${admin.id}/first-admin`, confirm ? { ...adminForm, confirm: true } : adminForm);
+      let r;
+      try { r = await send(false); } catch (e2) {
+        if (!(e2.status === 409 && e2.body?.needConfirm)) throw e2;
+        if (!(await ask(e2.message, { yes: t('admin.orgs.first_existing_yes') }))) return;
+        r = await send(true);
+      }
       setTemp({ title: orgTitle('temp_first', admin), loginId: r.loginId, temp: r.temp, existing: r.existing });
       setAdmin(null);
       setAdminForm({ name: '', loginId: '' });
@@ -86,6 +96,13 @@ export default function AdminOrgs() {
       previewPath: `/admin/orgs/${o.id}/delete-preview`, run: (typed) => api('DELETE', `/admin/orgs/${o.id}`, { confirm: typed }), onDone: load,
     });
   };
+  const restore = async (o) => {
+    if (!(await ask(t('admin.orgs.restore_ask', { 학교: o.name }), { yes: t('admin.orgs.restore_yes') }))) return;
+    run(async () => {
+      const r = await api('POST', `/admin/orgs/${o.id}/restore`);
+      setNote(t('admin.orgs.restore_done', { 학교: r.name, 계정: r.accounts }));
+    });
+  };
   const demote = (a) => run(async () => {
     await guarded((force) => api('POST', forcePath(`/admin/orgs/${reset.org.id}/admins/${a.userId}/demote`, force)));
     setReset({ org: reset.org, admins: await api('GET', `/admin/orgs/${reset.org.id}/admins`) });
@@ -104,6 +121,7 @@ export default function AdminOrgs() {
       {askBox}
       <Title order={4}>{t('admin.orgs.title')}</Title>
       {err && <Alert color="red">{err}</Alert>}
+      {note && <Alert color="green">{note}</Alert>}
       <form onSubmit={register}>
         <Group align="flex-end">
           <TextInput label={t('admin.orgs.name_label')} value={form.name} onChange={(e) => setForm({ ...form, name: e.currentTarget.value })} required />
@@ -140,6 +158,25 @@ export default function AdminOrgs() {
           </Table.Tbody>
         </Table>
       </Table.ScrollContainer>
+
+      <Title order={5}>{t('admin.orgs.deleted_title')}</Title>
+      {gone.length === 0 ? <Text size="sm" c="dimmed">{t('admin.orgs.deleted_none')}</Text> : (
+        <Table.ScrollContainer minWidth={500}>
+          <Table striped>
+            <Table.Thead><Table.Tr><Table.Th>{t('admin.orgs.col_org')}</Table.Th><Table.Th>{t('admin.orgs.col_deleted_at')}</Table.Th><Table.Th>{t('admin.orgs.col_deleted_accounts')}</Table.Th><Table.Th /></Table.Tr></Table.Thead>
+            <Table.Tbody>
+              {gone.map((o) => (
+                <Table.Tr key={o.id}>
+                  <Table.Td>{o.name} <Text span size="xs" c="dimmed">{kindName(o.kind)}</Text></Table.Td>
+                  <Table.Td>{new Date(o.deletedAt).toLocaleString('ko-KR')}</Table.Td>
+                  <Table.Td>{o.accounts}</Table.Td>
+                  <Table.Td><Button size="xs" variant="default" onClick={() => restore(o)}>{t('admin.orgs.restore_button')}</Button></Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
+      )}
 
       <AdminAccounts />
 

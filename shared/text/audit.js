@@ -6,6 +6,7 @@ export default {
     "admin_delete_user": "계정 지움(총괄관리자)",
     "admin_demote": "기관 관리자 뗌(총괄관리자)",
     "org_delete": "기관 지움",
+    "org_restore": "기관 되살림",
     "attendance_close": "{낱말:근태} 마감",
     "attendance_delete": "{낱말:근태} 지움",
     "attendance_edit": "{낱말:근태} 고침",
