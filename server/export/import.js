@@ -480,6 +480,30 @@ export async function undoExcel(client, orgId, batchId) {
   const allow = allowedCols();
   const items = (await client.query(`SELECT table_name, row_id, column_name, old_value, new_value FROM delete_batch_item WHERE batch_id = $1 ORDER BY id DESC`, [batchId])).rows;
   const out = { batchId: Number(batchId), undone: 0, skipped: [] };
+  // 이 묶음이 새로 넣은 줄(표별) — 딸린 줄 셈에서 같은 묶음이 넣은 것은 뺀다
+  const mine = new Map();
+  for (const it of items) if (it.column_name == null) mine.set(it.table_name, [...(mine.get(it.table_name) ?? []), Number(it.row_id)]);
+  const refsOf = new Map(); // 표 → 그 표 id 를 가리키는 살아 있는 줄을 셀 수 있는 { 표, 칸 } (deleted_at 있는 표만)
+  const refs = async (table) => {
+    if (!refsOf.has(table)) refsOf.set(table, (await client.query(
+      `SELECT c.conrelid::regclass::text AS tb, a.attname AS col
+         FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+        WHERE c.contype = 'f' AND c.confrelid = $1::regclass AND array_length(c.conkey, 1) = 1
+          AND EXISTS (SELECT 1 FROM pg_attribute d WHERE d.attrelid = c.conrelid AND d.attname = 'deleted_at' AND NOT d.attisdropped)`, [table])).rows);
+    return refsOf.get(table);
+  };
+  // 그 뒤 다른 데서 이 줄을 가리키는 살아 있는 줄(시수·칸·고정 등)이 있나
+  // 가리키는 표는 되돌리기 허용 집합(코드 상수)에 든 것만 본다 — 카탈로그에서 읽은 이름을 SQL 에 그대로 끼우지 않는다
+  const hasLiveChild = async (parent, id) => {
+    for (const r of await refs(parent)) {
+      const table = [...allow.keys()].find((k) => k === r.tb);
+      const col = /^[a-z_][a-z0-9_]*$/.test(r.col) ? r.col : null;
+      if (!table || !col) continue;
+      const q = await client.query(`SELECT 1 FROM ${table} WHERE ${col} = $1 AND deleted_at IS NULL AND NOT (id = ANY($2::bigint[])) LIMIT 1`, [id, mine.get(table) ?? []]);
+      if (q.rowCount) return true;
+    }
+    return false;
+  };
   for (const it of items) {
     const table = [...allow.keys()].find((k) => k === it.table_name);
     if (!table) continue;
@@ -495,6 +519,10 @@ export async function undoExcel(client, orgId, batchId) {
         if (same && col) same = (await readCol(col)) === v;
       }
       if (!same) { skip(null); continue; }
+      // 그사이 계정이 연결된 명단 줄(가입한 선생님 소속)은 안 지운다 — 계정·소속은 묶음 것이 아니다
+      if (table === 'membership' && (await readCol('user_id')) != null) { out.skipped.push({ table, rowId: Number(it.row_id), column: null, linked: true }); continue; }
+      // 그 뒤 시수·칸·고정이 이 줄에 달렸으면 둔다(지우면 지운 줄을 가리키는 것이 남는다)
+      if (!isOrg && (await hasLiveChild(table, it.row_id))) { out.skipped.push({ table, rowId: Number(it.row_id), column: null, used: true }); continue; }
       await client.query(`UPDATE ${table} SET deleted_at = now() WHERE id = $1 AND org_id = $2`, [it.row_id, orgId]);
       out.undone++;
       continue;
@@ -506,6 +534,13 @@ export async function undoExcel(client, orgId, batchId) {
     out.undone++;
   }
   await client.query(`UPDATE delete_batch SET restored_at = now() WHERE id = $1`, [batchId]);
+  // 반쯤만 되돌렸으면 까닭을 알린다
+  const linked = out.skipped.filter((x) => x.linked).length;
+  const used = out.skipped.filter((x) => x.used).length;
+  const notes = [];
+  if (linked) notes.push(t('school.excel.undo_kept_linked', { 수: linked }));
+  if (used) notes.push(t('school.excel.undo_kept_used', { 수: used }));
+  if (notes.length) out.notice = notes.join(' ');
   return out;
 }
 
