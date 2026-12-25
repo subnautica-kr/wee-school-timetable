@@ -23,6 +23,9 @@ function RoomRules({ P, admin, rooms }) {
   const [ask, askBox] = useConfirm();
   const [tried, setTried] = useState(false); // 빈 칸으로 더하기를 눌렀다 — 비운 칸에 오류 글씨
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false); // 호출이 도는 동안 더하기 단추 잠금(T-1694)
+  const busyRef = useRef(false);
+  const [failN, setFailN] = useState(0); // 실패 횟수 — 칸 key 에 섞어 서버 값으로 다시 세운다
   // 읽기가 겹치면(연달아 더하기) 늦게 떠난 읽기만 반영한다 — 먼저 떠난 읽기가 늦게 와서 새 줄을 가리지 않게
   const seq = useRef(0);
   const load = () => {
@@ -32,12 +35,18 @@ function RoomRules({ P, admin, rooms }) {
       .catch((e) => setError(e.message));
   };
   useEffect(() => { load(); }, [P]); // eslint-disable-line
-  const run = (fn) => async () => { setError(''); setNotes([]); try { setNotes(warnTexts(await fn())); await load(); } catch (e) { setError(e.message); } };
+  // 실패하면 표를 서버 값으로 다시 받고 칸 key 를 바꿔, 적어 둔 값이 남지 않게 한다. 호출은 한 번에 하나만.
+  const run = (fn) => async () => {
+    if (busyRef.current) return;
+    busyRef.current = true; setBusy(true); setError(''); setNotes([]);
+    try { setNotes(warnTexts(await fn())); await load(); } catch (e) { setFailN((n) => n + 1); await load(); setError(e.message); } finally { busyRef.current = false; setBusy(false); }
+  };
   const badNote = (key) => {
     if (key === 'grade_one') { setNotes([t('school.room.rule_grade_one')]); return; }
     const 칸 = t(`school.room.${RULE_KEYS[key]}`); setNotes([t('school.room.rule_bad', { 칸 })]); // 문구-예외: 문구 변수 이름
   };
-  if (!rules || (!rules.length && !admin)) return null;
+  if (!rules) return error ? <Alert color="red" data-testid="room-rules-error">{error}</Alert> : null;
+  if (!rules.length && !admin) return null;
   const subjOpts = (subjects || []).map((x) => ({ value: String(x.id), label: x.name }));
   const roomOpts = (rooms || []).map((r) => ({ value: String(r.id), label: r.name }));
   const subjName = (id) => (subjects || []).find((x) => x.id === id)?.name ?? `#${id}`;
@@ -56,7 +65,14 @@ function RoomRules({ P, admin, rooms }) {
     // 학년 범위면 학년마다 한 줄 — 차례로 보낸다 · 끝나면 그 사이 새로 친 칸은 남기고 보낸 칸만 비운다(함수형 갱신)
     run(async () => {
       const warnings = [];
-      for (const body of b.bodies) warnings.push(...((await roomRuleAdd(P, body))?.warnings || []));
+      let done = 0;
+      try {
+        for (const body of b.bodies) { warnings.push(...((await roomRuleAdd(P, body))?.warnings || [])); done++; }
+      } catch (e) {
+        // 반쯤 들어갔다 — 들어간 학년은 칸에서 빼고 남은 학년만 남겨, 다시 눌러도 겹치지 않게
+        if (done) setNw((cur) => (cur.grade === sent.grade ? { ...cur, grade: b.bodies.slice(done).map((x) => x.grade).join(',') } : cur));
+        throw e;
+      }
       setNw((cur) => afterAdd(cur, sent));
       return { warnings };
     })();
@@ -77,9 +93,9 @@ function RoomRules({ P, admin, rooms }) {
           {admin ? (
             <>
               <Select aria-label={ruleLabel(r, 'subject')} data={subjOpts} value={String(r.subject_id)} allowDeselect={false} onChange={(v) => v && Number(v) !== r.subject_id && run(() => roomRulePatch(P, r.id, { subject_id: Number(v) }))()} w={120} />
-              <TextInput aria-label={ruleLabel(r, 'grade')} placeholder={t('school.room.rule_grade_ph')} key={`${r.id}:g:${r.grade ?? ''}`} defaultValue={r.grade ?? ''} onBlur={(e) => edit(r, 'grade', e.currentTarget.value)} w={80} />
-              <TextInput aria-label={ruleLabel(r, 'classes')} placeholder={t('school.room.rule_classes_ph')} key={`${r.id}:c:${classesText(r.classes)}`} defaultValue={classesText(r.classes)} onBlur={(e) => edit(r, 'classes', e.currentTarget.value)} w={150} />
-              <TextInput aria-label={ruleLabel(r, 'hours')} placeholder={t('school.room.rule_hours_ph')} key={`${r.id}:h:${r.hours ?? ''}`} defaultValue={r.hours ?? ''} onBlur={(e) => edit(r, 'hours', e.currentTarget.value)} w={80} />
+              <TextInput aria-label={ruleLabel(r, 'grade')} placeholder={t('school.room.rule_grade_ph')} key={`${r.id}:g:${r.grade ?? ''}:${failN}`} defaultValue={r.grade ?? ''} onBlur={(e) => edit(r, 'grade', e.currentTarget.value)} w={80} />
+              <TextInput aria-label={ruleLabel(r, 'classes')} placeholder={t('school.room.rule_classes_ph')} key={`${r.id}:c:${classesText(r.classes)}:${failN}`} defaultValue={classesText(r.classes)} onBlur={(e) => edit(r, 'classes', e.currentTarget.value)} w={150} />
+              <TextInput aria-label={ruleLabel(r, 'hours')} placeholder={t('school.room.rule_hours_ph')} key={`${r.id}:h:${r.hours ?? ''}:${failN}`} defaultValue={r.hours ?? ''} onBlur={(e) => edit(r, 'hours', e.currentTarget.value)} w={80} />
               <Button size="compact-xs" variant="subtle" color="red" onClick={async () => { if (await ask(t('school.room.rule_delete_ask', { 이름: roomName(r.special_room_id) }), { yes: t('school.room.rule_delete_yes') })) run(() => roomRuleDelete(P, r.id))(); }}>{t('school.room.rule_delete')}</Button>
             </>
           ) : <Text size="sm">{subjName(r.subject_id)} · {r.grade ? `${r.grade}` : t('school.room.rule_grade_ph')} · {r.classes?.length ? classesText(r.classes) : t('school.room.rule_classes_ph')}</Text>}
@@ -92,7 +108,7 @@ function RoomRules({ P, admin, rooms }) {
           <TextInput aria-label={t('school.room.rule_grade')} placeholder={t('school.room.rule_grade_ph')} value={nw.grade} onChange={(e) => setNw({ ...nw, grade: e.currentTarget.value })} w={80} />
           <TextInput aria-label={t('school.room.rule_classes')} placeholder={t('school.room.rule_classes_ph')} value={nw.classes} onChange={(e) => setNw({ ...nw, classes: e.currentTarget.value })} w={150} />
           <TextInput aria-label={t('school.room.rule_hours')} placeholder={t('school.room.rule_hours_ph')} value={nw.hours} onChange={(e) => setNw({ ...nw, hours: e.currentTarget.value })} w={80} />
-          <Button onClick={add}>{t('school.room.rule_add')}</Button>
+          <Button loading={busy} onClick={add}>{t('school.room.rule_add')}</Button>
         </Group>
       )}
     </Stack>
@@ -108,12 +124,19 @@ export default function SpecialRooms({ P, admin, seed }) {
   useEffect(() => { if (seed?.ids) setGrp((g) => ({ ...g, room_ids: seed.ids.map(String) })); }, [seed?.n]); // eslint-disable-line
   const [notes, setNotes] = useState([]);
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false); // 호출이 도는 동안 더하기 단추 잠금(T-1694)
+  const busyRef = useRef(false);
+  const [failN, setFailN] = useState(0); // 실패 횟수 — 칸 key 에 섞어 서버 값으로 다시 세운다
   const [del, delBox] = useDelete();
   const [ask, askBox] = useConfirm();
   const load = () => Promise.all([api('GET', `${P}/special-rooms`).then(setRooms), api('GET', `${P}/special-room-groups`).then(setGroups)]).catch((e) => setError(e.message));
   useEffect(() => { load(); }, [P]); // eslint-disable-line
   // 호출 하나 — 오류는 빨강, 서버 알림(warnings)은 노랑으로 보여 주고 다시 읽는다
-  const run = (fn) => async () => { setError(''); setNotes([]); try { setNotes(warnTexts(await fn())); await load(); } catch (e) { setError(e.message); } };
+  const run = (fn) => async () => {
+    if (busyRef.current) return;
+    busyRef.current = true; setBusy(true); setError(''); setNotes([]);
+    try { setNotes(warnTexts(await fn())); await load(); } catch (e) { setFailN((n) => n + 1); await load(); setError(e.message); } finally { busyRef.current = false; setBusy(false); }
+  };
   const capLabel = (r) => t('school.room.capacity_label', { 이름: r.name }); // 문구-예외: 문구 변수 이름
   const capShow = (r) => t('school.room.capacity_show', { 정원: r.capacity }); // 문구-예외: 문구 변수 이름
   const delAsk = (g) => t('school.room.group_delete_ask', { 이름: g.name }); // 문구-예외: 문구 변수 이름
@@ -126,12 +149,13 @@ export default function SpecialRooms({ P, admin, seed }) {
       <Text fw={600}>{t('school.room.title')}</Text>
       {error && <Alert color="red">{error}</Alert>}
       {notes.map((m, i) => <Alert key={i} color="yellow">{m}</Alert>)}
+      {rooms && !rooms.length && <Text size="sm" c="dimmed">{t('school.room.room_none')}</Text>}
       {(rooms || []).map((r) => (
         <Group key={r.id} gap="xs">
           <Text size="sm">{r.name}</Text>
           <Badge variant="light">{r.purpose}</Badge>
           {admin ? (
-            <NumberInput aria-label={capLabel(r)} placeholder={t('school.room.capacity_ph')} min={1} allowDecimal={false} key={`${r.id}:cap:${r.capacity ?? ''}`} defaultValue={r.capacity ?? ''}
+            <NumberInput aria-label={capLabel(r)} placeholder={t('school.room.capacity_ph')} min={1} allowDecimal={false} key={`${r.id}:cap:${r.capacity ?? ''}:${failN}`} defaultValue={r.capacity ?? ''}
               onBlur={(e) => { const v = numOfText(e.currentTarget.value); if (v !== (r.capacity ?? null)) run(() => api('PATCH', `${P}/special-rooms/${r.id}`, { capacity: v }))(); }} w={150} prefix={t('school.room.capacity_prefix')} />
           ) : (r.capacity ? <Text size="sm">{capShow(r)}</Text> : null)}
           {admin && <Button size="compact-xs" variant="subtle" color="red" onClick={() => del(cascadeOpts(P, 'special_room', r.id, r.name, `${P}/special-rooms/${r.id}`, { lead: t('school.room.delete_lead'), onDone: load }))}>{t('school.room.delete_button')}</Button>}
@@ -141,7 +165,7 @@ export default function SpecialRooms({ P, admin, seed }) {
         <Group>
           <TextInput placeholder={t('school.room.name_ph')} value={room.name} onChange={(e) => setRoom({ ...room, name: e.currentTarget.value })} />
           <Select data={PURPOSES} value={room.purpose} onChange={(v) => setRoom({ ...room, purpose: v })} w={110} />
-          <Button onClick={run(async () => { const r = await api('POST', `${P}/special-rooms`, room); setRoom({ ...room, name: '' }); return r; })}>{t('school.room.add_button')}</Button>
+          <Button loading={busy} disabled={!room.name.trim()} onClick={run(async () => { const r = await api('POST', `${P}/special-rooms`, room); setRoom({ ...room, name: '' }); return r; })}>{t('school.room.add_button')}</Button>
         </Group>
       )}
       <Text size="xs" c="dimmed">{t('school.room.capacity_hint')}</Text>
@@ -153,9 +177,9 @@ export default function SpecialRooms({ P, admin, seed }) {
         <Group key={g.id} gap="xs" align="end" data-testid={`room-group-${g.id}`}>
           {admin ? (
             <>
-              <TextInput aria-label={t('school.room.group_name_label')} key={`${g.id}:n:${g.name}`} defaultValue={g.name} maxLength={40} w={150}
+              <TextInput aria-label={t('school.room.group_name_label')} key={`${g.id}:n:${g.name}:${failN}`} defaultValue={g.name} maxLength={40} w={150}
                 onBlur={(e) => { const v = e.currentTarget.value.trim(); if (v && v !== g.name) run(() => api('PATCH', `${P}/special-room-groups/${g.id}`, { name: v }))(); }} />
-              <MultiSelect aria-label={t('school.room.group_rooms_label')} placeholder={t('school.room.group_rooms_ph')} data={roomOpts} key={`${g.id}:r:${g.room_ids.join(',')}`} defaultValue={g.room_ids.map(String)} w={280}
+              <MultiSelect aria-label={t('school.room.group_rooms_label')} placeholder={t('school.room.group_rooms_ph')} data={roomOpts} key={`${g.id}:r:${g.room_ids.join(',')}:${failN}`} defaultValue={g.room_ids.map(String)} w={280}
                 onChange={(v) => run(() => api('PATCH', `${P}/special-room-groups/${g.id}`, { room_ids: v.map(Number) }))()} />
               <Button size="compact-xs" variant="subtle" color="red" onClick={async () => { if (await ask(delAsk(g), { yes: t('school.room.group_delete_yes') })) run(() => api('DELETE', `${P}/special-room-groups/${g.id}`))(); }}>{t('school.room.group_delete')}</Button>
             </>
@@ -166,7 +190,7 @@ export default function SpecialRooms({ P, admin, seed }) {
         <Group>
           <TextInput placeholder={t('school.room.group_name_ph')} maxLength={40} value={grp.name} onChange={(e) => setGrp({ ...grp, name: e.currentTarget.value })} w={150} />
           <MultiSelect placeholder={t('school.room.group_rooms_ph')} data={roomOpts} value={grp.room_ids} onChange={(v) => setGrp({ ...grp, room_ids: v })} w={280} />
-          <Button disabled={!grp.name.trim()} onClick={run(async () => { const r = await api('POST', `${P}/special-room-groups`, { name: grp.name.trim(), room_ids: grp.room_ids.map(Number) }); setGrp({ name: '', room_ids: [] }); return r; })}>{t('school.room.group_add')}</Button>
+          <Button loading={busy} disabled={!grp.name.trim()} onClick={run(async () => { const r = await api('POST', `${P}/special-room-groups`, { name: grp.name.trim(), room_ids: grp.room_ids.map(Number) }); setGrp({ name: '', room_ids: [] }); return r; })}>{t('school.room.group_add')}</Button>
         </Group>
       )}
       <RoomRules P={P} admin={admin} rooms={rooms} />
