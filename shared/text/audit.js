@@ -68,6 +68,7 @@ export default {
     "school_setup_whole": "학교 자료 한 파일 반영",
     "pins_bulk": "고정·금지 여러 칸",
     "school_setup_undo": "자료 넣기 되돌림",
+    "export_settings": "출력 설정 저장",
     "roster_create": "명단 추가",
     "roster_concurrent_add": "겸임 데려옴",
     "roster_import": "명단 가져옴",
