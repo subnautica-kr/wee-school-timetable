@@ -43,14 +43,14 @@ export async function api(method, path, body, forced = false) {
     body: body instanceof Blob ? body : body ? JSON.stringify(body) : undefined, // 파일(Blob)은 그대로
   });
   const json = await res.json().catch(() => ({}));
-  if (json.csrf) csrf = json.csrf;
+  if (json?.csrf) csrf = json.csrf; // 본문이 JSON null 인 성공 응답(시안에 생성 정보가 없을 때 gen-info)도 있다 — json.csrf 로 바로 읽으면 TypeError 로 실패가 된다(T-1719)
   // 서버의 오류 본문을 버리지 않는다: message 는 사람이 읽을 문장, body 는 통째(재확인 사유 목록 등)
   if (!res.ok && isSessionEnded(path, res.status, json)) await endSession(method, path, body);
   if (!forced && isArchivedAsk(res.status, json)) {
     const ok = asker ? await asker(json.error) : (typeof window !== 'undefined' && window.confirm(json.error)); // 확인하면 force 를 실어 한 번 더 보낸다
     if (ok) return api(method, path, body, true);
   }
-  if (!res.ok) throw Object.assign(new Error(json.error || json.message || t('common.api.fail')), { status: res.status, body: json });
+  if (!res.ok) throw Object.assign(new Error(json?.error || json?.message || t('common.api.fail')), { status: res.status, body: json });
   return json;
 }
 
@@ -58,7 +58,7 @@ export async function api(method, path, body, forced = false) {
 export async function apiFile(path, body) {
   const res = await sendFetch(`/api${path}`, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/octet-stream', 'X-CSRF-Token': csrf }, body });
   if (res.status === 204) return null;
-  if (!res.ok) { const json = await res.json().catch(() => ({})); throw Object.assign(new Error(json.error || json.message || t('common.api.fail')), { status: res.status, body: json }); }
+  if (!res.ok) { const json = await res.json().catch(() => ({})); throw Object.assign(new Error(json?.error || json?.message || t('common.api.fail')), { status: res.status, body: json }); }
   return res.blob();
 }
 
