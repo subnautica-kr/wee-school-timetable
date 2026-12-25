@@ -208,7 +208,7 @@ export const loadsSpec = {
   get help() { return t('school.excel_loads.help'); },
   table: 'teaching_load',
   removable: true,
-  undo: { subject: ['name'], teaching_load: ['special_room_id', 'room_group_id', 'room_hours', 'gather_singles'] }, // 처음 보는 교과를 만들어 넣은 기록(T-1369) — 명단·반은 명단·학교 기본 스펙이 이미 허용 · 방 칸은 가로표(loadsWide.js, T-1380w)가 쓴다
+  undo: { subject: ['name'], teaching_load: ['special_room_id', 'room_group_id', 'room_hours', 'gather_singles', 'sync_progress'] }, // 처음 보는 교과를 만들어 넣은 기록(T-1369) — 명단·반은 명단·학교 기본 스펙이 이미 허용 · 방 칸은 가로표(loadsWide.js, T-1380w)가 쓴다
   cols: [
     headed(LG, 'teacher', true, { dbcols: ['membership_id'], required: true,
       read: (s, ctx) => { const p = pickPerson(ctx, s); return p.error ? p : { set: { membership_id: p.id } }; } }),
@@ -232,6 +232,15 @@ export const loadsSpec = {
         if (YES.test(v)) return { set: { gather_singles: true } };
         return { error: t('output.load_err.gather_bad', { 값: s }) };
       } }),
+    headed(LG, 'sync', true, { dbcols: ['sync_progress'], // 진도 맞춤(T-1638 · 넓은 꼴 T-1619 와 같은 규칙) — ○ = 켬 · 비움 = 끔 · 「일부」 = 손 안 댐 · 그 밖 글자는 그 칸만 오류 · 열이 없는 옛 파일은 손 안 댐
+      read(s, ctx, cells, noColumn) {
+        if (noColumn) return { set: {} };
+        const v = String(s ?? '').trim();
+        if (!v) return { set: { sync_progress: false } };
+        if (YES.test(v)) return { set: { sync_progress: true } };
+        if (v === t('school.excel_wide.some_mark')) return { set: {} };
+        return { error: t(`${LG}.sync_bad`, { 값: s }), keep: true };
+      } }),
     headed(LG, 'second', true, { dbcols: ['second_membership_id'],
       read: (s, ctx) => { if (!s) return { set: { second_membership_id: null } }; const p = pickPerson(ctx, s); return p.error ? p : { set: { second_membership_id: p.id } }; } }),
     headed(LG, 'second_hours', true, { dbcols: ['second_hours'],
@@ -239,7 +248,7 @@ export const loadsSpec = {
   ],
   context: schoolCtx,
   rows: async (db, orgId, ctx) => (await db.query(
-    `SELECT id, membership_id, subject_id, classroom_id, weekly_hours, block, gather_singles, second_membership_id, second_hours FROM teaching_load
+    `SELECT id, membership_id, subject_id, classroom_id, weekly_hours, block, gather_singles, sync_progress, second_membership_id, second_hours FROM teaching_load
       WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL ORDER BY id`,
     [orgId, ctx.term?.id ?? 0],
   )).rows.map((r) => {
@@ -253,6 +262,7 @@ export const loadsSpec = {
         hours: String(r.weekly_hours ?? 0),
         block: r.block > 1 ? String(r.block) : '',
         gather: r.gather_singles ? '○' : '',
+        sync: r.sync_progress ? '○' : '',
         second: r.second_membership_id ? ctx.personText(r.second_membership_id) : '',
         second_hours: r.second_hours == null ? '' : String(r.second_hours),
       },
@@ -260,8 +270,8 @@ export const loadsSpec = {
     };
   }),
   insert: async (db, orgId, set, ctx) => Number((await db.query(
-    `INSERT INTO teaching_load (org_id, term_id, membership_id, subject_id, classroom_id, weekly_hours, block, gather_singles, second_membership_id, second_hours) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
-    [orgId, needTerm(ctx), set.membership_id ?? null, set.subject_id ?? null, set.classroom_id ?? null, set.weekly_hours ?? 0, set.block ?? 1, set.gather_singles ?? false, set.second_membership_id ?? null, set.second_hours ?? null],
+    `INSERT INTO teaching_load (org_id, term_id, membership_id, subject_id, classroom_id, weekly_hours, block, gather_singles, sync_progress, second_membership_id, second_hours) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
+    [orgId, needTerm(ctx), set.membership_id ?? null, set.subject_id ?? null, set.classroom_id ?? null, set.weekly_hours ?? 0, set.block ?? 1, set.gather_singles ?? false, set.sync_progress ?? false, set.second_membership_id ?? null, set.second_hours ?? null],
   )).rows[0].id),
 };
 
