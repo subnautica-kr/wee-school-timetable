@@ -20,7 +20,8 @@ const TABLES = {
   special_room_rule: 'SELECT * FROM special_room_rule WHERE org_id = $1 ORDER BY id', // 019(T-1389w) — 방·교과를 가리키므로 그 뒤
   membership: 'SELECT * FROM membership WHERE org_id = $1 ORDER BY id',
   // 사람은 org 에 안 매이지만 이 기관 소속 줄을 거쳐 이어진다(다른 기관 소속 줄은 안 건드림)
-  app_user: 'SELECT * FROM app_user WHERE id IN (SELECT user_id FROM membership WHERE org_id = $1) ORDER BY id',
+  // 지금 명단 줄(deleted_at IS NULL)이 있는 사람만 전 열(아이디·생년월일·마지막 로그인 포함). 지운 줄만 있는 사람은 아래 GONE_USERS 가 번호·이름만 더한다(T-1801)
+  app_user: 'SELECT * FROM app_user WHERE id IN (SELECT user_id FROM membership WHERE org_id = $1 AND deleted_at IS NULL) ORDER BY id',
   teaching_load: 'SELECT * FROM teaching_load WHERE org_id = $1 ORDER BY id',
   pin: 'SELECT * FROM pin WHERE org_id = $1 ORDER BY id',
   timetable: 'SELECT * FROM timetable WHERE org_id = $1 ORDER BY id',
@@ -33,6 +34,7 @@ const TABLES = {
   month_close: 'SELECT * FROM month_close WHERE org_id = $1 ORDER BY id',
   audit_log: 'SELECT * FROM audit_log WHERE org_id = $1 ORDER BY id',
 };
+const GONE_USERS = 'SELECT id, name FROM app_user WHERE id IN (SELECT user_id FROM membership WHERE org_id = $1 AND deleted_at IS NOT NULL) AND id NOT IN (SELECT user_id FROM membership WHERE org_id = $1 AND deleted_at IS NULL AND user_id IS NOT NULL) ORDER BY id';
 const SECRET = /hash|secret|token|csrf|^sid$|^sess|^password$|^temp/i; // must_change_password 는 비밀이 아니라 남긴다
 const clean = (v) => {
   if (Array.isArray(v)) return v.map(clean);
@@ -48,6 +50,7 @@ export async function buildBackup(pool, orgId) {
   if (!org) return null;
   const tables = {};
   for (const [name, sql] of Object.entries(TABLES)) tables[name] = clean((await pool.query(sql, [orgId])).rows);
+  tables.app_user = [...tables.app_user, ...clean((await pool.query(GONE_USERS, [orgId])).rows)].sort((a, b) => Number(a.id) - Number(b.id));
   return { format: 'wee-timetable-backup', version: 1, exportedAt: new Date().toISOString(), org: clean(org), schemaVersion: schemaVersion(), tables };
 }
 
