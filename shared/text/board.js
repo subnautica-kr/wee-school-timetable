@@ -19,6 +19,7 @@ export default {
     "attach_too_many": "첨부는 글 하나에 {개수}개까지 올릴 수 있어요",
     "attach_not_yours": "내가 쓴 글에만 파일을 붙일 수 있어요",
     "edit_not_yours": "내가 쓴 글·답글만 고칠 수 있어요",
+    "widen_forbidden": "공개 범위는 좁히기만 할 수 있어요. 더 넓게 보이게 하려면 새 글을 써 주세요",
     "take_down_forbidden": "내가 쓴 글이거나 우리 학교 글일 때만 내릴 수 있어요",
     "attach_purged": "첨부 보관 기간(90일)이 지났어요",
     "errlog_limit": "오류 기록을 너무 자주 보내고 있어요. 잠시 뒤에 다시 시도해 주세요"
@@ -135,6 +136,8 @@ export default {
     "edit": "고치기",
     "edit_save": "고친 내용 저장",
     "edit_cancel": "그만두기",
+    "edit_visibility": "공개 범위 좁히기",
+    "edit_visibility_hint": "지금보다 보는 쪽이 줄어드는 범위만 고를 수 있어요",
     "take_down": "내리기",
     "take_down_ask": "이 글을 내릴까요? 답글과 첨부도 함께 내려가 아무도 볼 수 없게 돼요",
     "reply_take_down_ask": "이 답글을 내릴까요? 아무도 볼 수 없게 돼요",
