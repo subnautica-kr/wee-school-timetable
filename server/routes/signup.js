@@ -259,11 +259,13 @@ export function signupRouter(pool, opts = {}) {
       const uid = Number(req.session.userId);
       const u = (await pool.query(`SELECT first_linked_at, dormant_at FROM app_user WHERE id = $1`, [uid])).rows[0];
       const row = (await pool.query(
-        `SELECT x.org_id, x.expires_at, o.name AS org_name FROM unlinked_account x JOIN org o ON o.id = x.org_id
+        `SELECT x.org_id, x.expires_at, o.name AS org_name FROM unlinked_account x JOIN org o ON o.id = x.org_id AND o.deleted_at IS NULL
           WHERE x.user_id = $1 AND x.reason = 'pending_approval' AND x.resolved_at IS NULL AND x.expires_at > now() ORDER BY x.id DESC LIMIT 1`,
         [uid],
       )).rows[0];
-      const noOrg = req.session.noOrg ?? (await noOrgKind(pool, { id: uid, dormant_at: u?.dormant_at }));
+      let noOrg = req.session.noOrg ?? (await noOrgKind(pool, { id: uid, dormant_at: u?.dormant_at }));
+      // 대기 줄은 있는데 그 학교가 지워졌으면(세션 값은 로그인 때 계산) 대기 없음 — 코드 없이 가입하는 화면으로
+      if (noOrg === 'pending_approval' && !row) noOrg = 'none';
       // 기관 관리자 연락처 — 이 사람이 닿은 학교 것만(승인 대기 줄 · 연결 해제 줄). 코드 없이 가입한 사람은 어느 학교인지 몰라 없다
       let orgId = row?.org_id ?? null;
       let unlinkedFrom = null; // 연결 해제 화면용 — 본인이 해제된 그 학교 이름만
