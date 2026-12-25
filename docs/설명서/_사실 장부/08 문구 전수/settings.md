@@ -7,9 +7,9 @@
 | 키 | 화면 글자 | 자리(언제) | 근거 | 쓰는 곳 |
 |---|---|---|---|---|
 | `settings.danger_levels.timetable_name` | 시간표만 | 기관 설정 화면 › 위험 구역 라디오 › 비울 단계를 고를 때 | shared/text/settings.js:5 | web/src/settings/DangerZone.jsx:9 |
-| `settings.danger_levels.timetable_desc` | 이번 학기의 시간표(시안·확정)와 그 칸이 지워져요. 시수표·고정·금지·반·명단은 그대로예요. 시간표만 처음부터 다시 짜고 싶을 때 골라요. | 기관 설정 화면 › 위험 구역 라디오 › 비울 단계를 고를 때 | shared/text/settings.js:6 | web/src/settings/DangerZone.jsx:9 |
+| `settings.danger_levels.timetable_desc` | 이번 학기의 시간표(시안·확정)와 그 칸이 지워져요. 시수표·고정·금지·피하기·반·명단은 그대로예요. 시간표만 처음부터 다시 짜고 싶을 때 골라요. | 기관 설정 화면 › 위험 구역 라디오 › 비울 단계를 고를 때 | shared/text/settings.js:6 | web/src/settings/DangerZone.jsx:9 |
 | `settings.danger_levels.hours_name` | 시간표·시수표·고정 | 기관 설정 화면 › 위험 구역 라디오 › 비울 단계를 고를 때 | shared/text/settings.js:7 | web/src/settings/DangerZone.jsx:10 |
-| `settings.danger_levels.hours_desc` | 위에 더해 시수표(누가 어느 반에 무엇을 가르치는지)와 고정·금지 칸, {낱말:보결}·{낱말:근태} 기록이 지워져요. 반과 명단은 그대로예요. 시수 입력부터 다시 하고 싶을 때 골라요. | 기관 설정 화면 › 위험 구역 라디오 › 비울 단계를 고를 때 | shared/text/settings.js:8 | web/src/settings/DangerZone.jsx:10 |
+| `settings.danger_levels.hours_desc` | 위에 더해 시수표(누가 어느 반에 무엇을 가르치는지)와 고정·금지·피하기 칸, {낱말:보결}·{낱말:근태} 기록이 지워져요. 반과 명단은 그대로예요. 시수 입력부터 다시 하고 싶을 때 골라요. | 기관 설정 화면 › 위험 구역 라디오 › 비울 단계를 고를 때 | shared/text/settings.js:8 | web/src/settings/DangerZone.jsx:10 |
 | `settings.danger_levels.classes_name` | 시간표·시수표·고정·반까지 | 기관 설정 화면 › 위험 구역 라디오 › 비울 단계를 고를 때 | shared/text/settings.js:9 | web/src/settings/DangerZone.jsx:11 |
 | `settings.danger_levels.classes_desc` | 위에 더해 이번 학기의 반(과 담임 지정)까지 지워져요. 명단·{낱말:교과}·{낱말:특별실}(은/는) 그대로예요. 학기를 거의 빈 채로 되돌릴 때 골라요. | 기관 설정 화면 › 위험 구역 라디오 › 비울 단계를 고를 때 | shared/text/settings.js:10 | web/src/settings/DangerZone.jsx:11 |
 | `settings.danger_clear.button` | 이번 학기 비우기… | 기관 설정 화면 › 이번 학기 비우기 단추 › 확인 창을 열 때 | shared/text/settings.js:14 | web/src/settings/DangerZone.jsx:21 |
