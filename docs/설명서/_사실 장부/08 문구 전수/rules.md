@@ -6,7 +6,7 @@
 
 | 키 | 화면 글자 | 자리(언제) | 근거 | 쓰는 곳 |
 |---|---|---|---|---|
-| `rules.err.unknown_rule` | 모르는 규칙이 있어요 | 자동 생성 설정 › 권장 규칙 세기 표 › 저장이 거절될 때 | shared/text/rules.js:5 | server/routes/rules.js:23 |
+| `rules.err.unknown_rule` | 모르는 규칙이 있어요 | 자동 생성 설정 › 권장 규칙 세기 표 › 저장이 거절될 때 | shared/text/rules.js:5 | server/routes/rules.js:24 |
 | `rules.rule_name.lunch_break` | 선생님 점심시간 확보 | 자동 생성 설정 › 권장 규칙 세기 표 › 규칙마다 학교 사람 말 이름 | shared/text/rules.js:9 | web/src/rules/ruleText.js:5 |
 | `rules.rule_name.room_class_split` | 하루 한 장소 | 자동 생성 설정 › 권장 규칙 세기 표 › 규칙마다 학교 사람 말 이름 | shared/text/rules.js:10 | web/src/rules/ruleText.js:6 |
 | `rules.rule_name.one_subject_day` | 하루 한 학년·{낱말:교과} | 자동 생성 설정 › 권장 규칙 세기 표 › 규칙마다 학교 사람 말 이름 | shared/text/rules.js:11 | web/src/rules/ruleText.js:7 |
@@ -100,7 +100,7 @@
 | `rules.detail.round_label` | 진도 돌려 놓기 {낱말:교과}(라운드로빈) | 자동 생성 설정 › 권장 규칙 세부값 카드 › 늘 | shared/text/rules.js:120 | web/src/rules/SoftSettings.jsx:93 |
 | `rules.detail.round_desc` | 비우면 시수표에서 「진도 맞춤」을 켠 {낱말:교과}(을/를) 써요 | 자동 생성 설정 › 권장 규칙 세부값 카드 › 늘 | shared/text/rules.js:121 | web/src/rules/SoftSettings.jsx:93 |
 | `rules.detail.avoid_moved_pre` | 선생님이 피하고 싶은 칸은  | 자동 생성 설정 › 권장 규칙 세부값 카드 › 늘 | shared/text/rules.js:122 | web/src/rules/SoftSettings.jsx:97 |
-| `rules.detail.avoid_moved_link` | 고정·금지 화면에서 『피하기』로 | 자동 생성 설정 › 권장 규칙 세부값 카드 › 늘 | shared/text/rules.js:123 | web/src/rules/SoftSettings.jsx:97 |
+| `rules.detail.avoid_moved_link` | 고정·금지·피하기 화면에서 『피하기』로 | 자동 생성 설정 › 권장 규칙 세부값 카드 › 늘 | shared/text/rules.js:123 | web/src/rules/SoftSettings.jsx:97 |
 | `rules.detail.tier_moved_pre` | 사람마다의 교사 티어는  | 자동 생성 설정 › 권장 규칙 세부값 카드 › 늘 | shared/text/rules.js:124 | web/src/rules/SoftSettings.jsx:98 |
 | `rules.detail.tier_moved_link` | 명단에서 | 자동 생성 설정 › 권장 규칙 세부값 카드 › 늘 | shared/text/rules.js:125 | web/src/rules/SoftSettings.jsx:98 |
 | `rules.detail.per_teacher_pre` | 선생님마다 다르면  | 자동 생성 설정 › 권장 규칙 세부값 카드 › 늘 | shared/text/rules.js:126 | web/src/rules/SoftSettings.jsx:33 |

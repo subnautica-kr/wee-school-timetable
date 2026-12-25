@@ -1,4 +1,4 @@
-# 문구 전수 — generate (129줄)
+# 문구 전수 — generate (135줄)
 
 > 기계 추출(/tmp/t1607/dump.mjs · 레포 밖 · T-1607 에서 다시 뽑음). 「쓰는 곳」은 키 전체를 따옴표째 grep 한 결과 — 0건이면 키를 조립해 쓰는 곳(동적 키, 예: `guide.feature_${키}.name`)이거나 안 쓰는 문구다(가르지 않았다).
 > 「자리(언제)」는 문구 파일의 `_자리` 주석(화면 › 무엇 › 언제)을 그대로 옮겼다. 빈칸은 그 묶음에 `_자리` 가 없는 것.
@@ -7,8 +7,8 @@
 | 키 | 화면 글자 | 자리(언제) | 근거 | 쓰는 곳 |
 |---|---|---|---|---|
 | `generate.vacant.line` | 담당이 빈 수업 {개수}건이 있어요. 재직이 아닌 선생님이 맡은 수업이에요. | 시간표 만들기 › 만들기 전 점검 줄 › 재직이 아닌 선생님이 맡은 수업이 있을 때 | shared/text/generate.js:5 | web/src/grid/vacant.js:32 |
-| `generate.vacant.go` | 빈 것 목록 보기 | 시간표 만들기 › 만들기 전 점검 줄 › 재직이 아닌 선생님이 맡은 수업이 있을 때 | shared/text/generate.js:6 | web/src/generate/AutoGen.jsx:169 |
-| `generate.result.view_label` | 보기 | 결과 보기 › 보기·대상 고르개 › 자동 생성이 끝난 뒤 | shared/text/generate.js:10 | web/src/generate/AutoGen.jsx:331 |
+| `generate.vacant.go` | 빈 것 목록 보기 | 시간표 만들기 › 만들기 전 점검 줄 › 재직이 아닌 선생님이 맡은 수업이 있을 때 | shared/text/generate.js:6 | web/src/generate/AutoGen.jsx:176 |
+| `generate.result.view_label` | 보기 | 결과 보기 › 보기·대상 고르개 › 자동 생성이 끝난 뒤 | shared/text/generate.js:10 | web/src/generate/AutoGen.jsx:344 |
 | `generate.result.view_teacher` | 선생님별 | 결과 보기 › 보기·대상 고르개 › 자동 생성이 끝난 뒤 | shared/text/generate.js:11 | (grep 0건) |
 | `generate.result.view_room` | {낱말:특별실}별 | 결과 보기 › 보기·대상 고르개 › 자동 생성이 끝난 뒤 | shared/text/generate.js:12 | (grep 0건) |
 | `generate.result.view_class` | 반별 | 결과 보기 › 보기·대상 고르개 › 자동 생성이 끝난 뒤 | shared/text/generate.js:13 | (grep 0건) |
@@ -36,102 +36,108 @@
 | `generate.gen_intro.notice` | 필수 규칙(겹침 · 시수 · 급식 · 불가 시간)을 먼저 맞추고, 만든 후보 중 권장 규칙(공강 · 연속수업 등) 점수가 낮은 것을 위로 올려요. 세기는 「생성 설정」 탭에서 바꿔요. 마음에 안 드는 칸은 고치기 모드에서 옮기세요. | 시간표 만들기 › 도움말 「자동 생성」 구획 › 늘(생성 설정 단계가 꺼져 있으면 soft_tab 문장을 soft_off 로 바꿔 끼움) | shared/text/generate.js:47 | web/src/grid/Guide.jsx:101 |
 | `generate.gen_intro.soft_tab` | 세기는 「생성 설정」 탭에서 바꿔요. | 시간표 만들기 › 도움말 「자동 생성」 구획 › 늘(생성 설정 단계가 꺼져 있으면 soft_tab 문장을 soft_off 로 바꿔 끼움) | shared/text/generate.js:48 | web/src/grid/Guide.jsx:105 |
 | `generate.gen_intro.soft_off` | 4단계(생성 설정)를 켜면 세기를 바꿀 수 있어요. | 시간표 만들기 › 도움말 「자동 생성」 구획 › 늘(생성 설정 단계가 꺼져 있으면 soft_tab 문장을 soft_off 로 바꿔 끼움) | shared/text/generate.js:49 | web/src/grid/Guide.jsx:105 |
-| `generate.gen_notes.fold` | 확인 {수}건 | 시간표 만들기 › 만들기 단추 아래 「확인 n건」 접힘 단추 › 알림이 둘 이상일 때(T-1480) | shared/text/generate.js:53 | web/src/generate/AutoGen.jsx:241 |
-| `generate.gen_opt.k_label` | 후보 수 | 시간표 만들기 › 자동 생성 옵션 줄(후보 수·후보당 초·식사 빈 칸) › 늘 · 식사 빈 칸을 끈 때 | shared/text/generate.js:57 | web/src/generate/AutoGen.jsx:178 |
-| `generate.gen_opt.sec_label` | 후보당 초 | 시간표 만들기 › 자동 생성 옵션 줄(후보 수·후보당 초·식사 빈 칸) › 늘 · 식사 빈 칸을 끈 때 | shared/text/generate.js:58 | web/src/generate/AutoGen.jsx:179 |
-| `generate.gen_opt.meal_label` | 전담 식사 빈 칸 필수 | 시간표 만들기 › 자동 생성 옵션 줄(후보 수·후보당 초·식사 빈 칸) › 늘 · 식사 빈 칸을 끈 때 | shared/text/generate.js:59 | web/src/generate/AutoGen.jsx:180 |
-| `generate.gen_opt.meal_desc` | 전담 선생님이 점심때 쉴 칸을 꼭 비워 둬요. 끄면 그 칸에도 수업이 들어갈 수 있어요. | 시간표 만들기 › 자동 생성 옵션 줄(후보 수·후보당 초·식사 빈 칸) › 늘 · 식사 빈 칸을 끈 때 | shared/text/generate.js:60 | web/src/generate/AutoGen.jsx:180 |
-| `generate.gen_opt.meal_off` | 식사 빈 칸을 필수에서 뺐어요. 대신 권장 점수의 「선생님 점심시간 확보」가 세어 줘요. | 시간표 만들기 › 자동 생성 옵션 줄(후보 수·후보당 초·식사 빈 칸) › 늘 · 식사 빈 칸을 끈 때 | shared/text/generate.js:61 | web/src/generate/AutoGen.jsx:173 |
-| `generate.gen_relax.rough` | 규칙 없이 대강 만들기 | 시간표 만들기 › 자동 생성 옵션 줄 아래 › 「규칙 없이 대강 만들기」 단추 · 접힌 「이번 생성에 쓸 것」 · 규칙을 끄고 만든 결과 줄 | shared/text/generate.js:65 | web/src/generate/AutoGen.jsx:184 |
-| `generate.gen_relax.rough_desc` | 고정·금지, 권장 규칙, {낱말:특별실} 규칙, 식사 간격을 빼고 한 번 만들어요. 겹침·시수 같은 필수는 그대로예요. 저장된 설정은 안 바뀌어요. | 시간표 만들기 › 자동 생성 옵션 줄 아래 › 「규칙 없이 대강 만들기」 단추 · 접힌 「이번 생성에 쓸 것」 · 규칙을 끄고 만든 결과 줄 | shared/text/generate.js:66 | web/src/generate/AutoGen.jsx:192 |
-| `generate.gen_relax.open` | 이번 생성에 쓸 것 | 시간표 만들기 › 자동 생성 옵션 줄 아래 › 「규칙 없이 대강 만들기」 단추 · 접힌 「이번 생성에 쓸 것」 · 규칙을 끄고 만든 결과 줄 | shared/text/generate.js:67 | web/src/generate/AutoGen.jsx:189 |
-| `generate.gen_relax.hint` | 이번 한 번만 적용돼요. 다음에 열면 다시 전부 켜져 있어요. | 시간표 만들기 › 자동 생성 옵션 줄 아래 › 「규칙 없이 대강 만들기」 단추 · 접힌 「이번 생성에 쓸 것」 · 규칙을 끄고 만든 결과 줄 | shared/text/generate.js:68 | web/src/generate/AutoGen.jsx:194 |
+| `generate.gen_notes.fold` | 확인 {수}건 | 시간표 만들기 › 만들기 단추 아래 「확인 n건」 접힘 단추 › 알림이 둘 이상일 때(T-1480) | shared/text/generate.js:53 | web/src/generate/AutoGen.jsx:249 |
+| `generate.gen_opt.k_label` | 후보 수 | 시간표 만들기 › 자동 생성 옵션 줄(후보 수·후보당 초·식사 빈 칸) › 늘 · 식사 빈 칸을 끈 때 | shared/text/generate.js:57 | web/src/generate/AutoGen.jsx:185 |
+| `generate.gen_opt.sec_label` | 후보당 초 | 시간표 만들기 › 자동 생성 옵션 줄(후보 수·후보당 초·식사 빈 칸) › 늘 · 식사 빈 칸을 끈 때 | shared/text/generate.js:58 | web/src/generate/AutoGen.jsx:186 |
+| `generate.gen_opt.meal_label` | 전담 식사 빈 칸 필수 | 시간표 만들기 › 자동 생성 옵션 줄(후보 수·후보당 초·식사 빈 칸) › 늘 · 식사 빈 칸을 끈 때 | shared/text/generate.js:59 | web/src/generate/AutoGen.jsx:187 |
+| `generate.gen_opt.meal_desc` | 전담 선생님이 점심때 쉴 칸을 꼭 비워 둬요. 끄면 그 칸에도 수업이 들어갈 수 있어요. | 시간표 만들기 › 자동 생성 옵션 줄(후보 수·후보당 초·식사 빈 칸) › 늘 · 식사 빈 칸을 끈 때 | shared/text/generate.js:60 | web/src/generate/AutoGen.jsx:187 |
+| `generate.gen_opt.meal_off` | 식사 빈 칸을 필수에서 뺐어요. 대신 권장 점수의 「선생님 점심시간 확보」가 세어 줘요. | 시간표 만들기 › 자동 생성 옵션 줄(후보 수·후보당 초·식사 빈 칸) › 늘 · 식사 빈 칸을 끈 때 | shared/text/generate.js:61 | web/src/generate/AutoGen.jsx:180 |
+| `generate.gen_relax.rough` | 규칙 없이 대강 만들기 | 시간표 만들기 › 자동 생성 옵션 줄 아래 › 「규칙 없이 대강 만들기」 단추 · 접힌 「이번 생성에 쓸 것」 · 규칙을 끄고 만든 결과 줄 | shared/text/generate.js:65 | web/src/generate/AutoGen.jsx:191 |
+| `generate.gen_relax.rough_desc` | 고정·금지, 권장 규칙, {낱말:특별실} 규칙, 식사 간격을 빼고 한 번 만들어요. 겹침·시수 같은 필수는 그대로예요. 저장된 설정은 안 바뀌어요. | 시간표 만들기 › 자동 생성 옵션 줄 아래 › 「규칙 없이 대강 만들기」 단추 · 접힌 「이번 생성에 쓸 것」 · 규칙을 끄고 만든 결과 줄 | shared/text/generate.js:66 | web/src/generate/AutoGen.jsx:199 |
+| `generate.gen_relax.open` | 이번 생성에 쓸 것 | 시간표 만들기 › 자동 생성 옵션 줄 아래 › 「규칙 없이 대강 만들기」 단추 · 접힌 「이번 생성에 쓸 것」 · 규칙을 끄고 만든 결과 줄 | shared/text/generate.js:67 | web/src/generate/AutoGen.jsx:196 |
+| `generate.gen_relax.hint` | 이번 한 번만 적용돼요. 다음에 열면 다시 전부 켜져 있어요. | 시간표 만들기 › 자동 생성 옵션 줄 아래 › 「규칙 없이 대강 만들기」 단추 · 접힌 「이번 생성에 쓸 것」 · 규칙을 끄고 만든 결과 줄 | shared/text/generate.js:68 | web/src/generate/AutoGen.jsx:201 |
 | `generate.gen_relax.pins` | 고정·금지 | 시간표 만들기 › 자동 생성 옵션 줄 아래 › 「규칙 없이 대강 만들기」 단추 · 접힌 「이번 생성에 쓸 것」 · 규칙을 끄고 만든 결과 줄 | shared/text/generate.js:69 | (grep 0건) |
 | `generate.gen_relax.soft` | 권장 규칙 | 시간표 만들기 › 자동 생성 옵션 줄 아래 › 「규칙 없이 대강 만들기」 단추 · 접힌 「이번 생성에 쓸 것」 · 규칙을 끄고 만든 결과 줄 | shared/text/generate.js:70 | (grep 0건) |
 | `generate.gen_relax.rooms` | {낱말:특별실} 규칙 | 시간표 만들기 › 자동 생성 옵션 줄 아래 › 「규칙 없이 대강 만들기」 단추 · 접힌 「이번 생성에 쓸 것」 · 규칙을 끄고 만든 결과 줄 | shared/text/generate.js:71 | (grep 0건) |
 | `generate.gen_relax.meal` | 식사 간격 | 시간표 만들기 › 자동 생성 옵션 줄 아래 › 「규칙 없이 대강 만들기」 단추 · 접힌 「이번 생성에 쓸 것」 · 규칙을 끄고 만든 결과 줄 | shared/text/generate.js:72 | (grep 0건) |
-| `generate.gen_relax.result_note` | 규칙을 끄고 만든 결과예요 (빠진 것: {목록}). 저장된 설정은 그대로예요. | 시간표 만들기 › 자동 생성 옵션 줄 아래 › 「규칙 없이 대강 만들기」 단추 · 접힌 「이번 생성에 쓸 것」 · 규칙을 끄고 만든 결과 줄 | shared/text/generate.js:73 | web/src/generate/AutoGen.jsx:218 |
-| `generate.gen_warn.grade` | {학년}학년 | 시간표 만들기 › 만들기 전 점검 줄 › 점심 자리가 없는 학년·시수가 교시보다 많은 반·반이 없을 때 | shared/text/generate.js:77 | web/src/generate/AutoGen.jsx:39 |
-| `generate.gen_warn.no_lunch` | {학년}은 점심 자리가 비어 점심 규칙을 건너뛰어요. 「학교 자료 › 학교 기본」의 학년별 교시·점심에서 「점심은 몇 교시 뒤」를 넣으면 적용돼요. | 시간표 만들기 › 만들기 전 점검 줄 › 점심 자리가 없는 학년·시수가 교시보다 많은 반·반이 없을 때 | shared/text/generate.js:78 | web/src/generate/AutoGen.jsx:39 |
-| `generate.gen_warn.over_item` | {학년}-{반} 시수 {시수} > 한 주 교시 {교시} | 시간표 만들기 › 만들기 전 점검 줄 › 점심 자리가 없는 학년·시수가 교시보다 많은 반·반이 없을 때 | shared/text/generate.js:79 | web/src/generate/AutoGen.jsx:40 |
-| `generate.gen_warn.over_line` | {목록} — 다 못 놓을 수 있어요. 시수표나 「학교 자료 › 학교 기본」의 교시 수(요일마다 다르게)를 확인하세요. | 시간표 만들기 › 만들기 전 점검 줄 › 점심 자리가 없는 학년·시수가 교시보다 많은 반·반이 없을 때 | shared/text/generate.js:80 | web/src/generate/AutoGen.jsx:40 |
-| `generate.gen_warn.no_class` | 「학교 자료」 메뉴에서 반을 먼저 만드세요. | 시간표 만들기 › 만들기 전 점검 줄 › 점심 자리가 없는 학년·시수가 교시보다 많은 반·반이 없을 때 | shared/text/generate.js:81 | web/src/generate/AutoGen.jsx:203 |
-| `generate.gen_warn_fix.lead` | 시수표에서 고치기 | 시간표 만들기 › 만들기 전 점검 줄 › 시수가 교시보다 많은 반 옆 단추 · 시수표를 열 수 있는 사람에게만 | shared/text/generate.js:85 | web/src/generate/OverFix.jsx:13 |
-| `generate.gen_warn_fix.class` | {학년}-{반} 시수 고치기 | 시간표 만들기 › 만들기 전 점검 줄 › 시수가 교시보다 많은 반 옆 단추 · 시수표를 열 수 있는 사람에게만 | shared/text/generate.js:86 | web/src/generate/OverFix.jsx:14 |
-| `generate.gen_run.start` | 자동 생성 (후보 {개수}개 · 최대 {초}초) | 시간표 만들기 › 자동 생성 단추·중단된 생성 상자 › 늘 · 중단된 생성이 남아 있을 때 | shared/text/generate.js:90 | web/src/generate/AutoGen.jsx:41 |
-| `generate.gen_run.prev` | 앞 시안 | 시간표 만들기 › 자동 생성 단추·중단된 생성 상자 › 늘 · 중단된 생성이 남아 있을 때 | shared/text/generate.js:91 | web/src/generate/AutoGen.jsx:185 |
-| `generate.gen_run.next` | 다음 시안 | 시간표 만들기 › 자동 생성 단추·중단된 생성 상자 › 늘 · 중단된 생성이 남아 있을 때 | shared/text/generate.js:92 | web/src/generate/AutoGen.jsx:186 |
-| `generate.gen_run.paused_title` | 중단된 생성이 있어요 | 시간표 만들기 › 자동 생성 단추·중단된 생성 상자 › 늘 · 중단된 생성이 남아 있을 때 | shared/text/generate.js:93 | web/src/generate/AutoGen.jsx:198 |
-| `generate.gen_run.paused_line` | {시각} · 후보 {한것}/{전체}개까지 만들었어요. | 시간표 만들기 › 자동 생성 단추·중단된 생성 상자 › 늘 · 중단된 생성이 남아 있을 때 | shared/text/generate.js:94 | web/src/generate/AutoGen.jsx:42 |
-| `generate.gen_run.resume` | 이어서 하기 | 시간표 만들기 › 자동 생성 단추·중단된 생성 상자 › 늘 · 중단된 생성이 남아 있을 때 | shared/text/generate.js:95 | web/src/generate/AutoGen.jsx:200 |
-| `generate.gen_run.discard` | 버리기 | 시간표 만들기 › 자동 생성 단추·중단된 생성 상자 › 늘 · 중단된 생성이 남아 있을 때 | shared/text/generate.js:96 | web/src/generate/AutoGen.jsx:200 |
-| `generate.gen_run.stop` | 멈추기 | 시간표 만들기 › 자동 생성 단추·중단된 생성 상자 › 늘 · 중단된 생성이 남아 있을 때 | shared/text/generate.js | web/src/generate/AutoGen.jsx |
-| `generate.gen_run.worker_dead` | 만드는 도중에 멈췄어요. 지금까지 만든 것이 있으면 「이어서 하기」로 이어요. | 시간표 만들기 › 자동 생성 단추·중단된 생성 상자 › 늘 · 중단된 생성이 남아 있을 때 | shared/text/generate.js | web/src/generate/AutoGen.jsx |
-| `generate.gen_cand.rank` | {순위}순위 / {전체} | 시간표 만들기 › 후보 결과 배지·알림 줄 › 자동 생성이 끝난 뒤 | shared/text/generate.js:100 | web/src/generate/AutoGen.jsx:43 |
-| `generate.gen_cand.hard` | 못 놓은 시수 {수} | 시간표 만들기 › 후보 결과 배지·알림 줄 › 자동 생성이 끝난 뒤 | shared/text/generate.js:101 | web/src/generate/AutoGen.jsx:210 |
-| `generate.gen_cand.rr` | 진도 맞춤 어긋남 {수} | 시간표 만들기 › 후보 결과 배지·알림 줄 › 자동 생성이 끝난 뒤 | shared/text/generate.js:102 | web/src/generate/AutoGen.jsx:211 |
-| `generate.gen_cand.gaps` | 반 가운데 빈 교시 {수} | 시간표 만들기 › 후보 결과 배지·알림 줄 › 자동 생성이 끝난 뒤 | shared/text/generate.js:103 | web/src/generate/AutoGen.jsx:212 |
-| `generate.gen_cand.soft` | 권장 점수 {수} (낮을수록 좋음) | 시간표 만들기 › 후보 결과 배지·알림 줄 › 자동 생성이 끝난 뒤 | shared/text/generate.js:104 | web/src/generate/AutoGen.jsx:213 |
-| `generate.gen_cand.elapsed` | {초}초 · {시각} | 시간표 만들기 › 후보 결과 배지·알림 줄 › 자동 생성이 끝난 뒤 | shared/text/generate.js:105 | web/src/generate/AutoGen.jsx:44 |
-| `generate.gen_cand.unplaced` | 못 놓은 수업 {개수}개 — 저장한 뒤 고치기 모드에서 손으로 넣으세요. | 시간표 만들기 › 후보 결과 배지·알림 줄 › 자동 생성이 끝난 뒤 | shared/text/generate.js:106 | web/src/generate/AutoGen.jsx:219 |
-| `generate.gen_cand.room_day` | 섞인 날 {섞인} · 방을 나눠 쓴 날 {나눔} | 시간표 만들기 › 후보 결과 배지·알림 줄 › 자동 생성이 끝난 뒤 | shared/text/generate.js:107 | web/src/generate/genNotes.js:31 |
-| `generate.gen_cand.room_day_floor` | 이 가운데 {날}일은 이 학교 시수로는 더 줄일 수 없는 날이에요 | 시간표 만들기 › 후보 결과 배지·알림 줄 › 자동 생성이 끝난 뒤 | shared/text/generate.js:108 | web/src/generate/genNotes.js:42 |
-| `generate.gen_cand.skipped` | 시수표에서 덜 채운 줄 {개수}개는 빼고 만들었어요. | 시간표 만들기 › 후보 결과 배지·알림 줄 › 자동 생성이 끝난 뒤 | shared/text/generate.js:109 | web/src/generate/AutoGen.jsx:222 |
-| `generate.gen_save.name_label` | 시안 이름 | 시간표 만들기 › 후보 결과 아래 시안 저장 줄 › 자동 생성이 끝난 뒤 · 저장 단추를 누른 뒤 알림 | shared/text/generate.js:113 | web/src/generate/AutoGen.jsx:224 |
-| `generate.gen_save.name_ph` | 예: 2학기 자동 1 | 시간표 만들기 › 후보 결과 아래 시안 저장 줄 › 자동 생성이 끝난 뒤 · 저장 단추를 누른 뒤 알림 | shared/text/generate.js:114 | (grep 0건) |
-| `generate.gen_save.default_name` | 시안 {번호} ({날짜}) | 시간표 만들기 › 후보 결과 아래 시안 저장 줄 › 자동 생성이 끝난 뒤 · 저장 단추를 누른 뒤 알림 | shared/text/generate.js:115 | web/src/generate/draftName.js:11 · web/src/generate/draftName.js:14 |
-| `generate.gen_save.relaxed_suffix` |  · 규칙 끔 | 시간표 만들기 › 후보 결과 아래 시안 저장 줄 › 자동 생성이 끝난 뒤 · 저장 단추를 누른 뒤 알림 | shared/text/generate.js:116 | web/src/generate/draftName.js:6 |
-| `generate.gen_save.save` | 이 시안 저장 | 시간표 만들기 › 후보 결과 아래 시안 저장 줄 › 자동 생성이 끝난 뒤 · 저장 단추를 누른 뒤 알림 | shared/text/generate.js:117 | web/src/generate/AutoGen.jsx:225 |
-| `generate.gen_save.saved` | 「{이름}」 시안으로 저장했어요 | 시간표 만들기 › 후보 결과 아래 시안 저장 줄 › 자동 생성이 끝난 뒤 · 저장 단추를 누른 뒤 알림 | shared/text/generate.js:118 | web/src/generate/AutoGen.jsx:37 |
-| `generate.gen_save.fix_class` | {학년}-{반} 이 반 고치기 | 시간표 만들기 › 후보 결과 아래 시안 저장 줄 › 자동 생성이 끝난 뒤 · 저장 단추를 누른 뒤 알림 | shared/text/generate.js:119 | web/src/generate/AutoGen.jsx:160 |
-| `generate.gen_save.saved_alerts` | 알림 {개수}건 | 시간표 만들기 › 후보 결과 아래 시안 저장 줄 › 자동 생성이 끝난 뒤 · 저장 단추를 누른 뒤 알림 | shared/text/generate.js:120 | web/src/generate/AutoGen.jsx:37 |
-| `generate.gen_save.dropped` | 같은 칸이 겹친 {개수}칸은 빼고 저장했어요 ({위치}) | 시간표 만들기 › 후보 결과 아래 시안 저장 줄 › 자동 생성이 끝난 뒤 · 저장 단추를 누른 뒤 알림 | shared/text/generate.js:121 | server/routes/generate.js:113 |
-| `generate.gen_save.dropped_ref` | 이 학기 것이 아닌 반·없는 선생님·{낱말:교과}(이/가) 걸린 {개수}칸은 빼고 저장했어요 ({위치}) | 시간표 만들기 › 후보 결과 아래 시안 저장 줄 › 자동 생성이 끝난 뒤 · 저장 단추를 누른 뒤 알림 | shared/text/generate.js:122 | server/routes/generate.js:114 |
-| `generate.gen_save.dropped_class` | {학년}-{반} | 시간표 만들기 › 후보 결과 아래 시안 저장 줄 › 자동 생성이 끝난 뒤 · 저장 단추를 누른 뒤 알림 | shared/text/generate.js:123 | server/routes/generate.js:105 |
-| `generate.gen_save.dropped_at` | {반} {요일}요일 {교시}교시 | 시간표 만들기 › 후보 결과 아래 시안 저장 줄 › 자동 생성이 끝난 뒤 · 저장 단추를 누른 뒤 알림 | shared/text/generate.js:124 | server/routes/generate.js:107 |
-| `generate.gen_save.dropped_more` |  외 | 시간표 만들기 › 후보 결과 아래 시안 저장 줄 › 자동 생성이 끝난 뒤 · 저장 단추를 누른 뒤 알림 | shared/text/generate.js:125 | server/routes/generate.js:108 |
-| `generate.drafts.pick_label` | 저장한 시간표 (고치기 모드) | 시간표 만들기 › 저장한 시간표 고르개 › 저장한 시간표가 있을 때 | shared/text/generate.js:129 | web/src/generate/AutoGen.jsx:277 |
-| `generate.drafts.pick_ph` | 고르세요 | 시간표 만들기 › 저장한 시간표 고르개 › 저장한 시간표가 있을 때 | shared/text/generate.js:130 | web/src/generate/AutoGen.jsx:277 |
-| `generate.drafts.item` | {이름} ({상태}{시작}) | 시간표 만들기 › 저장한 시간표 고르개 › 저장한 시간표가 있을 때 | shared/text/generate.js:131 | web/src/generate/AutoGen.jsx:51 |
-| `generate.drafts.item_from` | {날짜}부터 | 시간표 만들기 › 저장한 시간표 고르개 › 저장한 시간표가 있을 때 | shared/text/generate.js:132 | web/src/generate/AutoGen.jsx:49 |
-| `generate.drafts_confirm.start_label` | 적용 시작일 | 시간표 만들기 › 저장한 시간표 확정 줄(적용 시작일·확정 단추) › 시안을 고른 뒤 확정할 때 | shared/text/generate.js:136 | web/src/generate/AutoGen.jsx:285 |
-| `generate.drafts_confirm.confirm_ask` | 「{이름}」(을/를) {날짜}부터 확정해요. 확정하면 선생님 화면에 떠요. | 시간표 만들기 › 저장한 시간표 확정 줄(적용 시작일·확정 단추) › 시안을 고른 뒤 확정할 때 | shared/text/generate.js:137 | web/src/generate/AutoGen.jsx:52 |
-| `generate.drafts_confirm.confirm` | 확정 | 시간표 만들기 › 저장한 시간표 확정 줄(적용 시작일·확정 단추) › 시안을 고른 뒤 확정할 때 | shared/text/generate.js:138 | web/src/generate/AutoGen.jsx:287 · web/src/generate/AutoGen.jsx:291 |
-| `generate.drafts_confirm.confirmed` | 확정했어요. | 시간표 만들기 › 저장한 시간표 확정 줄(적용 시작일·확정 단추) › 시안을 고른 뒤 확정할 때 | shared/text/generate.js:139 | web/src/generate/AutoGen.jsx:289 |
-| `generate.drafts_move.ask` | 확정된 시간표예요. 그래도 옮길까요? | 시간표 만들기 › 수정 모드 칸 옮기기 › 칸을 옮길 때(확정된 시간표 확인창 · 옮긴 뒤 알림) | shared/text/generate.js:143 | web/src/generate/AutoGen.jsx:266 |
-| `generate.drafts_move.yes` | 옮기기 | 시간표 만들기 › 수정 모드 칸 옮기기 › 칸을 옮길 때(확정된 시간표 확인창 · 옮긴 뒤 알림) | shared/text/generate.js:144 | web/src/generate/AutoGen.jsx:266 |
-| `generate.drafts_move.done` | 옮겼어요. | 시간표 만들기 › 수정 모드 칸 옮기기 › 칸을 옮길 때(확정된 시간표 확인창 · 옮긴 뒤 알림) | shared/text/generate.js:145 | web/src/generate/AutoGen.jsx:268 |
-| `generate.drafts_move.done_with` | 옮겼어요. {목록} | 시간표 만들기 › 수정 모드 칸 옮기기 › 칸을 옮길 때(확정된 시간표 확인창 · 옮긴 뒤 알림) | shared/text/generate.js:146 | web/src/generate/AutoGen.jsx:45 |
-| `generate.drafts_edit.go_grid` | 시간표 격자에서 고치기 | 시간표 만들기 › 저장한 시간표 확정 풀기·복제·지우기 단추 › 시간표를 고른 뒤 | shared/text/generate.js:150 | web/src/generate/AutoGen.jsx:159 · web/src/generate/AutoGen.jsx:302 |
-| `generate.drafts_edit.no_undo` | 여기서 옮긴 칸은 되돌릴 수 없어요. 되돌리기가 필요하면 시간표 격자에서 고쳐요. | 시간표 만들기 › 저장한 시간표 확정 풀기·복제·지우기 단추 › 시간표를 고른 뒤 | shared/text/generate.js:151 | web/src/generate/AutoGen.jsx:303 |
-| `generate.drafts_edit.unconfirm_ask` | 확정을 풀고 시안으로 돌릴까요? | 시간표 만들기 › 저장한 시간표 확정 풀기·복제·지우기 단추 › 시간표를 고른 뒤 | shared/text/generate.js:152 | web/src/generate/AutoGen.jsx:294 |
-| `generate.drafts_edit.unconfirm` | 확정 풀기 | 시간표 만들기 › 저장한 시간표 확정 풀기·복제·지우기 단추 › 시간표를 고른 뒤 | shared/text/generate.js:153 | web/src/generate/AutoGen.jsx:294 |
-| `generate.drafts_edit.copy_label` | 복제 이름 | 시간표 만들기 › 저장한 시간표 확정 풀기·복제·지우기 단추 › 시간표를 고른 뒤 | shared/text/generate.js:154 | web/src/generate/AutoGen.jsx:296 |
-| `generate.drafts_edit.copy_default` | {이름} 사본 | 시간표 만들기 › 저장한 시간표 확정 풀기·복제·지우기 단추 › 시간표를 고른 뒤 | shared/text/generate.js:155 | web/src/generate/AutoGen.jsx:296 · web/src/generate/AutoGen.jsx:297 |
-| `generate.drafts_edit.copy` | 복제 | 시간표 만들기 › 저장한 시간표 확정 풀기·복제·지우기 단추 › 시간표를 고른 뒤 | shared/text/generate.js:156 | web/src/generate/AutoGen.jsx:297 |
-| `generate.drafts_edit.delete_lead` | 이 시간표({상태})를 지워요. | 시간표 만들기 › 저장한 시간표 확정 풀기·복제·지우기 단추 › 시간표를 고른 뒤 | shared/text/generate.js:157 | web/src/generate/AutoGen.jsx:53 |
-| `generate.drafts_edit.delete_lead_confirmed` | 확정된 시간표라 선생님 화면에서도 사라져요. | 시간표 만들기 › 저장한 시간표 확정 풀기·복제·지우기 단추 › 시간표를 고른 뒤 | shared/text/generate.js:158 | web/src/generate/AutoGen.jsx:53 |
-| `generate.drafts_edit.delete` | 지우기 | 시간표 만들기 › 저장한 시간표 확정 풀기·복제·지우기 단추 › 시간표를 고른 뒤 | shared/text/generate.js:159 | web/src/generate/AutoGen.jsx:299 |
-| `generate.mode.class_label` | 반 | 시간표 만들기 › 수정 모드 격자 머리(반 고르개·안내·교시 열) › 시간표를 고른 뒤 | shared/text/generate.js:163 | web/src/generate/AutoGen.jsx:398 |
-| `generate.mode.class_option` | {학년}학년 {반}반 | 시간표 만들기 › 수정 모드 격자 머리(반 고르개·안내·교시 열) › 시간표를 고른 뒤 | shared/text/generate.js:164 | web/src/generate/AutoGen.jsx:54 |
-| `generate.mode.hint_target` | 옮길 칸을 누르세요(초록이 안전해요) | 시간표 만들기 › 수정 모드 격자 머리(반 고르개·안내·교시 열) › 시간표를 고른 뒤 | shared/text/generate.js:165 | web/src/generate/AutoGen.jsx:399 |
-| `generate.mode.hint_start` | 칸을 끌어 옮기거나, 눌러 고른 뒤 옮길 칸을 누르세요 | 시간표 만들기 › 수정 모드 격자 머리(반 고르개·안내·교시 열) › 시간표를 고른 뒤 | shared/text/generate.js:166 | web/src/generate/AutoGen.jsx:399 |
-| `generate.mode.period` | 교시 | 시간표 만들기 › 수정 모드 격자 머리(반 고르개·안내·교시 열) › 시간표를 고른 뒤 | shared/text/generate.js:167 | web/src/generate/AutoGen.jsx:403 |
-| `generate.mode_cell.teacher_overlap` | 선생님 겹침 | 시간표 만들기 › 수정 모드 격자 칸 › 겹침이 있거나 교시 수 밖이거나 빈 칸일 때 | shared/text/generate.js:171 | web/src/generate/AutoGen.jsx:427 |
-| `generate.mode_cell.room_overlap` | {낱말:특별실} 겹침 | 시간표 만들기 › 수정 모드 격자 칸 › 겹침이 있거나 교시 수 밖이거나 빈 칸일 때 | shared/text/generate.js:172 | web/src/generate/AutoGen.jsx:427 |
-| `generate.mode_cell.outside` | 교시 수 밖 | 시간표 만들기 › 수정 모드 격자 칸 › 겹침이 있거나 교시 수 밖이거나 빈 칸일 때 | shared/text/generate.js:173 | web/src/generate/AutoGen.jsx:428 |
-| `generate.mode_cell.no_class` | 수업 없음 | 시간표 만들기 › 수정 모드 격자 칸 › 겹침이 있거나 교시 수 밖이거나 빈 칸일 때 | shared/text/generate.js:174 | web/src/generate/AutoGen.jsx:430 |
-| `generate.warn.same_day_confirmed` | 같은 날 시작하는 확정본이 있어요: {이름} | 시간표 만들기 › 확정 › 같은 날 시작하는 확정본이 있을 때의 알림 | shared/text/generate.js:178 | server/routes/generate.js:293 |
-| `generate.overlap.label_teacher` | 선생님 | 시간표 칸 검사 › 겹침·정원 초과 줄 › 시간표를 짜거나 고칠 때(서버·화면 공용) | shared/text/generate.js:182 | shared/overlap.js:100 |
-| `generate.overlap.label_room` | {낱말:특별실} | 시간표 칸 검사 › 겹침·정원 초과 줄 › 시간표를 짜거나 고칠 때(서버·화면 공용) | shared/text/generate.js:183 | shared/overlap.js:101 |
-| `generate.overlap.detail` | {종류} 겹침{둘째} ({요일}요일 {교시}교시{시각}){혼합} | 시간표 칸 검사 › 겹침·정원 초과 줄 › 시간표를 짜거나 고칠 때(서버·화면 공용) | shared/text/generate.js:184 | shared/overlap.js:89 |
-| `generate.overlap.second_mark` | (둘째 선생님) | 시간표 칸 검사 › 겹침·정원 초과 줄 › 시간표를 짜거나 고칠 때(서버·화면 공용) | shared/text/generate.js:185 | shared/overlap.js:89 |
-| `generate.overlap.mixed_note` | — 교시 시각이 없어 교시 번호로 비교함 | 시간표 칸 검사 › 겹침·정원 초과 줄 › 시간표를 짜거나 고칠 때(서버·화면 공용) | shared/text/generate.js:186 | shared/overlap.js:89 |
-| `generate.overlap.room_cap` | {낱말:특별실} 정원 초과 — {수} > 정원 {정원} ({요일}요일 {교시}교시) | 시간표 칸 검사 › 겹침·정원 초과 줄 › 시간표를 짜거나 고칠 때(서버·화면 공용) | shared/text/generate.js:187 | shared/overlap.js:81 |
-| `generate.overlap.cap_classes` | {수}개 반 | 시간표 칸 검사 › 겹침·정원 초과 줄 › 시간표를 짜거나 고칠 때(서버·화면 공용) | shared/text/generate.js:188 | shared/overlap.js:81 |
-| `generate.confirm.violations` | 겹침·알림 {곳}곳 | 시간표 확정 › 확정 전 재확인 창 › 확정 버튼을 누를 때(서버·화면 공용) | shared/text/generate.js:192 | shared/ttConfirm.js:20 |
-| `generate.confirm.empty` | 빈칸 {칸}칸 | 시간표 확정 › 확정 전 재확인 창 › 확정 버튼을 누를 때(서버·화면 공용) | shared/text/generate.js:193 | shared/ttConfirm.js:21 |
-| `generate.confirm.outside` | 교시 수 밖에 있는 칸 {칸}칸 | 시간표 확정 › 확정 전 재확인 창 › 확정 버튼을 누를 때(서버·화면 공용) | shared/text/generate.js:173 | shared/ttConfirm.js:22 |
-| `generate.confirm.text` | 「{이름}」(을/를) {날짜}부터 확정해요.{끝말} | 시간표 확정 › 확정 전 재확인 창 › 확정 버튼을 누를 때(서버·화면 공용) | shared/text/generate.js:195 | shared/ttConfirm.js:23 |
-| `generate.confirm.left` | {목록}이 남아 있어요. 그래도 확정할까요? | 시간표 확정 › 확정 전 재확인 창 › 확정 버튼을 누를 때(서버·화면 공용) | shared/text/generate.js:196 | shared/ttConfirm.js:23 |
-| `generate.confirm.clean` | 확정하면 선생님 화면에 떠요. | 시간표 확정 › 확정 전 재확인 창 › 확정 버튼을 누를 때(서버·화면 공용) | shared/text/generate.js:197 | shared/ttConfirm.js:23 |
+| `generate.gen_relax.result_note` | 규칙을 끄고 만든 결과예요 (빠진 것: {목록}). 저장된 설정은 그대로예요. | 시간표 만들기 › 자동 생성 옵션 줄 아래 › 「규칙 없이 대강 만들기」 단추 · 접힌 「이번 생성에 쓸 것」 · 규칙을 끄고 만든 결과 줄 | shared/text/generate.js:73 | web/src/generate/AutoGen.jsx:226 |
+| `generate.gen_warn.grade` | {학년}학년 | 시간표 만들기 › 만들기 전 점검 줄 › 점심 자리가 없는 학년·시수가 교시보다 많은 반·반이 없을 때 | shared/text/generate.js:77 | web/src/generate/AutoGen.jsx:40 |
+| `generate.gen_warn.no_lunch` | {학년}은 점심 자리가 비어 점심 규칙을 건너뛰어요. 「학교 자료 › 학교 기본」의 학년별 교시·점심에서 「점심은 몇 교시 뒤」를 넣으면 적용돼요. | 시간표 만들기 › 만들기 전 점검 줄 › 점심 자리가 없는 학년·시수가 교시보다 많은 반·반이 없을 때 | shared/text/generate.js:78 | web/src/generate/AutoGen.jsx:40 |
+| `generate.gen_warn.over_item` | {학년}-{반} 시수 {시수} > 한 주 교시 {교시} | 시간표 만들기 › 만들기 전 점검 줄 › 점심 자리가 없는 학년·시수가 교시보다 많은 반·반이 없을 때 | shared/text/generate.js:79 | web/src/generate/AutoGen.jsx:41 |
+| `generate.gen_warn.over_line` | {목록} — 다 못 놓을 수 있어요. 시수표나 「학교 자료 › 학교 기본」의 교시 수(요일마다 다르게)를 확인하세요. | 시간표 만들기 › 만들기 전 점검 줄 › 점심 자리가 없는 학년·시수가 교시보다 많은 반·반이 없을 때 | shared/text/generate.js:80 | web/src/generate/AutoGen.jsx:41 |
+| `generate.gen_warn.no_class` | 「학교 자료」 메뉴에서 반을 먼저 만드세요. | 시간표 만들기 › 만들기 전 점검 줄 › 점심 자리가 없는 학년·시수가 교시보다 많은 반·반이 없을 때 | shared/text/generate.js:81 | web/src/generate/AutoGen.jsx:210 |
+| `generate.gen_warn.no_lines` | 시수표에 줄이 없어서 만들 수 없어요. 「학교 자료」 메뉴에서 시수를 먼저 넣으세요. | 시간표 만들기 › 만들기 전 점검 줄 › 점심 자리가 없는 학년·시수가 교시보다 많은 반·반이 없을 때 | shared/text/generate.js:82 | web/src/generate/AutoGen.jsx:211 |
+| `generate.gen_warn_fix.class` | {학년}-{반} 시수 고치기 | 시간표 만들기 › 만들기 전 점검 줄 › 시수가 교시보다 많은 반 옆 단추 · 시수표를 열 수 있는 사람에게만 | shared/text/generate.js:86 | web/src/generate/OverFix.jsx:13 |
+| `generate.gen_run.start` | 자동 생성 (후보 {개수}개 · 최대 {초}초) | 시간표 만들기 › 자동 생성 단추·중단된 생성 상자 › 늘 · 중단된 생성이 남아 있을 때 | shared/text/generate.js:90 | web/src/generate/AutoGen.jsx:42 |
+| `generate.gen_run.prev` | 앞 시안 | 시간표 만들기 › 자동 생성 단추·중단된 생성 상자 › 늘 · 중단된 생성이 남아 있을 때 | shared/text/generate.js:91 | web/src/generate/AutoGen.jsx:192 |
+| `generate.gen_run.next` | 다음 시안 | 시간표 만들기 › 자동 생성 단추·중단된 생성 상자 › 늘 · 중단된 생성이 남아 있을 때 | shared/text/generate.js:92 | web/src/generate/AutoGen.jsx:193 |
+| `generate.gen_run.paused_title` | 중단된 생성이 있어요 | 시간표 만들기 › 자동 생성 단추·중단된 생성 상자 › 늘 · 중단된 생성이 남아 있을 때 | shared/text/generate.js:93 | web/src/generate/AutoGen.jsx:205 |
+| `generate.gen_run.paused_line` | {시각} · 후보 {한것}/{전체}개까지 만들었어요. | 시간표 만들기 › 자동 생성 단추·중단된 생성 상자 › 늘 · 중단된 생성이 남아 있을 때 | shared/text/generate.js:94 | web/src/generate/AutoGen.jsx:43 |
+| `generate.gen_run.resume` | 이어서 하기 | 시간표 만들기 › 자동 생성 단추·중단된 생성 상자 › 늘 · 중단된 생성이 남아 있을 때 | shared/text/generate.js:95 | web/src/generate/AutoGen.jsx:207 |
+| `generate.gen_run.discard` | 버리기 | 시간표 만들기 › 자동 생성 단추·중단된 생성 상자 › 늘 · 중단된 생성이 남아 있을 때 | shared/text/generate.js:96 | web/src/generate/AutoGen.jsx:207 |
+| `generate.gen_run.stop` | 멈추기 | 시간표 만들기 › 자동 생성 단추·중단된 생성 상자 › 늘 · 중단된 생성이 남아 있을 때 | shared/text/generate.js:97 | web/src/generate/AutoGen.jsx:212 |
+| `generate.gen_run.worker_dead` | 만드는 도중에 멈췄어요. 지금까지 만든 것이 있으면 「이어서 하기」로 이어요. | 시간표 만들기 › 자동 생성 단추·중단된 생성 상자 › 늘 · 중단된 생성이 남아 있을 때 | shared/text/generate.js:98 | web/src/generate/AutoGen.jsx:123 |
+| `generate.gen_run.worker_error` | 만드는 도중에 문제가 생겨 멈췄어요. 다시 눌러 보시고, 같으면 기관 관리자에게 알려 주세요. | 시간표 만들기 › 자동 생성 단추·중단된 생성 상자 › 늘 · 중단된 생성이 남아 있을 때 | shared/text/generate.js:99 | web/src/generate/AutoGen.jsx:131 |
+| `generate.gen_cand.rank` | {순위}순위 / {전체} | 시간표 만들기 › 후보 결과 배지·알림 줄 › 자동 생성이 끝난 뒤 | shared/text/generate.js:103 | web/src/generate/AutoGen.jsx:44 |
+| `generate.gen_cand.hard` | 못 놓은 시수 {수} | 시간표 만들기 › 후보 결과 배지·알림 줄 › 자동 생성이 끝난 뒤 | shared/text/generate.js:104 | web/src/generate/AutoGen.jsx:218 |
+| `generate.gen_cand.rr` | 진도 맞춤 어긋남 {수} | 시간표 만들기 › 후보 결과 배지·알림 줄 › 자동 생성이 끝난 뒤 | shared/text/generate.js:105 | web/src/generate/AutoGen.jsx:219 |
+| `generate.gen_cand.gaps` | 반 가운데 빈 교시 {수} | 시간표 만들기 › 후보 결과 배지·알림 줄 › 자동 생성이 끝난 뒤 | shared/text/generate.js:106 | web/src/generate/AutoGen.jsx:220 |
+| `generate.gen_cand.soft` | 권장 점수 {수} (낮을수록 좋음) | 시간표 만들기 › 후보 결과 배지·알림 줄 › 자동 생성이 끝난 뒤 | shared/text/generate.js:107 | web/src/generate/AutoGen.jsx:221 |
+| `generate.gen_cand.elapsed` | {초}초 · {시각} | 시간표 만들기 › 후보 결과 배지·알림 줄 › 자동 생성이 끝난 뒤 | shared/text/generate.js:108 | web/src/generate/AutoGen.jsx:45 |
+| `generate.gen_cand.unplaced` | 못 놓은 수업 {개수}개 — 저장한 뒤 고치기 모드에서 손으로 넣으세요. | 시간표 만들기 › 후보 결과 배지·알림 줄 › 자동 생성이 끝난 뒤 | shared/text/generate.js:109 | web/src/generate/AutoGen.jsx:227 |
+| `generate.gen_cand.room_day` | 섞인 날 {섞인} · 방을 나눠 쓴 날 {나눔} | 시간표 만들기 › 후보 결과 배지·알림 줄 › 자동 생성이 끝난 뒤 | shared/text/generate.js:110 | web/src/generate/genNotes.js:31 |
+| `generate.gen_cand.room_day_floor` | 이 가운데 {날}일은 이 학교 시수로는 더 줄일 수 없는 날이에요 | 시간표 만들기 › 후보 결과 배지·알림 줄 › 자동 생성이 끝난 뒤 | shared/text/generate.js:111 | web/src/generate/genNotes.js:42 |
+| `generate.gen_cand.skipped` | 시수표에서 덜 채운 줄 {개수}개는 빼고 만들었어요. | 시간표 만들기 › 후보 결과 배지·알림 줄 › 자동 생성이 끝난 뒤 | shared/text/generate.js:112 | web/src/generate/AutoGen.jsx:230 |
+| `generate.gen_save.name_label` | 시안 이름 | 시간표 만들기 › 후보 결과 아래 시안 저장 줄 › 자동 생성이 끝난 뒤 · 저장 단추를 누른 뒤 알림 | shared/text/generate.js:116 | web/src/generate/AutoGen.jsx:232 |
+| `generate.gen_save.name_ph` | 예: 2학기 자동 1 | 시간표 만들기 › 후보 결과 아래 시안 저장 줄 › 자동 생성이 끝난 뒤 · 저장 단추를 누른 뒤 알림 | shared/text/generate.js:117 | (grep 0건) |
+| `generate.gen_save.default_name` | 시안 {번호} ({날짜}) | 시간표 만들기 › 후보 결과 아래 시안 저장 줄 › 자동 생성이 끝난 뒤 · 저장 단추를 누른 뒤 알림 | shared/text/generate.js:118 | web/src/generate/draftName.js:11 · web/src/generate/draftName.js:14 |
+| `generate.gen_save.relaxed_suffix` |  · 규칙 끔 | 시간표 만들기 › 후보 결과 아래 시안 저장 줄 › 자동 생성이 끝난 뒤 · 저장 단추를 누른 뒤 알림 | shared/text/generate.js:119 | web/src/generate/draftName.js:6 |
+| `generate.gen_save.save` | 이 시안 저장 | 시간표 만들기 › 후보 결과 아래 시안 저장 줄 › 자동 생성이 끝난 뒤 · 저장 단추를 누른 뒤 알림 | shared/text/generate.js:120 | web/src/generate/AutoGen.jsx:233 |
+| `generate.gen_save.saved` | 「{이름}」 시안으로 저장했어요 | 시간표 만들기 › 후보 결과 아래 시안 저장 줄 › 자동 생성이 끝난 뒤 · 저장 단추를 누른 뒤 알림 | shared/text/generate.js:121 | web/src/generate/AutoGen.jsx:38 |
+| `generate.gen_save.fix_class` | {학년}-{반} 이 반 고치기 | 시간표 만들기 › 후보 결과 아래 시안 저장 줄 › 자동 생성이 끝난 뒤 · 저장 단추를 누른 뒤 알림 | shared/text/generate.js:122 | web/src/generate/AutoGen.jsx:167 |
+| `generate.gen_save.saved_alerts` | 알림 {개수}건 | 시간표 만들기 › 후보 결과 아래 시안 저장 줄 › 자동 생성이 끝난 뒤 · 저장 단추를 누른 뒤 알림 | shared/text/generate.js:123 | web/src/generate/AutoGen.jsx:38 |
+| `generate.gen_save.dropped` | 같은 칸이 겹친 {개수}칸은 빼고 저장했어요 ({위치}) | 시간표 만들기 › 후보 결과 아래 시안 저장 줄 › 자동 생성이 끝난 뒤 · 저장 단추를 누른 뒤 알림 | shared/text/generate.js:124 | server/routes/generate.js:114 |
+| `generate.gen_save.dropped_ref` | 이 학기 것이 아닌 반·없는 선생님·{낱말:교과}(이/가) 걸린 {개수}칸은 빼고 저장했어요 ({위치}) | 시간표 만들기 › 후보 결과 아래 시안 저장 줄 › 자동 생성이 끝난 뒤 · 저장 단추를 누른 뒤 알림 | shared/text/generate.js:125 | server/routes/generate.js:115 |
+| `generate.gen_save.dropped_class` | {학년}-{반} | 시간표 만들기 › 후보 결과 아래 시안 저장 줄 › 자동 생성이 끝난 뒤 · 저장 단추를 누른 뒤 알림 | shared/text/generate.js:126 | server/routes/generate.js:106 |
+| `generate.gen_save.dropped_at` | {반} {요일}요일 {교시}교시 | 시간표 만들기 › 후보 결과 아래 시안 저장 줄 › 자동 생성이 끝난 뒤 · 저장 단추를 누른 뒤 알림 | shared/text/generate.js:127 | server/routes/generate.js:108 |
+| `generate.gen_save.dropped_more` |  외 | 시간표 만들기 › 후보 결과 아래 시안 저장 줄 › 자동 생성이 끝난 뒤 · 저장 단추를 누른 뒤 알림 | shared/text/generate.js:128 | server/routes/generate.js:109 |
+| `generate.drafts.pick_label` | 저장한 시간표 (고치기 모드) | 시간표 만들기 › 저장한 시간표 고르개 › 저장한 시간표가 있을 때 | shared/text/generate.js:132 | web/src/generate/AutoGen.jsx:289 |
+| `generate.drafts.pick_ph` | 고르세요 | 시간표 만들기 › 저장한 시간표 고르개 › 저장한 시간표가 있을 때 | shared/text/generate.js:133 | web/src/generate/AutoGen.jsx:289 |
+| `generate.drafts.item` | {이름} ({상태}{시작}) | 시간표 만들기 › 저장한 시간표 고르개 › 저장한 시간표가 있을 때 | shared/text/generate.js:134 | web/src/generate/AutoGen.jsx:53 |
+| `generate.drafts.item_from` | {날짜}부터 | 시간표 만들기 › 저장한 시간표 고르개 › 저장한 시간표가 있을 때 | shared/text/generate.js:135 | web/src/generate/AutoGen.jsx:51 |
+| `generate.drafts.item_until` |  ~ {날짜}까지 | 시간표 만들기 › 저장한 시간표 고르개 › 저장한 시간표가 있을 때 | shared/text/generate.js:136 | web/src/generate/AutoGen.jsx:50 |
+| `generate.drafts_confirm.start_label` | 적용 시작일 | 시간표 만들기 › 저장한 시간표 확정 줄(적용 시작일·확정 단추) › 시안을 고른 뒤 확정할 때 | shared/text/generate.js:140 | web/src/generate/AutoGen.jsx:297 |
+| `generate.drafts_confirm.end_label` | 끝나는 날(비우면 계속) | 시간표 만들기 › 저장한 시간표 확정 줄(적용 시작일·확정 단추) › 시안을 고른 뒤 확정할 때 | shared/text/generate.js:141 | web/src/generate/AutoGen.jsx:298 |
+| `generate.drafts_confirm.confirm_ask` | 「{이름}」(을/를) {날짜}부터 확정해요. 확정하면 선생님 화면에 떠요. | 시간표 만들기 › 저장한 시간표 확정 줄(적용 시작일·확정 단추) › 시안을 고른 뒤 확정할 때 | shared/text/generate.js:142 | web/src/generate/AutoGen.jsx:54 |
+| `generate.drafts_confirm.confirm_ask_until` | 「{이름}」(을/를) {날짜}부터 {끝날}까지 확정해요. 확정하면 선생님 화면에 떠요. | 시간표 만들기 › 저장한 시간표 확정 줄(적용 시작일·확정 단추) › 시안을 고른 뒤 확정할 때 | shared/text/generate.js:143 | web/src/generate/AutoGen.jsx:54 |
+| `generate.drafts_confirm.confirm` | 확정 | 시간표 만들기 › 저장한 시간표 확정 줄(적용 시작일·확정 단추) › 시안을 고른 뒤 확정할 때 | shared/text/generate.js:144 | web/src/generate/AutoGen.jsx:300 · web/src/generate/AutoGen.jsx:304 |
+| `generate.drafts_confirm.confirmed` | 확정했어요. | 시간표 만들기 › 저장한 시간표 확정 줄(적용 시작일·확정 단추) › 시안을 고른 뒤 확정할 때 | shared/text/generate.js:145 | web/src/generate/AutoGen.jsx:302 |
+| `generate.drafts_move.ask` | 확정된 시간표예요. 그래도 옮길까요? | 시간표 만들기 › 수정 모드 칸 옮기기 › 칸을 옮길 때(확정된 시간표 확인창 · 옮긴 뒤 알림) | shared/text/generate.js:149 | web/src/generate/AutoGen.jsx:278 |
+| `generate.drafts_move.yes` | 옮기기 | 시간표 만들기 › 수정 모드 칸 옮기기 › 칸을 옮길 때(확정된 시간표 확인창 · 옮긴 뒤 알림) | shared/text/generate.js:150 | web/src/generate/AutoGen.jsx:278 |
+| `generate.drafts_move.done` | 옮겼어요. | 시간표 만들기 › 수정 모드 칸 옮기기 › 칸을 옮길 때(확정된 시간표 확인창 · 옮긴 뒤 알림) | shared/text/generate.js:151 | web/src/generate/AutoGen.jsx:280 |
+| `generate.drafts_move.done_with` | 옮겼어요. {목록} | 시간표 만들기 › 수정 모드 칸 옮기기 › 칸을 옮길 때(확정된 시간표 확인창 · 옮긴 뒤 알림) | shared/text/generate.js:152 | web/src/generate/AutoGen.jsx:46 |
+| `generate.drafts_edit.go_grid` | 시간표 격자에서 고치기 | 시간표 만들기 › 저장한 시간표 확정 풀기·복제·지우기 단추 › 시간표를 고른 뒤 | shared/text/generate.js:156 | web/src/generate/AutoGen.jsx:166 · web/src/generate/AutoGen.jsx:315 |
+| `generate.drafts_edit.no_undo` | 여기서 옮긴 칸은 되돌릴 수 없어요. 되돌리기가 필요하면 시간표 격자에서 고쳐요. | 시간표 만들기 › 저장한 시간표 확정 풀기·복제·지우기 단추 › 시간표를 고른 뒤 | shared/text/generate.js:157 | web/src/generate/AutoGen.jsx:316 |
+| `generate.drafts_edit.unconfirm_ask` | 확정을 풀고 시안으로 돌릴까요? | 시간표 만들기 › 저장한 시간표 확정 풀기·복제·지우기 단추 › 시간표를 고른 뒤 | shared/text/generate.js:158 | web/src/generate/AutoGen.jsx:307 |
+| `generate.drafts_edit.unconfirm` | 확정 풀기 | 시간표 만들기 › 저장한 시간표 확정 풀기·복제·지우기 단추 › 시간표를 고른 뒤 | shared/text/generate.js:159 | web/src/generate/AutoGen.jsx:307 |
+| `generate.drafts_edit.copy_label` | 복제 이름 | 시간표 만들기 › 저장한 시간표 확정 풀기·복제·지우기 단추 › 시간표를 고른 뒤 | shared/text/generate.js:160 | web/src/generate/AutoGen.jsx:309 |
+| `generate.drafts_edit.copy_default` | {이름} 사본 | 시간표 만들기 › 저장한 시간표 확정 풀기·복제·지우기 단추 › 시간표를 고른 뒤 | shared/text/generate.js:161 | web/src/generate/AutoGen.jsx:309 · web/src/generate/AutoGen.jsx:310 |
+| `generate.drafts_edit.copy` | 복제 | 시간표 만들기 › 저장한 시간표 확정 풀기·복제·지우기 단추 › 시간표를 고른 뒤 | shared/text/generate.js:162 | web/src/generate/AutoGen.jsx:310 |
+| `generate.drafts_edit.delete_lead` | 이 시간표({상태})를 지워요. | 시간표 만들기 › 저장한 시간표 확정 풀기·복제·지우기 단추 › 시간표를 고른 뒤 | shared/text/generate.js:163 | web/src/generate/AutoGen.jsx:55 |
+| `generate.drafts_edit.delete_lead_confirmed` | 확정된 시간표라 선생님 화면에서도 사라져요. | 시간표 만들기 › 저장한 시간표 확정 풀기·복제·지우기 단추 › 시간표를 고른 뒤 | shared/text/generate.js:164 | web/src/generate/AutoGen.jsx:55 |
+| `generate.drafts_edit.delete` | 지우기 | 시간표 만들기 › 저장한 시간표 확정 풀기·복제·지우기 단추 › 시간표를 고른 뒤 | shared/text/generate.js:165 | web/src/generate/AutoGen.jsx:312 |
+| `generate.mode.class_label` | 반 | 시간표 만들기 › 수정 모드 격자 머리(반 고르개·안내·교시 열) › 시간표를 고른 뒤 | shared/text/generate.js:169 | web/src/generate/AutoGen.jsx:411 |
+| `generate.mode.class_option` | {학년}학년 {반}반 | 시간표 만들기 › 수정 모드 격자 머리(반 고르개·안내·교시 열) › 시간표를 고른 뒤 | shared/text/generate.js:170 | web/src/generate/AutoGen.jsx:56 |
+| `generate.mode.hint_target` | 옮길 칸을 누르세요(초록이 안전해요) | 시간표 만들기 › 수정 모드 격자 머리(반 고르개·안내·교시 열) › 시간표를 고른 뒤 | shared/text/generate.js:171 | web/src/generate/AutoGen.jsx:412 |
+| `generate.mode.hint_start` | 칸을 끌어 옮기거나, 눌러 고른 뒤 옮길 칸을 누르세요 | 시간표 만들기 › 수정 모드 격자 머리(반 고르개·안내·교시 열) › 시간표를 고른 뒤 | shared/text/generate.js:172 | web/src/generate/AutoGen.jsx:412 |
+| `generate.mode.period` | 교시 | 시간표 만들기 › 수정 모드 격자 머리(반 고르개·안내·교시 열) › 시간표를 고른 뒤 | shared/text/generate.js:173 | web/src/generate/AutoGen.jsx:416 |
+| `generate.mode_cell.teacher_overlap` | 선생님 겹침 | 시간표 만들기 › 수정 모드 격자 칸 › 겹침이 있거나 교시 수 밖이거나 빈 칸일 때 | shared/text/generate.js:177 | web/src/generate/AutoGen.jsx:440 |
+| `generate.mode_cell.room_overlap` | {낱말:특별실} 겹침 | 시간표 만들기 › 수정 모드 격자 칸 › 겹침이 있거나 교시 수 밖이거나 빈 칸일 때 | shared/text/generate.js:178 | web/src/generate/AutoGen.jsx:440 |
+| `generate.mode_cell.outside` | 교시 수 밖 | 시간표 만들기 › 수정 모드 격자 칸 › 겹침이 있거나 교시 수 밖이거나 빈 칸일 때 | shared/text/generate.js:179 | web/src/generate/AutoGen.jsx:441 |
+| `generate.mode_cell.no_class` | 수업 없음 | 시간표 만들기 › 수정 모드 격자 칸 › 겹침이 있거나 교시 수 밖이거나 빈 칸일 때 | shared/text/generate.js:180 | web/src/generate/AutoGen.jsx:443 |
+| `generate.warn.same_day_confirmed` | 같은 날 시작하는 확정본이 있어요: {이름} | 시간표 만들기 › 확정 › 같은 날 시작하는 확정본이 있을 때의 알림 | shared/text/generate.js:184 | server/routes/generate.js:298 |
+| `generate.err.ends_before_start` | 끝나는 날은 시작일과 같거나 뒤여야 해요. | 시간표 만들기 › 확정 › 끝나는 날을 시작일보다 앞으로 적었을 때 | shared/text/generate.js:188 | server/routes/generate.js:288 |
+| `generate.overlap.label_teacher` | 선생님 | 시간표 칸 검사 › 겹침·정원 초과 줄 › 시간표를 짜거나 고칠 때(서버·화면 공용) | shared/text/generate.js:192 | shared/overlap.js:100 |
+| `generate.overlap.label_room` | {낱말:특별실} | 시간표 칸 검사 › 겹침·정원 초과 줄 › 시간표를 짜거나 고칠 때(서버·화면 공용) | shared/text/generate.js:193 | shared/overlap.js:101 |
+| `generate.overlap.detail` | {종류} 겹침{둘째} ({요일}요일 {교시}교시{시각}){혼합} | 시간표 칸 검사 › 겹침·정원 초과 줄 › 시간표를 짜거나 고칠 때(서버·화면 공용) | shared/text/generate.js:194 | shared/overlap.js:89 |
+| `generate.overlap.second_mark` | (둘째 선생님) | 시간표 칸 검사 › 겹침·정원 초과 줄 › 시간표를 짜거나 고칠 때(서버·화면 공용) | shared/text/generate.js:195 | shared/overlap.js:89 |
+| `generate.overlap.mixed_note` | — 교시 시각이 없어 교시 번호로 비교함 | 시간표 칸 검사 › 겹침·정원 초과 줄 › 시간표를 짜거나 고칠 때(서버·화면 공용) | shared/text/generate.js:196 | shared/overlap.js:89 |
+| `generate.overlap.room_cap` | {낱말:특별실} 정원 초과 — {수} > 정원 {정원} ({요일}요일 {교시}교시) | 시간표 칸 검사 › 겹침·정원 초과 줄 › 시간표를 짜거나 고칠 때(서버·화면 공용) | shared/text/generate.js:197 | shared/overlap.js:81 |
+| `generate.overlap.cap_classes` | {수}개 반 | 시간표 칸 검사 › 겹침·정원 초과 줄 › 시간표를 짜거나 고칠 때(서버·화면 공용) | shared/text/generate.js:198 | shared/overlap.js:81 |
+| `generate.confirm.violations` | 겹침·알림 {곳}곳 | 시간표 확정 › 확정 전 재확인 창 › 확정 버튼을 누를 때(서버·화면 공용) | shared/text/generate.js:202 | shared/ttConfirm.js:20 |
+| `generate.confirm.empty` | 빈칸 {칸}칸 | 시간표 확정 › 확정 전 재확인 창 › 확정 버튼을 누를 때(서버·화면 공용) | shared/text/generate.js:203 | shared/ttConfirm.js:21 |
+| `generate.confirm.outside` | 교시 수 밖에 있는 칸 {칸}칸 | 시간표 확정 › 확정 전 재확인 창 › 확정 버튼을 누를 때(서버·화면 공용) | shared/text/generate.js:179 | shared/ttConfirm.js:22 |
+| `generate.confirm.text` | 「{이름}」(을/를) {날짜}부터 확정해요.{끝말} | 시간표 확정 › 확정 전 재확인 창 › 확정 버튼을 누를 때(서버·화면 공용) | shared/text/generate.js:205 | shared/ttConfirm.js:23 |
+| `generate.confirm.text_until` | 「{이름}」(을/를) {날짜}부터 {끝날}까지 확정해요.{끝말} | 시간표 확정 › 확정 전 재확인 창 › 확정 버튼을 누를 때(서버·화면 공용) | shared/text/generate.js:206 | shared/ttConfirm.js:23 |
+| `generate.confirm.left` | {목록}이 남아 있어요. 그래도 확정할까요? | 시간표 확정 › 확정 전 재확인 창 › 확정 버튼을 누를 때(서버·화면 공용) | shared/text/generate.js:207 | shared/ttConfirm.js:23 |
+| `generate.confirm.clean` | 확정하면 선생님 화면에 떠요. | 시간표 확정 › 확정 전 재확인 창 › 확정 버튼을 누를 때(서버·화면 공용) | shared/text/generate.js:208 | shared/ttConfirm.js:23 |
