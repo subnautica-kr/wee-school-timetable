@@ -7,6 +7,7 @@ import { downloadTemp } from './csv.js';
 import { useDelete } from '../DeleteDialog.jsx';
 import { deleteOrgBlock } from '../deleteDialog.js';
 import AdminAccounts from './AdminAccounts.jsx';
+import { useConfirm } from '../Confirm.jsx';
 import { useLastAdmin } from './LastAdminAsk.jsx';
 import { forcePath } from './forceView.js';
 
@@ -32,6 +33,7 @@ export default function AdminOrgs() {
   const [concForm, setConcForm] = useState({ loginId: '', role: ROLE.STAFF });
   const [reset, setReset] = useState(null); // { org, admins }
   const [del, delBox] = useDelete();
+  const [ask, confirmBox] = useConfirm();
   const [, askBox, guarded] = useLastAdmin();
 
   const load = () => api('GET', '/admin/orgs').then(setOrgs).catch((e) => setErr(e.message));
@@ -98,6 +100,7 @@ export default function AdminOrgs() {
   return (
     <Stack>
       {delBox}
+      {confirmBox}
       {askBox}
       <Title order={4}>{t('admin.orgs.title')}</Title>
       {err && <Alert color="red">{err}</Alert>}
@@ -166,7 +169,7 @@ export default function AdminOrgs() {
               <Text>{a.name} ({a.loginId})</Text>
               <Group gap="xs">
                 <Button size="xs" color="red" variant="light" onClick={() => doReset(a)}>{t('admin.orgs.reset')}</Button>
-                <Button size="xs" variant="default" title={t('admin.orgs.demote_hint')} onClick={() => demote(a)}>{t('admin.orgs.demote')}</Button>
+                <Button size="xs" variant="default" title={t('admin.orgs.demote_hint')} onClick={async () => { if (await ask(t('admin.orgs.demote_ask', { 이름: a.name }), { yes: t('admin.orgs.demote_yes') })) demote(a); }}>{t('admin.orgs.demote')}</Button>
                 <Button size="xs" color="red" variant="outline" onClick={() => askDeleteUser(a)}>{t('admin.orgs.delete_account')}</Button>
               </Group>
             </Group>

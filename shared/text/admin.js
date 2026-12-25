@@ -181,6 +181,8 @@ export default {
     "no_admin": "관리자가 없어요. 「첫 관리자 만들기」를 쓰세요.",
     "reset": "초기화",
     "demote": "관리자에서 빼기",
+    "demote_ask": "{이름}님을 이 기관 관리자에서 뺄까요? 계정은 남고 관리자 자리만 없어져요.",
+    "demote_yes": "관리자에서 빼기",
     "demote_hint": "계정은 남고 이 기관 관리자 자리만 없어져요",
     "delete_account": "계정 지우기",
     "temp_pw": "임시 비밀번호",

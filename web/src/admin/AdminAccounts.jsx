@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Badge, Button, Group, Stack, Switch, Table, Text, TextInput, Title } from '@mantine/core';
 import { api } from '../api.js';
 import { t } from '../T.jsx';
+import { useConfirm } from '../Confirm.jsx';
 import { USER_STATUS } from '../../../shared/codes.js';
 
 // 총괄관리자 계정 영역(T-1326) — 소속 없는 계정 · 기관 관리자 없는 학교 · 가입 감시(캡차 스위치) · 계정 잠금 · 연락처.
@@ -16,6 +17,7 @@ export default function AdminAccounts() {
   const [watch, setWatch] = useState(null);
   const [contact, setContact] = useState('');
   const [err, setErr] = useState('');
+  const [ask, askBox] = useConfirm();
 
   const load = () => Promise.all([
     api('GET', '/admin/accounts/unlinked').then(setUnlinked),
@@ -30,9 +32,9 @@ export default function AdminAccounts() {
   };
 
   const lockVars = (u) => ({ 아이디: u.loginId }); // 문구-예외: 문구 변수 이름
-  const toggleLock = (u) => {
+  const toggleLock = async (u) => {
     const locked = u.status === USER_STATUS.LOCKED;
-    if (!locked && !window.confirm(t('admin.accounts.lock_ask', lockVars(u)))) return;
+    if (!locked && !(await ask(t('admin.accounts.lock_ask', lockVars(u))))) return;
     run(() => api('POST', `/admin/users/${u.userId}/${locked ? 'unlock' : 'lock'}`));
   };
   const setCaptcha = (on) => run(() => api('PUT', '/admin/signup-captcha', { on }));
@@ -40,6 +42,7 @@ export default function AdminAccounts() {
 
   return (
     <Stack mt="lg">
+      {askBox}
       <Title order={4}>{t('admin.accounts.title')}</Title>
       {err && <Alert color="red">{err}</Alert>}
 
