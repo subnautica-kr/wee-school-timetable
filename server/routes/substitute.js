@@ -265,7 +265,15 @@ export function substituteRouter(pool, opts = {}) {
       if (!up.rowCount) return fail(res, 409, 'operations.err.sub_taken');
       await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: allowReassign ? 'substitute.assign' : 'substitute.take', table: 'substitute', rowId: s.id, before: { status: s.status, taken: s.taken_membership_id ?? s.taken_outside_name }, after: { taken: membershipId ?? outsideName, grade } });
       const when = { 날짜: s.on_date, 교시: s.period, 반: roomOf(s) };
-      if (allowReassign) await sendTo(req, membershipId, NOTIFY_KIND.SUB_ASSIGNED, 'notify.sub.assigned', when);
+      if (allowReassign) {
+        const actor = await me(req);
+        const mine = (id) => actor && Number(actor.id) === Number(id);
+        if (membershipId) await sendTo(req, membershipId, NOTIFY_KIND.SUB_ASSIGNED, 'notify.sub.assigned', when);
+        // 먼저 맡았던 분께(같은 분께 다시 지정이거나 본인이 바꾼 것이면 안 알림)
+        if (s.taken_membership_id && Number(s.taken_membership_id) !== Number(membershipId) && !mine(s.taken_membership_id)) await sendTo(req, s.taken_membership_id, NOTIFY_KIND.SUB_RELEASED, 'notify.sub.moved', when);
+        // 결강을 올린 분께 누가 오는지(본인이 지정한 것이면 안 알림)
+        if (!mine(s.absent_membership_id)) await sendTo(req, s.absent_membership_id, NOTIFY_KIND.SUB_TAKEN, 'notify.sub.taken', { ...when, 이름: membershipId ? await nameOf(membershipId) : outsideName });
+      }
       else await sendTo(req, s.absent_membership_id, NOTIFY_KIND.SUB_TAKEN, 'notify.sub.taken', { ...when, 이름: await nameOf(membershipId) });
       res.json({ ok: true, grade, warnings });
     } catch (e) { next(e); }
@@ -302,6 +310,8 @@ export function substituteRouter(pool, opts = {}) {
       await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'substitute.release', table: 'substitute', rowId: s.id });
       // 결강을 올린 분에게 알린다(본인이 푼 것이면 안 알림)
       if (!(m && Number(m.id) === Number(s.absent_membership_id))) await sendTo(req, s.absent_membership_id, NOTIFY_KIND.SUB_RELEASED, 'notify.sub.released', { 날짜: s.on_date, 교시: s.period, 반: roomOf(s) });
+      // 먼저 맡았던 분께(본인이 푼 것이면 안 알림 · 명단 밖 이름이면 받을 분이 없다)
+      if (s.taken_membership_id && !(m && Number(m.id) === Number(s.taken_membership_id))) await sendTo(req, s.taken_membership_id, NOTIFY_KIND.SUB_RELEASED, 'notify.sub.unassigned', { 날짜: s.on_date, 교시: s.period, 반: roomOf(s) });
       res.json({ ok: true });
     } catch (e) { next(e); }
   });

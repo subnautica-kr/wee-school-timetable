@@ -354,6 +354,41 @@ test('경로: 동시 맡기 20건 중 1건만 성공 · 후보 등급 · 형평�
     await absC('POST', `${P}/substitutes/${rid}/cancel`);
   });
 
+  await t.test('알림(T-1643): 관리자가 다른 분께 돌리면 먼저 맡은 분·결강자에게 · 관리자가 풀면 먼저 맡은 분에게', async () => {
+    const mk3 = await absC('POST', `${P}/substitutes`, { on_date: NEXT_MON, items: [{ period: 2 }] });
+    assert.equal(mk3.status, 201);
+    const rid = mk3.json.ids[0];
+    const freeC = await client(org, free.login);
+    assert.equal((await freeC('POST', `${P}/substitutes/${rid}/take`)).status, 200);
+    const absTaken = (await newsOf('substitute.taken', await userOf(abs.m))).length;
+    // free 가 맡은 것을 관리자가 bike 에게 돌림 → free 에게 「넘어갔어요」 · 결강자에게 누가 오는지
+    assert.equal((await A('POST', `${P}/substitutes/${rid}/assign`, { membership_id: bike.m })).status, 200);
+    const moved = (await newsOf('substitute.released', await userOf(free.m))).filter((x) => x.text.includes('넘어갔어요'));
+    assert.equal(moved.length, 1);
+    assert.equal(moved[0].audience, 'user');
+    const gotTaken = await newsOf('substitute.taken', await userOf(abs.m));
+    assert.equal(gotTaken.length, absTaken + 1);
+    assert.ok(gotTaken[gotTaken.length - 1].text.includes('bike'));
+    // 같은 분께 다시 지정하면 먼저 맡은 분 알림 없음 · 새로 지정된 분에게는 안 감
+    assert.equal((await A('POST', `${P}/substitutes/${rid}/assign`, { membership_id: bike.m })).status, 200);
+    assert.equal((await newsOf('substitute.released', await userOf(bike.m))).length, 0);
+    // 명단 밖 이름으로 돌림 → bike 에게 「넘어갔어요」 · 결강자에게 그 이름
+    assert.equal((await A('POST', `${P}/substitutes/${rid}/assign`, { outside_name: '옛강사' })).status, 200);
+    assert.equal((await newsOf('substitute.released', await userOf(bike.m))).filter((x) => x.text.includes('넘어갔어요')).length, 1);
+    assert.ok((await newsOf('substitute.taken', await userOf(abs.m))).some((x) => x.text.includes('옛강사')));
+    // 맡은 분이 없던(명단 밖) 줄을 관리자가 풀면 받을 사람이 없어 알림이 늘지 않는다
+    const total = (await newsOf('substitute.released')).length;
+    assert.equal((await A('POST', `${P}/substitutes/${rid}/release`)).status, 200);
+    assert.equal((await newsOf('substitute.released')).length, total + 1); // 결강자에게 가는 기존 알림 하나뿐
+    // 관리자가 bike 이 맡은 것을 풀면 bike 에게
+    assert.equal((await A('POST', `${P}/substitutes/${rid}/assign`, { membership_id: bike.m })).status, 200);
+    assert.equal((await A('POST', `${P}/substitutes/${rid}/release`)).status, 200);
+    const un = (await newsOf('substitute.released', await userOf(bike.m))).filter((x) => x.text.includes('풀렸어요'));
+    assert.equal(un.length, 1);
+    assert.ok(un[0].text.includes('2교시'));
+    await absC('POST', `${P}/substitutes/${rid}/cancel`);
+  });
+
   await t.test('내 시간표: 맡은 보결이 날짜·교시와 함께 온다', async () => {
     const mk2 = await absC('POST', `${P}/substitutes`, { on_date: NEXT_MON, items: [{ period: 2 }] });
     assert.equal(mk2.status, 201);
