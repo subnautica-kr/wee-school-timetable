@@ -2,18 +2,12 @@
 import { useRef, useState } from 'react';
 import { Alert, Anchor, Button, Checkbox, FileButton, Group, List, Modal, Stack, Text } from '@mantine/core';
 import { api } from '../api.js';
+import { saveBlob } from '../download.js';
 import { sheetTitle } from '../school/wholeResult.js';
 import { t } from '../T.jsx';
 import RecentExcel from '../school/RecentExcel.jsx';
 import { pairText } from '../../../shared/sameName.js';
 
-function saveBlob(blob, name) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  a.click();
-  URL.revokeObjectURL(a.href);
-}
 const b64Blob = (b64) => new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: 'application/octet-stream' });
 
 export default function RosterExcel({ base, onDone }) {

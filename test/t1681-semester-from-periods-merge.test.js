@@ -56,3 +56,15 @@ test('되돌리기 notice 를 핀 격자·격자 엑셀 화면이 띄움', () =>
   assert.match(web('grid/GridExcel.jsx'), /out\.notice/);
   assert.match(web('school/SchoolPage.jsx'), /from: need\.body\?\.current\?\.id/);
 });
+
+test('T-1811 교시 저장: lunchAfter·byDay 를 null 로 보내면 키가 지워진다', { skip }, async (tt) => {
+  const { pool, orgId, call, P } = await setupSchoolEnv(tt, 'pn');
+  const stored = async () => (await pool.query(`SELECT period_config FROM org WHERE id = $1`, [orgId])).rows[0].period_config;
+  assert.equal((await call('PUT', `${P}/school/periods`, { grades: { 1: { periods: 5, lunch: '12:00', lunchAfter: 4, byDay: { 3: 3 } } } })).status, 200);
+  const r = await call('PUT', `${P}/school/periods`, { grades: { 1: { periods: 5, lunchAfter: null, byDay: null } } });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  const g = (await stored()).grades[1];
+  assert.equal('lunchAfter' in g, false);
+  assert.equal('byDay' in g, false);
+  assert.equal(g.lunch, '12:00');
+});

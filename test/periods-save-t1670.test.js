@@ -44,3 +44,12 @@ test('화면: 설정을 못 받으면 오류를 보이고 칸을 잠근다', () 
   assert.match(s, /const locked = !admin \|\| !cfg/);
   assert.match(s, /makePeriodsSaver\(api/);
 });
+
+test('T-1811 빈 칸(undefined)은 null 로 나가 JSON 에서 키가 빠지지 않는다', async () => {
+  const f = fake(structuredClone(base));
+  await makePeriodsSaver(f.api, '/x')(gradePatch(1, { lunchAfter: undefined, byDay: undefined, periods: 5 }));
+  assert.equal(f.db.grades[1].lunchAfter, null);
+  assert.equal(f.db.grades[1].byDay, null);
+  assert.equal(f.db.grades[1].periods, 5);
+  assert.equal(JSON.stringify(f.db.grades[1]).includes('"lunchAfter":null'), true);
+});

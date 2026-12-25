@@ -23,6 +23,7 @@ import { dutyOptions, roleLabel, useOrgConfig } from '../orgConfig.js';
 
 const ROLES = [ROLE.ORG_ADMIN, ROLE.STAFF, ROLE.VIEWER];
 import { homeroomView, toggleId, vacatedCounts } from './homeroomView.js';
+import { saveBlob } from '../download.js';
 const STATUS_KEYS = [MEMBER_STATUS.ACTIVE, MEMBER_STATUS.LEAVE, MEMBER_STATUS.TRANSFERRED, MEMBER_STATUS.RETIRED]; // 저장 값 — 화면 낱말은 값이름 으로
 const STATE_USING = '사용 중'; // 문구-예외: 저장 값
 const FIELDS = [['name', t('roster.import_ui.field_name')], ['loginId', t('roster.import_ui.field_login')], ['role', t('roster.import_ui.field_role')], ['duty', t('roster.import_ui.field_duty')]];
@@ -111,11 +112,7 @@ export default function Roster({ orgId, onGoSetup }) {
   const getTemplate = () => run(async () => {
     const res = await fetch(`/api${base}/template`, { credentials: 'same-origin' });
     if (!res.ok) throw new Error(t('roster.import_ui.template_failed'));
-    const url = URL.createObjectURL(await res.blob());
-    const a = document.createElement('a');
-    a.href = url; a.download = t('roster.import_ui.template_file');
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000); // 사파리는 내려받기가 시작되기 전에 주소를 풀면 빈 동작이 된다(BackupButton 과 같은 꼴)
+    saveBlob(await res.blob(), t('roster.import_ui.template_file'));
   });
   const [idErr, setIdErr] = useState(''); // 중복 아이디 안내는 아이디 칸 바로 아래에
   const add = (e) => {

@@ -5,6 +5,7 @@ import { api } from '../api.js';
 import { useConfirm } from '../Confirm.jsx';
 import { t } from '../T.jsx';
 import RecentExcel from '../school/RecentExcel.jsx';
+import { saveBlob } from '../download.js';
 
 export default function GridExcel({ P, tid, name, onDone }) {
   const [open, setOpen] = useState(false);
@@ -26,10 +27,7 @@ export default function GridExcel({ P, tid, name, onDone }) {
   const download = () => run(async () => {
     const res = await fetch(`/api${base}`, { credentials: 'same-origin' });
     if (!res.ok) throw new Error(t('grid.excel_err.no_timetable'));
-    const url = URL.createObjectURL(await res.blob());
-    const a = document.createElement('a');
-    a.href = url; a.download = t('grid.excel.file', { 이름: name }); a.click(); // 문구-예외: 문구 변수 이름
-    URL.revokeObjectURL(url);
+    saveBlob(await res.blob(), t('grid.excel.file', { 이름: name })); // 문구-예외: 문구 변수 이름
   });
   const pick = (f) => f && run(async () => {
     setFile(f); setPv(null); setNote('');

@@ -112,9 +112,9 @@ const periodConfig = z.object({
     z.object({
       periods: z.number().int().min(1).max(CEIL.periods),
       lunch: HHMM.nullable().optional(), // 점심 시작 시각 HH:MM
-      lunchAfter: z.number().int().min(0).max(CEIL.periods).optional(), // 몇 교시 뒤
+      lunchAfter: z.number().int().min(0).max(CEIL.periods).nullable().optional(), // 몇 교시 뒤 — null 이면 그 키를 지운다(T-1811)
       times: periodTimes.optional(), // 이 학년만 다른 교시 시각
-      byDay: z.record(z.string().regex(/^[1-7]$/), z.number().int().min(1).max(CEIL.periods)).optional(), // 요일(1=월)별 교시 수 — 비운 요일은 periods(T-1205)
+      byDay: z.record(z.string().regex(/^[1-7]$/), z.number().int().min(1).max(CEIL.periods)).nullable().optional(), // 요일(1=월)별 교시 수 — 비운 요일은 periods(T-1205) · null 이면 그 키를 지운다(T-1811)
     }),
   ),
   times: periodTimes.optional(), // 학교 공통 교시 시각(학년 칸이 없으면 이것)
@@ -317,14 +317,18 @@ export function schoolRouter(pool) {
   r.put('/school/periods', manage, guard(async (req, res) => {
     const p = periodConfig.safeParse(req.body);
     if (!p.success) return bad(res, p.error);
-    // 몸통에 없는 키는 지금 저장된 값을 유지한다(바뀐 칸만 최신 값 위에 얹기) — 학년 칸 안의 키도 같다. 몸통의 null 은 값으로 본다.
+    // 몸통에 없는 키는 지금 저장된 값을 유지한다(바뀐 칸만 최신 값 위에 얹기) — 학년 칸 안의 키도 같다. lunch 의 null 은 값으로 얹고 lunchAfter·byDay 의 null 은 키를 지운다.
     const c = await pool.connect();
     let merged;
     try {
       await c.query('BEGIN');
       const cur = (await c.query(`SELECT period_config FROM org WHERE id = $1 FOR UPDATE`, [req.orgId])).rows[0]?.period_config ?? {};
       merged = { ...cur, ...p.data, grades: { ...(cur.grades ?? {}) } };
-      for (const [g, v] of Object.entries(p.data.grades)) merged.grades[g] = { ...(merged.grades[g] ?? {}), ...v };
+      for (const [g, v] of Object.entries(p.data.grades)) {
+        merged.grades[g] = { ...(merged.grades[g] ?? {}), ...v };
+        // 비우기(T-1811): lunchAfter·byDay 의 null 은 옛 값을 남기지 않고 키를 지운다
+        for (const k of ['lunchAfter', 'byDay']) if (merged.grades[g][k] === null) delete merged.grades[g][k];
+      }
       await c.query(`UPDATE org SET period_config = $2 WHERE id = $1`, [req.orgId, JSON.stringify(merged)]);
       await c.query('COMMIT');
     } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }

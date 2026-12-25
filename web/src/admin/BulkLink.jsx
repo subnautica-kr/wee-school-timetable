@@ -5,6 +5,7 @@ import { t } from '../T.jsx';
 import { useConfirm } from '../Confirm.jsx';
 import { dateText } from './linkView.js';
 import { bulkGroups, bulkRowsOf } from './forceView.js';
+import { saveBlob } from '../download.js';
 
 const skipV = (xs) => ({ 수: xs.length, 이름: xs.map((x) => `${x.name}(${x.text})`).join(', ') }); // 문구-예외: 문구 변수 이름
 const countV = (n) => ({ 수: n }); // 문구-예외: 문구 변수 이름
@@ -35,11 +36,7 @@ export default function BulkLink({ base, lines, onClose: closeNow, onChanged }) 
     try { setInv(await api('POST', `${base}/invites/bulk`, {})); } catch (e) { setErr(e.message); } finally { setBusy(false); }
   };
   const saveXlsx = () => {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([Uint8Array.from(atob(inv.xlsx), (c) => c.charCodeAt(0))], { type: 'application/octet-stream' }));
-    a.download = inv.xlsxName;
-    a.click();
-    URL.revokeObjectURL(a.href);
+    saveBlob(new Blob([Uint8Array.from(atob(inv.xlsx), (c) => c.charCodeAt(0))], { type: 'application/octet-stream' }), inv.xlsxName);
   };
   const run = async () => {
     if (!rows.length) { setErr(t('roster.bulk_link.none_filled')); return; }
