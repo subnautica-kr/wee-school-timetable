@@ -355,7 +355,7 @@ function Basics({ P, admin, seed }) {
       </Table.Tbody></Table>
       <Text fw={600}>{t('school.basics.times_title')}</Text>
       <Text size="sm" c="dimmed">{t('school.basics.lunch_note')}</Text>
-      <TimesTable key={cfg ? 'ready' : 'wait'} n={maxP} times={cfg?.times} disabled={locked} onSave={(t) => run(() => saveTimes(t))()} />
+      <TimesTable key={cfg ? `ready:${maxP}` : 'wait'} n={maxP} times={cfg?.times} disabled={locked} onSave={(t) => run(() => saveTimes(t))()} />
       {delBox}
       <SpecialRooms P={P} admin={admin} seed={seed} onSaved={() => setError('')} />
       <Subjects P={P} admin={admin} />
