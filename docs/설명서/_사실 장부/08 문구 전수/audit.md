@@ -1,4 +1,4 @@
-# 문구 전수 — audit (178줄)
+# 문구 전수 — audit (187줄)
 
 > 기계 추출(/tmp/t1607/dump.mjs · 레포 밖 · T-1607 에서 다시 뽑음). 「쓰는 곳」은 키 전체를 따옴표째 grep 한 결과 — 0건이면 키를 조립해 쓰는 곳(동적 키, 예: `guide.feature_${키}.name`)이거나 안 쓰는 문구다(가르지 않았다).
 > 「자리(언제)」는 문구 파일의 `_자리` 주석(화면 › 무엇 › 언제)을 그대로 옮겼다. 빈칸은 그 묶음에 `_자리` 가 없는 것.
@@ -184,3 +184,12 @@
 | `audit.grade.c_hint` | 다른 시간엔 수업이 있고 이 시간만 비는 전담·비교과 | 보결 › 후보 등급 이름표 › 후보를 보여 줄 때 | shared/text/audit.js:192 | (grep 0건) |
 | `audit.grade.d_name` | 수업 없는 분·그 밖 | 보결 › 후보 등급 이름표 › 후보를 보여 줄 때 | shared/text/audit.js:193 | (grep 0건) |
 | `audit.grade.d_hint` | 시간표에 수업이 하나도 없는 전담·비교과, 그리고 강사·보조 선생님(경고 표시) | 보결 › 후보 등급 이름표 › 후보를 보여 줄 때 | shared/text/audit.js:194 | (grep 0건) |
+| `audit.action.org_restore` | 기관 되살림 | 기록 탭 › 동작 칸 › 서버가 남긴 동작 이름을 보일 때 | shared/text/audit.js:9 |  |
+| `audit.action.admin_error_handled` | 오류 기록 처리함 표시 바꿈 | 기록 탭 › 동작 칸 › 서버가 남긴 동작 이름을 보일 때 | shared/text/audit.js:48 |  |
+| `audit.action.roster_approve_reject` | 가입 승인 거절 | 기록 탭 › 동작 칸 › 서버가 남긴 동작 이름을 보일 때 | shared/text/audit.js:54 |  |
+| `audit.action.board_edit` | 도움·요청 글 고침 | 기록 탭 › 동작 칸 › 서버가 남긴 동작 이름을 보일 때 | shared/text/audit.js:114 |  |
+| `audit.action.board_take_down` | 도움·요청 글 내림 | 기록 탭 › 동작 칸 › 서버가 남긴 동작 이름을 보일 때 | shared/text/audit.js:115 |  |
+| `audit.action.board_reply_edit` | 도움·요청 답글 고침 | 기록 탭 › 동작 칸 › 서버가 남긴 동작 이름을 보일 때 | shared/text/audit.js:116 |  |
+| `audit.action.board_reply_take_down` | 도움·요청 답글 내림 | 기록 탭 › 동작 칸 › 서버가 남긴 동작 이름을 보일 때 | shared/text/audit.js:117 |  |
+| `audit.action.board_attach_take_down` | 도움·요청 첨부 내림 | 기록 탭 › 동작 칸 › 서버가 남긴 동작 이름을 보일 때 | shared/text/audit.js:118 |  |
+| `audit.table.error_report` | 오류 기록 | 기록 탭 › 대상 칸 › 어느 표를 고쳤는지 보일 때 | shared/text/audit.js:149 |  |

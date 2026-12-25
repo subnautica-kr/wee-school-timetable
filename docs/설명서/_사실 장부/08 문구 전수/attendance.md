@@ -1,4 +1,4 @@
-# 문구 전수 — attendance (32줄)
+# 문구 전수 — attendance (39줄)
 
 > 기계 추출(/tmp/t1607/dump.mjs · 레포 밖 · T-1607 에서 다시 뽑음). 「쓰는 곳」은 키 전체를 따옴표째 grep 한 결과 — 0건이면 키를 조립해 쓰는 곳(동적 키, 예: `guide.feature_${키}.name`)이거나 안 쓰는 문구다(가르지 않았다).
 > 「자리(언제)」는 문구 파일의 `_자리` 주석(화면 › 무엇 › 언제)을 그대로 옮겼다. 빈칸은 그 묶음에 `_자리` 가 없는 것.
@@ -38,3 +38,10 @@
 | `attendance.closed.cancel` | 취소 | 근태 화면 › 마감된 달 확인 창 › 마감한 달을 고칠 때 | shared/text/attendance.js:44 | web/src/attendance/askPick.js:7 · web/src/attendance/askPick.js:8 |
 | `attendance.recheck.title` | 한 번 더 확인해 주세요 | 근태 화면 › 확인 창 › 마감 말고 다른 규칙에 걸려 한 번 더 물을 때 | shared/text/attendance.js:59 | web/src/attendance/askPick.js:8 |
 | `attendance.recheck.body` | 아래 내용에 걸려서 저장 전에 한 번 물어요. 그래도 저장할까요? | 근태 화면 › 확인 창 › 마감 말고 다른 규칙에 걸려 한 번 더 물을 때 | shared/text/attendance.js:60 | web/src/attendance/askPick.js:8 |
+| `attendance.form.who` | 누구 {낱말:근태} | 근태 화면 › 근무 적는 줄 › 내 근무를 적을 때 | shared/text/attendance.js:19 | web/src/attendance/Attendance.jsx:97 |
+| `attendance.form.who_me` | 나 | 근태 화면 › 근무 적는 줄 › 내 근무를 적을 때 | shared/text/attendance.js:20 | web/src/attendance/Attendance.jsx:97 |
+| `attendance.table.edit` | 고치기 | 근태 화면 › 적은 줄 표 › 이 달 줄을 볼 때 | shared/text/attendance.js:27 | web/src/attendance/Attendance.jsx:109 |
+| `attendance.edit.title` | 근무 줄 고치기 | 근태 화면 › 줄의 고치기 창 › 관리자가 남의 줄을 고칠 때 | shared/text/attendance.js:34 | web/src/attendance/Attendance.jsx:120 |
+| `attendance.edit.save` | 고쳐 저장 | 근태 화면 › 줄의 고치기 창 › 관리자가 남의 줄을 고칠 때 | shared/text/attendance.js:35 | web/src/attendance/Attendance.jsx:128 |
+| `attendance.edit.cancel` | 닫기 | 근태 화면 › 줄의 고치기 창 › 관리자가 남의 줄을 고칠 때 | shared/text/attendance.js:36 | web/src/attendance/Attendance.jsx:129 |
+| `attendance.edit.done` | 고쳤어요 | 근태 화면 › 줄의 고치기 창 › 관리자가 남의 줄을 고칠 때 | shared/text/attendance.js:37 | web/src/attendance/Attendance.jsx:128 |

@@ -1,4 +1,4 @@
-# 문구 전수 — rules (148줄)
+# 문구 전수 — rules (151줄)
 
 > 기계 추출(/tmp/t1607/dump.mjs · 레포 밖 · T-1607 에서 다시 뽑음). 「쓰는 곳」은 키 전체를 따옴표째 grep 한 결과 — 0건이면 키를 조립해 쓰는 곳(동적 키, 예: `guide.feature_${키}.name`)이거나 안 쓰는 문구다(가르지 않았다).
 > 「자리(언제)」는 문구 파일의 `_자리` 주석(화면 › 무엇 › 언제)을 그대로 옮겼다. 빈칸은 그 묶음에 `_자리` 가 없는 것.
@@ -154,3 +154,6 @@
 | `rules.sub_reason.fixed` | 고정일정(회의·출장 등) 금지 칸 | 보결 화면 › 보결 후보 목록 › 후보에서 빼거나 경고를 달 때 | shared/text/rules.js:192 | server/candidates.js:16 |
 | `rules.sub_reason.teaching` | 그 시간에 수업 중 | 보결 화면 › 보결 후보 목록 › 후보에서 빼거나 경고를 달 때 | shared/text/rules.js:193 | server/candidates.js:17 |
 | `rules.sub_reason.no_homeroom` | 반이 안 붙어 수업 중인지 모름 | 보결 화면 › 보결 후보 목록 › 후보에서 빼거나 경고를 달 때 | shared/text/rules.js:194 | server/candidates.js:18 |
+| `rules.small.dropped_classes` | 「{묶음}」 묶음에서 없는 반 {수}개를 뺐어요(지운 반이거나 지금 학기에 없는 반이에요). | 자동 생성 설정 › 소규모교 카드 › 늘 · 저장 단추를 누른 뒤 알림 | shared/text/rules.js:161 | web/src/rules/SoftSettings.jsx:54 |
+| `rules.small.dropped_group` | 「{묶음}」 묶음은 남은 반이 2개보다 적어 통째로 뺐어요. 반을 다시 골라 묶어 주세요. | 자동 생성 설정 › 소규모교 카드 › 늘 · 저장 단추를 누른 뒤 알림 | shared/text/rules.js:162 | web/src/rules/SoftSettings.jsx:54 |
+| `rules.small.dropped_subjects` | 지워진 {낱말:교과} {수}개를 「담임이 메우는 {낱말:교과}」에서 뺐어요. | 자동 생성 설정 › 소규모교 카드 › 늘 · 저장 단추를 누른 뒤 알림 | shared/text/rules.js:163 | web/src/rules/SoftSettings.jsx:55 |

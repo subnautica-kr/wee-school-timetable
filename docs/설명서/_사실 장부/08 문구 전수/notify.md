@@ -1,4 +1,4 @@
-# 문구 전수 — notify (20줄)
+# 문구 전수 — notify (21줄)
 
 > 기계 추출(/tmp/t1607/dump.mjs · 레포 밖 · T-1607 에서 다시 뽑음). 「쓰는 곳」은 키 전체를 따옴표째 grep 한 결과 — 0건이면 키를 조립해 쓰는 곳(동적 키, 예: `guide.feature_${키}.name`)이거나 안 쓰는 문구다(가르지 않았다).
 > 「자리(언제)」는 문구 파일의 `_자리` 주석(화면 › 무엇 › 언제)을 그대로 옮겼다. 빈칸은 그 묶음에 `_자리` 가 없는 것.
@@ -26,3 +26,4 @@
 | `notify.sub.unassigned` | {날짜} {교시}교시 {반} {낱말:보결} 맡기가 풀렸어요. 안 가도 돼요 | 상단 오른쪽 › 종 창의 소식 묶음 › 보결에 일이 생겼을 때 | shared/text/notify.js:37 | server/routes/substitute.js:314 |
 | `notify.err.bad_input` | 입력을 확인해 주세요 | 종 창 › 읽음 표시 › 서버가 거절할 때 | shared/text/notify.js:41 | server/routes/notifications.js:55 |
 | `notify.err.not_found` | 알림을 찾지 못했어요 | 종 창 › 읽음 표시 › 서버가 거절할 때 | shared/text/notify.js:42 | server/routes/notifications.js:64 |
+| `notify.panel.more` | 지난 소식 더 보기 | 상단 오른쪽 › 종 눌러 열린 창 › 열었을 때 | shared/text/notify.js:15 | web/src/admin/Bell.jsx:99 |

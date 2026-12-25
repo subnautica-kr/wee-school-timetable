@@ -1,4 +1,4 @@
-# 문구 전수 — generate (135줄)
+# 문구 전수 — generate (150줄)
 
 > 기계 추출(/tmp/t1607/dump.mjs · 레포 밖 · T-1607 에서 다시 뽑음). 「쓰는 곳」은 키 전체를 따옴표째 grep 한 결과 — 0건이면 키를 조립해 쓰는 곳(동적 키, 예: `guide.feature_${키}.name`)이거나 안 쓰는 문구다(가르지 않았다).
 > 「자리(언제)」는 문구 파일의 `_자리` 주석(화면 › 무엇 › 언제)을 그대로 옮겼다. 빈칸은 그 묶음에 `_자리` 가 없는 것.
@@ -141,3 +141,18 @@
 | `generate.confirm.text_until` | 「{이름}」(을/를) {날짜}부터 {끝날}까지 확정해요.{끝말} | 시간표 확정 › 확정 전 재확인 창 › 확정 버튼을 누를 때(서버·화면 공용) | shared/text/generate.js:206 | shared/ttConfirm.js:23 |
 | `generate.confirm.left` | {목록}이 남아 있어요. 그래도 확정할까요? | 시간표 확정 › 확정 전 재확인 창 › 확정 버튼을 누를 때(서버·화면 공용) | shared/text/generate.js:207 | shared/ttConfirm.js:23 |
 | `generate.confirm.clean` | 확정하면 선생님 화면에 떠요. | 시간표 확정 › 확정 전 재확인 창 › 확정 버튼을 누를 때(서버·화면 공용) | shared/text/generate.js:208 | shared/ttConfirm.js:23 |
+| `generate.note.room_group_empty` | {낱말:특별실} 묶음에 남은 {낱말:특별실}(이/가) 없어 {개수}개 수업을 {낱말:특별실} 없이 놓았어요. | 결과 보기 › 후보 알림 줄 › 생성이 끝난 뒤 | shared/text/generate.js:24 | web/src/generate/genNotes.js:12 |
+| `generate.note.pin_fixed_skipped` | 고정 칸 {개수}개를 지키지 못했어요(그날 교시 밖이거나 그 칸에 놓을 수 없어요). | 결과 보기 › 후보 알림 줄 › 생성이 끝난 뒤 | shared/text/generate.js:25 | web/src/generate/genNotes.js:13 |
+| `generate.note.soft_failed` | 권장 점수를 못 셌어요 — 이 후보는 맨 뒤로 보냈어요. | 결과 보기 › 후보 알림 줄 › 생성이 끝난 뒤 | shared/text/generate.js:26 | web/src/generate/genNotes.js:14 |
+| `generate.gen_cand.skipped_open` | 빠진 줄 보기 | 시간표 만들기 › 후보 결과 배지·알림 줄 › 자동 생성이 끝난 뒤 | shared/text/generate.js:116 | web/src/generate/AutoGen.jsx:244 |
+| `generate.gen_cand.skipped_close` | 빠진 줄 접기 | 시간표 만들기 › 후보 결과 배지·알림 줄 › 자동 생성이 끝난 뒤 | shared/text/generate.js:117 | web/src/generate/AutoGen.jsx:244 |
+| `generate.gen_cand.skipped_item` | {반} · {교과} — {까닭} | 시간표 만들기 › 후보 결과 배지·알림 줄 › 자동 생성이 끝난 뒤 | shared/text/generate.js:118 | web/src/generate/genNotes.js:54 |
+| `generate.gen_cand.skipped_no_class` | 이 학기에 없는 반이에요 | 시간표 만들기 › 후보 결과 배지·알림 줄 › 자동 생성이 끝난 뒤 | shared/text/generate.js:119 |  |
+| `generate.gen_cand.skipped_no_subject` | {낱말:교과}(이/가) 비어 있어요 | 시간표 만들기 › 후보 결과 배지·알림 줄 › 자동 생성이 끝난 뒤 | shared/text/generate.js:120 |  |
+| `generate.gen_cand.skipped_no_hours` | 주당 시수가 0이에요 | 시간표 만들기 › 후보 결과 배지·알림 줄 › 자동 생성이 끝난 뒤 | shared/text/generate.js:121 |  |
+| `generate.gen_cand.skipped_unknown` | 알 수 없는 줄 | 시간표 만들기 › 후보 결과 배지·알림 줄 › 자동 생성이 끝난 뒤 | shared/text/generate.js:122 | web/src/generate/genNotes.js:53 |
+| `generate.gen_cand.stale_changed` | 자료가 바뀌었어요 — 다시 만들기를 눌러 주세요. (시수표·명단·고정 칸·규칙이 이 결과를 만든 뒤에 달라졌어요) | 시간표 만들기 › 후보 결과 배지·알림 줄 › 자동 생성이 끝난 뒤 | shared/text/generate.js:123 |  |
+| `generate.gen_cand.stale_unknown` | 이 결과를 만든 뒤 자료가 바뀌었을 수 있어요. 마음에 걸리면 다시 만들어 보세요. | 시간표 만들기 › 후보 결과 배지·알림 줄 › 자동 생성이 끝난 뒤 | shared/text/generate.js:124 |  |
+| `generate.gen_cand.stale_paused_changed` | 자료가 바뀌어 이어서 할 수 없어요 — 다시 만들기를 눌러 주세요. | 시간표 만들기 › 후보 결과 배지·알림 줄 › 자동 생성이 끝난 뒤 | shared/text/generate.js:125 |  |
+| `generate.gen_cand.stale_paused_unknown` | 이어서 하기 전에: 이 조각을 만든 뒤 자료가 바뀌었을 수 있어요. | 시간표 만들기 › 후보 결과 배지·알림 줄 › 자동 생성이 끝난 뒤 | shared/text/generate.js:126 |  |
+| `generate.gen_cand.store_full` | 이 브라우저에 결과를 못 적었어요. 탭을 옮겨도 남지만 새로 고치면 사라져요 — 마음에 드는 결과는 지금 저장해 두세요. | 시간표 만들기 › 후보 결과 배지·알림 줄 › 자동 생성이 끝난 뒤 | shared/text/generate.js:127 | web/src/generate/AutoGen.jsx:143 |

@@ -1,4 +1,4 @@
-# 문구 전수 — operations (103줄)
+# 문구 전수 — operations (111줄)
 
 > 기계 추출(/tmp/t1607/dump.mjs · 레포 밖 · T-1607 에서 다시 뽑음). 「쓰는 곳」은 키 전체를 따옴표째 grep 한 결과 — 0건이면 키를 조립해 쓰는 곳(동적 키, 예: `guide.feature_${키}.name`)이거나 안 쓰는 문구다(가르지 않았다).
 > 「자리(언제)」는 문구 파일의 `_자리` 주석(화면 › 무엇 › 언제)을 그대로 옮겼다. 빈칸은 그 묶음에 `_자리` 가 없는 것.
@@ -111,3 +111,11 @@
 | `operations.sub_warn.taken` | 같은 시간에 이미 다른 {낱말:보결}(을/를) 맡았어요 | 보결·시간표 › 저장 뒤 알림 줄 › 경고가 붙을 때 | shared/text/operations.js:156 | server/routes/substitute.js:257 |
 | `operations.sub_warn.no_timetable` | 그 날 적용되는 확정 시간표가 없어 등급을 못 냈어요 | 보결·시간표 › 저장 뒤 알림 줄 › 경고가 붙을 때 | shared/text/operations.js:157 | server/routes/substitute.js:258 |
 | `operations.sub_warn.edit_confirmed` | 확정된 시간표를 고쳤어요 | 보결·시간표 › 저장 뒤 알림 줄 › 경고가 붙을 때 | shared/text/operations.js:158 | server/routes/timetables.js:121 |
+| `operations.rooms_book.booked` | 예약했어요. | 특별실 화면 › 예약 탭 › 방을 고르고 예약할 때 | shared/text/operations.js:32 | web/src/operations/Rooms.jsx:60 |
+| `operations.rooms_free.book` | 예약 | 특별실 화면 › 빈 교실 탭 › 빈 교실을 찾을 때 | shared/text/operations.js:38 | web/src/operations/Rooms.jsx:117 |
+| `operations.sub_list.none_past` | 최근 30일에 올라온 {낱말:보결}(이/가) 없어요. | 보결 화면 › 보결 목록 탭 › 올라온 보결을 볼 때 | shared/text/operations.js:63 | web/src/operations/Substitute.jsx:59 |
+| `operations.sub_list.range_upcoming` | 다가올 결강 | 보결 화면 › 보결 목록 탭 › 올라온 보결을 볼 때 | shared/text/operations.js:64 | web/src/operations/Substitute.jsx:58 |
+| `operations.sub_list.range_past` | 지난 결강(30일) | 보결 화면 › 보결 목록 탭 › 올라온 보결을 볼 때 | shared/text/operations.js:65 | web/src/operations/Substitute.jsx:58 |
+| `operations.sub_list.cancel_confirm_open` | 이 결강을 취소할까요? 취소하면 되돌릴 수 없어서 다시 올려야 해요. | 보결 화면 › 보결 목록 탭 › 올라온 보결을 볼 때 | shared/text/operations.js:75 | web/src/operations/Substitute.jsx:71 |
+| `operations.sub_fair.load_fail` | 형평성 횟수를 못 불러왔어요: {내용} | 보결 화면 › 형평성 탭 › 맡은 횟수를 볼 때 | shared/text/operations.js:120 | web/src/operations/Substitute.jsx:20 |
+| `operations.err.sub_cancelled` | 그새 취소된 {낱말:보결}(이에요/예요) — 맡을 필요가 없어요 | 특별실 예약·보결 › 저장 단추 › 서버가 거절할 때 | shared/text/operations.js:128 | server/routes/substitute.js:275 |
