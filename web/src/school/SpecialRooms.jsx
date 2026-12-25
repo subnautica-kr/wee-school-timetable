@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Badge, Button, Group, MultiSelect, NumberInput, Select, Stack, Text, TextInput } from '@mantine/core';
 import { api, roomRulesGet, roomRuleAdd, roomRulePatch, roomRuleDelete } from '../api.js';
-import { ruleBodies, ruleChange, ruleMissing, classesText, afterAdd } from './roomRuleInput.js';
+import { ruleBodies, editPlan, ruleMissing, classesText, afterAdd } from './roomRuleInput.js';
 import { numOfText } from './numberText.js';
 import { saveThen } from './saveThen.js';
+import { saveQueue } from './saveQueue.js';
 import { intOutOfRange } from './numberText.js';
 import { CAPACITY_CEIL } from '../../../shared/periods.js';
 import { cascadeOpts, useDelete } from '../DeleteDialog.jsx';
@@ -27,7 +28,7 @@ function RoomRules({ P, admin, rooms, onSaved }) {
   const [tried, setTried] = useState(false); // 빈 칸으로 더하기를 눌렀다 — 비운 칸에 오류 글씨
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false); // 호출이 도는 동안 더하기 단추 잠금(T-1694)
-  const busyRef = useRef(false);
+  const q = useRef(saveQueue()); // 저장은 줄을 세워 하나씩 — 바쁜 동안 온 저장을 버리지 않는다(T-1805)
   const [failN, setFailN] = useState(0); // 실패 횟수 — 칸 key 에 섞어 서버 값으로 다시 세운다
   // 읽기가 겹치면(연달아 더하기) 늦게 떠난 읽기만 반영한다 — 먼저 떠난 읽기가 늦게 와서 새 줄을 가리지 않게
   const seq = useRef(0);
@@ -39,11 +40,10 @@ function RoomRules({ P, admin, rooms, onSaved }) {
   };
   useEffect(() => { load(); }, [P]); // eslint-disable-line
   // 실패하면 표를 서버 값으로 다시 받고 칸 key 를 바꿔, 적어 둔 값이 남지 않게 한다. 호출은 한 번에 하나만.
-  const run = (fn) => async () => {
-    if (busyRef.current) return;
-    busyRef.current = true; setBusy(true); setError(''); setNotes([]);
-    try { setNotes(await saveThen(fn, onSaved)); await load(); } catch (e) { setFailN((n) => n + 1); await load(); setError(e.message); } finally { busyRef.current = false; setBusy(false); }
-  };
+  const run = (fn) => () => { setBusy(true); return q.current.push(async () => {
+    setError(''); setNotes([]);
+    try { setNotes(await saveThen(fn, onSaved)); await load(); } catch (e) { setFailN((n) => n + 1); await load(); setError(e.message); } finally { setBusy(q.current.pending() > 1); }
+  }); };
   const badNote = (key) => {
     if (key === 'grade_one') { setNotes([t('school.room.rule_grade_one')]); return; }
     const 칸 = t(`school.room.${RULE_KEYS[key]}`); setNotes([t('school.room.rule_bad', { 칸 })]); // 문구-예외: 문구 변수 이름
@@ -55,8 +55,8 @@ function RoomRules({ P, admin, rooms, onSaved }) {
   const subjName = (id) => (subjects || []).find((x) => x.id === id)?.name ?? t('school.room.name_gone');
   const roomName = (id) => (rooms || []).find((r) => r.id === id)?.name ?? t('school.room.name_gone');
   const edit = (r, key, text) => {
-    const c = ruleChange(r, key, text);
-    if (c.bad) { badNote(c.bad); return; }
+    const c = editPlan(r, key, text);
+    if (c.bad) { badNote(c.bad); if (c.revert) setFailN((n) => n + 1); return; } // 못 읽은 글자는 칸을 서버 값으로 되돌리고 안내는 남긴다(T-1805)
     if (c.body) run(() => roomRulePatch(P, r.id, c.body))();
   };
   const add = () => {
@@ -128,7 +128,7 @@ export default function SpecialRooms({ P, admin, seed, onSaved }) {
   const [notes, setNotes] = useState([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false); // 호출이 도는 동안 더하기 단추 잠금(T-1694)
-  const busyRef = useRef(false);
+  const q = useRef(saveQueue());
   const [failN, setFailN] = useState(0); // 실패 횟수 — 칸 key 에 섞어 서버 값으로 다시 세운다
   const [capDraft, setCapDraft] = useState({}); // 정원 칸에 적는 중인 값(방 id → 값) — 범위 밖이면 저장 전에 칸 아래 안내
   const capBad = (id) => capDraft[id] !== undefined && intOutOfRange(capDraft[id], 0, CAPACITY_CEIL, true);
@@ -138,11 +138,10 @@ export default function SpecialRooms({ P, admin, seed, onSaved }) {
   const load = () => Promise.all([api('GET', `${P}/special-rooms`).then(setRooms), api('GET', `${P}/special-room-groups`).then(setGroups)]).catch((e) => setError(e.message));
   useEffect(() => { load(); }, [P]); // eslint-disable-line
   // 호출 하나 — 오류는 빨강, 서버 알림(warnings)은 노랑으로 보여 주고 다시 읽는다
-  const run = (fn) => async () => {
-    if (busyRef.current) return;
-    busyRef.current = true; setBusy(true); setError(''); setNotes([]);
-    try { setNotes(warnTexts(await fn())); setCapDraft({}); onSaved?.(); await load(); } catch (e) { setFailN((n) => n + 1); await load(); setError(e.message); } finally { busyRef.current = false; setBusy(false); }
-  };
+  const run = (fn) => () => { setBusy(true); return q.current.push(async () => {
+    setError(''); setNotes([]);
+    try { setNotes(warnTexts(await fn())); setCapDraft({}); onSaved?.(); await load(); } catch (e) { setFailN((n) => n + 1); await load(); setError(e.message); } finally { setBusy(q.current.pending() > 1); }
+  }); };
   const capLabel = (r) => t('school.room.capacity_label', { 이름: r.name }); // 문구-예외: 문구 변수 이름
   const capShow = (r) => t('school.room.capacity_show', { 정원: r.capacity }); // 문구-예외: 문구 변수 이름
   const delAsk = (g) => t('school.room.group_delete_ask', { 이름: g.name }); // 문구-예외: 문구 변수 이름

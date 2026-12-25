@@ -114,6 +114,13 @@ export function ruleChange(rule, key, text) {
   return v === (rule[key] ?? null) ? { body: null } : { body: { [key]: v } };
 }
 
+// 고친 칸 → 할 일. 못 읽은 글자는 안내(bad)와 함께 칸을 서버 값으로 되돌린다(revert) — 안내가 지워져도 칸에 글자가 안 남게(T-1805)
+export function editPlan(rule, key, text) {
+  const c = ruleChange(rule, key, text);
+  if (c.bad) return { bad: c.bad, revert: true };
+  return c.body ? { body: c.body } : {};
+}
+
 // 시수표 줄 → 흐리게 보일 규칙 방 이름 글자(없으면 null). 줄에서 직접 고른 방·묶음이 있으면 규칙은 안 보인다.
 //   서버 칸: rule_source('rule'|'rules'|null) · rule_room(방 번호) · rule_rooms(방 번호 목록)
 export function ruleRoomName(l, rooms) {
