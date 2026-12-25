@@ -200,9 +200,9 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
     setError('');
     if (d.timetable.status === CONFIRMED && levelOf('edit_confirmed') === RECHECK) {
       const a = await ask(t('grid.confirm.edit_ask'), { yes: t('grid.confirm.edit_unlock'), alt: t('grid.confirm.edit_keep'), no: t('grid.confirm.no') });
-      if (!a) return;
+      if (!a) return false;
       if (a === true) {
-        try { await api('POST', `${P}/timetables/${tid}/unconfirm`); onChanged(); } catch (e) { setError(e.message); return; }
+        try { await api('POST', `${P}/timetables/${tid}/unconfirm`); onChanged(); } catch (e) { setError(e.message); return false; }
       }
     }
     try {
@@ -210,12 +210,13 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
       if (undoEntry) setUndo((u) => [...u.slice(-(UNDO_MAX - 1)), undoEntry]);
       setMsg(r.violations.length ? { head: t('grid.confirm.saved'), list: r.violations } : null);
       await load();
-    } catch (e) { setError(e.message); }
+      return true;
+    } catch (e) { setError(e.message); return false; }
   }
   async function save(cell, { record = true } = {}) {
     const key = `${cell.classroom_id}:${cell.weekday}:${cell.period}`;
     const prev = cellMap.get(key) || { ...cell, subject_id: null, membership_id: null, second_membership_id: null, special_room_id: null };
-    await write(() => api('PUT', `${P}/timetables/${tid}/cells`, cell), record ? prev : null);
+    return write(() => api('PUT', `${P}/timetables/${tid}/cells`, cell), record ? prev : null);
   }
   // 맞바꿈은 저 자신이 되돌리기다 — 같은 두 칸을 한 번 더 맞바꾸면 둘 다 돌아온다
   const swapCells = (req, { record = true } = {}) => write(() => api('POST', `${P}/timetables/${tid}/cells/swap`, req), record ? { swap: req } : null);
@@ -228,12 +229,20 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
   };
   const open = (w, p) => {
     if (!admin) return;
+    setError('');
     const c = cellMap.get(`${cls.id}:${w}:${p}`);
     setSel({ weekday: w, period: p });
     setForm({ subject_id: c?.subject_id ? String(c.subject_id) : null, membership_id: c?.membership_id ? String(c.membership_id) : null, second_membership_id: c?.second_membership_id ? String(c.second_membership_id) : null, special_room_id: c?.special_room_id ? String(c.special_room_id) : null });
   };
+  const saving = useRef(false);
+  const [isSaving, setSaving] = useState(false);
   const num = (v) => (v ? Number(v) : null);
   const commit = async (clear) => {
+    if (saving.current) return; // 두 번 눌러도 한 번만(같은 이름이 명단에 두 줄 생기지 않게)
+    saving.current = true; setSaving(true);
+    try { await commitOnce(clear); } finally { saving.current = false; setSaving(false); }
+  };
+  const commitOnce = async (clear) => {
     const base = { classroom_id: cls.id, weekday: sel.weekday, period: sel.period };
     const nn = (form.newSubject || '').trim();
     if (!clear && nn) { // 처음 보는 과목 이름은 그 자리에서 과목으로 만든다
@@ -248,8 +257,8 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
         form.membership_id = String(plan.kind === 'existing' ? plan.id : (await api('POST', `${P}/roster`, { name: plan.name })).id);
       } catch (e) { setError(e.message); return; }
     }
-    await save(clear ? { ...base, subject_id: null, membership_id: null, second_membership_id: null, special_room_id: null } : { ...base, subject_id: num(form.subject_id), membership_id: num(form.membership_id), second_membership_id: num(form.second_membership_id), special_room_id: num(form.special_room_id) });
-    setSel(null);
+    const ok = await save(clear ? { ...base, subject_id: null, membership_id: null, second_membership_id: null, special_room_id: null } : { ...base, subject_id: num(form.subject_id), membership_id: num(form.membership_id), second_membership_id: num(form.second_membership_id), special_room_id: num(form.special_room_id) });
+    if (ok) setSel(null); // 실패하면 창을 닫지 않는다 — 적은 것이 남고 오류가 창 안에 보인다
   };
   const run = async (fn) => { setError(''); try { await fn(); } catch (e) { setError(e.message); } };
   const confirmTt = () => run(async () => {
@@ -416,6 +425,7 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
       </Stack>}
       <Modal opened={!!sel} onClose={() => setSel(null)} title={sel ? t('grid.modal.title', vModal(cls, DAYS[sel.weekday - 1], sel.period)) : ''}>
         <Stack>
+          {error && <Alert color="red" data-testid="modal-error">{error}</Alert>}
           <Select label={t('grid.modal.subject')} allowDeselect={false} searchable data={d.subjects.map((s) => ({ value: String(s.id), label: s.name }))} value={form.subject_id} onChange={(v) => setForm({ ...form, subject_id: v })} />
           <TextInput label={t('grid.modal.subject_new')} placeholder={t('grid.modal.subject_new_ph')} value={form.newSubject || ''} onChange={(e) => setForm({ ...form, newSubject: e.currentTarget.value })} />
           <Select label={t('grid.modal.teacher')} clearable searchable data={withCurrent(d.teachers.map((x) => ({ value: String(x.id), label: x.name })), form.membership_id, d.inactive_teachers, (x) => markedName(x.name))} value={form.membership_id} onChange={(v) => setForm({ ...form, membership_id: v })} />
@@ -425,8 +435,8 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
           {clashNote && <Alert color="yellow" data-testid="second-clash">{t('grid.modal.clash_note', vNote(clashNote))}</Alert>}
           {roomsOn && <Select label={t('grid.modal.room')} clearable placeholder={t('grid.modal.none')} data={d.rooms.map((r) => ({ value: String(r.id), label: r.name }))} value={form.special_room_id} onChange={(v) => setForm({ ...form, special_room_id: v })} />}
           <Group justify="space-between">
-            <Button color="red" variant="light" onClick={() => commit(true)}>{t('grid.modal.clear')}</Button>
-            <Button onClick={() => commit(false)}>{t('grid.modal.put')}</Button>
+            <Button color="red" variant="light" disabled={isSaving} onClick={() => commit(true)}>{t('grid.modal.clear')}</Button>
+            <Button loading={isSaving} disabled={isSaving} onClick={() => commit(false)}>{t('grid.modal.put')}</Button>
           </Group>
         </Stack>
       </Modal>
