@@ -390,6 +390,7 @@ export function adminRouter(pool) {
   r.post('/users/:uid/lock', acc.lock(true));
   r.post('/users/:uid/unlock', acc.lock(false));
   r.get('/error-reports', acc.errorReports);
+  r.post('/error-reports/:id/handled', acc.setErrorHandled);
   r.get('/contact', acc.getContact);
   r.put('/contact', acc.setContact);
   return r;
