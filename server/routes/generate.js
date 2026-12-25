@@ -70,7 +70,7 @@ const REF_TABLE = { classroom_id: 'classroom', subject_id: 'subject', membership
 export async function externalBlockPins(pool, orgId, periods, date) {
   const links = (await pool.query(
     `SELECT m.id AS mine, o.id AS other, o.org_id, og.period_config
-       FROM membership m JOIN membership o ON o.user_id = m.user_id AND o.org_id <> m.org_id AND o.deleted_at IS NULL
+       FROM membership m JOIN membership o ON o.user_id = m.user_id AND o.org_id <> m.org_id AND o.deleted_at IS NULL AND o.status = '${MEMBER_STATUS.ACTIVE}'
        JOIN org og ON og.id = o.org_id AND og.deleted_at IS NULL
       WHERE m.org_id = $1 AND m.deleted_at IS NULL`, [orgId])).rows;
   const ttCache = new Map();
@@ -177,6 +177,7 @@ export function generateRouter(pool) {
   // 생성 재료 한 번에: 반 · 교시 · 시수표 펼침 · 고정/금지 · 교과 · 교사 · 특별실 · 규칙 수위
   r.get('/gen/input', edit, async (req, res, next) => {
     try {
+      if (req.query.date !== undefined && !(typeof req.query.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date) && isRealDate(req.query.date))) return bad(res);
       const o = req.orgId;
       const t = await currentTerm(pool, o);
       const q = async (sql, p = [o]) => (await pool.query(sql, p)).rows;
@@ -241,10 +242,15 @@ export function generateRouter(pool) {
         cells.splice(0, cells.length, ...cells.filter((c) => !badSet.has(c)));
       }
       const tt = await tx((c) => newTimetable(req, c, p.data.name, cells, p.data.gen_info ?? null));
-      await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'timetable.save', table: 'timetable', rowId: tt.id, after: { name: tt.name, cells: cells.length, ...(dropped.length && { dropped: dropped.length }) } });
-      const levels = await getRuleLevels(pool, req.orgId);
-      const w = limitWarnings(await loadConfig(pool, req.orgId), { cells: cells.length, periods: Math.max(0, ...cells.map((c) => c.period)) });
-      const body = { ...tt, violations: applyLevels(levels, await findOverlapsFor(pool, req.orgId, cells)) };
+      // 저장은 이미 끝났다 — 뒤 단계(기록·위반 재계산)가 실패해도 500 으로 돌려 두 벌을 만들지 않는다(T-1773)
+      let body = { ...tt, violations: [] };
+      let w = [];
+      try {
+        await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'timetable.save', table: 'timetable', rowId: tt.id, after: { name: tt.name, cells: cells.length, ...(dropped.length && { dropped: dropped.length }) } });
+        const levels = await getRuleLevels(pool, req.orgId);
+        w = limitWarnings(await loadConfig(pool, req.orgId), { cells: cells.length, periods: Math.max(0, ...cells.map((c) => c.period)) });
+        body = { ...tt, violations: applyLevels(levels, await findOverlapsFor(pool, req.orgId, cells)) };
+      } catch (e2) { console.error('timetable.save 뒤 단계 실패(시안은 저장됨)', e2); }
       if (dropped.length) body.dropped = { count: dropped.length, text: await droppedText(pool, req.orgId, dropped) };
       res.status(201).json(withWarnings(body, w));
     } catch (e) { dupOr(res, next)(e); }
@@ -287,9 +293,10 @@ export function generateRouter(pool) {
       const endsOn = p.data.ends_on ?? null;
       if (endsOn && endsOn < p.data.starts_on) return fail(res, 400, 'generate.err.ends_before_start');
       const { rows } = await pool.query(
-        `UPDATE timetable SET status = '${TIMETABLE_STATUS.CONFIRMED}', starts_on = $3, ends_on = $4, confirmed_at = now() WHERE id = $1 AND org_id = $2 RETURNING id, name, status, starts_on, ends_on`,
+        `UPDATE timetable SET status = '${TIMETABLE_STATUS.CONFIRMED}', starts_on = $3, ends_on = $4, confirmed_at = now() WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL RETURNING id, name, status, starts_on, ends_on`,
         [tt.id, req.orgId, p.data.starts_on, endsOn],
       );
+      if (!rows[0]) return notFound(res);
       const same = (await pool.query(
         `SELECT id, name FROM timetable WHERE org_id = $1 AND term_id = $2 AND status = '${TIMETABLE_STATUS.CONFIRMED}' AND starts_on = $3 AND id <> $4 AND deleted_at IS NULL`,
         [req.orgId, tt.term_id, p.data.starts_on, tt.id],
@@ -305,7 +312,8 @@ export function generateRouter(pool) {
     try {
       const tt = await getTt(req);
       if (!tt) return notFound(res);
-      const { rows } = await pool.query(`UPDATE timetable SET status = '${TIMETABLE_STATUS.DRAFT}', confirmed_at = NULL WHERE id = $1 AND org_id = $2 RETURNING id, name, status, starts_on`, [tt.id, req.orgId]);
+      const { rows } = await pool.query(`UPDATE timetable SET status = '${TIMETABLE_STATUS.DRAFT}', confirmed_at = NULL WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL RETURNING id, name, status, starts_on`, [tt.id, req.orgId]);
+      if (!rows[0]) return notFound(res);
       await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'timetable.unconfirm', table: 'timetable', rowId: tt.id, before: { name: tt.name, starts_on: tt.starts_on }, after: { name: rows[0].name } });
       res.json(rows[0]);
     } catch (e) { next(e); }
