@@ -1,4 +1,6 @@
 // 명단 「계정 연결」 화면의 순수 계산 — 시험: test/roster-link-view.test.js
+import { koreaToday } from '../today.js';
+
 const DAY = 86400000;
 
 // 계정 열: 이 학교에 연결된 계정이 둘 이상일 때만 보인다(기관 관리자 본인 하나뿐이면 「—」 줄만 늘어선 열을 안 본다)
@@ -11,13 +13,18 @@ export const freeLineOptions = (rows) => rows.filter((r) => !r.hasAccount).map((
 export const warningLines = (body) => (body?.warnings || []).map((w) => w.text).filter(Boolean);
 export const needsConfirm = (e) => e?.status === 409 && !!e?.body?.needConfirm;
 
-// 자동으로 내보내기까지 남은 날(올림) · 내보낼 날 글자(YYYY-MM-DD, 이 기기 시각대)
-export const daysLeft = (expiresAt, now = Date.now()) => Math.max(0, Math.ceil((Date.parse(expiresAt) - now) / DAY));
+// 자동으로 내보내기까지 남은 날(올림, 못 읽는 값이면 null) · 내보낼 날 글자(YYYY-MM-DD, 한국 시각 · 못 읽는 값이면 빈 글)
+export const daysLeft = (expiresAt, now = Date.now()) => {
+  const ms = Date.parse(expiresAt);
+  return Number.isNaN(ms) ? null : Math.max(0, Math.ceil((ms - now) / DAY));
+};
 export const dateText = (iso) => {
   const d = new Date(iso);
-  const p = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  return Number.isNaN(d.getTime()) ? '' : koreaToday(d);
 };
+
+// 연락처 칸 — 숫자도 @ 도 없으면 한 번 되묻는다(막지는 않는다)
+export const contactLooksOdd = (v) => !/[0-9@]/.test(String(v ?? ''));
 
 // 연결 요청 응답(202 { requested, requestId, loginId }) 판별 — 전출 요청·자동 승인과 다르다
 export const isLinkRequested = (r) => !!r?.requested;

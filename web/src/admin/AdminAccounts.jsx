@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Badge, Button, Group, Stack, Switch, Table, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Anchor, Badge, Button, Group, Stack, Switch, Table, Text, TextInput, Title } from '@mantine/core';
 import { api } from '../api.js';
 import { t } from '../T.jsx';
 import { useConfirm } from '../Confirm.jsx';
@@ -11,7 +11,7 @@ const suspVars = (w) => ({ 수: w.suspicious }); // 문구-예외: 문구 변수
 const detailVars = (w) => ({ 횟수: w.minTries, 곳: w.sources, 전체: w.attempts }); // 문구-예외: 문구 변수 이름
 const when = (v) => (v ? new Date(v).toLocaleString('ko-KR') : '-');
 
-export default function AdminAccounts() {
+export default function AdminAccounts({ onGo }) {
   const [unlinked, setUnlinked] = useState([]);
   const [schools, setSchools] = useState([]);
   const [watch, setWatch] = useState(null);
@@ -81,7 +81,7 @@ export default function AdminAccounts() {
         <Stack gap={4}>
           {schools.map((s) => (
             <Group key={s.id} gap="xs">
-              <Text>{s.name}</Text>
+              {onGo ? <Anchor component="button" type="button" onClick={() => onGo(s)}>{s.name}</Anchor> : <Text>{s.name}</Text>}
               <Text size="xs" c="dimmed">{t('admin.accounts.no_admin_users', usersVars(s))}</Text>
             </Group>
           ))}

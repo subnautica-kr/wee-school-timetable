@@ -7,6 +7,7 @@ import ContactNudge from './ContactNudge.jsx';
 
 const fromV = (u) => ({ 이름: u.fromLineName }); // 문구-예외: 문구 변수 이름
 const expireV = (u) => ({ 날짜: dateText(u.expiresAt), 일: daysLeft(u.expiresAt) }); // 문구-예외: 문구 변수 이름
+const expireKey = (u) => (daysLeft(u.expiresAt) == null ? 'roster.pool.expire_none' : 'roster.pool.expire');
 const SEP = ' · ';
 const relV = (u) => ({ 이름: u?.name ?? '', 아이디: u?.loginId ?? '' }); // 문구-예외: 문구 변수 이름
 const codeV = (i) => ({ 코드: i.code, 날짜: dateText(i.expiresAt) }); // 문구-예외: 문구 변수 이름
@@ -209,7 +210,7 @@ export function UnlinkedBox({ base, items, rows, onChanged, onError }) {
                 <Paper key={u.userId} withBorder p="sm">
                   <Text fw={600}>{u.name} <Text span size="sm" c="dimmed">({t('roster.col.login_id')} {u.loginId})</Text></Text>
                   <Text size="xs" c="dimmed">
-                    {[u.fromLineName && t('roster.pool.from', fromV(u)), t('roster.pool.expire', expireV(u))].filter(Boolean).join(SEP)}
+                    {[u.fromLineName && t('roster.pool.from', fromV(u)), t(expireKey(u), expireV(u))].filter(Boolean).join(SEP)}
                   </Text>
                   <Group mt="xs" gap="xs">
                     <Select size="xs" w={170} placeholder={options.length ? t('roster.pool.pick_line') : t('roster.pool.no_line')} aria-label={t('roster.pool.pick_line')}
