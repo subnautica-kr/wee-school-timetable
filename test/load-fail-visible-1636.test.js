@@ -15,7 +15,7 @@ test('내 시간표 — 불러오기 성공 때 오류를 지우고, 오류 화�
 
 test('출력 설정 — 못 읽으면 한 줄 안내', () => {
   const src = read('export/Output.jsx');
-  assert.match(src, /catch\(\(\) => setFailed\(true\)\)/);
+  assert.match(src, /catch\(\(e\) => setFailed\(e\.message/);
   assert.match(src, /output\.screen_setting\.load_failed/);
   assert.match(t('output.screen_setting.load_failed'), /불러오지 못했어요/);
 });
