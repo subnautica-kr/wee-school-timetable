@@ -214,8 +214,8 @@
 | `roster.teacher_set.one_on` | 그렇게 해요 | 명단 탭 › 선생님 줄을 펼친 자리 › 「선생님별 설정」 묶음(T-1464) | shared/text/roster.js:267 | web/src/admin/TeacherSettings.jsx:20 |
 | `roster.teacher_set.one_off` | 아니에요 | 명단 탭 › 선생님 줄을 펼친 자리 › 「선생님별 설정」 묶음(T-1464) | shared/text/roster.js:268 | web/src/admin/TeacherSettings.jsx:20 |
 | `roster.teacher_set.per_day_note` | 하루 수업 상한은 요일 배치가 「몰기」일 때만 적용돼요. | 명단 탭 › 선생님 줄을 펼친 자리 › 「선생님별 설정」 묶음(T-1464) | shared/text/roster.js:269 | web/src/admin/TeacherSettings.jsx:37 |
-| `roster.teacher_set.show_all` | 수업 없는 사람도 보기 | 명단 탭 › 선생님 줄을 펼친 자리 › 「선생님별 설정」 묶음(T-1464) | shared/text/roster.js:270 | web/src/admin/Roster.jsx:287 · web/src/school/PinGrid.jsx:88 · web/src/school/SchoolPage.jsx:591 |
-| `roster.teacher_set.hidden` | 수업이 없는 {수}명은 숨겨 두었어요. | 명단 탭 › 선생님 줄을 펼친 자리 › 「선생님별 설정」 묶음(T-1464) | shared/text/roster.js:271 | web/src/admin/Roster.jsx:288 · web/src/school/PinGrid.jsx:89 · web/src/school/SchoolPage.jsx:592 |
+| `roster.teacher_set.show_all` | 수업 없는 사람도 보기 | 명단 탭 › 선생님 줄을 펼친 자리 › 「선생님별 설정」 묶음(T-1464) | shared/text/roster.js:270 | web/src/admin/Roster.jsx:287 · web/src/school/PinGrid.jsx:88 · web/src/school/SchoolPage.jsx:592 |
+| `roster.teacher_set.hidden` | 수업이 없는 {수}명은 숨겨 두었어요. | 명단 탭 › 선생님 줄을 펼친 자리 › 「선생님별 설정」 묶음(T-1464) | shared/text/roster.js:271 | web/src/admin/Roster.jsx:288 · web/src/school/PinGrid.jsx:89 · web/src/school/SchoolPage.jsx:593 |
 | `roster.gen_field.max_consec` | 연속수업 한도 | 명단 › 선생님별 설정 › 서버가 범위 밖 값을 거절할 때 그 칸 이름 | shared/text/roster.js:275 | server/export/import.js:181 · server/routes/roster.js:41 |
 | `roster.gen_field.max_per_day` | 하루 수업 상한 | 명단 › 선생님별 설정 › 서버가 범위 밖 값을 거절할 때 그 칸 이름 | shared/text/roster.js:276 | server/export/import.js:182 · server/routes/roster.js:41 |
 | `roster.gen_field.day_mode` | 요일 배치 | 명단 › 선생님별 설정 › 서버가 범위 밖 값을 거절할 때 그 칸 이름 | shared/text/roster.js:277 | server/routes/roster.js:41 |
