@@ -15,10 +15,10 @@ export function emptyCount(classrooms, periods, cells, weekdays = 5) {
   const inside = cells.filter((c) => c.subject_id && !(pOf.has(String(c.classroom_id)) && c.period > periodsOn(periods, pOf.get(String(c.classroom_id)), c.weekday)));
   return Math.max(0, total - inside.length);
 }
-export function confirmText(name, date, violations, empty, outside = 0) {
+export function confirmText(name, date, violations, empty, outside = 0, endsOn = '') {
   const bits = [];
   if (violations) bits.push(t('generate.confirm.violations', { 곳: violations }));
   if (empty) bits.push(t('generate.confirm.empty', { 칸: empty }));
   if (outside) bits.push(t('generate.confirm.outside', { 칸: outside }));
-  return t('generate.confirm.text', { 이름: name, 날짜: date, 끝말: bits.length ? ' ' + t('generate.confirm.left', { 목록: bits.join(' · ') }) : ' ' + t('generate.confirm.clean') });
+  return t(endsOn ? 'generate.confirm.text_until' : 'generate.confirm.text', { 이름: name, 날짜: date, 끝날: endsOn, 끝말: bits.length ? ' ' + t('generate.confirm.left', { 목록: bits.join(' · ') }) : ' ' + t('generate.confirm.clean') });
 }
