@@ -56,11 +56,11 @@
 | `school.room.rule_lead` | 「과학실은 3~6학년 과학」처럼 적어 두면, 시수표 줄에 {낱말:특별실}(을/를) 고르지 않아도 맞는 줄에 붙어요. 줄에서 직접 고른 {낱말:특별실}(이/가) 먼저예요. | 학교 기본 › 특별실·특별실 묶음 · 시수표 › 특별실 고르기 · 학교 상태 › 점검 | shared/text/school.js:58 | web/src/school/SpecialRooms.jsx:89 |
 | `school.room.rule_room` | {낱말:특별실} | 학교 기본 › 특별실·특별실 묶음 · 시수표 › 특별실 고르기 · 학교 상태 › 점검 | shared/text/school.js:59 | web/src/school/SpecialRooms.jsx:108 |
 | `school.room.rule_subject` | {낱말:교과} | 학교 기본 › 특별실·특별실 묶음 · 시수표 › 특별실 고르기 · 학교 상태 › 점검 | shared/text/school.js:60 | web/src/school/SpecialRooms.jsx:109 |
-| `school.room.rule_grade` | 학년 | 학교 기본 › 특별실·특별실 묶음 · 시수표 › 특별실 고르기 · 학교 상태 › 점검 | shared/text/school.js:61 | web/src/school/SpecialRooms.jsx:113 |
-| `school.room.rule_grade_ph` | 전 학년 | 학교 기본 › 특별실·특별실 묶음 · 시수표 › 특별실 고르기 · 학교 상태 › 점검 | shared/text/school.js:62 | web/src/school/SpecialRooms.jsx:101 · web/src/school/SpecialRooms.jsx:106 · web/src/school/SpecialRooms.jsx:113 |
-| `school.room.rule_classes` | 반 | 학교 기본 › 특별실·특별실 묶음 · 시수표 › 특별실 고르기 · 학교 상태 › 점검 | shared/text/school.js:63 | web/src/school/SpecialRooms.jsx:114 |
-| `school.room.rule_classes_ph` | 학년 전체 · 3~6 · 4,6 | 학교 기본 › 특별실·특별실 묶음 · 시수표 › 특별실 고르기 · 학교 상태 › 점검 | shared/text/school.js:64 | web/src/school/SpecialRooms.jsx:102 · web/src/school/SpecialRooms.jsx:106 · web/src/school/SpecialRooms.jsx:114 |
-| `school.room.rule_hours` | 쓰는 시수 | 학교 기본 › 특별실·특별실 묶음 · 시수표 › 특별실 고르기 · 학교 상태 › 점검 | shared/text/school.js:65 | web/src/school/SpecialRooms.jsx:115 |
+| `school.room.rule_grade` | 학년 | 학교 기본 › 특별실·특별실 묶음 · 시수표 › 특별실 고르기 · 학교 상태 › 점검 | shared/text/school.js:61 | web/src/school/SpecialRooms.jsx:110 |
+| `school.room.rule_grade_ph` | 전 학년 | 학교 기본 › 특별실·특별실 묶음 · 시수표 › 특별실 고르기 · 학교 상태 › 점검 | shared/text/school.js:62 | web/src/school/SpecialRooms.jsx:103 · web/src/school/SpecialRooms.jsx:103 · web/src/school/SpecialRooms.jsx:110 |
+| `school.room.rule_classes` | 반 | 학교 기본 › 특별실·특별실 묶음 · 시수표 › 특별실 고르기 · 학교 상태 › 점검 | shared/text/school.js:63 | web/src/school/SpecialRooms.jsx:111 |
+| `school.room.rule_classes_ph` | 학년 전체 · 3~6 · 4,6 | 학교 기본 › 특별실·특별실 묶음 · 시수표 › 특별실 고르기 · 학교 상태 › 점검 | shared/text/school.js:64 | web/src/school/SpecialRooms.jsx:103 · web/src/school/SpecialRooms.jsx:103 · web/src/school/SpecialRooms.jsx:111 |
+| `school.room.rule_hours` | 쓰는 시수 | 학교 기본 › 특별실·특별실 묶음 · 시수표 › 특별실 고르기 · 학교 상태 › 점검 | shared/text/school.js:65 | web/src/school/SpecialRooms.jsx:112 |
 | `school.room.rule_hours_ph` | 전부 | 학교 기본 › 특별실·특별실 묶음 · 시수표 › 특별실 고르기 · 학교 상태 › 점검 | shared/text/school.js:66 | web/src/school/SpecialRooms.jsx:100 · web/src/school/SpecialRooms.jsx:112 |
 | `school.room.rule_add` | 규칙 더하기 | 학교 기본 › 특별실·특별실 묶음 · 시수표 › 특별실 고르기 · 학교 상태 › 점검 | shared/text/school.js:67 | web/src/school/SpecialRooms.jsx:113 |
 | `school.room.rule_delete` | 지우기 | 학교 기본 › 특별실·특별실 묶음 · 시수표 › 특별실 고르기 · 학교 상태 › 점검 | shared/text/school.js:68 | web/src/school/SpecialRooms.jsx:101 |
