@@ -335,9 +335,9 @@
 | `roster.leave.lead` | 나가면 {학교} 시간표를 못 봐요. 명단 줄과 시간표는 그대로 남고, 계정은 지워지지 않아요. | 내 정보 › 「이 학교에서 나가기」 단추·확인창 › 학교 소속을 스스로 끊을 때 | shared/text/roster.js:421 | web/src/admin/MyOrg.jsx:43 |
 | `roster.leave.back` | 전입 코드로 옮겨 온 뒤 나가도 앞 학교로 저절로 돌아가지 않아요. 앞 학교 기관 관리자에게 「아이디로 연결」을 부탁하세요. | 내 정보 › 「이 학교에서 나가기」 단추·확인창 › 학교 소속을 스스로 끊을 때 | shared/text/roster.js:422 | web/src/admin/MyOrg.jsx:44 |
 | `roster.leave.yes` | 나가기 | 내 정보 › 「이 학교에서 나가기」 단추·확인창 › 학교 소속을 스스로 끊을 때 | shared/text/roster.js:423 | web/src/admin/MyOrg.jsx:48 |
-| `roster.leave.no` | 그만두기 | 내 정보 › 「이 학교에서 나가기」 단추·확인창 › 학교 소속을 스스로 끊을 때 | shared/text/roster.js:424 | web/src/admin/MyOrg.jsx:47 |
+| `roster.leave.no` | 그만두기 | 내 정보 › 「이 학교에서 나가기」 단추·확인창 › 학교 소속을 스스로 끊을 때 | shared/text/roster.js:424 | web/src/admin/MyOrg.jsx:9 |
 | `roster.leave.relogin` | 나갔어요. 다시 로그인해 주세요. | 내 정보 › 「이 학교에서 나가기」 단추·확인창 › 학교 소속을 스스로 끊을 때 | shared/text/roster.js:425 | web/src/admin/MyOrg.jsx:38 |
-| `roster.leave.ok` | 확인 | 내 정보 › 「이 학교에서 나가기」 단추·확인창 › 학교 소속을 스스로 끊을 때 | shared/text/roster.js:426 | web/src/admin/MyOrg.jsx:39 |
+| `roster.leave.ok` | 확인 | 내 정보 › 「이 학교에서 나가기」 단추·확인창 › 학교 소속을 스스로 끊을 때 | shared/text/roster.js:426 | web/src/admin/MyOrg.jsx:9 |
 | `roster.leave.school` | 이 학교 | 내 정보 › 「이 학교에서 나가기」 단추·확인창 › 학교 소속을 스스로 끊을 때 | shared/text/roster.js:427 | web/src/admin/MyOrg.jsx:18 |
 | `roster.leave_notice.left` | {이름} 선생님이 「이 학교에서 나가기」로 학교를 나갔어요. 명단 줄은 그대로 남아요. | 소식 › 학교 소식 한 줄 › 선생님이 「이 학교에서 나가기」를 했을 때 | shared/text/roster.js:431 | server/routes/me.js:33 |
 | `roster.me_code.lead` | 다른 학교에서 받은 초대 코드가 있으면 여기에 넣어요. | 내 정보 › 초대 코드 입력 한 줄 › 늘 | shared/text/roster.js:435 | web/src/admin/MyOrg.jsx:28 |

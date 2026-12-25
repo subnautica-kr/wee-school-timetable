@@ -182,7 +182,7 @@
 | PUT | `/api/orgs/:orgId/export/settings` | `edit` = requireOrgAction('timetable.edit') | 출력 설정 저장 | export.js:58 |
 | GET | `/api/orgs/:orgId/timetables/:tid/export.:fmt` | `view` = requireOrgAction('timetable.view') · 안: 시안은 timetable.edit 만(seesDrafts, export.js:67) | 시간표 내려받기 pdf·xlsx·hwpx(?view=class\|teacher &id=) | export.js:68 |
 | GET | `/api/orgs/:orgId/lunch-clock` | `view` = requireOrgAction('timetable.view') | 급식 교대 벽시계 — 학년별 점심 시각을 교대로 묶음 | export.js:86 |
-| GET | `/api/orgs/:orgId/timetables/:tid/compare` | `view` = requireOrgAction('timetable.view') · 안: 시안은 timetable.edit 만(seesDrafts, export.js:91) | 두 반 나란히 비교(?a=&b=) | export.js:92 |
+| GET | `/api/orgs/:orgId/timetables/:tid/compare` | `view` = requireOrgAction('timetable.view') · 안: 시안은 timetable.edit 만(seesDrafts, export.js:92) | 두 반 나란히 비교(?a=&b=) | export.js:92 |
 | GET | `/api/orgs/:orgId/homeroom-subjects/template` | `edit` = requireOrgAction('timetable.edit') | 담임 과목 취합본 양식 내려받기 | export.js:105 |
 | POST | `/api/orgs/:orgId/homeroom-subjects/preview` | `edit` = requireOrgAction('timetable.edit') · [본문 raw] | 담임 과목 취합본 미리보기(쓰지 않음) | export.js:111 |
 | POST | `/api/orgs/:orgId/homeroom-subjects/apply` | `edit` = requireOrgAction('timetable.edit') | 담임 과목 취합본 반영 — 읽힌 줄만 시수표에 | export.js:127 |
@@ -242,8 +242,8 @@
 
 | 방법 | 전체 경로 | 권한 | 뜻 | 근거 |
 |---|---|---|---|---|
-| GET | `/api/notifications` | (라우터) requireLogin(notifications.js:18) · 안: 보이는 소식은 VISIBLE_SQL(총괄관리자 여부·기관 관리자 여부로 범위) · 할 일은 기관 관리자만(notifications.js:36) | 내 종(소식) 목록·안 읽은 수·할 일(기관 관리자: 가입 승인·전출 건수) | notifications.js:23 |
-| POST | `/api/notifications/read` | (라우터) requireLogin(notifications.js:18) | 소식 읽음 표시(ids 또는 all) | notifications.js:52 |
+| GET | `/api/notifications` | (라우터) requireLogin(notifications.js:16) · 안: 보이는 소식은 VISIBLE_SQL(총괄관리자 여부·기관 관리자 여부로 범위) · 할 일은 기관 관리자만(notifications.js:16) | 내 종(소식) 목록·안 읽은 수·할 일(기관 관리자: 가입 승인·전출 건수) | notifications.js:16 |
+| POST | `/api/notifications/read` | (라우터) requireLogin(notifications.js:16) | 소식 읽음 표시(ids 또는 all) | notifications.js:52 |
 
 ### org.js — 4줄 · 접두사 `/api/orgs/:orgId` · 마운트 app.js:158
 
