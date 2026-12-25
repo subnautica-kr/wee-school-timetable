@@ -25,8 +25,8 @@ export default function Mine({ P }) {
   const [data, setData] = useState(null);
   const [list, setList] = useState([]);
   const [error, setError] = useState('');
-  const [tick, setTick] = useState(0); // 「다시 불러오기」를 누를 때마다 올라 불러오기를 다시 건다
   const [off, setOff] = useState(0); // 보는 주: 0 이번 주 · 다른 주로 넘기면 그 주의 보결과 그 주에 적용 중인 확정본
+  const [tick, setTick] = useState(0); // 「다시 불러오기」를 누를 때마다 올라 불러오기를 다시 건다
   const wk = weekOf(off);
 
   // 보는 주에 적용 중인 확정본의 내 칸(적용 시작일이 아직 안 온 확정본은 서버가 걸러 준다)
