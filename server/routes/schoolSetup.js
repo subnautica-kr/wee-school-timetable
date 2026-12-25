@@ -331,8 +331,21 @@ export function schoolSetupRouter(pool) {
     } catch (e) { excelErr(res, next, e); }
   });
 
-  // 되돌리기 — 올린 단계의 권한이 아니라 두 권한 중 하나(둘 다 기관 관리자 몫)
-  r.post('/school-setup/undo', requireOrgAction('school.manage'), async (req, res, next) => {
+  // 되돌리기 — 올린 단계와 같은 권한(T-1769). 단계는 올릴 때 남긴 기록(school-setup.<단계>)으로 찾고, 전체·모르는 묶음은 두 권한 다
+  const undoGate = async (req, res, next) => {
+    try {
+      let perms = ['school.manage', 'timetable.edit'];
+      const bid = Number(req.body?.batchId);
+      if (req.session.orgId != null && Number.isSafeInteger(bid) && bid > 0) {
+        const a = (await pool.query(`SELECT action FROM audit_log WHERE org_id = $1 AND table_name = 'delete_batch' AND row_id = $2 AND action LIKE 'school-setup.%' ORDER BY id LIMIT 1`, [req.session.orgId, bid])).rows[0];
+        const step = a?.action.slice('school-setup.'.length);
+        if (step && Object.hasOwn(STEPS, step)) perms = [STEPS[step].perm];
+      }
+      const run = (i) => (i === perms.length ? next() : requireOrgAction(perms[i])(req, res, () => run(i + 1)));
+      return run(0);
+    } catch (e) { next(e); }
+  };
+  r.post('/school-setup/undo', undoGate, async (req, res, next) => {
     try {
       const p = z.object({ batchId: z.coerce.number().int().positive() }).safeParse(req.body);
       if (!p.success) return fail(res, 400, 'school.excel_err.no_batch');

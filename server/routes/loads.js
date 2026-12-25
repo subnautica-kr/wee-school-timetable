@@ -1,6 +1,7 @@
 import express from 'express';
 import { z } from 'zod';
 import { requireOrgAction } from '../guard.js';
+import { can } from '../../shared/permissions.js';
 import { applyLevels, getRuleLevels } from '../rules.js';
 import { currentTerm } from './school.js';
 import { CEIL, limitWarnings, loadConfig, withWarnings } from '../orgConfig.js';
@@ -142,11 +143,20 @@ export function roomWarnings(row, d = row) {
 }
 
 // 재직 아닌 소속(전출·휴직·퇴직) — 이름·상태를 딴 칸으로 내려 준다. 기존 teachers 목록(재직만)은 그대로 둔다.
-export async function inactiveMembers(db, orgId) {
-  return (await db.query(
+// 시수 줄 넣기·고치기를 학기 하나씩 줄 세운다(거래 끝에 풀림) — 「보고 넣기」가 동시에 두 번 통과하지 않게(T-1769)
+const lockTerm = (c, termId) => c.query(`SELECT pg_advisory_xact_lock(hashtext('teaching_load:' || $1::text))`, [termId]);
+// 같은 학기·반·교과·선생님·방·블록·둘째 교사 산 줄(selfId 는 뺀다)
+const dupLine = async (c, orgId, termId, d, selfId) => (await c.query(
+  `SELECT 1 FROM teaching_load WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL AND membership_id IS NOT DISTINCT FROM $3 AND subject_id IS NOT DISTINCT FROM $4 AND classroom_id IS NOT DISTINCT FROM $5 AND special_room_id IS NOT DISTINCT FROM $6 AND block = $7 AND second_membership_id IS NOT DISTINCT FROM $8 AND ($9::bigint IS NULL OR id <> $9) LIMIT 1`,
+  [orgId, termId, d.membership_id ?? null, d.subject_id ?? null, d.classroom_id ?? null, d.special_room_id ?? null, d.block ?? 1, d.second_membership_id ?? null, selfId])).rowCount > 0;
+
+// req 를 주면 학교 관리자(school.manage)가 아닐 때 상태(휴직·퇴직 등)는 빼고 이름만 — 일반 교직원 보기에 실려 가지 않게(T-1769)
+export async function inactiveMembers(db, orgId, req) {
+  const rows = (await db.query(
     `SELECT m.id, m.name, m.status FROM membership m WHERE m.org_id = $1 AND m.deleted_at IS NULL AND m.status <> $2 AND m.role <> $3 ORDER BY m.name`,
     [orgId, MEMBER_STATUS.ACTIVE, ROLE.SYSADMIN],
   )).rows;
+  return req && !can(req.session?.role, 'school.manage') ? rows.map(({ status, ...x }) => x) : rows;
 }
 
 // 담당 빈 담임·수업 — 담당 소속이 재직이 아닌 줄(이름·상태 함께)
@@ -260,7 +270,7 @@ export function loadsRouter(pool) {
     // 규칙으로 붙는 방은 딴 칸(rule_*)으로만 — 줄의 special_room_id·room_group_id 는 그대로(T-1390w)
     const cls = await classesOf(t.id, req.orgId);
     const rules = await roomRulesOf(pool, req.orgId);
-    return { term: t, cls, lines: withRuleRooms(lines, rules, cls).map((l) => ({ ...l, incomplete: isIncomplete(l) })), rules, alerts, vacant: { count: v.count, homerooms: v.homerooms.length }, inactive_teachers: await inactiveMembers(pool, req.orgId) }; // 담당 빈 n건 · 재직 아닌 소속(이름·상태)
+    return { term: t, cls, lines: withRuleRooms(lines, rules, cls).map((l) => ({ ...l, incomplete: isIncomplete(l) })), rules, alerts, vacant: { count: v.count, homerooms: v.homerooms.length }, inactive_teachers: await inactiveMembers(pool, req.orgId, req) }; // 담당 빈 n건 · 재직 아닌 소속(이름·상태)
   }
 
   r.get('/loads', view, async (req, res, next) => {
@@ -410,15 +420,16 @@ export function loadsRouter(pool) {
       if (!(await check(req, p.data))) return notFound(res);
       const t = await currentTerm(pool, req.orgId);
       const d = p.data;
-      // 같은 학기·반·교과·선생님 줄이 이미 있으면 또 만들지 않는다(T-1679)
-      const dup = (await pool.query(
-        `SELECT 1 FROM teaching_load WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL AND membership_id IS NOT DISTINCT FROM $3 AND subject_id IS NOT DISTINCT FROM $4 AND classroom_id IS NOT DISTINCT FROM $5 AND special_room_id IS NOT DISTINCT FROM $6 AND block = $7 AND second_membership_id IS NOT DISTINCT FROM $8 LIMIT 1`,
-        [req.orgId, t.id, d.membership_id ?? null, d.subject_id ?? null, d.classroom_id ?? null, d.special_room_id ?? null, d.block ?? 1, d.second_membership_id ?? null])).rows[0];
-      if ((d.subject_id || d.classroom_id) && dup) return fail(res, 409, 'school.loads.dup_line');
-      const { rows } = await pool.query(
-        `INSERT INTO teaching_load (org_id, term_id, membership_id, subject_id, classroom_id, special_room_id, weekly_hours, sync_progress, block, second_membership_id, second_hours, room_group_id, room_hours, gather_singles) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING ${COLS}`,
-        [req.orgId, t.id, d.membership_id ?? null, d.subject_id ?? null, d.classroom_id ?? null, d.special_room_id ?? null, d.weekly_hours ?? 0, d.sync_progress ?? false, d.block ?? 1, d.second_membership_id ?? null, d.second_hours ?? null, d.special_room_id ? null : (d.room_group_id ?? null), d.room_hours ?? null, d.gather_singles ?? false],
-      );
+      // 같은 학기·반·교과·선생님 줄이 이미 있으면 또 만들지 않는다(T-1679) — 학기 잠금 아래 보고 넣기라 동시에 두 번 와도 하나(T-1769)
+      const rows = await inTx(pool, async (c) => {
+        await lockTerm(c, t.id);
+        if ((d.subject_id || d.classroom_id) && (await dupLine(c, req.orgId, t.id, d, null))) return null;
+        return (await c.query(
+          `INSERT INTO teaching_load (org_id, term_id, membership_id, subject_id, classroom_id, special_room_id, weekly_hours, sync_progress, block, second_membership_id, second_hours, room_group_id, room_hours, gather_singles) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING ${COLS}`,
+          [req.orgId, t.id, d.membership_id ?? null, d.subject_id ?? null, d.classroom_id ?? null, d.special_room_id ?? null, d.weekly_hours ?? 0, d.sync_progress ?? false, d.block ?? 1, d.second_membership_id ?? null, d.second_hours ?? null, d.special_room_id ? null : (d.room_group_id ?? null), d.room_hours ?? null, d.gather_singles ?? false],
+        )).rows;
+      });
+      if (!rows) return fail(res, 409, 'school.loads.dup_line');
       res.status(201).json(withWarnings({ ...rows[0], incomplete: isIncomplete(rows[0]) }, await loadWarn(req, d, rows[0])));
     } catch (e) { next(e); }
   });
@@ -442,7 +453,17 @@ export function loadsRouter(pool) {
         if (k in p.data) { vals.push(p.data[k]); sets.push(`${k} = $${vals.length}`); }
       }
       if (!sets.length) return fail(res, 400, 'common.err.bad_input');
-      const { rows } = await pool.query(`UPDATE teaching_load SET ${sets.join(', ')} WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL RETURNING ${COLS}`, vals);
+      // 고친 뒤 값이 같은 학기 다른 줄과 같아지면 되돌리고 409(POST 와 같은 검사, T-1769)
+      // 지난 학기 줄은 app.js 보관 관문이 409 로 되묻고 force 로만 들어온다 — 여기서 학기로 막지 않는다
+      const DUP = Symbol('dup');
+      const rows = await inTx(pool, async (c) => {
+        const got = (await c.query(`UPDATE teaching_load SET ${sets.join(', ')} WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL RETURNING ${COLS}`, vals)).rows;
+        const n = got[0];
+        if (n) await lockTerm(c, n.term_id); // 고친 뒤에 잠가도 된다 — 잠근 다음의 검사는 앞서 끝난 거래의 고침을 본다
+        if (n && (n.subject_id || n.classroom_id) && (await dupLine(c, req.orgId, n.term_id, n, n.id))) throw DUP;
+        return got;
+      }).catch((e) => { if (e === DUP) return DUP; throw e; });
+      if (rows === DUP) return fail(res, 409, 'school.loads.dup_line');
       rows[0] ? res.json(withWarnings({ ...rows[0], incomplete: isIncomplete(rows[0]) }, await loadWarn(req, { ...p.data, ...(both ? { special_room_id: 1, room_group_id: 1 } : {}) }, rows[0]))) : notFound(res);
     } catch (e) { next(e); }
   });

@@ -224,17 +224,26 @@ export function rosterRouter(pool) {
         const dup = await pool.query(`SELECT 1 FROM app_user WHERE lower(login_id) = lower($1)`, [d.loginId]);
         if (dup.rows[0]) return fail(res, 409, 'roster.err.login_in_use');
       }
-      // 재직 상태 먼저(거절되면 아무것도 안 바뀐다)
+      // 재직 상태 → 아이디 → 줄, 세 걸음을 한 거래로(거절·아이디 충돌이면 아무것도 안 바뀐다, T-1769)
       let st = null;
-      if (status !== undefined) {
-        st = await withTx(pool, async (c) => {
-          const cur = await lineOf(c, req.orgId, ln.id);
-          return cur ? changeStatus(c, req.orgId, req.session.userId, cur, status, forced(req)) : { error: 'roster.err.line_not_found' };
+      let out;
+      try {
+        out = await withTx(pool, async (c) => {
+          if (status !== undefined) {
+            const cur = await lineOf(c, req.orgId, ln.id);
+            st = cur ? await changeStatus(c, req.orgId, req.session.userId, cur, status, forced(req)) : { error: 'roster.err.line_not_found' };
+            if (st.error) return st;
+          }
+          if (d.loginId && !st?.unlinked) await c.query(`UPDATE app_user SET login_id = $2 WHERE id = $1`, [ln.user_id, d.loginId]);
+          await saveLine(c);
+          return {};
         });
-        if (st.error) return fail(res, 409, st.error, undefined, st.extra);
+      } catch (e) {
+        if (e.code === '23505') return fail(res, 409, 'roster.err.login_in_use'); // 미리 본 뒤 다른 사람이 같은 아이디를 잡았다
+        throw e;
       }
-      if (d.loginId && !st?.unlinked) await pool.query(`UPDATE app_user SET login_id = $2 WHERE id = $1`, [ln.user_id, d.loginId]);
-      await pool.query(
+      if (out.error) return fail(res, 409, out.error, undefined, out.extra);
+      function saveLine(c) { return c.query(
         `UPDATE membership SET role = CASE WHEN $7::boolean THEN role ELSE COALESCE($2, role) END, duty = CASE WHEN $3::boolean THEN $4 ELSE duty END,
                 name = COALESCE($5, name), birth_date = CASE WHEN $6::boolean THEN $8::date ELSE birth_date END,
                 gather_by_subject = COALESCE($9::boolean, gather_by_subject),
@@ -242,7 +251,7 @@ export function rosterRouter(pool) {
                 gen_day_mode = CASE WHEN $14::boolean THEN $15::text ELSE gen_day_mode END, gen_one_subject_day = CASE WHEN $16::boolean THEN $17::boolean ELSE gen_one_subject_day END WHERE id = $1`,
         [ln.id, d.role ?? null, 'duty' in d, d.duty ?? null, d.name || null, 'birthDate' in d, !!st?.unlinked, d.birthDate ?? null, d.gatherBySubject ?? null,
           'genMaxConsec' in d, d.genMaxConsec ?? null, 'genMaxPerDay' in d, d.genMaxPerDay ?? null, 'genDayMode' in d, d.genDayMode ?? null, 'genOneSubjectDay' in d, d.genOneSubjectDay ?? null],
-      );
+      ); }
       if (ln.user_id && d.role && d.role !== ln.role && ROLES.indexOf(d.role) > ROLES.indexOf(ln.role)) await killSessions(pool, ln.user_id); // 역할이 내려가면 세션 끊기
       await audit(pool, { ...me(req), action: 'roster.update', table: 'membership', rowId: ln.id, before: { role: ln.role, loginId: ln.login_id }, after: d });
       const notice = st ? await noticeVacated(req.orgId, [st]) : null;
