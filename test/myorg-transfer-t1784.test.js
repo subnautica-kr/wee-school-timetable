@@ -109,3 +109,55 @@ test('나가기: 맡은 담임·수업이 있으면 소식에 건수와 명단 �
   assert.equal(n2.link, null);
   assert.doesNotMatch(n2.text, /담임/);
 });
+
+// 보내는 학교 F 에 재직 계정 u · 받는 학교 T 에 빈 줄 · 두 학교 관리자 · T 가 아이디로 연결해 요청을 세운다
+async function transferScene(t) {
+  const f = await boot(t);
+  const F = await f.mkOrg('보내는학교');
+  const T = await f.mkOrg('받는학교');
+  const aF = await f.admin(F);
+  const aT = await f.admin(T);
+  const nm = `전${f.tag}`;
+  const u = await f.user(nm);
+  const LF = await f.line(F, nm, u.id);
+  const LT = await f.line(T, nm);
+  const r = await aT.call('POST', `/api/orgs/${T}/roster/${LT}/link`, { loginId: u.login, force: true });
+  assert.equal(r.status, 202, JSON.stringify(r.json));
+  return { ...f, F, T, aF, aT, u, LF, LT, rid: r.json.requestId };
+}
+
+test('전출 거절: 사유를 적으면 상대 학교 소식에 실린다 · 빈 사유는 예전 문구 · 거절 뒤 다시 연결하면 새 요청', { skip }, async (t) => {
+  const s = await transferScene(t);
+  const no = await s.aF.call('POST', `/api/orgs/${s.F}/transfers/${s.rid}/reject`, { reason: '  학기 끝까지 근무해요  ' });
+  assert.equal(no.status, 200, JSON.stringify(no.json));
+  const news = (await s.pool.query(`SELECT text FROM notification WHERE org_id = $1 AND kind = 'transfer.rejected' ORDER BY id`, [s.T])).rows;
+  assert.equal(news.length, 1);
+  assert.match(news[0].text, /사유: 학기 끝까지 근무해요$/);
+  // 되돌리기 대신: 받는 학교가 다시 연결하면 새 요청이 선다(되묻기 문구가 알리는 길)
+  const again = await s.aT.call('POST', `/api/orgs/${s.T}/roster/${s.LT}/link`, { loginId: s.u.login, force: true });
+  assert.equal(again.status, 202, JSON.stringify(again.json));
+  assert.notEqual(again.json.requestId, s.rid);
+  assert.equal((await s.aF.call('POST', `/api/orgs/${s.F}/transfers/${again.json.requestId}/reject`, { reason: '   ' })).status, 200);
+  const last = (await s.pool.query(`SELECT text FROM notification WHERE org_id = $1 AND kind = 'transfer.rejected' ORDER BY id DESC LIMIT 1`, [s.T])).rows[0];
+  assert.doesNotMatch(last.text, /사유/);
+  assert.equal((await s.aF.call('POST', `/api/orgs/${s.F}/transfers/${again.json.requestId}/reject`, { reason: 'x'.repeat(201) })).status, 400, '긴 사유는 400(요청 상태 보기 전)');
+});
+
+test('전출 목록: ?only=received 면 sent 없음 · 우리 학교 본 소속 줄이 없으면 gone + 승인 409', { skip }, async (t) => {
+  const s = await transferScene(t);
+  const only = await s.aF.call('GET', `/api/orgs/${s.F}/transfers?only=received`);
+  assert.equal(only.status, 200);
+  assert.equal(only.json.sent, undefined);
+  assert.equal(only.json.received.length, 1);
+  assert.equal(only.json.received[0].gone, false);
+  assert.equal(only.json.autoApprove, false);
+  assert.ok(Array.isArray((await s.aF.call('GET', `/api/orgs/${s.F}/transfers`)).json.sent), '인자 없으면 예전처럼 sent 도');
+  await s.pool.query(`UPDATE membership SET is_concurrent = TRUE WHERE id = $1`, [s.LF]); // 그사이 겸임 줄만 남음
+  const g = (await s.aF.call('GET', `/api/orgs/${s.F}/transfers?only=received`)).json.received[0];
+  assert.equal(g.gone, true);
+  assert.equal(g.membershipId, null);
+  assert.match(g.text, /승인할 수 없어요/);
+  assert.match(g.text, new RegExp(`전${s.tag}`), '이름은 계정 이름으로');
+  assert.equal((await s.aF.call('POST', `/api/orgs/${s.F}/transfers/${g.id}/approve`)).status, 409);
+  assert.equal((await s.aF.call('POST', `/api/orgs/${s.F}/transfers/${g.id}/reject`)).status, 200, '거절은 된다');
+});
