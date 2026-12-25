@@ -546,6 +546,7 @@ export default {
     "applied_skipped": " · 건너뜀 {건너뜀}",
     "skip_why_subject": "{낱말:교과}를 찾을 수 없어요",
     "skip_why_teacher": "선생님을 찾을 수 없어요",
+    "skip_why_second_same": "둘째 선생님이 첫째 선생님과 같아요",
     "skip_why_class": "반을 찾을 수 없어요",
     "over_max": "{읽음}줄 중 앞 {상한}줄만 넣었어요 — 이 줄부터 {개수}줄은 안 들어갔으니 나눠서 다시 올려 주세요",
     "homeroom_sheet": "담임 {낱말:교과} 취합본",
@@ -687,6 +688,7 @@ export default {
   "loads": {
     "_자리": "학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창",
     "dup_line": "이미 있는 줄이에요",
+    "second_same": "둘째 선생님이 첫째 선생님과 같아요",
     "delete_ask": "이 줄을 지울까요?\n{누구} · {교과} · {반} · {시수}시수",
     "subject_empty": "{낱말:교과} 비어 있음",
     "subject_empty_p": "({낱말:교과} 비어 있음)",
