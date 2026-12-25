@@ -98,7 +98,7 @@ export function WidePanel({ S, P, onChanged, others, seed, bare }) {
       const done = { 새로: r.added || 0, 고침: r.changed || 0, 지움: r.removed || 0 };
       setMsg(t('school.wide_up.applied', done));
       const madeLine = (k, xs) => t(`school.setup_names.${k}`, { 개수: xs.length, 이름: xs.join(', ') }); // 문구-예외: 문구 변수 이름
-      setMade([...(r.wideLines ? [t('school.wide_up.lines_to_rows', { 가로줄: r.wideLines, 줄: r.loadRows })] : []), ...(r.notes || []).map((x) => x.msg), ...Object.entries(r.created || {}).filter(([, xs]) => xs.length).map(([k, xs]) => madeLine(k, xs)), ...(r.similar?.length ? [t('school.setup_names.maybe_same', { 쌍: pairText(r.similar) })] : [])]);
+      setMade([...(r.wideLines ? [t('school.wide_up.lines_to_rows', { 가로줄: r.wideLines, 줄: r.loadRows })] : []), ...(r.notes || []).map((x) => x.msg), ...Object.entries(r.created || {}).filter(([, xs]) => xs.length).map(([k, xs]) => madeLine(k, xs)), ...(r.similar?.length ? [t('school.setup_names.maybe_same', { 쌍: pairText(r.similar) })] : []), ...(r.failed?.length ? [t('school.wide_up.failed', { 개수: r.failed.length })] : [])]);
       setPv(null); setFile(null); onChanged();
     } catch (e) {
       if (e.status === 409 && e.body?.needNames) setAsk(e.message);
@@ -183,6 +183,7 @@ function WholePanel({ S, onChanged }) {
   const [hold, setHold] = useState(null); // 빨간 칸 파일: {n, marked, markedName}
   const [batch, setBatch] = useState(null);
   const [busy, setBusy] = useState(false);
+  const pickSeq = useRef(0); // 미리 보기 요청 순번 — 마지막 요청의 응답만 화면에 반영한다(T-1768)
   async function down() {
     setErr('');
     try {
@@ -193,12 +194,14 @@ function WholePanel({ S, onChanged }) {
   }
   async function pick(f) {
     if (!f || busy) return;
-    setErr(''); setMsg(''); setMade([]); setBatch(null); setAsk(null); setDrop(''); setNames(null); setHold(null); setPv(null); setFile(f);
+    const my = ++pickSeq.current;
+    setErr(''); setMsg(''); setMade([]); setBatch(null); setAsk(null); setDrop(''); setNames(null); setHold(null); setPv(null); setFile(null);
     try {
       const r = await api('POST', `${S}/whole/preview`, f);
-      setPv(r);
+      if (my !== pickSeq.current) return; // 더 나중에 고른 파일의 응답이 아니면 버린다
+      setPv(r); setFile(f); // 반영 단추가 보내는 파일은 미리 본 바로 그 파일
       if (r.marked) setHold({ n: r.unreadLines || 0, marked: r.marked, markedName: r.markedName });
-    } catch (e) { setErr(e.message); }
+    } catch (e) { if (my === pickSeq.current) setErr(e.message); }
   }
   async function apply(nm, sure) {
     setBusy(true); setErr(''); setAsk(null); setDrop(''); setNames(nm || null);
@@ -251,7 +254,7 @@ function WholePanel({ S, onChanged }) {
             {dropText && <Text size="sm" c="orange" data-testid="whole-drop">{dropText}</Text>}
             <Group>
               <Button size="xs" loading={busy} disabled={!res.todo || busy || !!ask} onClick={() => apply(null, sure)} data-testid="whole-apply">{goText}</Button>
-              <Button size="xs" variant="subtle" onClick={() => { setPv(null); setFile(null); setAsk(null); setDrop(''); setNames(null); }}>{t('school.whole_up.cancel')}</Button>
+              <Button size="xs" variant="subtle" onClick={() => { pickSeq.current++; setPv(null); setFile(null); setAsk(null); setDrop(''); setNames(null); }}>{t('school.whole_up.cancel')}</Button>
             </Group>
           </Stack>
         )}
