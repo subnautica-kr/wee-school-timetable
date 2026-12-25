@@ -50,7 +50,8 @@ export const sessionBody = (req) => ({
 // 학교 없는 세션의 갈래 — pending_approval(코드로 왔다 승인 대기) · dormant(휴면) · unlinked(연결 해제) · none(코드 없이 가입)
 export async function noOrgKind(pool, u) {
   const { rows } = await pool.query(
-    `SELECT reason FROM unlinked_account WHERE user_id = $1 AND resolved_at IS NULL AND expires_at > now()`,
+    `SELECT x.reason FROM unlinked_account x JOIN org o ON o.id = x.org_id AND o.deleted_at IS NULL
+      WHERE x.user_id = $1 AND x.resolved_at IS NULL AND x.expires_at > now()`, // 지워진 학교 줄은 없는 셈(T-1707)
     [u.id],
   );
   if (rows.some((x) => x.reason === 'pending_approval')) return 'pending_approval';
