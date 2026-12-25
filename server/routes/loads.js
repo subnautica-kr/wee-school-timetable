@@ -285,10 +285,10 @@ export function loadsRouter(pool) {
   r.get('/loads/template', edit, async (req, res, next) => {
     try {
       res.set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-      res.set('Content-Disposition', 'attachment; filename="loads-template.xlsx"');
+      res.set('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(t('school.excel.file_loads_template'))}`);
       // ?shape=wide — 가로표(T-1383w · 지금 자료로 채움, &blank=1 이면 빈 양식) · 권한은 기존 양식과 같다
       if (req.query.shape === 'wide') {
-        res.set('Content-Disposition', 'attachment; filename="loads-wide.xlsx"');
+        res.set('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(t('school.excel.file_wide'))}`);
         res.send(await makeLoadsWide(pool, req.orgId, { blank: req.query.blank === '1' }));
         return;
       }

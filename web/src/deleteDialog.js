@@ -20,7 +20,7 @@ export function effectLines(p) {
 
 // 보관함 묶음 종류 → 쉬운 말
 export const KIND_NAME = liveText(() => ({
-  classroom: t('common.kind.classrooms'), membership: t('common.kind.membership'), subject: t('common.kind.subjects'), special_room: t('common.kind.special_rooms'), timetable: t('common.kind.timetables'),
+  classroom: t('common.kind.classrooms'), membership: t('common.kind.membership'), subject: t('common.kind.subjects'), special_room: t('common.kind.special_rooms'), timetable: t('common.kind.timetables'), teaching_load: t('common.kind.teaching_load'),
   term: t('common.kind.term_new'), term_clear: t('common.kind.term_clear'),
 }));
 

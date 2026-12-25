@@ -40,6 +40,7 @@ export default {
     "timetables": "시간표",
     "subjects": "{낱말:교과}",
     "special_rooms": "{낱말:특별실}",
+    "teaching_load": "시수 줄",
     "membership": "선생님(이 학교에서 뺌)",
     "term_new": "새 학기(되돌리기로 지움)",
     "term_clear": "학기 비우기"

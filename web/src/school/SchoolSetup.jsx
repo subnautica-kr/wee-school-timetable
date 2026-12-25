@@ -7,6 +7,8 @@ import { wholeLines } from './wholeResult.js';
 import OneLine from '../OneLine.jsx';
 import { schoolOneLineKey, useSchoolStatus } from './schoolStatus.js';
 
+const undoneText = (r) => [t('school.wizard_msg.undone'), r?.notice].filter(Boolean).join(' '); // 반쯤 되돌렸으면 서버가 notice 로 까닭을 준다(T-1674)
+
 // 학교 자료 넣기 7단계 — 1~5 양식 받기+올리기(올리면 바로 저장) · 6 확인 · 7 생성. 서버: /school-setup/*
 const STEPS = ['school', 'rooms', 'roster', 'loads', 'pins'];
 
@@ -102,7 +104,7 @@ export function WidePanel({ S, P, onChanged, others, seed, bare }) {
   }
   async function undo() {
     setBusy(true); setErr('');
-    try { await api('POST', `${S}/undo`, { batchId: batch }); setBatch(null); setMsg(t('school.wizard_msg.undone')); setMade([]); onChanged(); } catch (e) { setErr(t('school.wizard_msg.fail', { 사유: e.message })); } finally { setBusy(false); }
+    try { const u = await api('POST', `${S}/undo`, { batchId: batch }); setBatch(null); setMsg(undoneText(u)); setMade([]); onChanged(); } catch (e) { setErr(t('school.wizard_msg.fail', { 사유: e.message })); } finally { setBusy(false); }
   }
   const newNames = Object.values(pv?.names || {}).flat();
   const lineText = pv?.wideLines ? t('school.wide_up.lines_to_rows', { 가로줄: pv.wideLines, 줄: pv.loadRows }) : '';
@@ -216,7 +218,7 @@ function WholePanel({ S, onChanged }) {
   }
   async function undo() {
     setBusy(true); setErr('');
-    try { await api('POST', `${S}/undo`, { batchId: batch }); setBatch(null); setMsg(t('school.wizard_msg.undone')); setMade([]); onChanged(); } catch (e) { setErr(t('school.wizard_msg.fail', { 사유: e.message })); } finally { setBusy(false); }
+    try { const u = await api('POST', `${S}/undo`, { batchId: batch }); setBatch(null); setMsg(undoneText(u)); setMade([]); onChanged(); } catch (e) { setErr(t('school.wizard_msg.fail', { 사유: e.message })); } finally { setBusy(false); }
   }
   const res = pv ? wholeLines(pv) : null;
   const unreadText = res?.unread ? t('school.whole_up.unread', { 개수: pv.unreadLines || res.unread }) : '';
@@ -314,7 +316,7 @@ function StepCard({ S, P, step, onChanged, goOld, wideAbove }) {
   }
   async function undo() {
     setBusy(true); setErr('');
-    try { await api('POST', `${S}/undo`, { batchId: batch }); setBatch(null); setMsg(t('school.wizard_msg.undone')); onChanged(); } catch (e) { setErr(t('school.wizard_msg.fail', { 사유: e.message })); } finally { setBusy(false); } // 문구-예외: 문구 변수 이름
+    try { const u = await api('POST', `${S}/undo`, { batchId: batch }); setBatch(null); setMsg(undoneText(u)); onChanged(); } catch (e) { setErr(t('school.wizard_msg.fail', { 사유: e.message })); } finally { setBusy(false); } // 문구-예외: 문구 변수 이름
   }
   const errs = hold?.errors || [];
   const filledText = step.empty ? t('school.wizard.empty') : t('school.wizard.filled', { 개수: step.count }); // 문구-예외: 문구 변수 이름

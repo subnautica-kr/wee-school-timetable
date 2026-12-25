@@ -137,7 +137,9 @@ export default {
     "file_school": "시수표·고정금지.xlsx",
     "file_whole": "학교 자료 전체.xlsx",
     "file_marked": "오류 표시.xlsx",
-    "file_wide": "시수표 양식.xlsx"
+    "file_wide": "시수표 양식.xlsx",
+    "file_loads_template": "시수표 양식(줄로 적기).xlsx",
+    "file_homeroom_template": "담임 {낱말:교과} 양식.xlsx"
   },
   "excel_err": {
     "_자리": "학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때",

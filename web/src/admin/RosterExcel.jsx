@@ -56,7 +56,7 @@ export default function RosterExcel({ base, onDone }) {
   const undo = () => run(async () => {
     const out = await api('POST', `${base}/excel/undo`, { batchId: batch });
     setBatch(null);
-    setNote([t('roster.excel_ui.undone', { 수: out.undone }), out.skipped.length ? t('roster.excel_ui.undo_skipped', { 수: out.skipped.length }) : ''].filter(Boolean)); // 문구-예외: 문구 변수 이름
+    setNote([t('roster.excel_ui.undone', { 수: out.undone }), out.skipped.length ? t('roster.excel_ui.undo_skipped', { 수: out.skipped.length }) : '', out.notice].filter(Boolean)); // 문구-예외: 문구 변수 이름
     await onDone?.();
   });
   const close = () => { setGoSetup(false); setOpen(false); setPv(null); setFile(null); setErr(''); setNote([]); };

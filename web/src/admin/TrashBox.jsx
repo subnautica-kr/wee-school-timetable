@@ -14,7 +14,7 @@ export default function TrashBox({ orgId }) {
   useEffect(() => { load(); }, [orgId]); // eslint-disable-line
   const restore = async (b) => {
     setMsg(null);
-    try { await api('POST', `${P}/trash/${b.id}/restore`); setMsg({ color: 'green', text: restoredText(b) }); } catch (e) { setMsg({ color: 'red', text: e.message }); }
+    try { const r = await api('POST', `${P}/trash/${b.id}/restore`); setMsg(r.skipped ? { color: 'yellow', text: [restoredText(b), r.notice].filter(Boolean).join(' ') } : { color: 'green', text: restoredText(b) }); } catch (e) { setMsg({ color: 'red', text: e.message }); }
     load();
   };
   return (
