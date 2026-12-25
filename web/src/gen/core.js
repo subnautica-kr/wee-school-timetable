@@ -159,6 +159,7 @@ export function prepare(input) {
   // 줄이 쓸 방 후보(방이 이긴다 · 방 하나를 적은 줄은 그 방만)
   const lessons = [];
   const skipped = [];
+  const skippedLines = []; // [{load_id, classroom_id, subject_id, membership_id, reason: no_class|no_subject|no_hours}]
   const warnings = []; // 준비 단계 알림(막지 않음) — solve 결과 warnings 에 붙는다
   // 묶음에 살아 있는 방이 하나도 없으면 방 없이 놓고 room_group_empty 를 알린다(T-1792 · 판정 T-1791 12)
   const roomsOfLine = (l) => {
@@ -234,7 +235,11 @@ export function prepare(input) {
   for (const l of small.lines) {
     const ci = clsIdx.get(String(l.classroom_id));
     if (l.weekly_hours === 0 && small.joint.some((j) => j.lines.includes(l))) continue; // 전부 묶여 나간 줄
-    if (ci == null || !l.subject_id || !(l.weekly_hours > 0)) { skipped.push(l); continue; }
+    if (ci == null || !l.subject_id || !(l.weekly_hours > 0)) { // 건너뛴 줄 — 개수(skipped)와 함께 줄 목록도 싣는다(T-1792 · 판정 T-1791 14)
+      skipped.push(l);
+      skippedLines.push({ load_id: l.id ?? null, classroom_id: l.classroom_id ?? null, subject_id: l.subject_id ?? null, membership_id: l.membership_id ?? null, reason: ci == null ? 'no_class' : !l.subject_id ? 'no_subject' : 'no_hours' });
+      continue;
+    }
     const t = key(tIdx, l.membership_id);
     const take = roomTake(l);
     let h = l.weekly_hours;
@@ -357,7 +362,7 @@ export function prepare(input) {
     roomDay = { nRd: rIdxOf.size, slotRd };
   }
   const ids = { teachers: [...tIdx.keys()], rooms: [...rIdx.keys()] };
-  return { orig, slotRoom, days: DAYS, small: input.small || null, joint: small.joint.length, classes, lessons, nC, nT, nR, classBlock, teachBlockP, roomBlockC, fixedReq, lunchClocks: lunchClocks.map((s) => [...s]), groups, gatherUnits, placePrefs, roomDay, skipped, ids, warnings };
+  return { orig, slotRoom, days: DAYS, small: input.small || null, joint: small.joint.length, classes, lessons, nC, nT, nR, classBlock, teachBlockP, roomBlockC, fixedReq, lunchClocks: lunchClocks.map((s) => [...s]), groups, gatherUnits, placePrefs, roomDay, skipped, skippedLines, ids, warnings };
 }
 
 // 한 후보 풀기. 상태는 prep 안 lessons 의 d/p 와 점유 배열.
@@ -543,11 +548,15 @@ export function solve(prep, { seed = 1, strategy = 0, deadline = Date.now() + 30
 
   // 1) 고정(반 고정 + 교과): 그 반 그 교과 수업 하나를 그 칸에 박는다. 없으면 교과만 있는 칸을 만든다
   const extra = [];
+  const fixWarn = [];
   for (const f of prep.fixedReq) {
-    if (f.p > (classes[f.c].PD[f.d] ?? classes[f.c].P)) continue;
-    if (classOcc[(f.c * DAYS + f.d) * W + f.p] >= 0) continue;
+    // 못 지킨 고정 칸은 pin_fixed_skipped 로 알린다(T-1792 · 판정 T-1791 16) — out_of_periods 그 요일 교시 밖 · taken 앞 고정이 이미 씀 · blocked 수업은 있는데 그 칸에 못 놓음
+    const skip = (reason) => fixWarn.push({ rule: 'pin_fixed_skipped', classroom_id: classes[f.c].id, subject_id: f.s, weekday: f.d + 1, period: f.p, reason });
+    if (f.p > (classes[f.c].PD[f.d] ?? classes[f.c].P)) { skip('out_of_periods'); continue; }
+    if (classOcc[(f.c * DAYS + f.d) * W + f.p] >= 0) { skip('taken'); continue; }
     const L = lessons.find((x) => x.c === f.c && x.cs.length === 1 && x.s === f.s && x.d < 0 && x.span === 1);
     if (L && cost(L, f.d, f.p) === 0) { place(L, f.d, f.p); L.fixed = true; } else if (!L) extra.push({ c: f.c, d: f.d, p: f.p, s: f.s });
+    else skip('blocked');
   }
   for (const e of extra) classOcc[(e.c * DAYS + e.d) * W + e.p] = -2; // 교과만 있는 고정 칸(아무도 못 들어옴)
 
@@ -1032,7 +1041,7 @@ export function solve(prep, { seed = 1, strategy = 0, deadline = Date.now() + 30
   }
   for (const e of extra) cells.push({ classroom_id: classes[e.c].id, weekday: e.d + 1, period: e.p, subject_id: e.s, membership_id: null, special_room_id: null, load_id: null, single: false });
   const unplaced = queue.flatMap((L) => L.cs.map((c) => ({ classroom_id: classes[c].id, subject_id: L.s, membership_id: L.line.membership_id ?? null, ...(L.sec != null ? { second_membership_id: L.sec } : {}), hours: L.span, ...(L.cs.length > 1 ? { combined: true } : {}) })));
-  const warnings = [...(prep.warnings || []), ...unplaced.filter((u) => u.hours > 1).map((u) => ({ rule: 'block_unplaced', classroom_id: u.classroom_id, subject_id: u.subject_id, hours: u.hours }))]; // 연강을 못 놓음 — 막지 않고 알린다
+  const warnings = [...(prep.warnings || []), ...fixWarn, ...unplaced.filter((u) => u.hours > 1).map((u) => ({ rule: 'block_unplaced', classroom_id: u.classroom_id, subject_id: u.subject_id, hours: u.hours }))]; // 연강을 못 놓음 — 막지 않고 알린다
   for (const L of queue) if (L.alt || L.rs?.length) warnings.push({ rule: 'room_pool_full', classroom_id: classes[L.c].id, subject_id: L.s, hours: L.span }); // 방이 걸린 수업을 못 놓음(후보 방 수와 상관없이) — 알리고 생성은 계속
   return { cells, unplaced, warnings, hard: unplaced.reduce((a, u) => a + u.hours, 0), rr, gaps, iter, ...(rdStat ? { roomDayPolish: rdStat } : {}) };
 }
@@ -1072,6 +1081,7 @@ export function roundRobin(prep) {
 // best-of-K: 전략·씨앗을 바꿔 K 개를 만들고 [성립(못 놓은 시수) · 진도 위반 · 권장 점수] 순으로 줄 세운다
 // 방 이름 종류 — 정의는 shared/roomKind.js (생성기는 이걸로 묶지 않는다 · T-1437)
 export { roomKind } from '../../../shared/roomKind.js';
+const SOFT_FAILED = Number.MAX_SAFE_INTEGER; // 권장 점수 실패 후보의 점수(가장 나쁨 · JSON 에 실리는 유한수)
 export function generate(input, { k = 8, perMs = 3000, seed = 1, softScore = () => 0, onProgress, init = null } = {}) {
   const prep = prepare(input);
   const out = [];
@@ -1079,17 +1089,20 @@ export function generate(input, { k = 8, perMs = 3000, seed = 1, softScore = () 
   for (let i = 0; i < k; i++) {
     const s0 = Date.now();
     const { roomDayPolish: _rdp, ...r } = solve(prep, { seed: seed + i * 7919, strategy: i, deadline: s0 + perMs, init }); // 다듬기 전·후 값은 solve 안쪽 재기용 — 응답엔 안 싣는다(T-1491)
+    // 권장 점수 계산이 터지면 가장 나쁜 점수로 맨 뒤에 세우고 softFailed 깃발 + soft_failed 알림(T-1792 · 판정 T-1791 13 — 전엔 0 = 가장 좋은 점수)
     let soft = 0;
-    try { soft = Number(softScore({ cells: r.cells, input })) || 0; } catch { soft = 0; }
+    let softFailed = false;
+    try { soft = Number(softScore({ cells: r.cells, input })) || 0; } catch { soft = SOFT_FAILED; softFailed = true; }
+    if (softFailed) r.warnings = [...r.warnings, { rule: 'soft_failed' }];
     // 특별실 날·교실 날 갈래별 수(T-1469) — 규칙이 꺼져 있으면 필드 자체를 안 싣는다(점수·배치와 무관한 세기)
     let roomDayKinds = null;
     try { roomDayKinds = softScore.kindCounts?.({ cells: r.cells, input }) ?? null; } catch { roomDayKinds = null; }
-    out.push({ ...r, soft, ...(roomDayKinds ? { roomDayKinds } : {}), strategy: i, ms: Date.now() - s0 });
+    out.push({ ...r, soft, ...(softFailed ? { softFailed } : {}), ...(roomDayKinds ? { roomDayKinds } : {}), strategy: i, ms: Date.now() - s0 });
     // candidates: 지금까지 만든 것을 줄 세운 중간 결과(탭을 닫아도 이어 쓰도록 메인 스레드가 저장한다)
-    onProgress?.({ done: i + 1, k, hard: r.hard, rr: r.rr, candidates: [...out].sort((a, b) => a.hard - b.hard || a.rr - b.rr || a.soft - b.soft).map((c, rank) => ({ rank, hard: c.hard, rr: c.rr, gaps: c.gaps, soft: c.soft, ...(c.roomDayKinds ? { roomDayKinds: c.roomDayKinds } : {}), cells: c.cells, unplaced: c.unplaced, warnings: c.warnings })) });
+    onProgress?.({ done: i + 1, k, hard: r.hard, rr: r.rr, candidates: [...out].sort((a, b) => a.hard - b.hard || a.rr - b.rr || a.soft - b.soft).map((c, rank) => ({ rank, hard: c.hard, rr: c.rr, gaps: c.gaps, soft: c.soft, ...(c.softFailed ? { softFailed: true } : {}), ...(c.roomDayKinds ? { roomDayKinds: c.roomDayKinds } : {}), cells: c.cells, unplaced: c.unplaced, warnings: c.warnings })) });
   }
   out.sort((a, b) => a.hard - b.hard || a.rr - b.rr || a.soft - b.soft);
-  return { candidates: out.map((c, rank) => ({ ...c, rank })), skipped: prep.skipped.length, ms: Date.now() - t0 };
+  return { candidates: out.map((c, rank) => ({ ...c, rank })), skipped: prep.skipped.length, ...(prep.skippedLines.length ? { skippedLines: prep.skippedLines } : {}), ms: Date.now() - t0 };
 }
 
 // 수정 모드: 한 반 안에서 칸 둘을 맞바꿨을 때 생기는 충돌(시각 칸 기준) — 칸 색을 정한다.
