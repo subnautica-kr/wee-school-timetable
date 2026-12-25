@@ -153,6 +153,7 @@ CREATE TABLE IF NOT EXISTS timetable (
   name          TEXT NOT NULL,
   status        TEXT NOT NULL DEFAULT '시안' CHECK (status IN ('시안','확정')),
   starts_on     DATE,                                   -- 적용 시작일. 확정은 여럿이어도 된다
+  ends_on       DATE,                                   -- 적용 끝나는 날(당일까지 적용 · 비우면 계속). 지나면 앞 확정본이 다시 적용(029)
   violations    JSONB NOT NULL DEFAULT '[]'::jsonb,     -- 규칙 위반 목록(거부 아님, 표시용)
   created_by    BIGINT REFERENCES membership(id),
   confirmed_at  TIMESTAMPTZ,
