@@ -21,6 +21,25 @@ function wrap(font, text, size, width) {
   return out;
 }
 
+// 칸 높이에 줄이 다 들어가도록 글자 크기를 10 → 5 로 줄인다. 그래도 넘치면 마지막 줄 끝에 「…」.
+export function fitCell(font, text, width, height) {
+  let size = 10;
+  for (; size >= 5; size -= 0.5) {
+    const lines = wrap(font, text, size, width);
+    if (lines.length * (size + 2) <= height - 4) return { size, lines };
+  }
+  size = 5;
+  const all = wrap(font, text, size, width);
+  const max = Math.max(1, Math.floor((height - 4) / (size + 2)));
+  const lines = all.slice(0, max);
+  if (all.length > max) {
+    let last = lines[max - 1];
+    while (last && font.widthOfTextAtSize(`${last}…`, size) > width) last = last.slice(0, -1);
+    lines[max - 1] = `${last}…`;
+  }
+  return { size, lines };
+}
+
 // 범례 항목 [색, 글자] — 설정에서 만든다(하드코딩 금지)
 // duties: 기관 직무 목록 — 담임 말고 나머지가 전담 쪽 글자색(기본 전담·비교과)
 const DUTY_HOMEROOM = '담임'; // 문구-예외: 저장 값
@@ -60,8 +79,7 @@ export async function makePdf(sheets, st, docTitle, duties) {
       const y0 = top - hh - (r + 1) * rh;
       row.forEach((c, i) => {
         page.drawRectangle({ x: xOf(i), y: y0, width: wOf(i), height: rh, color: c.shade ? hex(st.shadeColor) : undefined, borderColor: rgb(0.4, 0.4, 0.4), borderWidth: 0.6 });
-        const size = i === 0 ? 10 : 10;
-        const lines = wrap(reg, c.text, size, wOf(i) - 6).slice(0, Math.max(1, Math.floor((rh - 4) / (size + 2))));
+        const { size, lines } = fitCell(reg, c.text, wOf(i) - 6, rh);
         const block = lines.length * (size + 2);
         lines.forEach((ln, k) => {
           const w = reg.widthOfTextAtSize(ln, size);
