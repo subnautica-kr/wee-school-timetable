@@ -10,7 +10,6 @@ export default function OverFix({ over, classrooms, onGoLoads }) {
   if (!onGoLoads || !targets.length) return null;
   return (
     <Group gap={6} data-testid="over-fix-list">
-      <Button size="compact-sm" variant="light" data-testid="go-loads-alert" onClick={() => onGoLoads(targets[0].id)}>{t('generate.gen_warn_fix.lead')}</Button>
       {targets.map((c) => <Button key={c.id} size="compact-xs" variant="default" data-testid="over-fix-class" onClick={() => onGoLoads(c.id)}>{t('generate.gen_warn_fix.class', vClass(c))}</Button>)}
     </Group>
   );

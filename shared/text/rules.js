@@ -120,7 +120,7 @@ export default {
     "round_label": "진도 돌려 놓기 {낱말:교과}(라운드로빈)",
     "round_desc": "비우면 시수표에서 「진도 맞춤」을 켠 {낱말:교과}(을/를) 써요",
     "avoid_moved_pre": "선생님이 피하고 싶은 칸은 ",
-    "avoid_moved_link": "고정·금지 화면에서 『피하기』로",
+    "avoid_moved_link": "고정·금지·피하기 화면에서 『피하기』로",
     "tier_moved_pre": "사람마다의 교사 티어는 ",
     "tier_moved_link": "명단에서",
     "per_teacher_pre": "선생님마다 다르면 ",

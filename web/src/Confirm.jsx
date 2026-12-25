@@ -7,7 +7,7 @@ import { t } from './T.jsx';
 export function useConfirm() {
   const [q, setQ] = useState(null);
   const res = useRef(null);
-  const ask = (text, { yes = t('common.confirm.yes'), no = t('common.confirm.no'), alt = null } = {}) => new Promise((ok) => { res.current = ok; setQ({ text, yes, no, alt }); });
+  const ask = (text, { yes = t('common.confirm.yes'), no = t('common.confirm.no'), alt = null } = {}) => new Promise((ok) => { res.current?.(false); res.current = ok; setQ({ text, yes, no, alt }); });
   const done = (v) => { res.current?.(v); res.current = null; setQ(null); };
   const box = (
     <Modal opened={!!q} onClose={() => done(false)} title={t('common.confirm.title')} centered>
