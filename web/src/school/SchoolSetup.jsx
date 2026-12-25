@@ -22,7 +22,7 @@ const b64Blob = (b64) => new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeA
 // 점검 항목 한 줄 — 서버가 주는 꼴(이름 · 학년-반 · 시수/한도)을 그대로 읽는다
 const itemText = (i) => {
   const tag = i.group ? t('school.room.group_tag', { 이름: i.name }) : null; // 문구-예외: 문구 변수 이름
-  const who = tag ?? i.name ?? (i.grade != null ? `${i.grade}-${i.class_no}` : `#${i.id}`);
+  const who = tag ?? i.name ?? (i.grade != null ? `${i.grade}-${i.class_no}` : t('school.setup_file.unnamed'));
   return i.cap != null ? `${who}(${i.hours}/${i.cap})` : who;
 };
 
@@ -47,6 +47,7 @@ export function WidePanel({ S, P, onChanged, others, seed, bare }) {
   const [file, setFile] = useState(null);
   const [ask, setAsk] = useState(null); // 처음 보는 이름을 묻는 중: 문장
   const [drop, setDrop] = useState(0); // 서버가 지울 칸을 알려 와 한 번 묻는 중(칸 수)
+  const [names, setNames] = useState(null); // 이름 묻기에서 고른 쪽 — 지울 칸 묻기가 이어질 때 같이 보낸다
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
   const [made, setMade] = useState([]);
@@ -58,7 +59,7 @@ export function WidePanel({ S, P, onChanged, others, seed, bare }) {
     try {
       const res = await fetch(`/api${loadsWidePath(P, blank)}`, { credentials: 'same-origin' });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || t('school.wide_up.down_fail'));
-      saveBlob(await res.blob(), 'loads-wide.xlsx');
+      saveBlob(await res.blob(), t('school.excel.file_wide'));
     } catch (e) { setErr(e.message); }
   }
   async function markedDown() {
@@ -70,8 +71,9 @@ export function WidePanel({ S, P, onChanged, others, seed, bare }) {
     } catch (e) { setErr(`${t('school.wide_up.marked_fail')}: ${e.message}`); }
   }
   async function load(f) {
-    setErr(''); setMsg(''); setMade([]); setBatch(null); setAsk(null); setDrop(0); setPv(null); setFile(f);
-    try { setPv(await api('POST', `${S}/loads-wide/preview`, f)); } catch (e) { setErr(e.message); }
+    setErr(''); setMsg(''); setMade([]); setBatch(null); setAsk(null); setDrop(0); setNames(null); setPv(null); setFile(f);
+    setBusy(true);
+    try { setPv(await api('POST', `${S}/loads-wide/preview`, f)); } catch (e) { setErr(e.message); } finally { setBusy(false); }
   }
   async function pick(ev) {
     const f = ev.target.files?.[0];
@@ -81,10 +83,10 @@ export function WidePanel({ S, P, onChanged, others, seed, bare }) {
   }
   // 시수표 탭의 옛 올리기가 반 고르기 양식을 만나 넘겨 준 파일 — 바로 미리 보기까지 간다
   useEffect(() => { if (seed) load(seed); }, [seed]); // eslint-disable-line react-hooks/exhaustive-deps
-  async function apply(names, sure) {
-    setBusy(true); setErr(''); setAsk(null); setDrop(0);
+  async function apply(nm, sure) {
+    setBusy(true); setErr(''); setAsk(null); setDrop(0); setNames(nm || null);
     try {
-      const q = [names ? `names=${names}` : '', sure ? 'drop=ok' : ''].filter(Boolean).join('&');
+      const q = [nm ? `names=${nm}` : '', sure ? 'drop=ok' : ''].filter(Boolean).join('&');
       const r = await api('POST', `${S}/loads-wide/apply${q ? `?${q}` : ''}`, file);
       setBatch(r.batchId || null);
       const done = { 새로: r.added || 0, 고침: r.changed || 0, 지움: r.removed || 0 };
@@ -148,7 +150,7 @@ export function WidePanel({ S, P, onChanged, others, seed, bare }) {
           {dropText && <Text size="sm" c="orange" data-testid="wide-drop">{dropText}</Text>}
           <Group>
             <Button size="xs" loading={busy} disabled={!(total || newNames.length) || busy || !!ask} onClick={() => apply(null, pv.drop > 0)} data-testid="wide-apply">{goText}</Button>
-            <Button size="xs" variant="subtle" onClick={() => { setPv(null); setFile(null); }}>{t('school.wide_up.cancel')}</Button>
+            <Button size="xs" variant="subtle" onClick={() => { setPv(null); setFile(null); setAsk(null); setDrop(0); setNames(null); }}>{t('school.wide_up.cancel')}</Button>
           </Group>
         </Stack>
       )}
@@ -156,7 +158,7 @@ export function WidePanel({ S, P, onChanged, others, seed, bare }) {
         <AskBox testid="wide-names-ask" text={ask} busy={busy} onAdd={() => apply('add', pv?.drop > 0)} onSkip={() => apply('skip', pv?.drop > 0)} />
       )}
       {drop > 0 && (
-        <AskBox testid="wide-drop-ask" text={t('school.wide_up.ask_drop', { 개수: drop })} busy={busy} onAdd={() => apply(null, true)} addText={t('school.wide_up.apply_drop')} />
+        <AskBox testid="wide-drop-ask" text={t('school.wide_up.ask_drop', { 개수: drop })} busy={busy} onAdd={() => apply(names, true)} addText={t('school.wide_up.apply_drop')} />
       )}
     </Stack>
   );
@@ -180,7 +182,7 @@ function WholePanel({ S, onChanged }) {
     try {
       const res = await fetch(`/api${S}/whole`, { credentials: 'same-origin' });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || t('school.whole_up.down_fail'));
-      saveBlob(await res.blob(), 'school-whole.xlsx');
+      saveBlob(await res.blob(), t('school.excel.file_whole'));
     } catch (e) { setErr(e.message); }
   }
   async function pick(ev) {
@@ -245,7 +247,7 @@ function WholePanel({ S, onChanged }) {
             {dropText && <Text size="sm" c="orange" data-testid="whole-drop">{dropText}</Text>}
             <Group>
               <Button size="xs" loading={busy} disabled={!res.todo || busy || !!ask} onClick={() => apply(null, sure)} data-testid="whole-apply">{goText}</Button>
-              <Button size="xs" variant="subtle" onClick={() => { setPv(null); setFile(null); }}>{t('school.whole_up.cancel')}</Button>
+              <Button size="xs" variant="subtle" onClick={() => { setPv(null); setFile(null); setAsk(null); setDrop(''); setNames(null); }}>{t('school.whole_up.cancel')}</Button>
             </Group>
           </Stack>
         )}
@@ -253,7 +255,7 @@ function WholePanel({ S, onChanged }) {
         {drop && <AskBox testid="whole-drop-ask" text={drop} busy={busy} onAdd={() => apply(names, true)} addText={t('school.whole_up.apply_drop')} />}
         {hold?.marked && (
           <Group>
-            <Button size="xs" variant="default" data-testid="whole-marked" onClick={() => saveBlob(b64Blob(hold.marked), hold.markedName || 'marked.xlsx')}>{t('school.whole_up.marked')}</Button>
+            <Button size="xs" variant="default" data-testid="whole-marked" onClick={() => saveBlob(b64Blob(hold.marked), hold.markedName || t('school.excel.file_marked'))}>{t('school.whole_up.marked')}</Button>
           </Group>
         )}
       </Stack>
@@ -364,7 +366,7 @@ function StepCard({ S, P, step, onChanged, goOld, wideAbove }) {
               {errs.slice(0, 8).map((x, i) => <Text key={i} size="xs" c="red">{lineText(x)}</Text>)}
               {errs.length > 8 && <Text size="xs" c="dimmed">{moreText}</Text>}
               <Group>
-                {hold.marked && <Button size="xs" variant="default" onClick={() => saveBlob(b64Blob(hold.marked), hold.markedName || 'marked.xlsx')}>{t('school.wizard_btn.marked')}</Button>}
+                {hold.marked && <Button size="xs" variant="default" onClick={() => saveBlob(b64Blob(hold.marked), hold.markedName || t('school.excel.file_marked'))}>{t('school.wizard_btn.marked')}</Button>}
                 <Button size="xs" variant="subtle" onClick={() => setHold(null)}>{t('school.wizard_btn.cancel')}</Button>
               </Group>
             </Stack>
@@ -397,6 +399,7 @@ export default function SchoolSetup({ P, goOld, go, onMakeGroup, onHelp }) {
     <Stack gap="sm" data-testid="school-setup">
       <OneLine text={`${t(schoolOneLineKey(st))} (${termText})`} onHelp={onHelp} testid="school-one-line" />
       {actErr && <Alert color="red">{actErr}</Alert>}
+      {err && <Alert color="red" data-testid="recheck-fail">{err}</Alert>}
       {startCard.current && (
         <Card withBorder padding="sm" data-testid="start-card">
           <Stack gap="xs">

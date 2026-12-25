@@ -134,7 +134,8 @@ export default {
     "yes_mark": "○",
     "file_school": "시수표·고정금지.xlsx",
     "file_whole": "학교 자료 전체.xlsx",
-    "file_marked": "오류 표시.xlsx"
+    "file_marked": "오류 표시.xlsx",
+    "file_wide": "시수표 양식.xlsx"
   },
   "excel_err": {
     "_자리": "학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때",
@@ -238,7 +239,8 @@ export default {
   },
   "setup_file": {
     "_자리": "학교 자료 넣기 › 단계마다 내려받기 단추 › 파일 이름을 정할 때",
-    "name": "{단계}.xlsx"
+    "name": "{단계}.xlsx",
+    "unnamed": "이름 없는 항목"
   },
   "setup_err": {
     "_자리": "학교 자료 넣기 › 단계 올리기 단추 › 못 읽은 줄이 있어 저장 전에 물을 때",
@@ -692,7 +694,7 @@ export default {
     "basic": "학교 기본",
     "spec": "전담·비교과",
     "loads": "시수표",
-    "pins": "고정·금지",
+    "pins": "고정·금지·피하기",
     "rules": "규칙 수위",
     "levels_note": "알림: 노랑 · 저장됨 / 경고: 빨강 · 되돌리기 / 재확인: 한 번 묻고 저장 / 끔"
   },
