@@ -4,13 +4,13 @@ import ExcelJS from 'exceljs';
 import { requireOrgAction } from '../guard.js';
 import { createAccount, createLine, createUserOnly, releaseUnlinked, resetPassword, moveInFrom, moveOut, ID_RE } from '../accounts.js';
 import { issueInvite } from '../invite.js';
-import { takeContactNudge } from '../orgContact.js';
+import { contactNudgeDue, markContactNudge, saveContact } from '../orgContact.js';
 import { getRuleLevels } from '../rules.js';
 import { HAS_LOAD_SQL } from '../hasLoadSql.js';
 import { currentTerm } from './school.js';
 import { audit, killSessions } from '../audit.js';
 import { inTx, removeWithCascade } from '../cascade.js';
-import { gatherOn, rosterSpec, markErrors, sheetCols, undoExcel } from '../export/import.js';
+import { gatherOn, rosterSpec, markErrors, sheetCols, undoExcel, NAME_MAX } from '../export/import.js';
 import { dropAny, dropText } from '../export/schoolImport.js';
 import { applyWhole, heldReply, previewWhole, wholeWorkbook } from '../export/wholeFile.js';
 import { nameText } from '../export/loadsImport.js';
@@ -42,14 +42,14 @@ const LABELS = { name: 'common.field.name', loginId: 'signup.form.login_id', bir
 const badIn = inputFailer(LABELS, { code: 'roster.err.bad_input' });
 // 줄 넣기 — loginId 가 없으면 계정 없는 줄(새 길) · 있으면 「계정 만들어 주기」(옛 길: 계정 + 임시 비밀번호)
 const personBody = z.object({
-  name: z.string().trim().min(1).max(50),
+  name: z.string().trim().min(1).max(NAME_MAX),
   loginId: z.string().trim().regex(ID_RE).optional(),
   birthDate: birthIn,
   role: z.enum(ROLES).default(ROLE.STAFF),
   duty: dutyIn.nullable().optional(),
 });
 const patchBody = z.object({
-  name: z.string().trim().min(1).max(50).optional(),
+  name: z.string().trim().min(1).max(NAME_MAX).optional(),
   loginId: z.string().trim().regex(ID_RE).optional(),
   role: z.enum(ROLES).optional(),
   duty: dutyIn.nullable().optional(),
@@ -501,7 +501,7 @@ export function rosterRouter(pool) {
         return i;
       });
       if (out.error) return fail(res, 409, out.error);
-      res.status(201).json({ ...out, nudge: out.first ? await takeContactNudge(pool, req.orgId) : false }); // nudge: 연락처 적기 권유 — 서버가 한 번만 true
+      res.status(201).json({ ...out, nudge: out.first ? await contactNudgeDue(pool, req.orgId) : false }); // nudge: 연락처 적기 권유 — 「보였다」는 화면이 닫을 때 적는다(T-1790)
     } catch (e) {
       next(e);
     }
@@ -659,10 +659,32 @@ export function rosterRouter(pool) {
   };
   const sendFail = (res, out) => fail(res, out.status ?? 409, out.error, out.vars, out.extra);
 
-  // 연락처 적기 권유 — 승인 탭에 첫 승인 대기가 보일 때 한 번만 { show: true }(연락처가 비었고 아직 안 보였을 때)
+  // 연락처 적기 권유 — 승인 탭에 첫 승인 대기가 보일 때 { show: true }(연락처가 비었고 아직 「보였다」가 안 적혔을 때). 읽기만 한다.
   r.post('/contact-nudge', async (req, res, next) => {
     try {
-      res.json({ show: await takeContactNudge(pool, req.orgId) });
+      res.json({ show: await contactNudgeDue(pool, req.orgId) });
+    } catch (e) {
+      next(e);
+    }
+  });
+  // 「나중에」로 닫음 — 이제 「보였다」를 적는다(T-1790)
+  r.post('/contact-nudge/seen', async (req, res, next) => {
+    try {
+      await markContactNudge(pool, req.orgId);
+      res.json({ ok: true });
+    } catch (e) {
+      next(e);
+    }
+  });
+  // 권유에서 연락처 저장 — 권유를 받는 권한(school.manage)과 같은 길(T-1790). 칸 규칙은 기관 설정의 contact 와 같다.
+  const contactBody = z.object({ contact: z.string().trim().min(1).max(100) });
+  r.put('/contact', async (req, res, next) => {
+    try {
+      const p = contactBody.safeParse(req.body);
+      if (!p.success) return fail(res, 400, 'common.err.bad_input');
+      await saveContact(pool, req.orgId, p.data.contact);
+      await audit(pool, { ...me(req), action: 'org.config', table: 'org', rowId: req.orgId, after: { contact: p.data.contact } });
+      res.json({ contact: p.data.contact });
     } catch (e) {
       next(e);
     }
@@ -774,6 +796,8 @@ export function rosterRouter(pool) {
         if (home != null) {
           const tr = await requestTransfer(c, { fromOrg: home, toOrg: req.orgId, userId: other.userId, toMembershipId: ln.id, byUserId: by });
           if (tr.error) return { ...tr, status: tr.status === 404 ? 409 : tr.status };
+          // 대기 건을 고른 줄에 맞춰 둔다 — 전출이 나중에 승인되면 그 줄로 이 건을 찾아 닫는다(T-1790)
+          if (Number(ln.id) !== Number(pend.membership_id)) await c.query(`UPDATE unlinked_account SET membership_id = $2 WHERE id = $1`, [pend.id, ln.id]);
           if (tr.autoApproved) await c.query(`UPDATE unlinked_account SET resolved_at = now() WHERE id = $1 AND resolved_at IS NULL`, [pend.id]);
           if (tr.autoApproved) return { ok: true, userId: other.userId, membershipId: Number(ln.id), loginId: other.loginId, autoApproved: true };
           return { transferRequested: true, requestId: tr.requestId, expiresAt: tr.expiresAt, loginId: other.loginId };
@@ -937,6 +961,12 @@ export function rosterRouter(pool) {
     before: (c, plan, book) => (plan.spec.name === rosterSpec.name ? linkPlan(c, orgId, Object.assign([plan], { book })) : null),
     after: async (c, plan, book, out, links) => { if (run && links) run.links = await runLinks(c, orgId, userId, [plan], links); },
   });
+  // 「혹시 같은 사람」 쌍 — 시수표의 처음 보는 이름(fresh) + 명단 새 줄이 살아 있는 줄과 같거나 한 글자 차이(plan.similar, T-1778) · 겹치면 하나로(T-1790)
+  const similarOf = (fresh, plans) => {
+    const out = [];
+    for (const pair of [...(fresh ?? []), ...plans.flatMap((p) => p.similar ?? [])]) if (!out.some((q) => q[0] === pair[0] && q[1] === pair[1])) out.push(pair);
+    return out;
+  };
   r.post('/excel/preview', rawXlsx, async (req, res, next) => {
     try {
       if (!Buffer.isBuffer(req.body) || !req.body.length) return fail(res, 400, 'school.excel_err.empty_file');
@@ -951,7 +981,7 @@ export function rosterRouter(pool) {
         sheets: plans.map((p) => ({ sheet: p.sheet, name: p.spec.name, removable: p.spec.removable, add: p.add.map((x) => x.line), change: p.change.map((x) => ({ line: x.line, id: x.id })), remove: p.remove, same: p.same.length, errors: p.errors })),
         empty: w.empty,
         links: links.map(hideIds),
-        names: w.fresh ? nameText(w.fresh.list) : {}, ask: w.ask, similar: w.fresh?.similar ?? [],
+        names: w.fresh ? nameText(w.fresh.list) : {}, ask: w.ask, similar: similarOf(w.fresh?.similar, plans),
         ...(dropAny(w.drop) ? { dropRooms: w.drop.rooms, dropItems: w.drop.items, dropClasses: w.drop.classes, dropText: dropText(w.drop) } : {}),
         ...(links.length ? { undoNote: t('roster.excel.undo_note') } : {}),
         ...(hasErr ? { marked: (await markErrors(req.body, plans)).toString('base64'), markedName: t('school.excel.file_marked') } : {}),
@@ -1114,7 +1144,7 @@ export function rosterRouter(pool) {
   //   보내는 학교가 자동 승인을 켜 둔 전출 요청은 그 자리에서 연결되어 group linked + autoApproved. 경고 판정은 「아이디로 연결」과 같은 matchPerson.
   const bulkRow = z.object({
     membershipId: z.coerce.number().int().positive().optional().catch(undefined),
-    name: z.string().trim().max(50).optional().catch(undefined),
+    name: z.string().trim().max(NAME_MAX).optional().catch(undefined),
     loginId: z.string().trim().max(200).optional().catch(undefined),
   });
   const bulkLinkIn = z.object({ rows: z.array(z.unknown()).min(1).max(MAX_ROWS), concurrent: z.boolean().optional() });
