@@ -1,6 +1,6 @@
 # 문구 전수 — guide (235줄)
 
-> 기계 추출(/tmp/T-1506/dump-text.mjs · 레포 밖). 「쓰는 곳」은 키 전체를 따옴표째 grep 한 결과 — 0건이면 키를 조립해 쓰는 곳(동적 키, 예: `guide.feature_${키}.name`)이거나 안 쓰는 문구다(가르지 않았다).
+> 기계 추출(/tmp/t1607/dump.mjs · 레포 밖 · T-1607 에서 다시 뽑음). 「쓰는 곳」은 키 전체를 따옴표째 grep 한 결과 — 0건이면 키를 조립해 쓰는 곳(동적 키, 예: `guide.feature_${키}.name`)이거나 안 쓰는 문구다(가르지 않았다).
 > 「자리(언제)」는 문구 파일의 `_자리` 주석(화면 › 무엇 › 언제)을 그대로 옮겼다. 빈칸은 그 묶음에 `_자리` 가 없는 것.
 > `{이름}` 은 그릴 때 채우는 값, `(을/를)` 은 받침 따라 고르는 조사, `{낱말:특별실}` 은 학교가 고른 낱말(우리 학교 낱말)로 바뀌는 자리, `[[낱말]]` 은 낱말 풀이 링크, `**굵게**` 는 굵은 글자다(shared/text/index.js:1-4).
 
@@ -104,7 +104,7 @@
 | `guide.pitch_small.concept` | 학생이 적어 두 학년이 한 교실에서 배우는 반(복식 학급)이 있거나, 전담이 모자라 담임이 영어·체육 같은 {낱말:교과}까지 맡는 학교가 있어요. | 기능 판 › small 소개 카드 › 카드를 펼칠 때 | shared/text/guide.js:130 | (grep 0건) |
 | `guide.pitch_small.for_schools` | 복식 학급이 있는 학교. 전담 선생님이 없거나 모자라 담임이 그 {낱말:교과}(을/를) 메우는 학교. | 기능 판 › small 소개 카드 › 카드를 펼칠 때 | shared/text/guide.js:131 | (grep 0건) |
 | `guide.pitch_small.pain` | 보통 학교 기준으로 만든 자동 생성은 1학년과 2학년을 따로따로 놓아요. 실제로는 한 교실·한 선생님이라 같은 시간에 놓여야 하는데, 받은 후보를 전부 손으로 맞춰야 해요. 전담이 없는 {낱말:교과} 줄은 선생님 칸이 빈 채로 남아요. | 기능 판 › small 소개 카드 › 카드를 펼칠 때 | shared/text/guide.js:132 | (grep 0건) |
-| `guide.pitch_small.relief` | 묶을 반을 정해 두면 같은 {낱말:교과}·같은 선생님 수업을 한 시간에 같이 놓고 한 수업으로 세어요. 「담임이 메우는 {낱말:교과}」를 골라 두면 비어 있는 선생님 칸에 그 반 담임이 들어가요. | 기능 판 › small 소개 카드 › 카드를 펼칠 때 | shared/text/guide.js:133 | (grep 0건) |
+| `guide.pitch_small.relief` | 묶을 반을 정해 두면 같은 {낱말:교과}·같은 선생님 수업을 한 시간에 같이 놓고 한 수업으로 세어요. 「담임이 메우는 {낱말:교과}」(을/를) 골라 두면 비어 있는 선생님 칸에 그 반 담임이 들어가요. | 기능 판 › small 소개 카드 › 카드를 펼칠 때 | shared/text/guide.js:133 | (grep 0건) |
 | `guide.pitch_small.scene` | 가상의 「솔뫼초」(1·2학년 복식, 전교 4개 반). 1·2학년을 한 묶음으로 정하고 돌리니, 두 학년의 국어가 같은 칸에 한 수업으로 놓여요. | 기능 판 › small 소개 카드 › 카드를 펼칠 때 | shared/text/guide.js:134 | (grep 0건) |
 | `guide.pitch_small.skip_if` | 학년마다 반이 따로 있고 전담 선생님이 {낱말:교과}(을/를) 다 맡는 학교. 작은 학교라도 자동 생성을 쓰지 않으면 켤 일이 없어요. | 기능 판 › small 소개 카드 › 카드를 펼칠 때 | shared/text/guide.js:135 | (grep 0건) |
 | `guide.pitch_small.try_it` | 생성 설정의 「소규모교」 카드에서 「소규모교 설정 사용」을 켜고 「담임이 메우는 {낱말:교과}」에 {낱말:교과} 하나를 골라 봐요. | 기능 판 › small 소개 카드 › 카드를 펼칠 때 | shared/text/guide.js:136 | (grep 0건) |
@@ -194,20 +194,20 @@
 | `guide.feature_audit.why` | 누가 언제 무엇을 바꿨는지 되짚어요 | 기능 판 › audit 스위치 줄 › 이름과 한 줄 설명을 보일 때 | shared/text/guide.js:277 | (grep 0건) |
 | `guide.feature_orgcfg.name` | 기관 설정 | 기능 판 › orgcfg 스위치 줄 › 이름과 한 줄 설명을 보일 때 | shared/text/guide.js:281 | (grep 0건) |
 | `guide.feature_orgcfg.why` | 상한·{낱말:보결} 순서·담당 구분·역할 표시명 같은 학교별 값을 화면에서 손봐요 | 기능 판 › orgcfg 스위치 줄 › 이름과 한 줄 설명을 보일 때 | shared/text/guide.js:282 | (grep 0건) |
-| `guide.data_loads.unit` | 줄 | 기능 판 › loads 끔 안내 › 남는 자료를 알릴 때 | shared/text/guide.js:286 | shared/features.js:77 |
-| `guide.data_loads.where` | 「학교 자료 → 시수표」 | 기능 판 › loads 끔 안내 › 남는 자료를 알릴 때 | shared/text/guide.js:287 | shared/features.js:77 |
-| `guide.data_pins.unit` | 칸 | 기능 판 › pins 끔 안내 › 남는 자료를 알릴 때 | shared/text/guide.js:291 | shared/features.js:78 |
-| `guide.data_pins.where` | 「학교 자료 → 고정·금지」 | 기능 판 › pins 끔 안내 › 남는 자료를 알릴 때 | shared/text/guide.js:292 | shared/features.js:78 |
-| `guide.data_sub.unit` | 건 | 기능 판 › sub 끔 안내 › 남는 자료를 알릴 때 | shared/text/guide.js:296 | shared/features.js:79 |
-| `guide.data_sub.where` | 「{낱말:보결}」 | 기능 판 › sub 끔 안내 › 남는 자료를 알릴 때 | shared/text/guide.js:297 | shared/features.js:79 |
-| `guide.data_rooms.unit` | 개 | 기능 판 › rooms 끔 안내 › 남는 자료를 알릴 때 | shared/text/guide.js:301 | shared/features.js:80 |
-| `guide.data_rooms.where` | 「학교 자료 → {낱말:특별실}」 | 기능 판 › rooms 끔 안내 › 남는 자료를 알릴 때 | shared/text/guide.js:302 | shared/features.js:80 |
-| `guide.off.none` | 「{이름}」을 껐어요. 남은 자료는 없어요. | 기능 판 › 스위치를 끈 직후 알림 › 끄고 난 다음 | shared/text/guide.js:306 | shared/features.js:88 |
-| `guide.off.some` | 「{이름}」을 껐어요. 끄면 메뉴만 숨고 넣어 둔 자료는 남아요{건수}. 지우려면 다시 켜고 {자리}에서 지우세요. 한꺼번에 비우는 길은 「기관 설정」 맨 아래 위험 구역이에요. | 기능 판 › 스위치를 끈 직후 알림 › 끄고 난 다음 | shared/text/guide.js:307 | shared/features.js:89 |
-| `guide.off.over` | {상한}{단위} 이상 | 기능 판 › 스위치를 끈 직후 알림 › 끄고 난 다음 | shared/text/guide.js:308 | shared/features.js:87 |
-| `guide.off.count` | {개수}{단위} | 기능 판 › 스위치를 끈 직후 알림 › 끄고 난 다음 | shared/text/guide.js:309 | shared/features.js:87 |
-| `guide.off.default_where` | 그 메뉴 | 기능 판 › 스위치를 끈 직후 알림 › 끄고 난 다음 | shared/text/guide.js:310 | shared/features.js:89 |
-| `guide.off.default_unit` | 건 | 기능 판 › 스위치를 끈 직후 알림 › 끄고 난 다음 | shared/text/guide.js:311 | shared/features.js:86 |
+| `guide.data_loads.unit` | 줄 | 기능 판 › loads 끔 안내 › 남는 자료를 알릴 때 | shared/text/guide.js:286 | shared/features.js:80 |
+| `guide.data_loads.where` | 「학교 자료 → 시수표」 | 기능 판 › loads 끔 안내 › 남는 자료를 알릴 때 | shared/text/guide.js:287 | shared/features.js:80 |
+| `guide.data_pins.unit` | 칸 | 기능 판 › pins 끔 안내 › 남는 자료를 알릴 때 | shared/text/guide.js:291 | shared/features.js:81 |
+| `guide.data_pins.where` | 「학교 자료 → 고정·금지」 | 기능 판 › pins 끔 안내 › 남는 자료를 알릴 때 | shared/text/guide.js:292 | shared/features.js:81 |
+| `guide.data_sub.unit` | 건 | 기능 판 › sub 끔 안내 › 남는 자료를 알릴 때 | shared/text/guide.js:296 | shared/features.js:82 |
+| `guide.data_sub.where` | 「{낱말:보결}」 | 기능 판 › sub 끔 안내 › 남는 자료를 알릴 때 | shared/text/guide.js:297 | shared/features.js:82 |
+| `guide.data_rooms.unit` | 개 | 기능 판 › rooms 끔 안내 › 남는 자료를 알릴 때 | shared/text/guide.js:301 | shared/features.js:83 |
+| `guide.data_rooms.where` | 「학교 자료 → {낱말:특별실}」 | 기능 판 › rooms 끔 안내 › 남는 자료를 알릴 때 | shared/text/guide.js:302 | shared/features.js:83 |
+| `guide.off.none` | 「{이름}」(을/를) 껐어요. 남은 자료는 없어요. | 기능 판 › 스위치를 끈 직후 알림 › 끄고 난 다음 | shared/text/guide.js:306 | shared/features.js:91 |
+| `guide.off.some` | 「{이름}」(을/를) 껐어요. 끄면 메뉴만 숨고 넣어 둔 자료는 남아요{건수}. 지우려면 다시 켜고 {자리}에서 지우세요. 한꺼번에 비우는 길은 「기관 설정」 맨 아래 위험 구역이에요. | 기능 판 › 스위치를 끈 직후 알림 › 끄고 난 다음 | shared/text/guide.js:307 | shared/features.js:92 |
+| `guide.off.over` | {상한}{단위} 이상 | 기능 판 › 스위치를 끈 직후 알림 › 끄고 난 다음 | shared/text/guide.js:308 | shared/features.js:90 |
+| `guide.off.count` | {개수}{단위} | 기능 판 › 스위치를 끈 직후 알림 › 끄고 난 다음 | shared/text/guide.js:309 | shared/features.js:90 |
+| `guide.off.default_where` | 그 메뉴 | 기능 판 › 스위치를 끈 직후 알림 › 끄고 난 다음 | shared/text/guide.js:310 | shared/features.js:92 |
+| `guide.off.default_unit` | 건 | 기능 판 › 스위치를 끈 직후 알림 › 끄고 난 다음 | shared/text/guide.js:311 | shared/features.js:89 |
 | `guide.order.s1` | 학교 자료 › 시수표 | 처음 안내 › 처음이면 이 순서로 줄 › 켜진 기능만 | shared/text/guide.js:315 | shared/feature-guide.js:38 |
 | `guide.order.s2` | 자동 생성 | 처음 안내 › 처음이면 이 순서로 줄 › 켜진 기능만 | shared/text/guide.js:316 | shared/feature-guide.js:39 |
 | `guide.order.s3` | (필요하면) 명단·고정·금지 | 처음 안내 › 처음이면 이 순서로 줄 › 켜진 기능만 | shared/text/guide.js:317 | shared/feature-guide.js:40 |

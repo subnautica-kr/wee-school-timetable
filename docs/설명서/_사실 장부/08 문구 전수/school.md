@@ -1,6 +1,6 @@
-# 문구 전수 — school (567줄)
+# 문구 전수 — school (565줄)
 
-> 기계 추출(/tmp/T-1506/dump-text.mjs · 레포 밖). 「쓰는 곳」은 키 전체를 따옴표째 grep 한 결과 — 0건이면 키를 조립해 쓰는 곳(동적 키, 예: `guide.feature_${키}.name`)이거나 안 쓰는 문구다(가르지 않았다).
+> 기계 추출(/tmp/t1607/dump.mjs · 레포 밖 · T-1607 에서 다시 뽑음). 「쓰는 곳」은 키 전체를 따옴표째 grep 한 결과 — 0건이면 키를 조립해 쓰는 곳(동적 키, 예: `guide.feature_${키}.name`)이거나 안 쓰는 문구다(가르지 않았다).
 > 「자리(언제)」는 문구 파일의 `_자리` 주석(화면 › 무엇 › 언제)을 그대로 옮겼다. 빈칸은 그 묶음에 `_자리` 가 없는 것.
 > `{이름}` 은 그릴 때 채우는 값, `(을/를)` 은 받침 따라 고르는 조사, `{낱말:특별실}` 은 학교가 고른 낱말(우리 학교 낱말)로 바뀌는 자리, `[[낱말]]` 은 낱말 풀이 링크, `**굵게**` 는 굵은 글자다(shared/text/index.js:1-4).
 
@@ -16,7 +16,7 @@
 | `school.special.warn_group_one` | 묶음에 {낱말:특별실}(이/가) 하나뿐이에요. {낱말:특별실} 하나만 적어도 같아요. | 학교 자료 화면 › 특별실 묶음·시수표 줄 › 저장한 뒤 알림을 띄울 때 | shared/text/school.js:15 | server/routes/school.js:416 |
 | `school.special.warn_group_missing` | 지워진 {낱말:특별실}(은/는) 묶음에서 뺐어요. | 학교 자료 화면 › 특별실 묶음·시수표 줄 › 저장한 뒤 알림을 띄울 때 | shared/text/school.js:16 | server/routes/school.js:415 |
 | `school.special.group_name_dup` | 같은 이름의 묶음이 이미 있어요. | 학교 자료 화면 › 특별실 묶음·시수표 줄 › 저장한 뒤 알림을 띄울 때 | shared/text/school.js:17 | (grep 0건) |
-| `school.special.free_used` | {사용}/{정원}반 사용 중 | 학교 자료 화면 › 특별실 묶음·시수표 줄 › 저장한 뒤 알림을 띄울 때 | shared/text/school.js:18 | web/src/operations/Rooms.jsx:54 |
+| `school.special.free_used` | {사용}/{정원}반 사용 중 | 학교 자료 화면 › 특별실 묶음·시수표 줄 › 저장한 뒤 알림을 띄울 때 | shared/text/school.js:18 | web/src/operations/Rooms.jsx:56 |
 | `school.room.title` | {낱말:특별실} | 학교 기본 › 특별실·특별실 묶음 · 시수표 › 특별실 고르기 · 학교 상태 › 점검 | shared/text/school.js:22 | web/src/school/SpecialRooms.jsx:124 |
 | `school.room.capacity_label` | {이름} 정원 | 학교 기본 › 특별실·특별실 묶음 · 시수표 › 특별실 고르기 · 학교 상태 › 점검 | shared/text/school.js:23 | web/src/school/SpecialRooms.jsx:115 |
 | `school.room.capacity_ph` | 정원 없음 | 학교 기본 › 특별실·특별실 묶음 · 시수표 › 특별실 고르기 · 학교 상태 › 점검 | shared/text/school.js:24 | web/src/school/SpecialRooms.jsx:132 |
@@ -68,7 +68,8 @@
 | `school.room.rule_grade_one` | 이미 있는 규칙 줄엔 학년을 하나만 적어요. 여러 학년이면 아래 줄에서 3~6 꼴로 더하면 학년마다 한 줄씩 생겨요. | 학교 기본 › 특별실·특별실 묶음 · 시수표 › 특별실 고르기 · 학교 상태 › 점검 | shared/text/school.js:70 | web/src/school/SpecialRooms.jsx:36 |
 | `school.room.rule_need` | {낱말:특별실}(과/와) {낱말:교과}(을/를) 고른 뒤 더해 주세요. | 학교 기본 › 특별실·특별실 묶음 · 시수표 › 특별실 고르기 · 학교 상태 › 점검 | shared/text/school.js:71 | web/src/school/SpecialRooms.jsx:52 |
 | `school.room.rule_by_rule` | 규칙으로 붙은 {낱말:특별실} | 학교 기본 › 특별실·특별실 묶음 · 시수표 › 특별실 고르기 · 학교 상태 › 점검 | shared/text/school.js:72 | web/src/school/SchoolPage.jsx:486 · web/src/school/SchoolPage.jsx:490 |
-| `school.pin.delete_ask` | 이 {종류} 줄을 지울까요?⏎{대상} · {요일} {교시}교시 | 교사·반 고정·금지 화면 › 지우기 단추 › 지우기 전 확인 창 | shared/text/school.js:76 | web/src/school/SchoolPage.jsx:536 |
+| `school.pin.delete_ask` | 이 {종류} 줄을 지울까요?
+{대상} · {요일} {교시}교시 | 교사·반 고정·금지 화면 › 지우기 단추 › 지우기 전 확인 창 | shared/text/school.js:76 | web/src/school/SchoolPage.jsx:536 |
 | `school.pin.delete_yes` | 지우기 | 교사·반 고정·금지 화면 › 지우기 단추 › 지우기 전 확인 창 | shared/text/school.js:77 | web/src/school/SchoolPage.jsx:547 |
 | `school.pin.no_subject` |  · {낱말:교과} 없음(그 칸은 비워 둠) | 교사·반 고정·금지 화면 › 지우기 단추 › 지우기 전 확인 창 | shared/text/school.js:78 | web/src/school/SchoolPage.jsx:546 |
 | `school.pin.org_limit` | 학교 기준 {값}교시 | 교사·반 고정·금지 화면 › 지우기 단추 › 지우기 전 확인 창 | shared/text/school.js:79 | web/src/school/SchoolPage.jsx:556 |
@@ -110,7 +111,7 @@
 | `school.excel.list_sheet` | 목록 | 학교 자료 화면 › 엑셀 내려받기·올리기 단추 › 모든 표에 같이 쓰는 머리줄·시트·도움말 | shared/text/school.js:118 | server/export/import.js:280 · server/export/loadsWideTemplate.js:70 |
 | `school.excel.error_sheet` | 오류 | 학교 자료 화면 › 엑셀 내려받기·올리기 단추 › 모든 표에 같이 쓰는 머리줄·시트·도움말 | shared/text/school.js:119 | server/export/import.js:516 |
 | `school.excel.help_common` | 이 파일을 고쳐서 그대로 올리면 돼요. 새 줄은 맨 아래에 적고, 맨 끝 회색 「관리 번호」 칸은 비워 두세요. 머리 칸에 마우스를 올리면 적는 법이 보여요. | 학교 자료 화면 › 엑셀 내려받기·올리기 단추 › 모든 표에 같이 쓰는 머리줄·시트·도움말 | shared/text/school.js:120 | server/export/import.js:273 · server/export/loadsWideTemplate.js:104 |
-| `school.excel.help_setup` | 올리면 바로 저장돼요(못 읽은 줄이 있으면 먼저 물어요). 못 읽은 칸은 빨갛게 칠한 파일로 돌려주고, 「방금 올린 것 되돌리기」로 되돌릴 수 있어요. | 학교 자료 화면 › 엑셀 내려받기·올리기 단추 › 모든 표에 같이 쓰는 머리줄·시트·도움말 | shared/text/school.js:121 | server/export/import.js:273 |
+| `school.excel.help_setup` | 올리면 바로 저장돼요(못 읽은 줄은 빼고 넣어요). 못 읽은 칸은 빨갛게 칠한 파일로 돌려주고, 「방금 올린 것 되돌리기」로 되돌릴 수 있어요. | 학교 자료 화면 › 엑셀 내려받기·올리기 단추 › 모든 표에 같이 쓰는 머리줄·시트·도움말 | shared/text/school.js:121 | server/export/import.js:273 |
 | `school.excel.help_board` | 올리면 먼저 반영 미리 보기가 나오고, 「반영」을 누르면 들어가요. 못 읽은 칸은 빨갛게 칠한 파일로 돌려주고, 반영한 뒤에도 「방금 올린 것 되돌리기」로 되돌릴 수 있어요. | 학교 자료 화면 › 엑셀 내려받기·올리기 단추 › 모든 표에 같이 쓰는 머리줄·시트·도움말 | shared/text/school.js:122 | server/export/import.js:273 |
 | `school.excel.help_remove_setup` | 「지움」에 ○ 를 적은 줄은 올릴 때 지워요. | 학교 자료 화면 › 엑셀 내려받기·올리기 단추 › 모든 표에 같이 쓰는 머리줄·시트·도움말 | shared/text/school.js:123 | server/export/import.js:272 |
 | `school.excel.help_remove_board` | 「지움」에 ○ 를 적은 줄은 미리 보기에서 지우기를 켤 때만 지워요. | 학교 자료 화면 › 엑셀 내려받기·올리기 단추 › 모든 표에 같이 쓰는 머리줄·시트·도움말 | shared/text/school.js:124 | server/export/import.js:272 |
@@ -119,98 +120,99 @@
 | `school.excel.error_col_head` | 칸 | 학교 자료 화면 › 엑셀 내려받기·올리기 단추 › 모든 표에 같이 쓰는 머리줄·시트·도움말 | shared/text/school.js:127 | server/export/import.js:522 |
 | `school.excel.error_col_why` | 사유 | 학교 자료 화면 › 엑셀 내려받기·올리기 단추 › 모든 표에 같이 쓰는 머리줄·시트·도움말 | shared/text/school.js:128 | server/export/import.js:522 |
 | `school.excel.error_intro` | 빨간 칸을 고쳐서 다시 올려 주세요. 나머지 줄은 먼저 반영할 수 있어요. | 학교 자료 화면 › 엑셀 내려받기·올리기 단추 › 모든 표에 같이 쓰는 머리줄·시트·도움말 | shared/text/school.js:129 | server/export/import.js:521 |
-| `school.excel.error_note` | {사유}⏎고친 뒤 이 파일을 그대로 다시 올리면 돼요. | 학교 자료 화면 › 엑셀 내려받기·올리기 단추 › 모든 표에 같이 쓰는 머리줄·시트·도움말 | shared/text/school.js:130 | server/export/import.js:514 |
+| `school.excel.error_note` | {사유}
+고친 뒤 이 파일을 그대로 다시 올리면 돼요. | 학교 자료 화면 › 엑셀 내려받기·올리기 단추 › 모든 표에 같이 쓰는 머리줄·시트·도움말 | shared/text/school.js:130 | server/export/import.js:514 |
 | `school.excel.batch_label` | 엑셀 반영: {시트} | 학교 자료 화면 › 엑셀 내려받기·올리기 단추 › 모든 표에 같이 쓰는 머리줄·시트·도움말 | shared/text/school.js:131 | server/export/import.js:399 · server/routes/loads.js:334 |
 | `school.excel.yes_mark` | ○ | 학교 자료 화면 › 엑셀 내려받기·올리기 단추 › 모든 표에 같이 쓰는 머리줄·시트·도움말 | shared/text/school.js:132 | server/export/import.js:177 · server/export/import.js:221 · server/export/import.js:223 외 4 |
 | `school.excel.file_school` | 시수표·고정금지.xlsx | 학교 자료 화면 › 엑셀 내려받기·올리기 단추 › 모든 표에 같이 쓰는 머리줄·시트·도움말 | shared/text/school.js:133 | server/routes/roster.js:856 |
 | `school.excel.file_whole` | 학교 자료 전체.xlsx | 학교 자료 화면 › 엑셀 내려받기·올리기 단추 › 모든 표에 같이 쓰는 머리줄·시트·도움말 | shared/text/school.js:134 | server/routes/schoolSetup.js:240 |
 | `school.excel.file_marked` | 오류 표시.xlsx | 학교 자료 화면 › 엑셀 내려받기·올리기 단추 › 모든 표에 같이 쓰는 머리줄·시트·도움말 | shared/text/school.js:135 | server/routes/loads.js:264 · server/routes/roster.js:885 · server/routes/schoolSetup.js:234 외 4 |
 | `school.excel_err.required` | 「{칸}」 칸이 비어 있어요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:139 | server/export/import.js:380 · server/export/loadsWide.js:160 |
-| `school.excel_err.key_unknown` | 관리 번호 {번호}에 맞는 줄이 없어요. 관리 번호는 내려받은 그대로 두거나, 새 줄이면 비워 주세요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:140 | server/export/import.js:360 |
-| `school.excel_err.key_dup` | 관리 번호 {번호}(이/가) 두 줄 넘게 있어요. 한 줄만 남겨 주세요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:141 | server/export/import.js:361 |
-| `school.excel_err.not_found` | 「{값}」(을/를) 목록에서 찾지 못했어요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:142 | server/export/loadsImport.js:185 · server/export/loadsImport.js:199 · server/export/loadsImport.js:280 외 3 |
-| `school.excel_err.same_name` | 「{값}」 이름이 같은 분이 여럿이에요. 아이디로 적어 주세요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:143 | server/export/loadsImport.js:189 · server/export/loadsWide.js:69 |
-| `school.excel_err.number` | 「{칸}」 칸은 {최소}~{최대} 사이의 숫자로 적어 주세요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:144 | server/export/loadsImport.js:169 · server/export/loadsWide.js:65 · server/export/schoolImport.js:12 외 2 |
-| `school.excel_err.class_cell` | 반 칸은 3-1 꼴로 적어 주세요(비우면 학교 전체). | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:145 | server/export/loadsImport.js:195 · server/export/loadsWide.js:240 |
-| `school.excel_err.duplicate` | 같은 줄이 이미 있어서 넣지 못했어요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:146 | server/export/import.js:459 · server/routes/gridExcel.js:82 |
-| `school.excel_err.not_xlsx` | 엑셀(.xlsx) 파일을 읽지 못했어요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:147 | server/export/import.js:317 |
-| `school.excel_err.empty_file` | 파일이 비어 있어요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:148 | server/routes/gridExcel.js:63 · server/routes/gridExcel.js:73 · server/routes/roster.js:870 외 7 |
-| `school.excel_err.no_sheet` | 이 파일에 「{시트}」 시트가 없어요. 내려받은 파일을 고쳐서 올려 주세요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:149 | server/export/wholeFile.js:66 · server/routes/schoolSetup.js:64 |
-| `school.excel_err.batch_missing` | 되돌릴 반영이 없어요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:150 | server/export/import.js:470 · server/routes/gridExcel.js:95 |
-| `school.excel_err.batch_done` | 이미 되돌린 반영이에요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:151 | server/export/import.js:471 |
-| `school.excel_err.no_term` | 진행 중인 학기가 없어서 넣지 못했어요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:152 | server/export/loadsImport.js:201 · server/export/loadsWide.js:107 · server/export/schoolImport.js:92 |
-| `school.excel_err.weekday` | 요일은 월·화·수·목·금·토·일 중 한 글자로 적어 주세요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:153 | server/export/loadsImport.js:311 |
-| `school.excel_err.pin_target_kind` | 대상 종류는 선생님·반·{낱말:특별실} 중에서 적어 주세요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:154 | server/export/loadsImport.js:285 |
-| `school.excel_err.pin_kind` | 고정·금지 칸은 「고정」·「금지」·「피하기」 중 하나로 적어 주세요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:155 | server/export/loadsImport.js:321 |
-| `school.excel_err.pin_avoid_target` | 「피하기」는 선생님 줄에만 적을 수 있어요. 반·{낱말:특별실}은 「금지」로 적어 주세요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:156 | server/export/loadsImport.js:321 |
-| `school.excel_err.pin_blank_both` | 요일과 교시를 둘 다 비우면 한 주 전체라 실수일 수 있어요. 둘 중 하나는 적어 주세요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:157 | server/export/loadsImport.js:309 |
-| `school.excel_err.pin_period` | 교시는 3 · 1~3 · 5,6 · 1~3,5 꼴로 적어 주세요. 비우면 그 요일 종일이에요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:158 | server/export/loadsImport.js:316 |
-| `school.excel_err.no_batch` | 되돌릴 반영 번호가 필요해요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:159 | server/routes/gridExcel.js:92 · server/routes/roster.js:907 · server/routes/schoolSetup.js:338 |
-| `school.excel_err.purpose` | 쓰임은 수업용 또는 예약용으로 적어 주세요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:160 | server/export/schoolImport.js:320 |
-| `school.excel_err.time` | 「{칸}」 칸은 12:10 꼴의 시각으로 적어 주세요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:161 | server/export/schoolImport.js:72 |
-| `school.excel_school.sheet` | 학교 기본 | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:165 | server/export/schoolImport.js:52 |
-| `school.excel_school.grade` | 학년 | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:166 | (grep 0건) |
-| `school.excel_school.classes` | 반 수(늘리기만 돼요) | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:167 | (grep 0건) |
-| `school.excel_school.periods` | 하루 교시 수 | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:168 | (grep 0건) |
-| `school.excel_school.lunch_after` | 점심 전 교시(비우면 안 바꿔요) | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:169 | (grep 0건) |
-| `school.excel_school.help` | 한 줄에 한 학년이에요. 반 수를 지금보다 줄이면 뒤쪽 반이 휴지통으로 가요(올리기 전에 한 번 물어요). | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:170 | server/export/schoolImport.js:53 |
-| `school.excel_school.ask_drop` | 반 {반}개와 딸린 것 {반건}건이 휴지통으로 가요. 파일의 반 수가 지금보다 적어서예요. 그래도 반영할까요? | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:171 | server/export/schoolImport.js:170 |
-| `school.excel_school.ask_drop_both` | {낱말:특별실} {방}개와 딸린 것 {건}건, 반 {반}개와 딸린 것 {반건}건이 지워져요. 그래도 반영할까요? | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:172 | server/export/schoolImport.js:169 |
-| `school.excel_school.undo_split` | 줄인 반 {반}개는 휴지통에서 따로 되살려요. 되돌리기로는 돌아오지 않아요. | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:173 | server/export/schoolImport.js:136 |
-| `school.excel_school.grade_note` | 학년을 숫자로 적어요. | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:174 | (grep 0건) |
-| `school.excel_school.classes_head` | 반 수 | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:175 | (grep 0건) |
-| `school.excel_school.classes_note` | 그 학년의 반 수예요. 지금보다 줄이면 뒤쪽 반이 휴지통으로 가요. | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:176 | (grep 0건) |
-| `school.excel_school.periods_note` | 하루 교시 수를 숫자로 적어요. | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:177 | (grep 0건) |
-| `school.excel_school.lunch_after_head` | 점심 전 교시 | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:178 | (grep 0건) |
-| `school.excel_school.lunch_after_note` | 점심 바로 앞 교시예요. 비우면 지금 값 그대로예요. | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:179 | (grep 0건) |
-| `school.excel_school.day_1` | 월 교시 | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:180 | (grep 0건) |
-| `school.excel_school.day_1_note` | 월요일만 하루 교시 수와 다르면 숫자(5 또는 5교시)로 적어요. 비우면 하루 교시 수를 따라요. | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:181 | (grep 0건) |
-| `school.excel_school.day_2` | 화 교시 | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:182 | (grep 0건) |
-| `school.excel_school.day_2_note` | 화요일만 하루 교시 수와 다르면 숫자(5 또는 5교시)로 적어요. 비우면 하루 교시 수를 따라요. | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:183 | (grep 0건) |
-| `school.excel_school.day_3` | 수 교시 | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:184 | (grep 0건) |
-| `school.excel_school.day_3_note` | 수요일만 하루 교시 수와 다르면 숫자(5 또는 5교시)로 적어요. 비우면 하루 교시 수를 따라요. | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:185 | (grep 0건) |
-| `school.excel_school.day_4` | 목 교시 | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:186 | (grep 0건) |
-| `school.excel_school.day_4_note` | 목요일만 하루 교시 수와 다르면 숫자(5 또는 5교시)로 적어요. 비우면 하루 교시 수를 따라요. | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:187 | (grep 0건) |
-| `school.excel_school.day_5` | 금 교시 | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:188 | (grep 0건) |
-| `school.excel_school.day_5_note` | 금요일만 하루 교시 수와 다르면 숫자(5 또는 5교시)로 적어요. 비우면 하루 교시 수를 따라요. | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:189 | (grep 0건) |
-| `school.excel_school.day_6` | 토 교시 | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:190 | (grep 0건) |
-| `school.excel_school.day_6_note` | 토요일만 하루 교시 수와 다르면 숫자(5 또는 5교시)로 적어요. 비우면 하루 교시 수를 따라요. | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:191 | (grep 0건) |
-| `school.excel_school.day_7` | 일 교시 | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:192 | (grep 0건) |
-| `school.excel_school.day_7_note` | 일요일만 하루 교시 수와 다르면 숫자(5 또는 5교시)로 적어요. 비우면 하루 교시 수를 따라요. | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:193 | (grep 0건) |
-| `school.excel_school.lunch` | 점심 시각 | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:194 | (grep 0건) |
-| `school.excel_school.lunch_note` | 점심이 시작하는 시각이에요(12:10 꼴). 비우면 지금 값 그대로예요. | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:195 | (grep 0건) |
-| `school.excel_rooms.sheet` | {낱말:특별실} | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:199 | server/export/schoolImport.js:311 |
-| `school.excel_rooms.name` | {낱말:특별실} 이름 | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:200 | server/export/schoolImport.js:318 |
-| `school.excel_rooms.purpose` | 쓰임(수업용 · 예약용) | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:201 | (grep 0건) |
-| `school.excel_rooms.capacity` | 정원(선택) | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:202 | (grep 0건) |
-| `school.excel_rooms.help` | 한 줄에 방 하나예요. 한 방이 {낱말:교과} 여럿을 받으면 같은 방 이름으로 줄을 더 적어요(규칙 한 줄). 「지움」에 ○를 하면 그 줄의 규칙이 지워지고, 그 방의 줄이 모두 ○이면 방도 지워져요. | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:203 | server/export/schoolImport.js:312 |
-| `school.excel_rooms.rule_subject` | 쓰는 {낱말:교과} | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:204 | (grep 0건) |
-| `school.excel_rooms.rule_subject_note` | 이 방을 쓰는 {낱말:교과}예요. 비우면 규칙 없이 방만 있어요. 처음 보는 이름이면 한 번 물어봐요. | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:205 | (grep 0건) |
-| `school.excel_rooms.rule_grade` | 학년 | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:206 | (grep 0건) |
-| `school.excel_rooms.rule_grade_note` | 규칙에 해당하는 학년이에요. 비우면 모든 학년이에요. | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:207 | (grep 0건) |
-| `school.excel_rooms.rule_classes` | 반 | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:208 | (grep 0건) |
-| `school.excel_rooms.rule_classes_note` | 4,6 또는 3~6 꼴로 적어요. 비우면 그 학년의 모든 반이에요. | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:209 | (grep 0건) |
-| `school.excel_rooms.rule_hours` | 쓰는 시수 | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:210 | (grep 0건) |
-| `school.excel_rooms.rule_hours_note` | 그 줄 시수 가운데 이 방에서 하는 시수예요. 비우면 전부예요. | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:211 | (grep 0건) |
-| `school.excel_rooms.need_subject` | 「{칸}」 칸은 쓰는 {낱말:교과}를 먼저 적어야 해요. | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:212 | server/export/schoolImport.js:198 |
-| `school.excel_rooms.ask_drop` | {낱말:특별실} {방}개와 딸린 것 {건}건이 지워져요. 파일에서 그 방의 줄이 모두 ○ 예요. 그래도 반영할까요? | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:213 | server/export/schoolImport.js:171 |
-| `school.excel_rooms.undo_split` | 지운 {낱말:특별실} {방}개는 휴지통에서 따로 되살려요. 되돌리기로는 돌아오지 않아요. | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:214 | server/export/schoolImport.js:407 |
-| `school.excel_rooms.name_note` | 꼭 채울 칸이에요. 40자까지 적어요. | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:215 | (grep 0건) |
-| `school.excel_rooms.purpose_head` | 쓰임 | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:216 | (grep 0건) |
-| `school.excel_rooms.purpose_note` | 수업용이나 예약용을 골라요. 비우면 수업용이에요. | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:217 | (grep 0건) |
-| `school.excel_rooms.capacity_head` | 정원 | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:218 | (grep 0건) |
-| `school.excel_rooms.capacity_note` | 선택 · 한 번에 들어가는 반 수예요. | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:219 | (grep 0건) |
-| `school.setup_step.school` | 학교 기본 | 학교 자료 넣기 › 단계 목록 · 넣은 것 확인 › 단계 이름을 보여 줄 때 | shared/text/school.js:223 | (grep 0건) |
-| `school.setup_step.rooms` | {낱말:특별실} | 학교 자료 넣기 › 단계 목록 · 넣은 것 확인 › 단계 이름을 보여 줄 때 | shared/text/school.js:224 | (grep 0건) |
-| `school.setup_step.roster` | 명단 | 학교 자료 넣기 › 단계 목록 · 넣은 것 확인 › 단계 이름을 보여 줄 때 | shared/text/school.js:225 | (grep 0건) |
-| `school.setup_step.loads` | 시수표 | 학교 자료 넣기 › 단계 목록 · 넣은 것 확인 › 단계 이름을 보여 줄 때 | shared/text/school.js:226 | (grep 0건) |
-| `school.setup_step.pins` | 고정·금지 | 학교 자료 넣기 › 단계 목록 · 넣은 것 확인 › 단계 이름을 보여 줄 때 | shared/text/school.js:227 | (grep 0건) |
-| `school.setup_step.check` | 넣은 것 확인 | 학교 자료 넣기 › 단계 목록 · 넣은 것 확인 › 단계 이름을 보여 줄 때 | shared/text/school.js:228 | server/routes/schoolSetup.js:151 |
-| `school.setup_step.generate` | 자동 생성 | 학교 자료 넣기 › 단계 목록 · 넣은 것 확인 › 단계 이름을 보여 줄 때 | shared/text/school.js:229 | server/routes/schoolSetup.js:152 |
-| `school.loads_filter.only` | {학년}-{반} 줄만 보고 있어요. | 학교 › 시수표 › 다른 화면(자동 생성)에서 한 반을 골라 왔을 때 표 위 줄 | shared/text/school.js:233 | web/src/school/LoadsFilter.jsx:13 |
-| `school.loads_filter.all` | 모든 반 보기 | 학교 › 시수표 › 다른 화면(자동 생성)에서 한 반을 골라 왔을 때 표 위 줄 | shared/text/school.js:234 | web/src/school/LoadsFilter.jsx:14 |
-| `school.setup_file.name` | {단계}.xlsx | 학교 자료 넣기 › 단계마다 내려받기 단추 › 파일 이름을 정할 때 | shared/text/school.js:238 | server/routes/schoolSetup.js:277 · web/src/school/SchoolSetup.jsx:281 |
-| `school.setup_err.partial` | 읽은 {읽은}줄만 저장할까요? 못 읽은 {못읽은}줄은 빨간 칸으로 표시해 둘게요. | 학교 자료 넣기 › 단계 올리기 단추 › 못 읽은 줄이 있어 저장 전에 물을 때 | shared/text/school.js:242 | (grep 0건) |
+| `school.excel_err.too_long` | 「{칸}」 칸은 {최대}자까지 적어요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:140 | server/export/schoolImport.js:318 |
+| `school.excel_err.key_unknown` | 관리 번호 {번호}에 맞는 줄이 없어요. 관리 번호는 내려받은 그대로 두거나, 새 줄이면 비워 주세요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:141 | server/export/import.js:360 |
+| `school.excel_err.key_dup` | 관리 번호 {번호}(이/가) 두 줄 넘게 있어요. 한 줄만 남겨 주세요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:142 | server/export/import.js:361 |
+| `school.excel_err.not_found` | 「{값}」(을/를) 목록에서 찾지 못했어요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:143 | server/export/loadsImport.js:185 · server/export/loadsImport.js:199 · server/export/loadsImport.js:280 외 3 |
+| `school.excel_err.same_name` | 「{값}」 이름이 같은 분이 여럿이에요. 아이디로 적어 주세요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:144 | server/export/loadsImport.js:189 · server/export/loadsWide.js:69 |
+| `school.excel_err.number` | 「{칸}」 칸은 {최소}~{최대} 사이의 숫자로 적어 주세요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:145 | server/export/loadsImport.js:169 · server/export/loadsWide.js:65 · server/export/schoolImport.js:12 외 1 |
+| `school.excel_err.class_cell` | 반 칸은 3-1 꼴로 적어 주세요(비우면 학교 전체). | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:146 | server/export/loadsImport.js:195 · server/export/loadsWide.js:240 |
+| `school.excel_err.duplicate` | 같은 줄이 이미 있어서 넣지 못했어요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:147 | server/export/import.js:459 · server/routes/gridExcel.js:82 |
+| `school.excel_err.not_xlsx` | 엑셀(.xlsx) 파일을 읽지 못했어요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:148 | server/export/import.js:317 |
+| `school.excel_err.empty_file` | 파일이 비어 있어요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:149 | server/routes/gridExcel.js:63 · server/routes/gridExcel.js:73 · server/routes/roster.js:870 외 7 |
+| `school.excel_err.no_sheet` | 이 파일에 「{시트}」 시트가 없어요. 내려받은 파일을 고쳐서 올려 주세요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:150 | server/export/wholeFile.js:66 · server/routes/schoolSetup.js:64 |
+| `school.excel_err.batch_missing` | 되돌릴 반영이 없어요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:151 | server/export/import.js:470 · server/routes/gridExcel.js:95 |
+| `school.excel_err.batch_done` | 이미 되돌린 반영이에요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:152 | server/export/import.js:471 |
+| `school.excel_err.no_term` | 진행 중인 학기가 없어서 넣지 못했어요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:153 | server/export/loadsImport.js:201 · server/export/loadsWide.js:107 · server/export/schoolImport.js:92 |
+| `school.excel_err.weekday` | 요일은 월·화·수·목·금·토·일 중 한 글자로 적어 주세요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:154 | server/export/loadsImport.js:311 |
+| `school.excel_err.pin_target_kind` | 대상 종류는 선생님·반·{낱말:특별실} 중에서 적어 주세요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:155 | server/export/loadsImport.js:285 |
+| `school.excel_err.pin_kind` | 고정·금지 칸은 「고정」·「금지」·「피하기」 중 하나로 적어 주세요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:156 | server/export/loadsImport.js:321 |
+| `school.excel_err.pin_avoid_target` | 「피하기」는 선생님 줄에만 적을 수 있어요. 반·{낱말:특별실}은 「금지」로 적어 주세요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:157 | server/export/loadsImport.js:321 |
+| `school.excel_err.pin_blank_both` | 요일과 교시를 둘 다 비우면 한 주 전체라 실수일 수 있어요. 둘 중 하나는 적어 주세요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:158 | server/export/loadsImport.js:309 |
+| `school.excel_err.pin_period` | 교시는 3 · 1~3 · 5,6 · 1~3,5 꼴로 적어 주세요. 비우면 그 요일 종일이에요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:159 | server/export/loadsImport.js:316 |
+| `school.excel_err.no_batch` | 되돌릴 반영 번호가 필요해요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:160 | server/routes/gridExcel.js:92 · server/routes/roster.js:907 · server/routes/schoolSetup.js:338 |
+| `school.excel_err.purpose` | 쓰임은 수업용 또는 예약용으로 적어 주세요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:161 | server/export/schoolImport.js:320 |
+| `school.excel_err.time` | 「{칸}」 칸은 12:10 꼴의 시각으로 적어 주세요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:162 | server/export/schoolImport.js:72 |
+| `school.excel_school.sheet` | 학교 기본 | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:166 | server/export/schoolImport.js:52 |
+| `school.excel_school.grade` | 학년 | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:167 | (grep 0건) |
+| `school.excel_school.classes` | 반 수(늘리기만 돼요) | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:168 | (grep 0건) |
+| `school.excel_school.periods` | 하루 교시 수 | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:169 | (grep 0건) |
+| `school.excel_school.lunch_after` | 점심 전 교시(비우면 안 바꿔요) | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:170 | (grep 0건) |
+| `school.excel_school.help` | 한 줄에 한 학년이에요. 반 수를 지금보다 줄이면 뒤쪽 반이 지운 것 보관함으로 가요(올리기 전에 한 번 물어요). | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:171 | server/export/schoolImport.js:53 |
+| `school.excel_school.ask_drop` | 반 {반}개와 딸린 것 {반건}건이 지운 것 보관함으로 가요. 파일의 반 수가 지금보다 적어서예요. 그래도 반영할까요? | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:172 | server/export/schoolImport.js:170 |
+| `school.excel_school.ask_drop_both` | {낱말:특별실} {방}개와 딸린 것 {건}건, 반 {반}개와 딸린 것 {반건}건이 지워져요. 그래도 반영할까요? | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:173 | server/export/schoolImport.js:169 |
+| `school.excel_school.undo_split` | 줄인 반 {반}개는 지운 것 보관함에서 따로 되살려요. 되돌리기로는 돌아오지 않아요. | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:174 | server/export/schoolImport.js:136 |
+| `school.excel_school.grade_note` | 학년을 숫자로 적어요. | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:175 | (grep 0건) |
+| `school.excel_school.classes_head` | 반 수 | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:176 | (grep 0건) |
+| `school.excel_school.classes_note` | 그 학년의 반 수예요. 지금보다 줄이면 뒤쪽 반이 지운 것 보관함으로 가요. | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:177 | (grep 0건) |
+| `school.excel_school.periods_note` | 하루 교시 수를 숫자로 적어요. | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:178 | (grep 0건) |
+| `school.excel_school.lunch_after_head` | 점심 전 교시 | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:179 | (grep 0건) |
+| `school.excel_school.lunch_after_note` | 점심 바로 앞 교시예요. 비우면 지금 값 그대로예요. | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:180 | (grep 0건) |
+| `school.excel_school.day_1` | 월 교시 | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:181 | (grep 0건) |
+| `school.excel_school.day_1_note` | 월요일만 하루 교시 수와 다르면 숫자(5 또는 5교시)로 적어요. 비우면 하루 교시 수를 따라요. | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:182 | (grep 0건) |
+| `school.excel_school.day_2` | 화 교시 | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:183 | (grep 0건) |
+| `school.excel_school.day_2_note` | 화요일만 하루 교시 수와 다르면 숫자(5 또는 5교시)로 적어요. 비우면 하루 교시 수를 따라요. | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:184 | (grep 0건) |
+| `school.excel_school.day_3` | 수 교시 | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:185 | (grep 0건) |
+| `school.excel_school.day_3_note` | 수요일만 하루 교시 수와 다르면 숫자(5 또는 5교시)로 적어요. 비우면 하루 교시 수를 따라요. | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:186 | (grep 0건) |
+| `school.excel_school.day_4` | 목 교시 | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:187 | (grep 0건) |
+| `school.excel_school.day_4_note` | 목요일만 하루 교시 수와 다르면 숫자(5 또는 5교시)로 적어요. 비우면 하루 교시 수를 따라요. | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:188 | (grep 0건) |
+| `school.excel_school.day_5` | 금 교시 | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:189 | (grep 0건) |
+| `school.excel_school.day_5_note` | 금요일만 하루 교시 수와 다르면 숫자(5 또는 5교시)로 적어요. 비우면 하루 교시 수를 따라요. | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:190 | (grep 0건) |
+| `school.excel_school.day_6` | 토 교시 | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:191 | (grep 0건) |
+| `school.excel_school.day_6_note` | 토요일만 하루 교시 수와 다르면 숫자(5 또는 5교시)로 적어요. 비우면 하루 교시 수를 따라요. | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:192 | (grep 0건) |
+| `school.excel_school.day_7` | 일 교시 | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:193 | (grep 0건) |
+| `school.excel_school.day_7_note` | 일요일만 하루 교시 수와 다르면 숫자(5 또는 5교시)로 적어요. 비우면 하루 교시 수를 따라요. | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:194 | (grep 0건) |
+| `school.excel_school.lunch` | 점심 시각 | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:195 | (grep 0건) |
+| `school.excel_school.lunch_note` | 점심이 시작하는 시각이에요(12:10 꼴). 비우면 지금 값 그대로예요. | 학교 자료 넣기 › 「학교 기본」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:196 | (grep 0건) |
+| `school.excel_rooms.sheet` | {낱말:특별실} | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:200 | server/export/schoolImport.js:311 |
+| `school.excel_rooms.name` | {낱말:특별실} 이름 | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:201 | server/export/schoolImport.js:318 |
+| `school.excel_rooms.purpose` | 쓰임(수업용 · 예약용) | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:202 | (grep 0건) |
+| `school.excel_rooms.capacity` | 정원(선택) | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:203 | (grep 0건) |
+| `school.excel_rooms.help` | 한 줄에 방 하나예요. 한 방이 {낱말:교과} 여럿을 받으면 같은 방 이름으로 줄을 더 적어요(규칙 한 줄). 「지움」에 ○를 하면 그 줄의 규칙이 지워지고, 그 방의 줄이 모두 ○이면 방도 지워져요. | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:204 | server/export/schoolImport.js:312 |
+| `school.excel_rooms.rule_subject` | 쓰는 {낱말:교과} | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:205 | (grep 0건) |
+| `school.excel_rooms.rule_subject_note` | 이 방을 쓰는 {낱말:교과}예요. 비우면 규칙 없이 방만 있어요. 처음 보는 이름이면 한 번 물어봐요. | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:206 | (grep 0건) |
+| `school.excel_rooms.rule_grade` | 학년 | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:207 | (grep 0건) |
+| `school.excel_rooms.rule_grade_note` | 규칙에 해당하는 학년이에요. 비우면 모든 학년이에요. | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:208 | (grep 0건) |
+| `school.excel_rooms.rule_classes` | 반 | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:209 | (grep 0건) |
+| `school.excel_rooms.rule_classes_note` | 4,6 또는 3~6 꼴로 적어요. 비우면 그 학년의 모든 반이에요. | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:210 | (grep 0건) |
+| `school.excel_rooms.rule_hours` | 쓰는 시수 | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:211 | (grep 0건) |
+| `school.excel_rooms.rule_hours_note` | 그 줄 시수 가운데 이 방에서 하는 시수예요. 비우면 전부예요. | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:212 | (grep 0건) |
+| `school.excel_rooms.need_subject` | 「{칸}」 칸은 쓰는 {낱말:교과}를 먼저 적어야 해요. | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:213 | server/export/schoolImport.js:198 |
+| `school.excel_rooms.ask_drop` | {낱말:특별실} {방}개와 딸린 것 {건}건이 지워져요. 파일에서 그 방의 줄이 모두 ○ 예요. 그래도 반영할까요? | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:214 | server/export/schoolImport.js:171 |
+| `school.excel_rooms.undo_split` | 지운 {낱말:특별실} {방}개는 지운 것 보관함에서 따로 되살려요. 되돌리기로는 돌아오지 않아요. | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:215 | server/export/schoolImport.js:407 |
+| `school.excel_rooms.name_note` | 꼭 채울 칸이에요. 40자까지 적어요. | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:216 | (grep 0건) |
+| `school.excel_rooms.purpose_head` | 쓰임 | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:217 | (grep 0건) |
+| `school.excel_rooms.purpose_note` | 수업용이나 예약용을 골라요. 비우면 수업용이에요. | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:218 | (grep 0건) |
+| `school.excel_rooms.capacity_head` | 정원 | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:219 | (grep 0건) |
+| `school.excel_rooms.capacity_note` | 선택 · 한 번에 들어가는 반 수예요. | 학교 자료 넣기 › 「특별실」 단계 엑셀 › 시트 머리줄을 쓸 때 | shared/text/school.js:220 | (grep 0건) |
+| `school.setup_step.school` | 학교 기본 | 학교 자료 넣기 › 단계 목록 · 넣은 것 확인 › 단계 이름을 보여 줄 때 | shared/text/school.js:224 | (grep 0건) |
+| `school.setup_step.rooms` | {낱말:특별실} | 학교 자료 넣기 › 단계 목록 · 넣은 것 확인 › 단계 이름을 보여 줄 때 | shared/text/school.js:225 | (grep 0건) |
+| `school.setup_step.roster` | 명단 | 학교 자료 넣기 › 단계 목록 · 넣은 것 확인 › 단계 이름을 보여 줄 때 | shared/text/school.js:226 | (grep 0건) |
+| `school.setup_step.loads` | 시수표 | 학교 자료 넣기 › 단계 목록 · 넣은 것 확인 › 단계 이름을 보여 줄 때 | shared/text/school.js:227 | (grep 0건) |
+| `school.setup_step.pins` | 고정·금지 | 학교 자료 넣기 › 단계 목록 · 넣은 것 확인 › 단계 이름을 보여 줄 때 | shared/text/school.js:228 | (grep 0건) |
+| `school.setup_step.check` | 넣은 것 확인 | 학교 자료 넣기 › 단계 목록 · 넣은 것 확인 › 단계 이름을 보여 줄 때 | shared/text/school.js:229 | server/routes/schoolSetup.js:151 |
+| `school.setup_step.generate` | 자동 생성 | 학교 자료 넣기 › 단계 목록 · 넣은 것 확인 › 단계 이름을 보여 줄 때 | shared/text/school.js:230 | server/routes/schoolSetup.js:152 |
+| `school.loads_filter.only` | {학년}-{반} 줄만 보고 있어요. | 학교 › 시수표 › 다른 화면(자동 생성)에서 한 반을 골라 왔을 때 표 위 줄 | shared/text/school.js:234 | web/src/school/LoadsFilter.jsx:13 |
+| `school.loads_filter.all` | 모든 반 보기 | 학교 › 시수표 › 다른 화면(자동 생성)에서 한 반을 골라 왔을 때 표 위 줄 | shared/text/school.js:235 | web/src/school/LoadsFilter.jsx:14 |
+| `school.setup_file.name` | {단계}.xlsx | 학교 자료 넣기 › 단계마다 내려받기 단추 › 파일 이름을 정할 때 | shared/text/school.js:239 | server/routes/schoolSetup.js:277 · web/src/school/SchoolSetup.jsx:281 |
 | `school.setup_err.unreadable` | 읽을 수 있는 줄이 없어요. 빨간 칸을 고쳐서 다시 올려 주세요. | 학교 자료 넣기 › 단계 올리기 단추 › 못 읽은 줄이 있어 저장 전에 물을 때 | shared/text/school.js:243 | server/routes/schoolSetup.js:326 |
 | `school.setup_names.ask` | 목록에 없는 이름 {개수}개: {이름}. 오타가 아니면 목록에 넣고, 오타면 그 줄만 빼고 반영해요.{뒷말} | 학교 자료 넣기 › 시수표·고정 금지 올리기 › 엑셀에 처음 나온 이름을 넣었다고 알리거나 한 번 물을 때 | shared/text/school.js:247 | server/export/wholeFile.js:155 · server/routes/loads.js:383 · server/routes/schoolSetup.js:59 |
 | `school.setup_names.add` | 목록에 넣고 반영 | 학교 자료 넣기 › 시수표·고정 금지 올리기 › 엑셀에 처음 나온 이름을 넣었다고 알리거나 한 번 물을 때 | shared/text/school.js:248 | web/src/school/LoadUpload.jsx:114 · web/src/school/SchoolSetup.jsx:36 |
@@ -358,7 +360,7 @@
 | `school.excel_pins.subject_note` | 「고정」일 때만 적어요. 비우면 그 칸을 비워 둬요. | 학교 자료 화면 › 엑셀 내려받기·올리기 단추 › 「고정·금지」 시트 머리줄을 쓸 때 | shared/text/school.js:411 | (grep 0건) |
 | `school.excel_pins.expanded` | {줄}줄 → 칸 {칸}개 (이미 있어 그대로 둔 칸 {그대로}개) | 학교 자료 화면 › 엑셀 내려받기·올리기 단추 › 「고정·금지」 시트 머리줄을 쓸 때 | shared/text/school.js:412 | server/export/loadsImport.js:406 |
 | `school.excel_pins.cut` | {줄}번째 줄은 그 학교 교시 수를 넘는 칸 {개수}개를 빼고 넣었어요. | 학교 자료 화면 › 엑셀 내려받기·올리기 단추 › 「고정·금지」 시트 머리줄을 쓸 때 | shared/text/school.js:413 | server/export/loadsImport.js:407 |
-| `school.wizard.tab` | 학교 자료 넣기 | 학교 자료 넣기 › 화면 머리 › 처음 열 때 | shared/text/school.js:418 | web/src/school/SchoolPage.jsx:622 |
+| `school.wizard.tab` | 학교 자료 넣기 | 학교 자료 넣기 › 화면 머리 › 처음 열 때 | shared/text/school.js:418 | web/src/school/SchoolPage.jsx:623 |
 | `school.wizard.loading` | 단계를 불러오는 중이에요. | 학교 자료 넣기 › 화면 머리 › 처음 열 때 | shared/text/school.js:419 | web/src/school/SchoolSetup.jsx:387 |
 | `school.wizard.term` | {연도}학년도 {학기}학기 자료 | 학교 자료 넣기 › 화면 머리 › 처음 열 때 | shared/text/school.js:420 | web/src/school/SchoolSetup.jsx:389 |
 | `school.wizard.done` | 완료 | 학교 자료 넣기 › 화면 머리 › 처음 열 때 | shared/text/school.js:421 | web/src/school/SchoolSetup.jsx:327 · web/src/school/SchoolSetup.jsx:417 · web/src/school/SchoolSetup.jsx:446 |
@@ -406,170 +408,172 @@
 | `school.wizard_msg.same_only` | 바뀐 줄이 없어요. 이미 들어 있는 그대로예요. | 학교 자료 넣기 › 단계 카드 › 올리기 결과를 알릴 때 | shared/text/school.js:481 | web/src/school/SchoolSetup.jsx:292 |
 | `school.wizard_msg.failed` | 저장하지 못한 {개수}줄이 있어요. | 학교 자료 넣기 › 단계 카드 › 올리기 결과를 알릴 때 | shared/text/school.js:482 | web/src/school/SchoolSetup.jsx:297 |
 | `school.wizard_msg.undone` | 되돌렸어요. | 학교 자료 넣기 › 단계 카드 › 올리기 결과를 알릴 때 | shared/text/school.js:483 | web/src/school/LoadUpload.jsx:67 · web/src/school/SchoolSetup.jsx:103 · web/src/school/SchoolSetup.jsx:217 외 1 |
-| `school.wizard_msg.ask_partial` | 읽은 {읽은}줄만 저장할까요? 못 읽은 {못읽은}줄은 빠져요. | 학교 자료 넣기 › 단계 카드 › 올리기 결과를 알릴 때 | shared/text/school.js:484 | (grep 0건) |
-| `school.wizard_msg.error_line` | {줄}줄 「{칸}」: {사유} | 학교 자료 넣기 › 단계 카드 › 올리기 결과를 알릴 때 | shared/text/school.js:485 | web/src/school/SchoolSetup.jsx:114 · web/src/school/SchoolSetup.jsx:319 |
-| `school.wizard_msg.more_errors` | 그 밖에 {개수}줄이 더 있어요. | 학교 자료 넣기 › 단계 카드 › 올리기 결과를 알릴 때 | shared/text/school.js:486 | web/src/school/SchoolSetup.jsx:320 |
-| `school.wizard_msg.fail` | 처리하지 못했어요. {사유} | 학교 자료 넣기 › 단계 카드 › 올리기 결과를 알릴 때 | shared/text/school.js:487 | web/src/school/LoadUpload.jsx:67 · web/src/school/SchoolSetup.jsx:103 · web/src/school/SchoolSetup.jsx:217 외 3 |
-| `school.vacant.title` | 담당이 빈 담임·수업 {개수}건 | 시수표 › 맨 위 「담당이 빈 담임·수업」 목록 › 재직이 아닌 선생님이 맡은 담임·수업이 있을 때 | shared/text/school.js:491 | web/src/grid/vacant.js:26 |
-| `school.vacant.hint` | 재직 상태가 바뀐 선생님이 맡던 담임과 수업이에요. 시수표와 시간표 칸은 그대로 남아 있어요. 다른 선생님을 고르면 채워져요. | 시수표 › 맨 위 「담당이 빈 담임·수업」 목록 › 재직이 아닌 선생님이 맡은 담임·수업이 있을 때 | shared/text/school.js:492 | web/src/school/SchoolPage.jsx:369 |
-| `school.vacant.homeroom` | {학년}-{반} 담임 | 시수표 › 맨 위 「담당이 빈 담임·수업」 목록 › 재직이 아닌 선생님이 맡은 담임·수업이 있을 때 | shared/text/school.js:493 | web/src/grid/vacant.js:28 |
-| `school.vacant.load_line` | {학년}-{반} {과목} 주 {시수}시수 | 시수표 › 맨 위 「담당이 빈 담임·수업」 목록 › 재직이 아닌 선생님이 맡은 담임·수업이 있을 때 | shared/text/school.js:494 | web/src/grid/vacant.js:30 |
-| `school.vacant.load_line_all` | 모든 반 {과목} 주 {시수}시수 | 시수표 › 맨 위 「담당이 빈 담임·수업」 목록 › 재직이 아닌 선생님이 맡은 담임·수업이 있을 때 | shared/text/school.js:495 | web/src/grid/vacant.js:31 |
-| `school.vacant.who` | {이름} ({상태}) | 시수표 › 맨 위 「담당이 빈 담임·수업」 목록 › 재직이 아닌 선생님이 맡은 담임·수업이 있을 때 | shared/text/school.js:496 | web/src/grid/vacant.js:27 |
-| `school.vacant.pick` | 다른 선생님 고르기 | 시수표 › 맨 위 「담당이 빈 담임·수업」 목록 › 재직이 아닌 선생님이 맡은 담임·수업이 있을 때 | shared/text/school.js:497 | web/src/school/SchoolPage.jsx:374 · web/src/school/SchoolPage.jsx:380 |
-| `school.vacant.mark` | 담당 비었음 | 시수표 › 맨 위 「담당이 빈 담임·수업」 목록 › 재직이 아닌 선생님이 맡은 담임·수업이 있을 때 | shared/text/school.js:498 | (grep 0건) |
-| `school.vacant.teacher_empty` | 선생님 비어 있음 | 시수표 › 맨 위 「담당이 빈 담임·수업」 목록 › 재직이 아닌 선생님이 맡은 담임·수업이 있을 때 | shared/text/school.js:499 | web/src/school/SchoolPage.jsx:435 · web/src/school/SchoolPage.jsx:454 · web/src/school/SchoolPage.jsx:459 |
-| `school.wizard_check.all_ok` | 모자라거나 넘치는 곳이 없어요. | 학교 자료 넣기 › 6번 넣은 것 확인 › 점검 결과를 보여 줄 때 | shared/text/school.js:503 | web/src/school/SchoolSetup.jsx:422 |
-| `school.wizard_check.nothing` | 아직 확인할 자료가 없어요. | 학교 자료 넣기 › 6번 넣은 것 확인 › 점검 결과를 보여 줄 때 | shared/text/school.js:504 | web/src/school/SchoolSetup.jsx:422 |
-| `school.wizard_check.count` | {개수}건 | 학교 자료 넣기 › 6번 넣은 것 확인 › 점검 결과를 보여 줄 때 | shared/text/school.js:505 | web/src/school/SchoolSetup.jsx:391 |
-| `school.wizard_check.more` | 외 {개수}건 | 학교 자료 넣기 › 6번 넣은 것 확인 › 점검 결과를 보여 줄 때 | shared/text/school.js:506 | web/src/school/SchoolSetup.jsx:392 |
-| `school.wizard_check.not_ready` | 꼭 필요한 건 학교 기본(반)과 시수표 둘뿐이에요. 남은 것을 채우면 자동 생성으로 갈 수 있어요. | 학교 자료 넣기 › 6번 넣은 것 확인 › 점검 결과를 보여 줄 때 | shared/text/school.js:507 | web/src/school/SchoolSetup.jsx:449 |
-| `school.wizard_check.ready` | 자료가 갖춰졌어요. | 학교 자료 넣기 › 6번 넣은 것 확인 › 점검 결과를 보여 줄 때 | shared/text/school.js:508 | (grep 0건) |
-| `school.wizard_check.issues` | 확인할 곳이 {개수}건 있어요. 그래도 시간표는 만들 수 있어요. | 학교 자료 넣기 › 6번 넣은 것 확인 › 점검 결과를 보여 줄 때 | shared/text/school.js:509 | web/src/school/SchoolSetup.jsx:390 |
-| `school.load_upload.download_fail` | 내려받지 못했어요 | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:514 | web/src/school/LoadUpload.jsx:14 |
-| `school.load_upload.applied` | {줄수}줄을 시수표에 넣었어요(새로 {새로} · 고침 {고침}{건너뜀}) | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:515 | web/src/school/LoadUpload.jsx:58 |
-| `school.load_upload.applied_skipped` |  · 건너뜀 {건너뜀} | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:516 | web/src/school/LoadUpload.jsx:58 |
-| `school.load_upload.skip_why_subject` | {낱말:교과}를 찾을 수 없어요 | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:517 | (grep 0건) |
-| `school.load_upload.skip_why_teacher` | 선생님을 찾을 수 없어요 | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:518 | (grep 0건) |
-| `school.load_upload.skip_why_class` | 반을 찾을 수 없어요 | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:519 | (grep 0건) |
-| `school.load_upload.not_taken` |  · 못 넣은 줄: {목록} | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:520 | web/src/school/LoadUpload.jsx:57 |
-| `school.load_upload.not_taken_item` | {줄}줄({이유}) | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:521 | web/src/school/LoadUpload.jsx:56 |
-| `school.load_upload.not_taken_more` |  외 | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:522 | web/src/school/LoadUpload.jsx:57 |
-| `school.load_upload.applied_warn` |  · 주의: {내용} | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:523 | web/src/school/LoadUpload.jsx:58 |
-| `school.load_upload.pick_button` | 시수표 파일 고르기 | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:524 | (grep 0건) |
-| `school.load_upload.template_button` | 엑셀 양식 내려받기 | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:525 | web/src/school/LoadUpload.jsx:80 |
-| `school.load_upload.read_badge` | 읽음 {개수} | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:526 | web/src/school/LoadUpload.jsx:95 |
-| `school.load_upload.unread_badge` | 못 읽음 {개수} | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:527 | web/src/school/LoadUpload.jsx:95 |
-| `school.load_upload.col_line` | 줄 | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:528 | web/src/school/LoadUpload.jsx:99 |
-| `school.load_upload.col_subject` | {낱말:교과} | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:529 | web/src/school/LoadUpload.jsx:99 |
-| `school.load_upload.col_class` | 반 | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:530 | web/src/school/LoadUpload.jsx:99 |
-| `school.load_upload.col_hours` | 시수 | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:531 | web/src/school/LoadUpload.jsx:99 |
-| `school.load_upload.col_block` | 연강 | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:532 | web/src/school/LoadUpload.jsx:99 |
-| `school.load_upload.col_note` | 비고 | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:533 | web/src/school/LoadUpload.jsx:99 |
-| `school.load_upload.block_cell` | {연강}시수 | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:534 | web/src/school/LoadUpload.jsx:103 |
-| `school.load_upload.second_with` |  · 함께 {시수}시수 | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:535 | web/src/school/LoadUpload.jsx:103 |
-| `school.load_upload.apply_button` | 읽은 {개수}줄을 시수표에 넣기 | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:536 | web/src/school/LoadUpload.jsx:120 |
-| `school.load_upload.red_note` | 빨강 줄은 넣지 않아요. 고쳐서 다시 올려 주세요. | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:537 | web/src/school/LoadUpload.jsx:120 |
-| `school.load_upload.intro_a` | 엑셀(.xlsx)이나 한글(.hwpx) 표를 올리면 선생님·{낱말:교과}·학년·반·시수·연강(·선택 열인 둘째 선생님·함께 시수)을 읽어 미리 보여 줘요. 아직 아무것도 저장하지 않아요. 반 칸은 비우면 그 학년 전체,  | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:538 | web/src/school/LoadUpload.jsx:78 |
-| `school.load_upload.intro_b` |  나  | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:539 | web/src/school/LoadUpload.jsx:78 |
-| `school.load_upload.intro_c` |  도 돼요. 같은 선생님·{낱말:교과}·반이 이미 있으면 시수·연강만 고쳐요. | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:540 | web/src/school/LoadUpload.jsx:78 |
-| `school.load_upload.col_teacher` | 선생님 | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:541 | web/src/school/LoadUpload.jsx:99 |
-| `school.load_upload.col_second` | 둘째 선생님 | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:542 | web/src/school/LoadUpload.jsx:99 |
-| `school.load_upload.new_names` | 새로 만들 이름 {개수}개: {이름} — 넣을 때 목록에 함께 만들어요 | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:543 | web/src/school/LoadUpload.jsx:96 · web/src/school/SchoolSetup.jsx:111 |
-| `school.load_upload.fill_note` | 새로 만들 이름: {이름} | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:544 | web/src/school/LoadUpload.jsx:103 |
-| `school.load_upload.blank_label` | 선생님 빈 줄로 받기 — 선생님만 못 찾은 {개수}줄을 선생님 칸을 비운 채 넣어요(나중에 시수표에서 선생님을 골라요) | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:545 | web/src/school/LoadUpload.jsx:108 |
-| `school.period_times.bad_format` | {교시}교시는 09:00 꼴로 적어 주세요 | 학교 기본 › 교시별 시각 칸 › 저장 전에 칸을 확인할 때 | shared/text/school.js:549 | web/src/school/periodTimes.js:12 |
-| `school.period_times.end_before_start` | {교시}교시 끝이 시작보다 늦어야 해요 | 학교 기본 › 교시별 시각 칸 › 저장 전에 칸을 확인할 때 | shared/text/school.js:550 | web/src/school/periodTimes.js:13 |
-| `school.page_common.delete` | 지우기 | 학교 자료 화면 › 여러 표의 지우기 단추 › 줄·반·교과를 지울 때 | shared/text/school.js:554 | web/src/school/SchoolPage.jsx:143 · web/src/school/SchoolPage.jsx:246 · web/src/school/SchoolPage.jsx:437 외 2 |
-| `school.period_ui.lunch_ph` | 점심 12:10 | 학교 자료 화면 › 학교 기본 › 학년별 교시 수·점심·교시 시각·요일별 교시 수 | shared/text/school.js:558 | web/src/school/SchoolPage.jsx:52 |
-| `school.period_ui.row_label` | {교시}교시 | 학교 자료 화면 › 학교 기본 › 학년별 교시 수·점심·교시 시각·요일별 교시 수 | shared/text/school.js:559 | web/src/school/SchoolPage.jsx:72 · web/src/school/SchoolPage.jsx:546 |
-| `school.period_ui.start_aria` | {교시}교시 시작 | 학교 자료 화면 › 학교 기본 › 학년별 교시 수·점심·교시 시각·요일별 교시 수 | shared/text/school.js:560 | web/src/school/SchoolPage.jsx:73 |
-| `school.period_ui.start_ph` | 시작 09:00 | 학교 자료 화면 › 학교 기본 › 학년별 교시 수·점심·교시 시각·요일별 교시 수 | shared/text/school.js:561 | web/src/school/SchoolPage.jsx:73 |
-| `school.period_ui.end_aria` | {교시}교시 끝 | 학교 자료 화면 › 학교 기본 › 학년별 교시 수·점심·교시 시각·요일별 교시 수 | shared/text/school.js:562 | web/src/school/SchoolPage.jsx:74 |
-| `school.period_ui.end_ph` | 끝 09:40 | 학교 자료 화면 › 학교 기본 › 학년별 교시 수·점심·교시 시각·요일별 교시 수 | shared/text/school.js:563 | web/src/school/SchoolPage.jsx:74 |
-| `school.period_ui.unsaved` | (저장하지 않았어요) | 학교 자료 화면 › 학교 기본 › 학년별 교시 수·점심·교시 시각·요일별 교시 수 | shared/text/school.js:564 | web/src/school/SchoolPage.jsx:78 |
-| `school.period_ui.times_aria` | {학년} 교시 시각 넣기 | 학교 자료 화면 › 학교 기본 › 학년별 교시 수·점심·교시 시각·요일별 교시 수 | shared/text/school.js:565 | web/src/school/SchoolPage.jsx:87 |
-| `school.period_ui.times_close` | 교시 시각 접기 | 학교 자료 화면 › 학교 기본 › 학년별 교시 수·점심·교시 시각·요일별 교시 수 | shared/text/school.js:566 | web/src/school/SchoolPage.jsx:87 |
-| `school.period_ui.times_open` | 교시 시각 넣기 | 학교 자료 화면 › 학교 기본 › 학년별 교시 수·점심·교시 시각·요일별 교시 수 | shared/text/school.js:567 | web/src/school/SchoolPage.jsx:87 |
-| `school.period_ui.has_mark` |  (넣음) | 학교 자료 화면 › 학교 기본 › 학년별 교시 수·점심·교시 시각·요일별 교시 수 | shared/text/school.js:568 | web/src/school/SchoolPage.jsx:87 · web/src/school/SchoolPage.jsx:107 |
-| `school.period_ui.byday_aria` | {학년} 요일마다 다르게 | 학교 자료 화면 › 학교 기본 › 학년별 교시 수·점심·교시 시각·요일별 교시 수 | shared/text/school.js:569 | web/src/school/SchoolPage.jsx:107 |
-| `school.period_ui.byday_close` | 요일별 접기 | 학교 자료 화면 › 학교 기본 › 학년별 교시 수·점심·교시 시각·요일별 교시 수 | shared/text/school.js:570 | web/src/school/SchoolPage.jsx:107 |
-| `school.period_ui.byday_open` | 요일마다 다르게 | 학교 자료 화면 › 학교 기본 › 학년별 교시 수·점심·교시 시각·요일별 교시 수 | shared/text/school.js:571 | web/src/school/SchoolPage.jsx:107 |
-| `school.period_ui.byday_cell_aria` | {학년} {요일}요일 교시 수 | 학교 자료 화면 › 학교 기본 › 학년별 교시 수·점심·교시 시각·요일별 교시 수 | shared/text/school.js:572 | web/src/school/SchoolPage.jsx:111 |
-| `school.subjects.title` | {낱말:교과} ({개수}) | 학교 자료 화면 › 학교 기본 › 교과 목록 · 추가 · 숨김 · 프리셋 다시 불러오기 | shared/text/school.js:576 | web/src/school/SchoolPage.jsx:135 |
-| `school.subjects.short_ph` | 줄임말 | 학교 자료 화면 › 학교 기본 › 교과 목록 · 추가 · 숨김 · 프리셋 다시 불러오기 | shared/text/school.js:577 | web/src/school/SchoolPage.jsx:142 · web/src/school/SchoolPage.jsx:151 |
-| `school.subjects.hide` | 숨김 | 학교 자료 화면 › 학교 기본 › 교과 목록 · 추가 · 숨김 · 프리셋 다시 불러오기 | shared/text/school.js:578 | web/src/school/SchoolPage.jsx:143 |
-| `school.subjects.delete_lead` | 이 {낱말:교과}(을/를) 목록에서 지워요. 숨김과 달리 시수표·시간표에서도 빠져요. | 학교 자료 화면 › 학교 기본 › 교과 목록 · 추가 · 숨김 · 프리셋 다시 불러오기 | shared/text/school.js:579 | web/src/school/SchoolPage.jsx:143 |
-| `school.subjects.new_ph` | 새 {낱말:교과} 이름 | 학교 자료 화면 › 학교 기본 › 교과 목록 · 추가 · 숨김 · 프리셋 다시 불러오기 | shared/text/school.js:580 | web/src/school/SchoolPage.jsx:150 |
-| `school.subjects.add` | {낱말:교과} 추가 | 학교 자료 화면 › 학교 기본 › 교과 목록 · 추가 · 숨김 · 프리셋 다시 불러오기 | shared/text/school.js:581 | web/src/school/SchoolPage.jsx:152 |
-| `school.subjects.preset_added` | 더했어요: {목록} | 학교 자료 화면 › 학교 기본 › 교과 목록 · 추가 · 숨김 · 프리셋 다시 불러오기 | shared/text/school.js:582 | web/src/school/SchoolPage.jsx:155 |
-| `school.subjects.preset_none` | 더할 것이 없어요(프리셋 {낱말:교과}(이/가) 모두 있거나 숨겨져 있어요) | 학교 자료 화면 › 학교 기본 › 교과 목록 · 추가 · 숨김 · 프리셋 다시 불러오기 | shared/text/school.js:583 | web/src/school/SchoolPage.jsx:155 |
-| `school.subjects.preset_button` | 프리셋 다시 불러오기(없는 것만 더함) | 학교 자료 화면 › 학교 기본 › 교과 목록 · 추가 · 숨김 · 프리셋 다시 불러오기 | shared/text/school.js:584 | web/src/school/SchoolPage.jsx:156 |
-| `school.subjects.hidden_title` | 숨긴 {낱말:교과} | 학교 자료 화면 › 학교 기본 › 교과 목록 · 추가 · 숨김 · 프리셋 다시 불러오기 | shared/text/school.js:585 | web/src/school/SchoolPage.jsx:162 |
-| `school.subjects.show_again` | 다시 보이기 | 학교 자료 화면 › 학교 기본 › 교과 목록 · 추가 · 숨김 · 프리셋 다시 불러오기 | shared/text/school.js:586 | web/src/school/SchoolPage.jsx:164 |
-| `school.semester.start` | 새 학기 시작 | 학교 자료 화면 › 학교 기본 › 새 학기 시작 · 지난 학기 가져오기 · 보관 학기 보기 | shared/text/school.js:590 | web/src/school/SchoolPage.jsx:184 · web/src/school/SchoolPage.jsx:194 |
-| `school.semester.confirm_ask` | {내용}⏎⏎계속할까요? | 학교 자료 화면 › 학교 기본 › 새 학기 시작 · 지난 학기 가져오기 · 보관 학기 보기 | shared/text/school.js:591 | web/src/school/SchoolPage.jsx:184 |
-| `school.semester.import_prev` | 지난 학기 반·{낱말:교과} 가져오기 | 학교 자료 화면 › 학교 기본 › 새 학기 시작 · 지난 학기 가져오기 · 보관 학기 보기 | shared/text/school.js:592 | web/src/school/SchoolPage.jsx:195 |
-| `school.semester.import_blocked` | 지난 학기 반·{낱말:교과} 가져오기는 이번 학기에 반이 없을 때만 돼요(지금 {개수}개). 가져오려면 이번 학기를 먼저 비우세요. | 학교 자료 화면 › 학교 기본 › 새 학기 시작 · 지난 학기 가져오기 · 보관 학기 보기 | shared/text/school.js:593 | (grep 0건) |
-| `school.semester.clear_button` | 이번 학기 비우고 다시 하기… | 학교 자료 화면 › 학교 기본 › 새 학기 시작 · 지난 학기 가져오기 · 보관 학기 보기 | shared/text/school.js:594 | (grep 0건) |
-| `school.semester.view_ph` | 보관 학기 보기 | 학교 자료 화면 › 학교 기본 › 새 학기 시작 · 지난 학기 가져오기 · 보관 학기 보기 | shared/text/school.js:595 | web/src/school/SchoolPage.jsx:196 |
-| `school.semester.term_label` | {년}년 {학기}학기 ({상태}) | 학교 자료 화면 › 학교 기본 › 새 학기 시작 · 지난 학기 가져오기 · 보관 학기 보기 | shared/text/school.js:596 | web/src/school/SchoolPage.jsx:197 |
-| `school.semester.ov_text` | 반 {반목록} · 시수 줄 {개수}개 · 시간표 {시간표} | 학교 자료 화면 › 학교 기본 › 새 학기 시작 · 지난 학기 가져오기 · 보관 학기 보기 | shared/text/school.js:597 | web/src/school/SchoolPage.jsx:201 |
-| `school.semester.ov_none` | 없음 | 학교 자료 화면 › 학교 기본 › 새 학기 시작 · 지난 학기 가져오기 · 보관 학기 보기 | shared/text/school.js:598 | web/src/school/SchoolPage.jsx:201 |
-| `school.semester.ov_title` | {년}년 {학기}학기 — 읽기 전용 | 학교 자료 화면 › 학교 기본 › 새 학기 시작 · 지난 학기 가져오기 · 보관 학기 보기 | shared/text/school.js:599 | web/src/school/SchoolPage.jsx:200 |
-| `school.class_table.group_home` | 담임 | 학교 자료 화면 › 학교 기본 › 반 표 › 반마다 담임 고르기 · 반 지우기 | shared/text/school.js:603 | web/src/school/SchoolPage.jsx:217 · web/src/school/SchoolPage.jsx:231 |
-| `school.class_table.group_other` | 그 밖의 분 | 학교 자료 화면 › 학교 기본 › 반 표 › 반마다 담임 고르기 · 반 지우기 | shared/text/school.js:604 | web/src/school/SchoolPage.jsx:218 |
-| `school.class_table.fill_yes` | 채우기 | 학교 자료 화면 › 학교 기본 › 반 표 › 반마다 담임 고르기 · 반 지우기 | shared/text/school.js:605 | web/src/school/SchoolPage.jsx:231 |
-| `school.class_table.fill_no` | 그대로 두기 | 학교 자료 화면 › 학교 기본 › 반 표 › 반마다 담임 고르기 · 반 지우기 | shared/text/school.js:606 | web/src/school/SchoolPage.jsx:231 |
-| `school.class_table.dup_alert` | {이름} 선생님이 {반목록} 두 반 이상의 담임이에요(막지는 않아요). | 학교 자료 화면 › 학교 기본 › 반 표 › 반마다 담임 고르기 · 반 지우기 | shared/text/school.js:607 | web/src/school/SchoolPage.jsx:239 |
-| `school.class_table.someone` | 한 분 | 학교 자료 화면 › 학교 기본 › 반 표 › 반마다 담임 고르기 · 반 지우기 | shared/text/school.js:608 | web/src/school/SchoolPage.jsx:239 |
-| `school.class_table.none` | 아직 없음 | 학교 자료 화면 › 학교 기본 › 반 표 › 반마다 담임 고르기 · 반 지우기 | shared/text/school.js:609 | web/src/school/SchoolPage.jsx:240 |
-| `school.class_table.home_aria` | {반} 담임 | 학교 자료 화면 › 학교 기본 › 반 표 › 반마다 담임 고르기 · 반 지우기 | shared/text/school.js:610 | web/src/school/SchoolPage.jsx:245 |
-| `school.class_table.home_ph` | 담임 없음 | 학교 자료 화면 › 학교 기본 › 반 표 › 반마다 담임 고르기 · 반 지우기 | shared/text/school.js:611 | web/src/school/SchoolPage.jsx:245 |
-| `school.class_table.delete_lead` | 이 반을 지워요. 이 반의 시수표 줄과 시간표 칸도 함께 사라져요. | 학교 자료 화면 › 학교 기본 › 반 표 › 반마다 담임 고르기 · 반 지우기 | shared/text/school.js:612 | web/src/school/SchoolPage.jsx:246 |
-| `school.class_table.class_name` | {반}반 | 학교 자료 화면 › 학교 기본 › 반 표 › 반마다 담임 고르기 · 반 지우기 | shared/text/school.js:613 | web/src/school/SchoolPage.jsx:246 |
-| `school.class_table.fill_ask` | {반}반 시수표에 선생님이 빈 줄이 {개수}개 있어요.⏎이 반의 선생님 빈 줄 {개수}개를 {이름} 선생님으로 채울까요? | 학교 자료 화면 › 학교 기본 › 반 표 › 반마다 담임 고르기 · 반 지우기 | shared/text/school.js:614 | web/src/school/SchoolPage.jsx:231 |
-| `school.basics.saving` | 저장 중… | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:618 | web/src/school/SchoolPage.jsx:276 · web/src/school/SchoolPage.jsx:277 |
-| `school.basics.saved` | 저장됨 | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:619 | web/src/school/SchoolPage.jsx:276 · web/src/school/SchoolPage.jsx:277 · web/src/school/SchoolPage.jsx:295 |
-| `school.basics.term_line` | 지금 {년}년 {학기}학기 · 학기 시작 달 {달}월(기관 설정) | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:620 | web/src/school/SchoolPage.jsx:283 |
-| `school.basics.class_title` | 반 | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:621 | web/src/school/SchoolPage.jsx:285 |
-| `school.basics.grade_label` | 학년 | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:622 | web/src/school/SchoolPage.jsx:289 |
-| `school.basics.count_label` | 반 수 | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:623 | web/src/school/SchoolPage.jsx:290 |
-| `school.basics.class_no_hint` | 반 번호 {상한}까지 | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:624 | web/src/school/SchoolPage.jsx:290 |
-| `school.basics.make_button` | 반 만들기 | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:625 | web/src/school/SchoolPage.jsx:291 |
-| `school.basics.periods_title` | 학년별 교시 · 점심 | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:626 | web/src/school/SchoolPage.jsx:295 |
-| `school.basics.grade_n` | {학년}학년 | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:627 | web/src/school/SchoolPage.jsx:299 · web/src/school/SchoolPage.jsx:303 · web/src/school/SchoolPage.jsx:304 외 1 |
-| `school.basics.periods_aria` | {학년}학년 교시 수 | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:628 | web/src/school/SchoolPage.jsx:300 |
-| `school.basics.suffix_period` | 교시 | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:629 | web/src/school/SchoolPage.jsx:300 · web/src/school/SchoolPage.jsx:556 |
-| `school.basics.lunch_aria` | {학년}학년 점심 시각 | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:630 | web/src/school/SchoolPage.jsx:301 |
-| `school.basics.lunch_after_aria` | {학년}학년 점심은 몇 교시 뒤 | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:631 | web/src/school/SchoolPage.jsx:302 |
-| `school.basics.lunch_after_ph` | 점심 | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:632 | web/src/school/SchoolPage.jsx:302 |
-| `school.basics.suffix_after` | 교시 뒤 | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:633 | web/src/school/SchoolPage.jsx:302 |
-| `school.basics.times_title` | 교시 시작·끝 시각 | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:634 | web/src/school/SchoolPage.jsx:308 |
-| `school.basics.specialist_switch` | 전담·비교과 | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:635 | web/src/school/SchoolPage.jsx:329 |
-| `school.basics.missing_title` | {이름} {명수}명 | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:636 | web/src/school/SchoolPage.jsx:345 |
-| `school.basics.fold` | 접기 | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:637 | web/src/school/SchoolPage.jsx:346 |
-| `school.basics.unfold` | 이름 펼치기 | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:638 | web/src/school/SchoolPage.jsx:346 |
-| `school.basics.org_limit` | 학교 기준 {값} | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:639 | web/src/school/SchoolPage.jsx:289 · web/src/school/SchoolPage.jsx:300 |
-| `school.basics.lunch_note` | 전 학년 공통이에요. 적어 두면 학년마다 점심 자리가 달라도 선생님·{낱말:특별실} 겹침을 시각으로 세어요. 비우면 교시 번호로 세어요. 09:00 꼴로 적어요. | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:640 | web/src/school/SchoolPage.jsx:309 |
-| `school.class_pick.group_all` | 학년 전체 | 학교 자료 화면 › 시수표 줄 추가 칸 › 반을 고를 때 | shared/text/school.js:644 | web/src/school/SchoolPage.jsx:421 |
-| `school.class_pick.all_label` | {학년}학년 전체 | 학교 자료 화면 › 시수표 줄 추가 칸 › 반을 고를 때 | shared/text/school.js:645 | web/src/school/SchoolPage.jsx:421 |
-| `school.loads.delete_ask` | 이 줄을 지울까요?⏎{누구} · {교과} · {반} · {시수}시수 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:649 | web/src/school/SchoolPage.jsx:437 |
-| `school.loads.subject_empty` | {낱말:교과} 비어 있음 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:650 | web/src/school/SchoolPage.jsx:437 |
-| `school.loads.subject_empty_p` | ({낱말:교과} 비어 있음) | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:651 | web/src/school/SchoolPage.jsx:455 · web/src/school/SchoolPage.jsx:460 |
-| `school.loads.all_classes` | 모든 반 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:652 | web/src/school/SchoolPage.jsx:437 |
-| `school.loads.all_classes_long` | 모든 반(반 지정 없음) | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:653 | web/src/school/SchoolPage.jsx:463 |
-| `school.loads.teacher` | 선생님 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:654 | web/src/school/SchoolPage.jsx:454 · web/src/school/SchoolPage.jsx:498 |
-| `school.loads.subject` | {낱말:교과} | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:655 | web/src/school/SchoolPage.jsx:455 · web/src/school/SchoolPage.jsx:499 |
-| `school.loads.second` | 둘째 선생님 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:656 | web/src/school/SchoolPage.jsx:467 |
-| `school.loads.second_ph` | 둘째 선생님(선택) | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:657 | web/src/school/SchoolPage.jsx:467 · web/src/school/SchoolPage.jsx:502 |
-| `school.loads.second_hours` | 함께 시수 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:658 | web/src/school/SchoolPage.jsx:468 · web/src/school/SchoolPage.jsx:503 |
-| `school.loads.second_hint` | 비우면 전부 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:659 | web/src/school/SchoolPage.jsx:503 |
-| `school.loads.all` | 전부 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:660 | web/src/school/SchoolPage.jsx:468 |
-| `school.loads.hours` | 시수 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:661 | web/src/school/SchoolPage.jsx:468 · web/src/school/SchoolPage.jsx:475 · web/src/school/SchoolPage.jsx:501 |
-| `school.loads.hours_n` | {시수}시수 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:662 | web/src/school/SchoolPage.jsx:480 |
-| `school.loads.second_show` | 둘째 {이름} | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:663 | web/src/school/SchoolPage.jsx:470 |
-| `school.loads.second_show_hours` |  · 함께 {시수}시수 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:664 | web/src/school/SchoolPage.jsx:470 |
-| `school.loads.second_show_all` |  · 함께 전부 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:665 | web/src/school/SchoolPage.jsx:470 |
-| `school.loads.block` | 연강 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:666 | web/src/school/SchoolPage.jsx:476 |
-| `school.loads.block_2` | 2시수 연강 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:667 | web/src/school/SchoolPage.jsx:507 |
-| `school.loads.block_show` |  · 2시수 연강 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:668 | web/src/school/SchoolPage.jsx:480 |
-| `school.loads.gather` | 낱개 모으기 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:669 | web/src/school/SchoolPage.jsx:477 |
-| `school.loads.gather_show` |  · 낱개 모으기 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:670 | web/src/school/SchoolPage.jsx:480 |
-| `school.loads.sync` | 진도 맞춤 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:671 | web/src/school/SchoolPage.jsx:478 · web/src/school/SchoolPage.jsx:506 |
-| `school.loads.sync_show` |  · 진도 맞춤 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:672 | web/src/school/SchoolPage.jsx:480 |
-| `school.loads.classes_ph` | 모든 반(비우면) | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:673 | web/src/school/SchoolPage.jsx:500 |
-| `school.loads.classes_hint` | 반 여러 개나 「○학년 전체」를 골라 한 번에 줄을 만들어요 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:674 | web/src/school/SchoolPage.jsx:500 |
-| `school.loads.org_limit` | 학교 기준 주 {값} | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:675 | web/src/school/SchoolPage.jsx:501 |
-| `school.loads.add_button` | 줄 추가 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:676 | web/src/school/SchoolPage.jsx:508 |
-| `school.loads.note` | 비어 있는 칸이 있어도 저장돼요. 노랑 줄은 아직 덜 채운 줄이에요. 선생님·{낱말:교과}·시수는 줄에서 바로 고칠 수 있어요. | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:677 | web/src/school/SchoolPage.jsx:511 |
-| `school.tabs.basic` | 학교 기본 | 학교 자료 화면 › 윗줄 탭 · 시수표 탭 머리 › 탭을 보여 줄 때 | shared/text/school.js:681 | web/src/school/SchoolPage.jsx:623 |
-| `school.tabs.spec` | 전담·비교과 | 학교 자료 화면 › 윗줄 탭 · 시수표 탭 머리 › 탭을 보여 줄 때 | shared/text/school.js:682 | web/src/school/SchoolPage.jsx:624 |
-| `school.tabs.loads` | 시수표 | 학교 자료 화면 › 윗줄 탭 · 시수표 탭 머리 › 탭을 보여 줄 때 | shared/text/school.js:683 | web/src/school/SchoolPage.jsx:625 |
-| `school.tabs.pins` | 고정·금지 | 학교 자료 화면 › 윗줄 탭 · 시수표 탭 머리 › 탭을 보여 줄 때 | shared/text/school.js:684 | web/src/school/SchoolPage.jsx:626 |
-| `school.tabs.rules` | 규칙 수위 | 학교 자료 화면 › 윗줄 탭 · 시수표 탭 머리 › 탭을 보여 줄 때 | shared/text/school.js:685 | web/src/school/SchoolPage.jsx:627 |
-| `school.tabs.levels_note` | 알림: 노랑 · 저장됨 / 경고: 빨강 · 되돌리기 / 재확인: 한 번 묻고 저장 / 끔 | 학교 자료 화면 › 윗줄 탭 · 시수표 탭 머리 › 탭을 보여 줄 때 | shared/text/school.js:686 | web/src/school/SchoolPage.jsx:574 |
-| `school.err.no_prev_term` | 가져올 지난 학기가 없어요 | 학교 설정 › 학기·학급 만들기 › 서버가 거절할 때 | shared/text/school.js:690 | server/routes/school.js:208 |
-| `school.err.term_has_classes` | 이번 학기에 이미 반이 있어요 | 학교 설정 › 학기·학급 만들기 › 서버가 거절할 때 | shared/text/school.js:691 | (grep 0건) |
-| `school.err.quick_start_exists` | 이미 반이 있어요. 빠른 시작은 빈 학교에서만 쓸 수 있어요. | 학교 설정 › 학기·학급 만들기 › 서버가 거절할 때 | shared/text/school.js:692 | server/routes/school.js:233 |
-| `school.err.new_semester_confirm` | {현재연도}년 {현재학기}학기를 보관하고 {다음연도}년 {다음학기}학기를 시작해요. 반·시수표·고정금지는 새 학기로 함께 복사하고 시간표 칸은 비어 시작해요. 명단은 그대로예요. | 학교 설정 › 학기·학급 만들기 › 서버가 거절할 때 | shared/text/school.js:693 | server/routes/school.js:188 |
+| `school.wizard_msg.error_line` | {줄}줄 「{칸}」: {사유} | 학교 자료 넣기 › 단계 카드 › 올리기 결과를 알릴 때 | shared/text/school.js:484 | web/src/school/SchoolSetup.jsx:114 · web/src/school/SchoolSetup.jsx:319 |
+| `school.wizard_msg.more_errors` | 그 밖에 {개수}줄이 더 있어요. | 학교 자료 넣기 › 단계 카드 › 올리기 결과를 알릴 때 | shared/text/school.js:485 | web/src/school/SchoolSetup.jsx:320 |
+| `school.wizard_msg.fail` | 처리하지 못했어요. {사유} | 학교 자료 넣기 › 단계 카드 › 올리기 결과를 알릴 때 | shared/text/school.js:486 | web/src/school/LoadUpload.jsx:67 · web/src/school/SchoolSetup.jsx:103 · web/src/school/SchoolSetup.jsx:217 외 3 |
+| `school.vacant.title` | 담당이 빈 담임·수업 {개수}건 | 시수표 › 맨 위 「담당이 빈 담임·수업」 목록 › 재직이 아닌 선생님이 맡은 담임·수업이 있을 때 | shared/text/school.js:490 | web/src/grid/vacant.js:26 |
+| `school.vacant.hint` | 재직 상태가 바뀐 선생님이 맡던 담임과 수업이에요. 시수표와 시간표 칸은 그대로 남아 있어요. 다른 선생님을 고르면 채워져요. | 시수표 › 맨 위 「담당이 빈 담임·수업」 목록 › 재직이 아닌 선생님이 맡은 담임·수업이 있을 때 | shared/text/school.js:491 | web/src/school/SchoolPage.jsx:369 |
+| `school.vacant.homeroom` | {학년}-{반} 담임 | 시수표 › 맨 위 「담당이 빈 담임·수업」 목록 › 재직이 아닌 선생님이 맡은 담임·수업이 있을 때 | shared/text/school.js:492 | web/src/grid/vacant.js:28 |
+| `school.vacant.load_line` | {학년}-{반} {과목} 주 {시수}시수 | 시수표 › 맨 위 「담당이 빈 담임·수업」 목록 › 재직이 아닌 선생님이 맡은 담임·수업이 있을 때 | shared/text/school.js:493 | web/src/grid/vacant.js:30 |
+| `school.vacant.load_line_all` | 모든 반 {과목} 주 {시수}시수 | 시수표 › 맨 위 「담당이 빈 담임·수업」 목록 › 재직이 아닌 선생님이 맡은 담임·수업이 있을 때 | shared/text/school.js:494 | web/src/grid/vacant.js:31 |
+| `school.vacant.who` | {이름} ({상태}) | 시수표 › 맨 위 「담당이 빈 담임·수업」 목록 › 재직이 아닌 선생님이 맡은 담임·수업이 있을 때 | shared/text/school.js:495 | web/src/grid/vacant.js:27 |
+| `school.vacant.pick` | 다른 선생님 고르기 | 시수표 › 맨 위 「담당이 빈 담임·수업」 목록 › 재직이 아닌 선생님이 맡은 담임·수업이 있을 때 | shared/text/school.js:496 | web/src/school/SchoolPage.jsx:374 · web/src/school/SchoolPage.jsx:380 |
+| `school.vacant.mark` | 담당 비었음 | 시수표 › 맨 위 「담당이 빈 담임·수업」 목록 › 재직이 아닌 선생님이 맡은 담임·수업이 있을 때 | shared/text/school.js:497 | (grep 0건) |
+| `school.vacant.teacher_empty` | 선생님 비어 있음 | 시수표 › 맨 위 「담당이 빈 담임·수업」 목록 › 재직이 아닌 선생님이 맡은 담임·수업이 있을 때 | shared/text/school.js:498 | web/src/school/SchoolPage.jsx:435 · web/src/school/SchoolPage.jsx:454 · web/src/school/SchoolPage.jsx:459 |
+| `school.wizard_check.all_ok` | 모자라거나 넘치는 곳이 없어요. | 학교 자료 넣기 › 6번 넣은 것 확인 › 점검 결과를 보여 줄 때 | shared/text/school.js:502 | web/src/school/SchoolSetup.jsx:422 |
+| `school.wizard_check.nothing` | 아직 확인할 자료가 없어요. | 학교 자료 넣기 › 6번 넣은 것 확인 › 점검 결과를 보여 줄 때 | shared/text/school.js:503 | web/src/school/SchoolSetup.jsx:422 |
+| `school.wizard_check.count` | {개수}건 | 학교 자료 넣기 › 6번 넣은 것 확인 › 점검 결과를 보여 줄 때 | shared/text/school.js:504 | web/src/school/SchoolSetup.jsx:391 |
+| `school.wizard_check.more` | 외 {개수}건 | 학교 자료 넣기 › 6번 넣은 것 확인 › 점검 결과를 보여 줄 때 | shared/text/school.js:505 | web/src/school/SchoolSetup.jsx:392 |
+| `school.wizard_check.not_ready` | 꼭 필요한 건 학교 기본(반)과 시수표 둘뿐이에요. 남은 것을 채우면 자동 생성으로 갈 수 있어요. | 학교 자료 넣기 › 6번 넣은 것 확인 › 점검 결과를 보여 줄 때 | shared/text/school.js:506 | web/src/school/SchoolSetup.jsx:449 |
+| `school.wizard_check.ready` | 자료가 갖춰졌어요. | 학교 자료 넣기 › 6번 넣은 것 확인 › 점검 결과를 보여 줄 때 | shared/text/school.js:507 | (grep 0건) |
+| `school.wizard_check.issues` | 확인할 곳이 {개수}건 있어요. 그래도 시간표는 만들 수 있어요. | 학교 자료 넣기 › 6번 넣은 것 확인 › 점검 결과를 보여 줄 때 | shared/text/school.js:508 | web/src/school/SchoolSetup.jsx:390 |
+| `school.load_upload.download_fail` | 내려받지 못했어요 | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:513 | web/src/school/LoadUpload.jsx:14 |
+| `school.load_upload.applied` | {줄수}줄을 시수표에 넣었어요(새로 {새로} · 고침 {고침}{건너뜀}) | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:514 | web/src/school/LoadUpload.jsx:58 |
+| `school.load_upload.applied_skipped` |  · 건너뜀 {건너뜀} | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:515 | web/src/school/LoadUpload.jsx:58 |
+| `school.load_upload.skip_why_subject` | {낱말:교과}를 찾을 수 없어요 | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:516 | (grep 0건) |
+| `school.load_upload.skip_why_teacher` | 선생님을 찾을 수 없어요 | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:517 | (grep 0건) |
+| `school.load_upload.skip_why_class` | 반을 찾을 수 없어요 | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:518 | (grep 0건) |
+| `school.load_upload.not_taken` |  · 못 넣은 줄: {목록} | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:519 | web/src/school/LoadUpload.jsx:57 |
+| `school.load_upload.not_taken_item` | {줄}줄({이유}) | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:520 | web/src/school/LoadUpload.jsx:56 |
+| `school.load_upload.not_taken_more` |  외 | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:521 | web/src/school/LoadUpload.jsx:57 |
+| `school.load_upload.applied_warn` |  · 주의: {내용} | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:522 | web/src/school/LoadUpload.jsx:58 |
+| `school.load_upload.pick_button` | 시수표 파일 고르기 | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:523 | (grep 0건) |
+| `school.load_upload.template_button` | 엑셀 양식 내려받기 | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:524 | web/src/school/LoadUpload.jsx:80 |
+| `school.load_upload.read_badge` | 읽음 {개수} | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:525 | web/src/school/LoadUpload.jsx:95 |
+| `school.load_upload.unread_badge` | 못 읽음 {개수} | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:526 | web/src/school/LoadUpload.jsx:95 |
+| `school.load_upload.col_line` | 줄 | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:527 | web/src/school/LoadUpload.jsx:99 |
+| `school.load_upload.col_subject` | {낱말:교과} | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:528 | web/src/school/LoadUpload.jsx:99 |
+| `school.load_upload.col_class` | 반 | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:529 | web/src/school/LoadUpload.jsx:99 |
+| `school.load_upload.col_hours` | 시수 | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:530 | web/src/school/LoadUpload.jsx:99 |
+| `school.load_upload.col_block` | 연강 | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:531 | web/src/school/LoadUpload.jsx:99 |
+| `school.load_upload.col_note` | 비고 | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:532 | web/src/school/LoadUpload.jsx:99 |
+| `school.load_upload.block_cell` | {연강}시수 | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:533 | web/src/school/LoadUpload.jsx:103 |
+| `school.load_upload.second_with` |  · 함께 {시수}시수 | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:534 | web/src/school/LoadUpload.jsx:103 |
+| `school.load_upload.apply_button` | 읽은 {개수}줄을 시수표에 넣기 | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:535 | web/src/school/LoadUpload.jsx:120 |
+| `school.load_upload.red_note` | 빨강 줄은 넣지 않아요. 고쳐서 다시 올려 주세요. | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:536 | web/src/school/LoadUpload.jsx:120 |
+| `school.load_upload.intro_a` | 엑셀(.xlsx)이나 한글(.hwpx) 표를 올리면 선생님·{낱말:교과}·학년·반·시수·연강(·선택 열인 둘째 선생님·함께 시수)을 읽어 미리 보여 줘요. 아직 아무것도 저장하지 않아요. 반 칸은 비우면 그 학년 전체,  | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:537 | web/src/school/LoadUpload.jsx:78 |
+| `school.load_upload.intro_b` |  나  | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:538 | web/src/school/LoadUpload.jsx:78 |
+| `school.load_upload.intro_c` |  도 돼요. 같은 선생님·{낱말:교과}·반이 이미 있으면 시수·연강만 고쳐요. | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:539 | web/src/school/LoadUpload.jsx:78 |
+| `school.load_upload.col_teacher` | 선생님 | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:540 | web/src/school/LoadUpload.jsx:99 |
+| `school.load_upload.col_second` | 둘째 선생님 | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:541 | web/src/school/LoadUpload.jsx:99 |
+| `school.load_upload.new_names` | 새로 만들 이름 {개수}개: {이름} — 넣을 때 목록에 함께 만들어요 | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:542 | web/src/school/LoadUpload.jsx:96 · web/src/school/SchoolSetup.jsx:111 |
+| `school.load_upload.fill_note` | 새로 만들 이름: {이름} | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:543 | web/src/school/LoadUpload.jsx:103 |
+| `school.load_upload.blank_label` | 선생님 빈 줄로 받기 — 선생님만 못 찾은 {개수}줄을 선생님 칸을 비운 채 넣어요(나중에 시수표에서 선생님을 골라요) | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:544 | web/src/school/LoadUpload.jsx:108 |
+| `school.period_times.bad_format` | {교시}교시는 09:00 꼴로 적어 주세요 | 학교 기본 › 교시별 시각 칸 › 저장 전에 칸을 확인할 때 | shared/text/school.js:548 | web/src/school/periodTimes.js:12 |
+| `school.period_times.end_before_start` | {교시}교시 끝이 시작보다 늦어야 해요 | 학교 기본 › 교시별 시각 칸 › 저장 전에 칸을 확인할 때 | shared/text/school.js:549 | web/src/school/periodTimes.js:13 |
+| `school.page_common.delete` | 지우기 | 학교 자료 화면 › 여러 표의 지우기 단추 › 줄·반·교과를 지울 때 | shared/text/school.js:553 | web/src/school/SchoolPage.jsx:143 · web/src/school/SchoolPage.jsx:246 · web/src/school/SchoolPage.jsx:437 외 2 |
+| `school.period_ui.lunch_ph` | 점심 12:10 | 학교 자료 화면 › 학교 기본 › 학년별 교시 수·점심·교시 시각·요일별 교시 수 | shared/text/school.js:557 | web/src/school/SchoolPage.jsx:52 |
+| `school.period_ui.row_label` | {교시}교시 | 학교 자료 화면 › 학교 기본 › 학년별 교시 수·점심·교시 시각·요일별 교시 수 | shared/text/school.js:558 | web/src/school/SchoolPage.jsx:72 · web/src/school/SchoolPage.jsx:546 |
+| `school.period_ui.start_aria` | {교시}교시 시작 | 학교 자료 화면 › 학교 기본 › 학년별 교시 수·점심·교시 시각·요일별 교시 수 | shared/text/school.js:559 | web/src/school/SchoolPage.jsx:73 |
+| `school.period_ui.start_ph` | 시작 09:00 | 학교 자료 화면 › 학교 기본 › 학년별 교시 수·점심·교시 시각·요일별 교시 수 | shared/text/school.js:560 | web/src/school/SchoolPage.jsx:73 |
+| `school.period_ui.end_aria` | {교시}교시 끝 | 학교 자료 화면 › 학교 기본 › 학년별 교시 수·점심·교시 시각·요일별 교시 수 | shared/text/school.js:561 | web/src/school/SchoolPage.jsx:74 |
+| `school.period_ui.end_ph` | 끝 09:40 | 학교 자료 화면 › 학교 기본 › 학년별 교시 수·점심·교시 시각·요일별 교시 수 | shared/text/school.js:562 | web/src/school/SchoolPage.jsx:74 |
+| `school.period_ui.unsaved` | (저장하지 않았어요) | 학교 자료 화면 › 학교 기본 › 학년별 교시 수·점심·교시 시각·요일별 교시 수 | shared/text/school.js:563 | web/src/school/SchoolPage.jsx:78 |
+| `school.period_ui.times_aria` | {학년} 교시 시각 넣기 | 학교 자료 화면 › 학교 기본 › 학년별 교시 수·점심·교시 시각·요일별 교시 수 | shared/text/school.js:564 | web/src/school/SchoolPage.jsx:87 |
+| `school.period_ui.times_close` | 교시 시각 접기 | 학교 자료 화면 › 학교 기본 › 학년별 교시 수·점심·교시 시각·요일별 교시 수 | shared/text/school.js:565 | web/src/school/SchoolPage.jsx:87 |
+| `school.period_ui.times_open` | 교시 시각 넣기 | 학교 자료 화면 › 학교 기본 › 학년별 교시 수·점심·교시 시각·요일별 교시 수 | shared/text/school.js:566 | web/src/school/SchoolPage.jsx:87 |
+| `school.period_ui.has_mark` |  (넣음) | 학교 자료 화면 › 학교 기본 › 학년별 교시 수·점심·교시 시각·요일별 교시 수 | shared/text/school.js:567 | web/src/school/SchoolPage.jsx:87 · web/src/school/SchoolPage.jsx:107 |
+| `school.period_ui.byday_aria` | {학년} 요일마다 다르게 | 학교 자료 화면 › 학교 기본 › 학년별 교시 수·점심·교시 시각·요일별 교시 수 | shared/text/school.js:568 | web/src/school/SchoolPage.jsx:107 |
+| `school.period_ui.byday_close` | 요일별 접기 | 학교 자료 화면 › 학교 기본 › 학년별 교시 수·점심·교시 시각·요일별 교시 수 | shared/text/school.js:569 | web/src/school/SchoolPage.jsx:107 |
+| `school.period_ui.byday_open` | 요일마다 다르게 | 학교 자료 화면 › 학교 기본 › 학년별 교시 수·점심·교시 시각·요일별 교시 수 | shared/text/school.js:570 | web/src/school/SchoolPage.jsx:107 |
+| `school.period_ui.byday_cell_aria` | {학년} {요일}요일 교시 수 | 학교 자료 화면 › 학교 기본 › 학년별 교시 수·점심·교시 시각·요일별 교시 수 | shared/text/school.js:571 | web/src/school/SchoolPage.jsx:111 |
+| `school.subjects.title` | {낱말:교과} ({개수}) | 학교 자료 화면 › 학교 기본 › 교과 목록 · 추가 · 숨김 · 프리셋 다시 불러오기 | shared/text/school.js:575 | web/src/school/SchoolPage.jsx:135 |
+| `school.subjects.short_ph` | 줄임말 | 학교 자료 화면 › 학교 기본 › 교과 목록 · 추가 · 숨김 · 프리셋 다시 불러오기 | shared/text/school.js:576 | web/src/school/SchoolPage.jsx:142 · web/src/school/SchoolPage.jsx:151 |
+| `school.subjects.hide` | 숨김 | 학교 자료 화면 › 학교 기본 › 교과 목록 · 추가 · 숨김 · 프리셋 다시 불러오기 | shared/text/school.js:577 | web/src/school/SchoolPage.jsx:143 |
+| `school.subjects.delete_lead` | 이 {낱말:교과}(을/를) 목록에서 지워요. 숨김과 달리 시수표·시간표에서도 빠져요. | 학교 자료 화면 › 학교 기본 › 교과 목록 · 추가 · 숨김 · 프리셋 다시 불러오기 | shared/text/school.js:578 | web/src/school/SchoolPage.jsx:143 |
+| `school.subjects.new_ph` | 새 {낱말:교과} 이름 | 학교 자료 화면 › 학교 기본 › 교과 목록 · 추가 · 숨김 · 프리셋 다시 불러오기 | shared/text/school.js:579 | web/src/school/SchoolPage.jsx:150 |
+| `school.subjects.add` | {낱말:교과} 추가 | 학교 자료 화면 › 학교 기본 › 교과 목록 · 추가 · 숨김 · 프리셋 다시 불러오기 | shared/text/school.js:580 | web/src/school/SchoolPage.jsx:152 |
+| `school.subjects.preset_added` | 더했어요: {목록} | 학교 자료 화면 › 학교 기본 › 교과 목록 · 추가 · 숨김 · 프리셋 다시 불러오기 | shared/text/school.js:581 | web/src/school/SchoolPage.jsx:155 |
+| `school.subjects.preset_none` | 더할 것이 없어요(프리셋 {낱말:교과}(이/가) 모두 있거나 숨겨져 있어요) | 학교 자료 화면 › 학교 기본 › 교과 목록 · 추가 · 숨김 · 프리셋 다시 불러오기 | shared/text/school.js:582 | web/src/school/SchoolPage.jsx:155 |
+| `school.subjects.preset_button` | 프리셋 다시 불러오기(없는 것만 더함) | 학교 자료 화면 › 학교 기본 › 교과 목록 · 추가 · 숨김 · 프리셋 다시 불러오기 | shared/text/school.js:583 | web/src/school/SchoolPage.jsx:156 |
+| `school.subjects.hidden_title` | 숨긴 {낱말:교과} | 학교 자료 화면 › 학교 기본 › 교과 목록 · 추가 · 숨김 · 프리셋 다시 불러오기 | shared/text/school.js:584 | web/src/school/SchoolPage.jsx:162 |
+| `school.subjects.show_again` | 다시 보이기 | 학교 자료 화면 › 학교 기본 › 교과 목록 · 추가 · 숨김 · 프리셋 다시 불러오기 | shared/text/school.js:585 | web/src/school/SchoolPage.jsx:164 |
+| `school.semester.start` | 새 학기 시작 | 학교 자료 화면 › 학교 기본 › 새 학기 시작 · 지난 학기 가져오기 · 보관 학기 보기 | shared/text/school.js:589 | web/src/school/SchoolPage.jsx:184 · web/src/school/SchoolPage.jsx:194 |
+| `school.semester.confirm_ask` | {내용}
+
+계속할까요? | 학교 자료 화면 › 학교 기본 › 새 학기 시작 · 지난 학기 가져오기 · 보관 학기 보기 | shared/text/school.js:590 | web/src/school/SchoolPage.jsx:184 |
+| `school.semester.import_prev` | 지난 학기 반·{낱말:교과} 가져오기 | 학교 자료 화면 › 학교 기본 › 새 학기 시작 · 지난 학기 가져오기 · 보관 학기 보기 | shared/text/school.js:591 | web/src/school/SchoolPage.jsx:195 |
+| `school.semester.import_blocked` | 지난 학기 반·{낱말:교과} 가져오기는 이번 학기에 반이 없을 때만 돼요(지금 {개수}개). 가져오려면 이번 학기를 먼저 비우세요. | 학교 자료 화면 › 학교 기본 › 새 학기 시작 · 지난 학기 가져오기 · 보관 학기 보기 | shared/text/school.js:592 | (grep 0건) |
+| `school.semester.clear_button` | 이번 학기 비우고 다시 하기… | 학교 자료 화면 › 학교 기본 › 새 학기 시작 · 지난 학기 가져오기 · 보관 학기 보기 | shared/text/school.js:593 | (grep 0건) |
+| `school.semester.view_ph` | 보관 학기 보기 | 학교 자료 화면 › 학교 기본 › 새 학기 시작 · 지난 학기 가져오기 · 보관 학기 보기 | shared/text/school.js:594 | web/src/school/SchoolPage.jsx:196 |
+| `school.semester.term_label` | {년}년 {학기}학기 ({상태}) | 학교 자료 화면 › 학교 기본 › 새 학기 시작 · 지난 학기 가져오기 · 보관 학기 보기 | shared/text/school.js:595 | web/src/school/SchoolPage.jsx:197 |
+| `school.semester.ov_text` | 반 {반목록} · 시수 줄 {개수}개 · 시간표 {시간표} | 학교 자료 화면 › 학교 기본 › 새 학기 시작 · 지난 학기 가져오기 · 보관 학기 보기 | shared/text/school.js:596 | web/src/school/SchoolPage.jsx:201 |
+| `school.semester.ov_none` | 없음 | 학교 자료 화면 › 학교 기본 › 새 학기 시작 · 지난 학기 가져오기 · 보관 학기 보기 | shared/text/school.js:597 | web/src/school/SchoolPage.jsx:201 |
+| `school.semester.ov_title` | {년}년 {학기}학기 — 고칠 수 없음 | 학교 자료 화면 › 학교 기본 › 새 학기 시작 · 지난 학기 가져오기 · 보관 학기 보기 | shared/text/school.js:598 | web/src/school/SchoolPage.jsx:200 |
+| `school.class_table.group_home` | 담임 | 학교 자료 화면 › 학교 기본 › 반 표 › 반마다 담임 고르기 · 반 지우기 | shared/text/school.js:602 | web/src/school/SchoolPage.jsx:217 · web/src/school/SchoolPage.jsx:231 |
+| `school.class_table.group_other` | 그 밖의 분 | 학교 자료 화면 › 학교 기본 › 반 표 › 반마다 담임 고르기 · 반 지우기 | shared/text/school.js:603 | web/src/school/SchoolPage.jsx:218 |
+| `school.class_table.fill_yes` | 채우기 | 학교 자료 화면 › 학교 기본 › 반 표 › 반마다 담임 고르기 · 반 지우기 | shared/text/school.js:604 | web/src/school/SchoolPage.jsx:231 |
+| `school.class_table.fill_no` | 그대로 두기 | 학교 자료 화면 › 학교 기본 › 반 표 › 반마다 담임 고르기 · 반 지우기 | shared/text/school.js:605 | web/src/school/SchoolPage.jsx:231 |
+| `school.class_table.dup_alert` | {이름} 선생님이 {반목록} 두 반 이상의 담임이에요(막지는 않아요). | 학교 자료 화면 › 학교 기본 › 반 표 › 반마다 담임 고르기 · 반 지우기 | shared/text/school.js:606 | web/src/school/SchoolPage.jsx:239 |
+| `school.class_table.someone` | 한 분 | 학교 자료 화면 › 학교 기본 › 반 표 › 반마다 담임 고르기 · 반 지우기 | shared/text/school.js:607 | web/src/school/SchoolPage.jsx:239 |
+| `school.class_table.none` | 아직 없음 | 학교 자료 화면 › 학교 기본 › 반 표 › 반마다 담임 고르기 · 반 지우기 | shared/text/school.js:608 | web/src/school/SchoolPage.jsx:240 |
+| `school.class_table.home_aria` | {반} 담임 | 학교 자료 화면 › 학교 기본 › 반 표 › 반마다 담임 고르기 · 반 지우기 | shared/text/school.js:609 | web/src/school/SchoolPage.jsx:245 |
+| `school.class_table.home_ph` | 담임 없음 | 학교 자료 화면 › 학교 기본 › 반 표 › 반마다 담임 고르기 · 반 지우기 | shared/text/school.js:610 | web/src/school/SchoolPage.jsx:245 |
+| `school.class_table.delete_lead` | 이 반을 지워요. 이 반의 시수표 줄과 시간표 칸도 함께 사라져요. | 학교 자료 화면 › 학교 기본 › 반 표 › 반마다 담임 고르기 · 반 지우기 | shared/text/school.js:611 | web/src/school/SchoolPage.jsx:246 |
+| `school.class_table.class_name` | {반}반 | 학교 자료 화면 › 학교 기본 › 반 표 › 반마다 담임 고르기 · 반 지우기 | shared/text/school.js:612 | web/src/school/SchoolPage.jsx:246 |
+| `school.class_table.fill_ask` | {반}반 시수표에 선생님이 빈 줄이 {개수}개 있어요.
+이 반의 선생님 빈 줄 {개수}개를 {이름} 선생님으로 채울까요? | 학교 자료 화면 › 학교 기본 › 반 표 › 반마다 담임 고르기 · 반 지우기 | shared/text/school.js:613 | web/src/school/SchoolPage.jsx:231 |
+| `school.basics.saving` | 저장 중… | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:617 | web/src/school/SchoolPage.jsx:276 · web/src/school/SchoolPage.jsx:277 |
+| `school.basics.saved` | 저장됨 | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:618 | web/src/school/SchoolPage.jsx:276 · web/src/school/SchoolPage.jsx:277 · web/src/school/SchoolPage.jsx:295 |
+| `school.basics.term_line` | 지금 {년}년 {학기}학기 · 학기 시작 달 {달}월(기관 설정) | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:619 | web/src/school/SchoolPage.jsx:283 |
+| `school.basics.class_title` | 반 | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:620 | web/src/school/SchoolPage.jsx:285 |
+| `school.basics.grade_label` | 학년 | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:621 | web/src/school/SchoolPage.jsx:289 |
+| `school.basics.count_label` | 반 수 | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:622 | web/src/school/SchoolPage.jsx:290 |
+| `school.basics.class_no_hint` | 반 번호 {상한}까지 | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:623 | web/src/school/SchoolPage.jsx:290 |
+| `school.basics.make_button` | 반 만들기 | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:624 | web/src/school/SchoolPage.jsx:291 |
+| `school.basics.periods_title` | 학년별 교시 · 점심 | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:625 | web/src/school/SchoolPage.jsx:295 |
+| `school.basics.grade_n` | {학년}학년 | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:626 | web/src/school/SchoolPage.jsx:299 · web/src/school/SchoolPage.jsx:303 · web/src/school/SchoolPage.jsx:304 외 1 |
+| `school.basics.periods_aria` | {학년}학년 교시 수 | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:627 | web/src/school/SchoolPage.jsx:300 |
+| `school.basics.suffix_period` | 교시 | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:628 | web/src/school/SchoolPage.jsx:300 · web/src/school/SchoolPage.jsx:556 |
+| `school.basics.lunch_aria` | {학년}학년 점심 시각 | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:629 | web/src/school/SchoolPage.jsx:301 |
+| `school.basics.lunch_after_aria` | {학년}학년 점심은 몇 교시 뒤 | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:630 | web/src/school/SchoolPage.jsx:302 |
+| `school.basics.lunch_after_ph` | 점심 | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:631 | web/src/school/SchoolPage.jsx:302 |
+| `school.basics.suffix_after` | 교시 뒤 | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:632 | web/src/school/SchoolPage.jsx:302 |
+| `school.basics.times_title` | 교시 시작·끝 시각 | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:633 | web/src/school/SchoolPage.jsx:308 |
+| `school.basics.specialist_switch` | 전담·비교과 | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:634 | web/src/school/SchoolPage.jsx:329 |
+| `school.basics.missing_title` | {이름} {명수}명 | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:635 | web/src/school/SchoolPage.jsx:345 |
+| `school.basics.fold` | 접기 | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:636 | web/src/school/SchoolPage.jsx:346 |
+| `school.basics.unfold` | 이름 펼치기 | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:637 | web/src/school/SchoolPage.jsx:346 |
+| `school.basics.org_limit` | 학교 기준 {값} | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:638 | web/src/school/SchoolPage.jsx:289 · web/src/school/SchoolPage.jsx:300 |
+| `school.basics.lunch_note` | 전 학년 공통이에요. 적어 두면 학년마다 점심 자리가 달라도 선생님·{낱말:특별실} 겹침을 시각으로 세어요. 비우면 교시 번호로 세어요. 09:00 꼴로 적어요. | 학교 자료 화면 › 학교 기본 · 전담·비교과 · 알림 상자 › 학기 줄 · 반 만들기 · 학년별 교시 표 | shared/text/school.js:639 | web/src/school/SchoolPage.jsx:309 |
+| `school.class_pick.group_all` | 학년 전체 | 학교 자료 화면 › 시수표 줄 추가 칸 › 반을 고를 때 | shared/text/school.js:643 | web/src/school/SchoolPage.jsx:421 |
+| `school.class_pick.all_label` | {학년}학년 전체 | 학교 자료 화면 › 시수표 줄 추가 칸 › 반을 고를 때 | shared/text/school.js:644 | web/src/school/SchoolPage.jsx:421 |
+| `school.loads.delete_ask` | 이 줄을 지울까요?
+{누구} · {교과} · {반} · {시수}시수 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:648 | web/src/school/SchoolPage.jsx:437 |
+| `school.loads.subject_empty` | {낱말:교과} 비어 있음 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:649 | web/src/school/SchoolPage.jsx:437 |
+| `school.loads.subject_empty_p` | ({낱말:교과} 비어 있음) | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:650 | web/src/school/SchoolPage.jsx:455 · web/src/school/SchoolPage.jsx:460 |
+| `school.loads.all_classes` | 모든 반 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:651 | web/src/school/SchoolPage.jsx:437 |
+| `school.loads.all_classes_long` | 모든 반(반 지정 없음) | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:652 | web/src/school/SchoolPage.jsx:463 |
+| `school.loads.teacher` | 선생님 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:250 | web/src/school/SchoolPage.jsx:454 · web/src/school/SchoolPage.jsx:498 |
+| `school.loads.subject` | {낱말:교과} | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:251 | web/src/school/SchoolPage.jsx:455 · web/src/school/SchoolPage.jsx:499 |
+| `school.loads.second` | 둘째 선생님 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:325 | web/src/school/SchoolPage.jsx:467 |
+| `school.loads.second_ph` | 둘째 선생님(선택) | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:656 | web/src/school/SchoolPage.jsx:467 · web/src/school/SchoolPage.jsx:502 |
+| `school.loads.second_hours` | 함께 시수 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:326 | web/src/school/SchoolPage.jsx:468 · web/src/school/SchoolPage.jsx:503 |
+| `school.loads.second_hint` | 비우면 전부 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:658 | web/src/school/SchoolPage.jsx:503 |
+| `school.loads.all` | 전부 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:235 | web/src/school/SchoolPage.jsx:468 |
+| `school.loads.hours` | 시수 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:320 | web/src/school/SchoolPage.jsx:468 · web/src/school/SchoolPage.jsx:475 · web/src/school/SchoolPage.jsx:501 |
+| `school.loads.hours_n` | {시수}시수 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:661 | web/src/school/SchoolPage.jsx:480 |
+| `school.loads.second_show` | 둘째 {이름} | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:662 | web/src/school/SchoolPage.jsx:470 |
+| `school.loads.second_show_hours` |  · 함께 {시수}시수 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:663 | web/src/school/SchoolPage.jsx:470 |
+| `school.loads.second_show_all` |  · 함께 전부 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:664 | web/src/school/SchoolPage.jsx:470 |
+| `school.loads.block` | 연강 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:321 | web/src/school/SchoolPage.jsx:476 |
+| `school.loads.block_2` | 2시수 연강 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:666 | web/src/school/SchoolPage.jsx:507 |
+| `school.loads.block_show` |  · 2시수 연강 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:667 | web/src/school/SchoolPage.jsx:480 |
+| `school.loads.gather` | 낱개 모으기 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:322 | web/src/school/SchoolPage.jsx:477 |
+| `school.loads.gather_show` |  · 낱개 모으기 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:669 | web/src/school/SchoolPage.jsx:480 |
+| `school.loads.sync` | 진도 맞춤 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:670 | web/src/school/SchoolPage.jsx:478 · web/src/school/SchoolPage.jsx:506 |
+| `school.loads.sync_show` |  · 진도 맞춤 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:671 | web/src/school/SchoolPage.jsx:480 |
+| `school.loads.classes_ph` | 모든 반(비우면) | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:672 | web/src/school/SchoolPage.jsx:500 |
+| `school.loads.classes_hint` | 반 여러 개나 「○학년 전체」를 골라 한 번에 줄을 만들어요 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:673 | web/src/school/SchoolPage.jsx:500 |
+| `school.loads.org_limit` | 학교 기준 주 {값} | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:638 | web/src/school/SchoolPage.jsx:501 |
+| `school.loads.add_button` | 줄 추가 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:675 | web/src/school/SchoolPage.jsx:508 |
+| `school.loads.note` | 비어 있는 칸이 있어도 저장돼요. 노랑 줄은 아직 덜 채운 줄이에요. 선생님·{낱말:교과}·시수는 줄에서 바로 고칠 수 있어요. | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:676 | web/src/school/SchoolPage.jsx:511 |
+| `school.tabs.basic` | 학교 기본 | 학교 자료 화면 › 윗줄 탭 · 시수표 탭 머리 › 탭을 보여 줄 때 | shared/text/school.js:680 | web/src/school/SchoolPage.jsx:624 |
+| `school.tabs.spec` | 전담·비교과 | 학교 자료 화면 › 윗줄 탭 · 시수표 탭 머리 › 탭을 보여 줄 때 | shared/text/school.js:681 | web/src/school/SchoolPage.jsx:625 |
+| `school.tabs.loads` | 시수표 | 학교 자료 화면 › 윗줄 탭 · 시수표 탭 머리 › 탭을 보여 줄 때 | shared/text/school.js:682 | web/src/school/SchoolPage.jsx:626 |
+| `school.tabs.pins` | 고정·금지 | 학교 자료 화면 › 윗줄 탭 · 시수표 탭 머리 › 탭을 보여 줄 때 | shared/text/school.js:683 | web/src/school/SchoolPage.jsx:627 |
+| `school.tabs.rules` | 규칙 수위 | 학교 자료 화면 › 윗줄 탭 · 시수표 탭 머리 › 탭을 보여 줄 때 | shared/text/school.js:684 | web/src/school/SchoolPage.jsx:628 |
+| `school.tabs.levels_note` | 알림: 노랑 · 저장됨 / 경고: 빨강 · 되돌리기 / 재확인: 한 번 묻고 저장 / 끔 | 학교 자료 화면 › 윗줄 탭 · 시수표 탭 머리 › 탭을 보여 줄 때 | shared/text/school.js:685 | web/src/school/SchoolPage.jsx:574 |
+| `school.err.no_prev_term` | 가져올 지난 학기가 없어요 | 학교 설정 › 학기·학급 만들기 › 서버가 거절할 때 | shared/text/school.js:689 | server/routes/school.js:208 |
+| `school.err.quick_start_exists` | 이미 반이 있어요. 빠른 시작은 빈 학교에서만 쓸 수 있어요. | 학교 설정 › 학기·학급 만들기 › 서버가 거절할 때 | shared/text/school.js:690 | server/routes/school.js:233 |
+| `school.err.new_semester_confirm` | {현재연도}년 {현재학기}학기를 보관하고 {다음연도}년 {다음학기}학기를 시작해요. 반·시수표·고정금지는 새 학기로 함께 복사하고 시간표 칸은 비어 시작해요. 명단은 그대로예요. | 학교 설정 › 학기·학급 만들기 › 서버가 거절할 때 | shared/text/school.js:691 | server/routes/school.js:188 |

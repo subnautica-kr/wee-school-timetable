@@ -1,30 +1,30 @@
 # 문구 전수 — board (103줄)
 
-> 기계 추출(/tmp/T-1506/dump-text.mjs · 레포 밖). 「쓰는 곳」은 키 전체를 따옴표째 grep 한 결과 — 0건이면 키를 조립해 쓰는 곳(동적 키, 예: `guide.feature_${키}.name`)이거나 안 쓰는 문구다(가르지 않았다).
+> 기계 추출(/tmp/t1607/dump.mjs · 레포 밖 · T-1607 에서 다시 뽑음). 「쓰는 곳」은 키 전체를 따옴표째 grep 한 결과 — 0건이면 키를 조립해 쓰는 곳(동적 키, 예: `guide.feature_${키}.name`)이거나 안 쓰는 문구다(가르지 않았다).
 > 「자리(언제)」는 문구 파일의 `_자리` 주석(화면 › 무엇 › 언제)을 그대로 옮겼다. 빈칸은 그 묶음에 `_자리` 가 없는 것.
 > `{이름}` 은 그릴 때 채우는 값, `(을/를)` 은 받침 따라 고르는 조사, `{낱말:특별실}` 은 학교가 고른 낱말(우리 학교 낱말)로 바뀌는 자리, `[[낱말]]` 은 낱말 풀이 링크, `**굵게**` 는 굵은 글자다(shared/text/index.js:1-4).
 
 | 키 | 화면 글자 | 자리(언제) | 근거 | 쓰는 곳 |
 |---|---|---|---|---|
-| `board.err.bad_input` | 입력을 확인해 주세요 | 글 목록·글 창 › 글쓰기·답글·처리 상태·묶기·태그 단추 › 서버가 거절할 때 | shared/text/board.js:5 | server/routes/board.js:174 · server/routes/board.js:178 · web/src/board/BoardModal.jsx:46 외 1 |
-| `board.err.not_found` | 글을 찾지 못했어요. 화면을 새로 고쳐 주세요 | 글 목록·글 창 › 글쓰기·답글·처리 상태·묶기·태그 단추 › 서버가 거절할 때 | shared/text/board.js:6 | server/routes/board.js:179 |
+| `board.err.bad_input` | 입력을 확인해 주세요 | 글 목록·글 창 › 글쓰기·답글·처리 상태·묶기·태그 단추 › 서버가 거절할 때 | shared/text/board.js:5 | server/routes/board.js:176 · server/routes/board.js:180 · web/src/board/BoardModal.jsx:46 외 1 |
+| `board.err.not_found` | 글을 찾지 못했어요. 화면을 새로 고쳐 주세요 | 글 목록·글 창 › 글쓰기·답글·처리 상태·묶기·태그 단추 › 서버가 거절할 때 | shared/text/board.js:6 | server/routes/board.js:181 |
 | `board.err.sysadmin_no_write` | 총괄관리자는 글을 쓰지 않고, 학교에서 올린 글에 답을 달아요. | 글 목록·글 창 › 글쓰기·답글·처리 상태·묶기·태그 단추 › 서버가 거절할 때 | shared/text/board.js:7 | web/src/board/BoardModal.jsx:265 |
-| `board.err.no_school` | 소속된 학교가 없어서 글을 쓸 수 없어요. 승인 대기 화면의 연락처로 문의해 주세요 | 글 목록·글 창 › 글쓰기·답글·처리 상태·묶기·태그 단추 › 서버가 거절할 때 | shared/text/board.js:8 | server/routes/board.js:256 · web/src/board/BoardModal.jsx:265 |
-| `board.err.forbidden` | 이 일은 할 수 없어요 | 글 목록·글 창 › 글쓰기·답글·처리 상태·묶기·태그 단추 › 서버가 거절할 때 | shared/text/board.js:9 | server/routes/board.js:282 |
-| `board.err.own_school_only` | 우리 학교 글만 고칠 수 있어요 | 글 목록·글 창 › 글쓰기·답글·처리 상태·묶기·태그 단추 › 서버가 거절할 때 | shared/text/board.js:10 | server/routes/board.js:317 · server/routes/board.js:332 · server/routes/board.js:348 외 1 |
-| `board.err.stage_sysadmin` | 처리 상태는 총괄관리자가 바꿔요. 우리 학교 기관 관리자만 보는 글만 기관 관리자가 바꿀 수 있어요 | 글 목록·글 창 › 글쓰기·답글·처리 상태·묶기·태그 단추 › 서버가 거절할 때 | shared/text/board.js:11 | server/routes/board.js:302 |
-| `board.err.raise_only_admins` | 공개 범위가 기관 관리자만인 글만 총괄관리자에게 올릴 수 있어요 | 글 목록·글 창 › 글쓰기·답글·처리 상태·묶기·태그 단추 › 서버가 거절할 때 | shared/text/board.js:12 | server/routes/board.js:370 |
-| `board.err.group_self` | 글을 자기 자신에게 묶을 수 없어요 | 글 목록·글 창 › 글쓰기·답글·처리 상태·묶기·태그 단추 › 서버가 거절할 때 | shared/text/board.js:13 | server/routes/board.js:351 |
-| `board.err.group_head_is_child` | 이미 다른 글에 묶인 글에는 묶을 수 없어요. 맨 위 글에 묶어 주세요 | 글 목록·글 창 › 글쓰기·답글·처리 상태·묶기·태그 단추 › 서버가 거절할 때 | shared/text/board.js:14 | server/routes/board.js:354 |
-| `board.err.group_has_children` | 다른 글이 묶여 있는 글은 옮길 수 없어요. 묶인 글을 먼저 풀어 주세요 | 글 목록·글 창 › 글쓰기·답글·처리 상태·묶기·태그 단추 › 서버가 거절할 때 | shared/text/board.js:15 | server/routes/board.js:355 |
-| `board.err.group_not_visible` | 묶을 글을 찾지 못했어요 | 글 목록·글 창 › 글쓰기·답글·처리 상태·묶기·태그 단추 › 서버가 거절할 때 | shared/text/board.js:16 | server/routes/board.js:353 |
-| `board.err.attach_too_big` | 파일이 10MB 를 넘어요(지금 {크기}). 화면을 잘라 찍거나 압축해서 다시 골라 주세요 | 글 목록·글 창 › 글쓰기·답글·처리 상태·묶기·태그 단추 › 서버가 거절할 때 | shared/text/board.js:17 | server/routes/board.js:379 · server/routes/board.js:391 · web/src/board/BoardModal.jsx:110 |
-| `board.err.attach_bad_type` | 올릴 수 없는 파일이에요. png·jpg·xlsx·hwpx·pdf·txt 만 올릴 수 있어요. 파일 이름 끝(확장자)과 내용이 맞는지도 확인해 주세요 | 글 목록·글 창 › 글쓰기·답글·처리 상태·묶기·태그 단추 › 서버가 거절할 때 | shared/text/board.js:18 | server/routes/board.js:392 · web/src/board/BoardModal.jsx:108 |
-| `board.err.attach_too_many` | 첨부는 글 하나에 {개수}개까지 올릴 수 있어요 | 글 목록·글 창 › 글쓰기·답글·처리 상태·묶기·태그 단추 › 서버가 거절할 때 | shared/text/board.js:19 | server/routes/board.js:394 · web/src/board/BoardModal.jsx:107 |
-| `board.err.attach_not_yours` | 내가 쓴 글에만 파일을 붙일 수 있어요 | 글 목록·글 창 › 글쓰기·답글·처리 상태·묶기·태그 단추 › 서버가 거절할 때 | shared/text/board.js:20 | server/routes/board.js:388 |
-| `board.err.attach_purged` | 첨부 보관 기간(90일)이 지났어요 | 글 목록·글 창 › 글쓰기·답글·처리 상태·묶기·태그 단추 › 서버가 거절할 때 | shared/text/board.js:21 | server/routes/board.js:412 |
-| `board.err.errlog_limit` | 오류 기록을 너무 자주 보내고 있어요. 잠시 뒤에 다시 시도해 주세요 | 글 목록·글 창 › 글쓰기·답글·처리 상태·묶기·태그 단추 › 서버가 거절할 때 | shared/text/board.js:22 | server/routes/board.js:171 |
-| `board.errlog.mask` | (가림) | 화면 어디서나 › 오류 안내 줄·오류 화면 › 화면에 문제가 생겨 오류가 기록됐을 때 | shared/text/board.js:26 | server/routes/board.js:69 |
+| `board.err.no_school` | 소속된 학교가 없어서 글을 쓸 수 없어요. 승인 대기 화면의 연락처로 문의해 주세요 | 글 목록·글 창 › 글쓰기·답글·처리 상태·묶기·태그 단추 › 서버가 거절할 때 | shared/text/board.js:8 | server/routes/board.js:258 · web/src/board/BoardModal.jsx:265 |
+| `board.err.forbidden` | 이 일은 할 수 없어요 | 글 목록·글 창 › 글쓰기·답글·처리 상태·묶기·태그 단추 › 서버가 거절할 때 | shared/text/board.js:9 | server/routes/board.js:284 |
+| `board.err.own_school_only` | 우리 학교 글만 고칠 수 있어요 | 글 목록·글 창 › 글쓰기·답글·처리 상태·묶기·태그 단추 › 서버가 거절할 때 | shared/text/board.js:10 | server/routes/board.js:319 · server/routes/board.js:334 · server/routes/board.js:350 외 1 |
+| `board.err.stage_sysadmin` | 처리 상태는 총괄관리자가 바꿔요. 우리 학교 기관 관리자만 보는 글만 기관 관리자가 바꿀 수 있어요 | 글 목록·글 창 › 글쓰기·답글·처리 상태·묶기·태그 단추 › 서버가 거절할 때 | shared/text/board.js:11 | server/routes/board.js:304 |
+| `board.err.raise_only_admins` | 공개 범위가 기관 관리자만인 글만 총괄관리자에게 올릴 수 있어요 | 글 목록·글 창 › 글쓰기·답글·처리 상태·묶기·태그 단추 › 서버가 거절할 때 | shared/text/board.js:12 | server/routes/board.js:372 |
+| `board.err.group_self` | 글을 자기 자신에게 묶을 수 없어요 | 글 목록·글 창 › 글쓰기·답글·처리 상태·묶기·태그 단추 › 서버가 거절할 때 | shared/text/board.js:13 | server/routes/board.js:353 |
+| `board.err.group_head_is_child` | 이미 다른 글에 묶인 글에는 묶을 수 없어요. 맨 위 글에 묶어 주세요 | 글 목록·글 창 › 글쓰기·답글·처리 상태·묶기·태그 단추 › 서버가 거절할 때 | shared/text/board.js:14 | server/routes/board.js:356 |
+| `board.err.group_has_children` | 다른 글이 묶여 있는 글은 옮길 수 없어요. 묶인 글을 먼저 풀어 주세요 | 글 목록·글 창 › 글쓰기·답글·처리 상태·묶기·태그 단추 › 서버가 거절할 때 | shared/text/board.js:15 | server/routes/board.js:357 |
+| `board.err.group_not_visible` | 묶을 글을 찾지 못했어요 | 글 목록·글 창 › 글쓰기·답글·처리 상태·묶기·태그 단추 › 서버가 거절할 때 | shared/text/board.js:16 | server/routes/board.js:355 |
+| `board.err.attach_too_big` | 파일이 10MB 를 넘어요(지금 {크기}). 화면을 잘라 찍거나 압축해서 다시 골라 주세요 | 글 목록·글 창 › 글쓰기·답글·처리 상태·묶기·태그 단추 › 서버가 거절할 때 | shared/text/board.js:17 | server/routes/board.js:381 · server/routes/board.js:393 · web/src/board/BoardModal.jsx:110 |
+| `board.err.attach_bad_type` | 올릴 수 없는 파일이에요. png·jpg·xlsx·hwpx·pdf·txt 만 올릴 수 있어요. 파일 이름 끝(확장자)과 내용이 맞는지도 확인해 주세요 | 글 목록·글 창 › 글쓰기·답글·처리 상태·묶기·태그 단추 › 서버가 거절할 때 | shared/text/board.js:18 | server/routes/board.js:394 · web/src/board/BoardModal.jsx:108 |
+| `board.err.attach_too_many` | 첨부는 글 하나에 {개수}개까지 올릴 수 있어요 | 글 목록·글 창 › 글쓰기·답글·처리 상태·묶기·태그 단추 › 서버가 거절할 때 | shared/text/board.js:19 | server/routes/board.js:396 · web/src/board/BoardModal.jsx:107 |
+| `board.err.attach_not_yours` | 내가 쓴 글에만 파일을 붙일 수 있어요 | 글 목록·글 창 › 글쓰기·답글·처리 상태·묶기·태그 단추 › 서버가 거절할 때 | shared/text/board.js:20 | server/routes/board.js:390 |
+| `board.err.attach_purged` | 첨부 보관 기간(90일)이 지났어요 | 글 목록·글 창 › 글쓰기·답글·처리 상태·묶기·태그 단추 › 서버가 거절할 때 | shared/text/board.js:21 | server/routes/board.js:414 |
+| `board.err.errlog_limit` | 오류 기록을 너무 자주 보내고 있어요. 잠시 뒤에 다시 시도해 주세요 | 글 목록·글 창 › 글쓰기·답글·처리 상태·묶기·태그 단추 › 서버가 거절할 때 | shared/text/board.js:22 | server/routes/board.js:173 |
+| `board.errlog.mask` | (가림) | 화면 어디서나 › 오류 안내 줄·오류 화면 › 화면에 문제가 생겨 오류가 기록됐을 때 | shared/text/board.js:26 | server/routes/board.js:71 |
 | `board.errlog.recorded` | 오류가 기록됐어요(기록 번호 {번호}) | 화면 어디서나 › 오류 안내 줄·오류 화면 › 화면에 문제가 생겨 오류가 기록됐을 때 | shared/text/board.js:27 | web/src/ErrorBoundary.jsx:86 |
 | `board.errlog.recorded_no_id` | 오류가 생겼어요. 기록을 남기지 못했어요 | 화면 어디서나 › 오류 안내 줄·오류 화면 › 화면에 문제가 생겨 오류가 기록됐을 때 | shared/text/board.js:28 | web/src/ErrorBoundary.jsx:86 |
 | `board.errlog.boundary_head` | 화면에 문제가 생겼어요 | 화면 어디서나 › 오류 안내 줄·오류 화면 › 화면에 문제가 생겨 오류가 기록됐을 때 | shared/text/board.js:29 | web/src/ErrorBoundary.jsx:121 · web/src/ErrorBoundary.jsx:125 |
@@ -34,10 +34,10 @@
 | `board.errlog.dismiss` | 닫기 | 화면 어디서나 › 오류 안내 줄·오류 화면 › 화면에 문제가 생겨 오류가 기록됐을 때 | shared/text/board.js:33 | (grep 0건) |
 | `board.errlog.post_title` | 오류 기록 {번호} | 화면 어디서나 › 오류 안내 줄·오류 화면 › 화면에 문제가 생겨 오류가 기록됐을 때 | shared/text/board.js:34 | web/src/ErrorBoundary.jsx:93 |
 | `board.errlog.post_linked` | 오류 기록 번호 {번호}(이)가 이 글에 함께 붙어요 | 화면 어디서나 › 오류 안내 줄·오류 화면 › 화면에 문제가 생겨 오류가 기록됐을 때 | shared/text/board.js:35 | web/src/board/BoardModal.jsx:45 |
-| `board.notify.new_post` | 도움·요청에 새 글이 올라왔어요 — {제목} | 종 › 소식 줄 › 도움·요청 글이 새로 오르거나 공개 범위가 올라갔을 때 | shared/text/board.js:39 | server/routes/board.js:266 |
-| `board.notify.reply` | 내 글 「{제목}」에 답글이 달렸어요 | 종 › 소식 줄 › 도움·요청 글이 새로 오르거나 공개 범위가 올라갔을 때 | shared/text/board.js:40 | server/routes/board.js:286 |
-| `board.notify.raised` | 내 글 「{제목}」이 총괄관리자에게도 보이게 됐어요 | 종 › 소식 줄 › 도움·요청 글이 새로 오르거나 공개 범위가 올라갔을 때 | shared/text/board.js:41 | server/routes/board.js:372 |
-| `board.notify.raised_sys` | 도움·요청에 총괄관리자에게 올린 글이 있어요 — {제목} | 종 › 소식 줄 › 도움·요청 글이 새로 오르거나 공개 범위가 올라갔을 때 | shared/text/board.js:42 | server/routes/board.js:373 |
+| `board.notify.new_post` | 도움·요청에 새 글이 올라왔어요 — {제목} | 종 › 소식 줄 › 도움·요청 글이 새로 오르거나 공개 범위가 올라갔을 때 | shared/text/board.js:39 | server/routes/board.js:268 |
+| `board.notify.reply` | 내 글 「{제목}」에 답글이 달렸어요 | 종 › 소식 줄 › 도움·요청 글이 새로 오르거나 공개 범위가 올라갔을 때 | shared/text/board.js:40 | server/routes/board.js:288 |
+| `board.notify.raised` | 내 글 「{제목}」(이/가) 총괄관리자에게도 보이게 됐어요 | 종 › 소식 줄 › 도움·요청 글이 새로 오르거나 공개 범위가 올라갔을 때 | shared/text/board.js:41 | server/routes/board.js:374 |
+| `board.notify.raised_sys` | 도움·요청에 총괄관리자에게 올린 글이 있어요 — {제목} | 종 › 소식 줄 › 도움·요청 글이 새로 오르거나 공개 범위가 올라갔을 때 | shared/text/board.js:42 | server/routes/board.js:375 |
 | `board.win.title` | 도움·요청 | 도움·요청 창 › 창 머리·탭 줄 › 종 옆 「도움·요청」 단추를 눌렀을 때 | shared/text/board.js:46 | web/src/board/BoardModal.jsx:257 |
 | `board.win.tab_list` | 글 목록 | 도움·요청 창 › 창 머리·탭 줄 › 종 옆 「도움·요청」 단추를 눌렀을 때 | shared/text/board.js:47 | web/src/board/BoardModal.jsx:260 |
 | `board.win.tab_write` | 글쓰기 | 도움·요청 창 › 창 머리·탭 줄 › 종 옆 「도움·요청」 단추를 눌렀을 때 | shared/text/board.js:48 | web/src/board/BoardModal.jsx:261 |
@@ -99,7 +99,7 @@
 | `board.guide.usage_head` | 사용 설명 | 도움·요청 창 › 사용 설명·자주 묻는 질문·공지 탭 › 안내를 읽을 때 | shared/text/board.js:119 | web/src/board/BoardModal.jsx:238 |
 | `board.guide.usage_1` | 오류·불편한 점·기능 요청·질문 가운데 하나를 골라 「글쓰기」 탭에서 올려요. | 도움·요청 창 › 사용 설명·자주 묻는 질문·공지 탭 › 안내를 읽을 때 | shared/text/board.js:120 | (grep 0건) |
 | `board.guide.usage_2` | 공개 범위를 꼭 골라요. 글쓴이는 학교 이름만 보이고 이름은 아무도 못 봐요. | 도움·요청 창 › 사용 설명·자주 묻는 질문·공지 탭 › 안내를 읽을 때 | shared/text/board.js:121 | (grep 0건) |
-| `board.guide.usage_3` | 처리 상태는 접수, 검토 중, 처리 중, 완료, 보류 순으로 바뀌어요. 바꾸는 사람은 총괄관리자예요. | 도움·요청 창 › 사용 설명·자주 묻는 질문·공지 탭 › 안내를 읽을 때 | shared/text/board.js:122 | (grep 0건) |
+| `board.guide.usage_3` | 처리 상태는 접수, 검토 중, 처리 중, 완료, 보류 순으로 바뀌어요. 바꾸는 사람은 총괄관리자예요. 기관 관리자만 보는 글은 기관 관리자가 바꿔요. | 도움·요청 창 › 사용 설명·자주 묻는 질문·공지 탭 › 안내를 읽을 때 | shared/text/board.js:122 | (grep 0건) |
 | `board.guide.faq_head` | 자주 묻는 질문 | 도움·요청 창 › 사용 설명·자주 묻는 질문·공지 탭 › 안내를 읽을 때 | shared/text/board.js:123 | web/src/board/BoardModal.jsx:240 |
 | `board.guide.faq_q1` | 제 글은 누구에게 보이나요? | 도움·요청 창 › 사용 설명·자주 묻는 질문·공지 탭 › 안내를 읽을 때 | shared/text/board.js:124 | (grep 0건) |
 | `board.guide.faq_a1` | 글을 쓸 때 고른 공개 범위만큼만 봐요. 내가 쓴 글은 어느 범위든 나는 늘 볼 수 있어요. | 도움·요청 창 › 사용 설명·자주 묻는 질문·공지 탭 › 안내를 읽을 때 | shared/text/board.js:125 | (grep 0건) |
