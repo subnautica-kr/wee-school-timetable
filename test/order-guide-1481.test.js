@@ -6,10 +6,10 @@ import { t } from '../shared/text/index.js';
 import { orderLine, welcomeSteps } from '../shared/feature-guide.js';
 
 const src = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
-const ORDER = '시수표 → 자동 생성 → (필요하면) 명단·고정·금지';
+const ORDER = '시수표 → 자동 생성 → (필요하면) 명단 → 고정·금지·피하기';
 const SCHOOL_LOADS = `${t('admin.screens.tab_school')} › ${t('school.tabs.loads')}`;
 
-test('순서 한 줄·환영 줄·도움말 순서 문구가 같은 순서(시수표 → 자동 생성 → 필요하면 명단·고정·금지)', () => {
+test('순서 한 줄·환영 줄·도움말 순서 문구가 같은 순서(시수표 → 자동 생성 → 필요하면 명단 → 고정·금지·피하기)', () => {
   assert.ok(orderLine({}).includes(ORDER.replace('시수표', SCHOOL_LOADS)));
   assert.match(t('grid.welcome.lead'), /시수표 한 장만 올리면 시간표가 나와요/);
   assert.ok(t('grid.welcome.lead').includes(ORDER.replace('시수표', SCHOOL_LOADS)));

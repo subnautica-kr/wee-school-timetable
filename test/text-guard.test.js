@@ -231,9 +231,9 @@ export const PREREQ_FORMS = [
   { 꼴: '「명단을/명단과 … 먼저」', re: /명단(?:을|과)[^.!?。]*먼저/ },
   { 꼴: '「명단과 시수표를 다」', re: /명단과 시수표를 다/ },
 ];
-test('text-guard: 명단·고정·금지를 시수표·자동 생성의 앞 단계로 읽히게 하는 문구가 없다', () => {
+test('text-guard: 명단 → 고정·금지·피하기를 시수표·자동 생성의 앞 단계로 읽히게 하는 문구가 없다', () => {
   const hits = allPhrases().filter((p) => typeof p.s === 'string').flatMap((p) => PREREQ_FORMS.filter((f) => f.re.test(p.s)).map((f) => `${p.key}: ${f.꼴}`));
-  assert.deepEqual(hits, [], '「시수표 → 자동 생성 → (필요하면) 명단·고정·금지」 순서를 거스르는 말');
+  assert.deepEqual(hits, [], '「시수표 → 자동 생성 → (필요하면) 명단 → 고정·금지·피하기」 순서를 거스르는 말');
 });
 test('text-guard: 금지 꼴 검사가 두 꼴을 잡고 허용 꼴은 놓아 준다', () => {
   const hit = (s) => PREREQ_FORMS.filter((f) => f.re.test(s)).length;
