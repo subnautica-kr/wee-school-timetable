@@ -139,6 +139,7 @@ export default {
     "edit_visibility": "공개 범위 좁히기",
     "edit_visibility_hint": "지금보다 보는 쪽이 줄어드는 범위만 고를 수 있어요",
     "take_down": "내리기",
+    "raise_ask": "「{제목}」 글을 총괄관리자에게 올릴까요? 총괄관리자에게 보이고 알림이 가요. 되돌릴 수 없어요",
     "take_down_ask": "이 글을 내릴까요? 답글과 첨부도 함께 내려가 아무도 볼 수 없게 돼요",
     "reply_take_down_ask": "이 답글을 내릴까요? 아무도 볼 수 없게 돼요",
     "attach_take_down_ask": "첨부 「{이름}」(을/를) 내릴까요? 아무도 내려받을 수 없게 돼요",

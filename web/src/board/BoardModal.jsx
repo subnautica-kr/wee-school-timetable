@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { useConfirm } from '../Confirm.jsx';
 import { t } from '../T.jsx';
 import { boardWriteBlock } from './canWrite.js';
+import { makeSeq } from './staleSeq.js';
 import { LABELS, makeValueName } from '../../../shared/text/index.js';
 
 const valueName = makeValueName(LABELS);
@@ -52,13 +53,17 @@ function List({ onOpen }) {
   const [kind, setKind] = useState('');
   const [err, setErr] = useState('');
   const [next, setNext] = useState(null); // 서버가 준 다음 쪽 자리(없으면 끝)
+  const seq = useRef(makeSeq());
+  const [more, setMore] = useState(false); // 더 보기 도는 중 — 단추 잠금
   const fetchPage = (offset) => {
+    const mine_ = seq.current.next();
     const q = new URLSearchParams();
     if (mine) q.set('mine', '1');
     if (kind) q.set('kind', kind);
     if (offset) q.set('offset', String(offset));
-    return api('GET', `/board/posts?${q}`).then((r) => { setItems((old) => (offset ? [...(old || []), ...r.items] : r.items)); setNext(r.next ?? null); setErr(''); }).catch(() => setErr(t('board.list.load_failed')));
+    return api('GET', `/board/posts?${q}`).then((r) => { if (!seq.current.isLatest(mine_)) return; setItems((old) => (offset ? [...(old || []), ...r.items] : r.items)); setNext(r.next ?? null); setErr(''); }).catch(() => { if (seq.current.isLatest(mine_)) setErr(t('board.list.load_failed')); });
   };
+  const loadMore = () => { if (more) return; setMore(true); fetchPage(next).finally(() => setMore(false)); };
   useEffect(() => { setItems(null); setNext(null); fetchPage(0); }, [mine, kind]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Stack gap="sm" data-testid="board-list">
@@ -89,16 +94,20 @@ function List({ onOpen }) {
           </Stack>
         );
       })}
-      {next != null && <Button variant="default" onClick={() => fetchPage(next)} w="fit-content" data-testid="board-more">{t('board.list.more')}</Button>}
+      {next != null && <Button variant="default" loading={more} onClick={loadMore} w="fit-content" data-testid="board-more">{t('board.list.more')}</Button>}
     </Stack>
   );
 }
 
-function Write({ onDone, prefill }) {
-  const [kind, setKind] = useState(prefill?.errorReportId ? 'bug' : '');
-  const [vis, setVis] = useState(null); // 기본값 없음 — 꼭 고르게
-  const [title, setTitle] = useState(prefill?.title || '');
-  const [body, setBody] = useState('');
+// 초안(종류·범위·제목·본문)은 탭을 오가도 남게 BoardModal 이 쥔다 — 붙임 파일은 남기지 않는다
+const newDraft = (prefill) => ({ kind: prefill?.errorReportId ? 'bug' : '', vis: null /* 기본값 없음 — 꼭 고르게 */, title: prefill?.title || '', body: '' });
+
+function Write({ onDone, prefill, draft, setDraft }) {
+  const { kind, vis, title, body } = draft;
+  const setKind = (v) => setDraft((d) => ({ ...d, kind: v }));
+  const setVis = (v) => setDraft((d) => ({ ...d, vis: v }));
+  const setTitle = (v) => setDraft((d) => ({ ...d, title: v }));
+  const setBody = (v) => setDraft((d) => ({ ...d, body: v }));
   const [sendCtx, setSendCtx] = useState(true);
   const [ctxOpen, setCtxOpen] = useState(false);
   const [similar, setSimilar] = useState([]);
@@ -274,7 +283,7 @@ function Detail({ id, onBack, onOpen }) {
               <Button variant="default" disabled={!pick} onClick={() => { const g = Number(pick); setPick(null); act('PUT', '/group', { groupId: g }); }}>{t('board.detail.group_do')}</Button>
             </Group>
           )}
-          {post.visibility === 'org_admins' && <Group><Button variant="default" onClick={() => act('POST', '/raise')}>{t('board.detail.raise')}</Button></Group>}
+          {post.visibility === 'org_admins' && <Group><Button variant="default" onClick={async () => { if (await ask(t('board.detail.raise_ask', { 제목: post.title }) /* 문구-예외: 문구 변수 이름 */, { yes: t('board.detail.raise') })) act('POST', '/raise'); }}>{t('board.detail.raise')}</Button></Group>}
         </Stack>
       )}
       <Text size="sm" fw={700}>{t('board.detail.comments')}</Text>
@@ -300,7 +309,7 @@ function Detail({ id, onBack, onOpen }) {
       {post.canReply && (
         <Stack gap="xs">
           <Textarea placeholder={t('board.detail.reply_ph')} value={reply} onChange={(e) => setReply(e.currentTarget.value)} autosize minRows={2} />
-          <Group><Button disabled={!reply.trim()} onClick={() => act('POST', '/comments', { body: reply.trim() }).then(() => setReply(''))}>{t('board.detail.reply_submit')}</Button></Group>
+          <Group><Button loading={busy} disabled={!reply.trim()} onClick={async () => { if (await run('POST', `/board/posts/${id}/comments`, { body: reply.trim() })) setReply(''); }}>{t('board.detail.reply_submit')}</Button></Group>
         </Stack>
       )}
       {err && <Alert color="red">{err}</Alert>}
@@ -327,6 +336,7 @@ export default function BoardModal({ opened, onClose, openId, prefill, user }) {
   const [tab, setTab] = useState(prefill ? 'write' : 'list');
   const [postId, setPostId] = useState(null);
   const [rev, setRev] = useState(0);
+  const [draft, setDraft] = useState(() => newDraft(prefill));
   useEffect(() => { if (openId) { setPostId(openId.id); setTab('list'); } }, [openId]);
   const open = (id) => { setPostId(id); setTab('list'); };
   const writeBlock = boardWriteBlock(user);
@@ -339,7 +349,7 @@ export default function BoardModal({ opened, onClose, openId, prefill, user }) {
           <Tabs.Tab value="guide">{t('board.win.tab_guide')}</Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="list">{postId ? <Detail id={postId} onOpen={setPostId} onBack={() => { setPostId(null); setRev((r) => r + 1); }} /> : <List key={rev} onOpen={setPostId} />}</Tabs.Panel>
-        <Tabs.Panel value="write">{writeBlock === null ? <Write onDone={open} prefill={prefill} /> : <Text size="sm" c="dimmed" data-testid="board-write-blocked">{t(writeBlock === 'sysadmin' ? 'board.err.sysadmin_no_write' : 'board.err.no_school')}</Text>}</Tabs.Panel>
+        <Tabs.Panel value="write">{writeBlock === null ? <Write onDone={(id) => { setDraft(newDraft(prefill)); open(id); }} prefill={prefill} draft={draft} setDraft={setDraft} /> : <Text size="sm" c="dimmed" data-testid="board-write-blocked">{t(writeBlock === 'sysadmin' ? 'board.err.sysadmin_no_write' : 'board.err.no_school')}</Text>}</Tabs.Panel>
         <Tabs.Panel value="guide"><Guide /></Tabs.Panel>
       </Tabs>
     </Modal>
