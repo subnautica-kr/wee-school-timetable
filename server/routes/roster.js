@@ -909,20 +909,8 @@ export function rosterRouter(pool) {
     try {
       const p = z.object({ batchId: z.coerce.number().int().positive() }).safeParse(req.body);
       if (!p.success) return fail(res, 400, 'school.excel_err.no_batch');
-      // 규칙 ③ — 되돌리기는 줄 값만. 그 올리기로 넣은 줄에 그사이 계정이 연결됐으면 줄을 안 지운다(연결을 안 되돌림 → skipped)
-      const out = await inTx(pool, async (c) => {
-        const linkedNew = (await c.query(
-          `SELECT m.id FROM delete_batch_item i JOIN membership m ON m.id = i.row_id
-            WHERE i.batch_id = $1 AND i.table_name = 'membership' AND i.column_name IS NULL AND m.org_id = $2 AND m.deleted_at IS NULL AND m.user_id IS NOT NULL`,
-          [p.data.batchId, req.orgId])).rows.map((x) => Number(x.id));
-        const o = await undoExcel(c, req.orgId, p.data.batchId);
-        if (linkedNew.length) {
-          await c.query(`UPDATE membership SET deleted_at = NULL WHERE id = ANY($1::bigint[]) AND org_id = $2`, [linkedNew, req.orgId]);
-          o.undone -= linkedNew.length;
-          o.skipped.push(...linkedNew.map((id) => ({ table: 'membership', rowId: id, column: null, linked: true })));
-        }
-        return o;
-      });
+      // 규칙 ③ — 되돌리기는 줄 값만. 그사이 계정이 연결된 새 줄은 undoExcel 이 안 지운다(skipped · linked — 학교 준비 길과 같이 씀)
+      const out = await inTx(pool, (c) => undoExcel(c, req.orgId, p.data.batchId));
       await audit(pool, { ...me(req), action: 'roster.excel-undo', table: 'delete_batch', rowId: p.data.batchId, after: { undone: out.undone, skipped: out.skipped.length } });
       res.json(out);
     } catch (e) { excelErr(res, next, e); }
