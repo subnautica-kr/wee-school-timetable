@@ -8,13 +8,14 @@ export const PIN_KIND = Object.freeze({ TEACHER: PIN_TARGET.TEACHER, CLASS: PIN_
 export const cellKey = (weekday, period) => `${weekday}-${period}`;
 const parseKey = (k) => { const [weekday, period] = k.split('-').map(Number); return { weekday, period }; };
 
-// 그 대상의 요일별 교시 수 — 반은 그 학년, 그 밖(선생님·특별실)은 학교 설정의 전 학년 중 가장 많은 쪽. 값은 학교 설정(period_config)에서만 읽는다.
+// 그 대상의 요일별 교시 수 — 반은 그 학년, 그 밖(선생님·특별실)은 학교 설정의 전 학년 중 가장 많은 쪽(학년이 없으면 기본). 값은 학교 설정(period_config)에서만 읽는다.
 export function gridShape(cfg, kind, grade, days) {
   const grades = Object.keys(cfg?.grades ?? {});
   const per = Array.from({ length: days }, (_, i) => {
     const w = i + 1;
     if (kind === PIN_KIND.CLASS && grade != null) return periodsOn(cfg, grade, w);
-    return Math.max(periodsOn(cfg, null, w), ...grades.map((g) => periodsOn(cfg, g, w)));
+    if (!grades.length) return periodsOn(cfg, null, w); // 학년이 하나도 없을 때만 기본값
+    return Math.max(1, ...grades.map((g) => periodsOn(cfg, g, w))); // 그날 학년들의 실제 최대 교시(T-1758 — 없는 학년 null 의 기본 5 를 안 섞는다)
   });
   return { days, per, rows: Math.max(0, ...per) };
 }

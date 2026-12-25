@@ -4,7 +4,7 @@
 import ExcelJS from 'exceljs';
 import { t } from '../../shared/text/index.js';
 import { loadSheetData, buildSheets, classSheet } from './data.js';
-import { DEFAULT_WEEKDAYS, SHEET_DEFAULTS } from '../../shared/sheetCalc.js';
+import { sheetDays, SHEET_DEFAULTS } from '../../shared/sheetCalc.js';
 import { GRID_CELL_COLS, readWorkbook } from './import.js';
 import { CEIL } from '../orgConfig.js';
 import { slotMisfit, buildSchool } from './slotFits.js';
@@ -33,7 +33,7 @@ export async function loadGrid(db, orgId, ttId) {
   return d;
 }
 
-const days = (d) => d.weekdays ?? DEFAULT_WEEKDAYS;
+const days = sheetDays; // 요일 머리는 시트 계산과 같은 한 곳(칸 있는 요일까지 · T-1758)
 
 // 내려받기 — 반별(고치는 곳) · 교사별·특별실별(보기) · 도움말
 export async function makeGridWorkbook(d) {
