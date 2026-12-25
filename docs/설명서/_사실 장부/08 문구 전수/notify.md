@@ -1,4 +1,4 @@
-# 문구 전수 — notify (18줄)
+# 문구 전수 — notify (20줄)
 
 > 기계 추출(/tmp/t1607/dump.mjs · 레포 밖 · T-1607 에서 다시 뽑음). 「쓰는 곳」은 키 전체를 따옴표째 grep 한 결과 — 0건이면 키를 조립해 쓰는 곳(동적 키, 예: `guide.feature_${키}.name`)이거나 안 쓰는 문구다(가르지 않았다).
 > 「자리(언제)」는 문구 파일의 `_자리` 주석(화면 › 무엇 › 언제)을 그대로 옮겼다. 빈칸은 그 묶음에 `_자리` 가 없는 것.
@@ -17,10 +17,12 @@
 | `notify.todo.transfer` | 전출 요청 {건수}건 | 상단 오른쪽 › 종 창의 할 일 묶음 › 처리를 기다리는 일이 있을 때 | shared/text/notify.js:19 | server/routes/notifications.js:43 |
 | `notify.feature.new` | 새 기능이 있어요 | 상단 오른쪽 › 종 창의 소식 묶음 › 새 기능이 나온 뒤 아직 안 봤을 때 | shared/text/notify.js:23 | web/src/admin/Bell.jsx:54 |
 | `notify.help.button` | 도움·요청 | 상단 오른쪽 › 종 옆 단추 › 늘 보일 때 | shared/text/notify.js:27 | web/src/admin/Bell.jsx:72 |
-| `notify.sub.posted` | {이름} 님이 {날짜} 결강 {건수}건을 올렸어요 | 상단 오른쪽 › 종 창의 소식 묶음 › 보결에 일이 생겼을 때 | shared/text/notify.js:31 | server/routes/substitute.js:226 |
-| `notify.sub.taken` | {이름} 님이 {날짜} {교시}교시 {반} {낱말:보결}(을/를) 맡았어요 | 상단 오른쪽 › 종 창의 소식 묶음 › 보결에 일이 생겼을 때 | shared/text/notify.js:32 | server/routes/substitute.js:268 |
-| `notify.sub.cancelled` | {날짜} {교시}교시 {반} {낱말:보결}(이/가) 취소됐어요. 맡았던 분은 안 가도 돼요 | 상단 오른쪽 › 종 창의 소식 묶음 › 보결에 일이 생겼을 때 | shared/text/notify.js:33 | server/routes/substitute.js:316 |
-| `notify.sub.assigned` | {날짜} {교시}교시 {반} {낱말:보결}(을/를) 맡으셨어요 | 상단 오른쪽 › 종 창의 소식 묶음 › 보결에 일이 생겼을 때 | shared/text/notify.js:34 | server/routes/substitute.js:267 |
-| `notify.sub.released` | {날짜} {교시}교시 {반} {낱말:보결}(을/를) 맡았던 분이 맡기를 풀었어요. 다시 맡을 분을 찾는 중이에요 | 상단 오른쪽 › 종 창의 소식 묶음 › 보결에 일이 생겼을 때 | shared/text/notify.js:35 | server/routes/substitute.js:301 |
-| `notify.err.bad_input` | 입력을 확인해 주세요 | 종 창 › 읽음 표시 › 서버가 거절할 때 | shared/text/notify.js:39 | server/routes/notifications.js:55 |
-| `notify.err.not_found` | 알림을 찾지 못했어요 | 종 창 › 읽음 표시 › 서버가 거절할 때 | shared/text/notify.js:40 | server/routes/notifications.js:64 |
+| `notify.sub.posted` | {이름} 님이 {날짜} 결강 {건수}건을 올렸어요 | 상단 오른쪽 › 종 창의 소식 묶음 › 보결에 일이 생겼을 때 | shared/text/notify.js:31 | server/routes/substitute.js:227 |
+| `notify.sub.taken` | {이름} 님이 {날짜} {교시}교시 {반} {낱말:보결}(을/를) 맡았어요 | 상단 오른쪽 › 종 창의 소식 묶음 › 보결에 일이 생겼을 때 | shared/text/notify.js:32 | server/routes/substitute.js:275 · server/routes/substitute.js:277 |
+| `notify.sub.cancelled` | {날짜} {교시}교시 {반} {낱말:보결}(이/가) 취소됐어요. 맡았던 분은 안 가도 돼요 | 상단 오른쪽 › 종 창의 소식 묶음 › 보결에 일이 생겼을 때 | shared/text/notify.js:33 | server/routes/substitute.js:329 |
+| `notify.sub.assigned` | {날짜} {교시}교시 {반} {낱말:보결}(을/를) 맡으셨어요 | 상단 오른쪽 › 종 창의 소식 묶음 › 보결에 일이 생겼을 때 | shared/text/notify.js:34 | server/routes/substitute.js:271 |
+| `notify.sub.released` | {날짜} {교시}교시 {반} {낱말:보결}(을/를) 맡았던 분이 맡기를 풀었어요. 다시 맡을 분을 찾는 중이에요 | 상단 오른쪽 › 종 창의 소식 묶음 › 보결에 일이 생겼을 때 | shared/text/notify.js:35 | server/routes/substitute.js:312 |
+| `notify.sub.moved` | {날짜} {교시}교시 {반} {낱말:보결}(이/가) 다른 선생님께 넘어갔어요. 안 가도 돼요 | 상단 오른쪽 › 종 창의 소식 묶음 › 보결에 일이 생겼을 때 | shared/text/notify.js:36 | server/routes/substitute.js:273 |
+| `notify.sub.unassigned` | {날짜} {교시}교시 {반} {낱말:보결} 맡기가 풀렸어요. 안 가도 돼요 | 상단 오른쪽 › 종 창의 소식 묶음 › 보결에 일이 생겼을 때 | shared/text/notify.js:37 | server/routes/substitute.js:314 |
+| `notify.err.bad_input` | 입력을 확인해 주세요 | 종 창 › 읽음 표시 › 서버가 거절할 때 | shared/text/notify.js:41 | server/routes/notifications.js:55 |
+| `notify.err.not_found` | 알림을 찾지 못했어요 | 종 창 › 읽음 표시 › 서버가 거절할 때 | shared/text/notify.js:42 | server/routes/notifications.js:64 |

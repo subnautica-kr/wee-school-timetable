@@ -210,7 +210,7 @@
 | `guide.off.default_unit` | 건 | 기능 판 › 스위치를 끈 직후 알림 › 끄고 난 다음 | shared/text/guide.js:311 | shared/features.js:89 |
 | `guide.order.s1` | 학교 자료 › 시수표 | 처음 안내 › 처음이면 이 순서로 줄 › 켜진 기능만 | shared/text/guide.js:315 | shared/feature-guide.js:38 |
 | `guide.order.s2` | 자동 생성 | 처음 안내 › 처음이면 이 순서로 줄 › 켜진 기능만 | shared/text/guide.js:316 | shared/feature-guide.js:39 |
-| `guide.order.s3` | (필요하면) 명단·고정·금지 | 처음 안내 › 처음이면 이 순서로 줄 › 켜진 기능만 | shared/text/guide.js:317 | shared/feature-guide.js:40 |
+| `guide.order.s3` | (필요하면) 명단 → 고정·금지·피하기 | 처음 안내 › 처음이면 이 순서로 줄 › 켜진 기능만 | shared/text/guide.js:317 | shared/feature-guide.js:40 |
 | `guide.order.s4` | 시안 저장 → 확정 | 처음 안내 › 처음이면 이 순서로 줄 › 켜진 기능만 | shared/text/guide.js:318 | shared/feature-guide.js:41 |
 | `guide.order.s5` | 출력 | 처음 안내 › 처음이면 이 순서로 줄 › 켜진 기능만 | shared/text/guide.js:319 | shared/feature-guide.js:42 |
 | `guide.help_gen.title` | 자동 생성 — 시수표를 넣었으면 시안을 만들어요 | 도움말 창 › 화면별 소개 › 자동 생성을 골랐을 때(화면 위에서 걷은 소개 글을 여기서 읽어요) | shared/text/guide.js:323 | web/src/grid/Guide.jsx:104 |
