@@ -231,9 +231,10 @@ export function boardRouter(pool) {
     if (!post) return missing(res);
     const cm = await pool.query(
       `SELECT c.id, c.body, c.created_at AS "createdAt", (c.author_user_id = $2) AS mine,
-              EXISTS (SELECT 1 FROM membership m WHERE m.user_id = c.author_user_id AND m.role = $3) AS "bySysadmin"
+              EXISTS (SELECT 1 FROM membership m WHERE m.user_id = c.author_user_id AND m.role = $3) AS "bySysadmin",
+              EXISTS (SELECT 1 FROM membership m WHERE m.user_id = c.author_user_id AND m.role = $4) AS "byAdmin"
          FROM board_comment c WHERE c.post_id = $1 AND c.deleted_at IS NULL ORDER BY c.created_at, c.id`,
-      [pid.data, w.uid, SYS],
+      [pid.data, w.uid, SYS, ADMIN],
     );
     const kids = await pool.query(
       q(`SELECT p.id, p.title, p.stage FROM board_post p WHERE p.group_id = $5 AND p.deleted_at IS NULL AND {VIS} ORDER BY p.created_at`),
