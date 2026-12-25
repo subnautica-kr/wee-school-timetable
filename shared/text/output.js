@@ -129,6 +129,8 @@ export default {
     "second_same": "둘째 선생님이 첫째 선생님과 같음",
     "hours2_bad": "함께 시수를 읽지 못함",
     "hours2_over": "함께 시수가 주당 시수보다 큼",
+    "hours2_alone": "둘째 선생님 없이 함께 시수만 적었음",
+    "block_over": "연강이 주당 시수보다 큼",
     "subject_none": "{낱말:교과}(을/를) 찾지 못함",
     "subject_empty": "{낱말:교과} 칸이 비어 있음",
     "hours_bad": "시수를 읽지 못함",

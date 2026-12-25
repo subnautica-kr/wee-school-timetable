@@ -1,7 +1,8 @@
 import { CEIL } from '../orgConfig.js';
 import { t, bothWords } from '../../shared/text/index.js';
 import { EXAMPLE_ROW } from './sheetHead.js';
-import { loadsSpec, parseClassCell } from './loadsImport.js';
+import { loadsSpec, parseClassCell, pickSubject } from './loadsImport.js';
+import { loadPairCheck } from './loadPair.js';
 import { applyPlans, markErrors, readWorkbook } from './import.js';
 
 // 시수표 가로표(T-1380w · 3차 설계 7번) — 줄 = 선생님·교과(·학년), 열 = 반, 칸 = 그 반 주당 시수. 「한 칸 = DB 한 줄」이라
@@ -69,7 +70,6 @@ const pickPerson = (ctx, s) => {
   if (hit.length === 1) return { id: hit[0].id };
   return hit.length ? { error: t('school.excel_err.same_name', { 값: s }) } : notFound(s, 'teacher');
 };
-const pickSubject = (ctx, s) => { const h = ctx.subjects.find((x) => x.name === s); return h ? { id: Number(h.id) } : notFound(s, 'subject'); };
 const pickRoom = (ctx, grade, no) => {
   const c = ctx.rooms.find((x) => Number(x.grade) === grade && Number(x.class_no) === no);
   if (c) return { id: Number(c.id) };
@@ -138,10 +138,15 @@ export async function planWide(db, orgId, rows) {
   const touched = new Set(); // 오류로 못 읽었어도 파일이 부른 열쇠 — 지우지 않는다
   const shown = new Set(); // 파일에 나온 줄 「선생님|교과|학년」(가로표 빈칸 = 지움의 범위) · 학년 빈 줄은 「…|-」
   const dropKeys = new Set(); // 세로 꼴 「지움」 ○
+  const pairSeen = new Set(); // 맞댐 오류를 이미 찍은 「줄|칸」
   const first = new Map(); // 열쇠 → 처음 채운 줄
   const put = (line, at, mid, sid, cid, hours, attrs) => {
     const k = keyOf(mid, sid, cid);
     touched.add(k);
+    // 맞댐 검사 넷(세 길 공용) — 오류는 그 줄 칸마다 한 번만 찍고 이 칸은 넣지 않는다
+    const pair = loadPairCheck({ hours, block: attrs.block, secondSame: attrs.second_membership_id != null && attrs.second_membership_id === mid,
+      hasSecond: 'second_membership_id' in attrs ? attrs.second_membership_id != null : undefined, secondHours: attrs.second_hours });
+    if (pair.length) { for (const e of pair) if (!pairSeen.has(`${line}|${e.key}`)) { pairSeen.add(`${line}|${e.key}`); bad(line, ci[e.key], e.key, e.msg); } return; }
     const prev = want.get(k);
     if (prev) { bad(prev.line, prev.at, 'cell', t(`${W}.cell_twice`, { 줄: line })); want.delete(k); twice.add(k); }
     if (twice.has(k)) { bad(line, at, 'cell', t(`${W}.cell_twice`, { 줄: first.get(k) })); return; }

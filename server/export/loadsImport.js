@@ -5,6 +5,7 @@ import { parsePeriodRange } from '../../shared/periodRange.js';
 import { slotMisfit, buildSchool } from './slotFits.js';
 import { t, 값이름, liveText } from '../../shared/text/index.js';
 import { EXAMPLE_ROW, headed } from './sheetHead.js';
+import { loadPairCheck, findSubject } from './loadPair.js';
 import { likelySamePairs, pairText } from '../../shared/sameName.js';
 import { PIN_TARGETS, PIN_KIND, PIN_KINDS } from '../../shared/codes.js';
 
@@ -62,7 +63,6 @@ export function parseLoadRows(table, { people, classrooms, subjects }) {
   const ci = { who: col(/교사|선생/, 0, SECOND), sub: col(/교과|과목/, 1), grade: col(/^학년/, 2), cls: col(/^반/, 3), hours: col(/시수|시간/, 4, SECOND), block: col(/연강/, 5),
     who2: col(/둘째|협력|보조/, 6, /시수|시간/), hours2: col(/함께.*(시수|시간)|둘째.*(시수|시간)/, 7) };
   const at = (r, k) => (ci[k] >= 0 ? (r[ci[k]] ?? '') : '');
-  const bySub = new Map(subjects.map((s) => [norm(s.name), s]).concat(subjects.filter((s) => s.short_name).map((s) => [norm(s.short_name), s])));
   const out = [];
   table.forEach((r, i) => {
     if (i === hi || !r.some((c) => c)) return;
@@ -104,23 +104,26 @@ export function parseLoadRows(table, { people, classrooms, subjects }) {
       const p2 = findPerson(who2);
       if (p2.length === 1) second_membership_id = Number(p2[0].membership_id);
       else if (p2.length > 1) why.push(t('output.load_err.second_dup'));
-      else if (who2 === who) why.push(t('output.load_err.second_same'));
       else unknown({ kind: 'teacher', value: who2 }, t('output.load_err.second_none'));
-      if (second_membership_id && second_membership_id === membership_id) { why.push(t('output.load_err.second_same')); second_membership_id = null; }
-      const h2raw = String(at(r, 'hours2')).trim();
-      if (h2raw) {
-        const h2 = wholeNum(h2raw);
-        if (h2 == null || Number.isNaN(h2)) why.push(t('output.load_err.hours2_bad'));
-        else if (hours > 0 && h2 > hours) why.push(t('output.load_err.hours2_over'));
-        else second_hours = h2;
-      }
     }
-    const sb = bySub.get(norm(subName));
+    const h2raw = String(at(r, 'hours2')).trim();
+    if (h2raw) {
+      const h2 = wholeNum(h2raw);
+      if (h2 == null || Number.isNaN(h2)) why.push(t('output.load_err.hours2_bad'));
+      else second_hours = h2;
+    }
+    const secondSame = !!who2 && (who2 === who || (second_membership_id != null && second_membership_id === membership_id));
+    const sb = findSubject(subjects, subName);
     if (!sb) { if (subName) unknown({ kind: 'subject', value: subName }, t('output.load_err.subject_none')); else why.push(t('output.load_err.subject_empty')); }
     if (!(hours > 0)) why.push(t('output.load_err.hours_bad'));
     else if (hours > CEIL.loadPerWeek) why.push(t('output.load_err.hours_ceil', { 한도: CEIL.loadPerWeek }));
     const blk = parseBlock(at(r, 'block'));
     if (blk.bad) why.push(blk.bad);
+    // 맞댐 검사 넷(세 길 공용 · loadPair.js) — 둘째 선생님을 못 찾은 줄(만들 후보)은 「없음」으로 세지 않는다
+    const pairErrs = loadPairCheck({ hours, block: blk.block, secondSame, hasSecond: who2 ? (second_membership_id != null || undefined) : false, secondHours: second_hours });
+    for (const e of pairErrs) why.push(e.msg);
+    if (secondSame) second_membership_id = null;
+    if (pairErrs.some((e) => e.key === 'second_hours')) second_hours = null;
     // 반: 학년·반 모두 비움 = 학교 전체(classroom_id 비움) · 학년만 = 그 학년 전체 · 학년+반 목록
     // 없는 반은 반 칸에 적힌 번호로 만들어 메운다(T-1373). 「그 학년 전체」인데 반이 하나도 없으면 몇 반인지 셀 수 없어 그 줄만 못 읽음.
     const pc = parseClassCell(clsRaw);
@@ -185,7 +188,7 @@ async function schoolCtx(db, orgId) {
   const personText = (id) => { const p = people.find((x) => x.id === Number(id)); return p ? (dupName.has(p.name) && p.login ? p.login : p.name) : ''; };
   const findPerson = (s) => { const byLogin = people.filter((p) => p.login && norm(p.login) === norm(s)); return byLogin.length ? byLogin : people.filter((p) => p.name === s); };
   const rooms = (await db.query(`SELECT id, grade, class_no FROM classroom WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL`, [orgId, term?.id ?? 0])).rows;
-  const subjects = (await db.query(`SELECT id, name FROM subject WHERE org_id = $1 AND deleted_at IS NULL`, [orgId])).rows;
+  const subjects = (await db.query(`SELECT id, name, short_name FROM subject WHERE org_id = $1 AND deleted_at IS NULL`, [orgId])).rows;
   const special = (await db.query(`SELECT id, name FROM special_room WHERE org_id = $1 AND deleted_at IS NULL`, [orgId])).rows;
   return { term, people, personText, findPerson, rooms, subjects, special };
 }
@@ -196,7 +199,7 @@ const pickPerson = (ctx, s) => {
   if (hit.length === 1) return { id: hit[0].id };
   return hit.length ? { error: t('school.excel_err.same_name', { 값: s }) } : notFound(s, 'teacher');
 };
-export const pickSubject = (ctx, s) => { const h = ctx.subjects.find((x) => x.name === s); return h ? { id: Number(h.id) } : notFound(s, 'subject'); };
+export const pickSubject = (ctx, s) => { const h = findSubject(ctx.subjects, s); return h ? { id: Number(h.id) } : notFound(s, 'subject'); };
 // 반 「학년-반」 찾기 — 학년·반 번호가 상한 안이면 만들 후보(unknown)
 const pickRoom = (ctx, s) => {
   const g = parseClass(s);
@@ -207,6 +210,16 @@ const pickRoom = (ctx, s) => {
   return fits ? notFound(s, 'classroom', { value: `${g[0]}-${g[1]}`, grade: g[0], class_no: g[1] }) : { error: t('school.excel_err.not_found', { 값: s }) };
 };
 const needTerm = (ctx) => { if (!ctx.term) throw Object.assign(new Error(t('school.excel_err.no_term')), { status: 409, expose: true, code: 'school.excel_err.no_term' }); return ctx.term.id; };
+
+// 세로 시수표 한 줄의 맞댐 검사 — 칸 글자(cells)에서 값을 뽑아 loadPairCheck 에 넘긴다 · 읽지 못한 칸은 그 칸 오류가 따로 있으니 건너뜀 · [{ key, error }]
+function specPair(ctx, cells) {
+  const num = (v) => (STRICT_NUM.test(String(v ?? '').trim()) ? Number(v) : null);
+  const t1 = cells.teacher ? pickPerson(ctx, cells.teacher) : {};
+  const t2 = cells.second ? pickPerson(ctx, cells.second) : {};
+  const secondSame = !!cells.second && (cells.second === cells.teacher || (t1.id != null && t1.id === t2.id));
+  const b = cells.block ? numIn(cells.block, '', 1, CEIL.block) : { value: 1 };
+  return loadPairCheck({ hours: num(cells.hours), block: b.error ? null : b.value, secondSame, hasSecond: !!cells.second, secondHours: num(cells.second_hours) }).map((e) => ({ key: e.key, error: e.msg }));
+}
 
 const LG = 'school.excel_loads';
 const PG = 'school.excel_pins';
@@ -231,7 +244,7 @@ export const loadsSpec = {
     headed(LG, 'hours', false, { dbcols: ['weekly_hours'], required: true,
       read(s) { const n = numIn(s, this.head, 0, CEIL.loadPerWeek); return n.error ? n : { set: { weekly_hours: n.value } }; } }),
     headed(LG, 'block', true, { dbcols: ['block'],
-      read(s) { if (!s) return { set: { block: 1 } }; const n = numIn(s, this.head, 1, CEIL.block); return n.error ? n : { set: { block: n.value } }; } }),
+      read(s, ctx, cells) { if (!s) return { set: { block: 1 } }; const n = numIn(s, this.head, 1, CEIL.block); return n.error ? n : (specPair(ctx, cells).find((e) => e.key === 'block') ?? { set: { block: n.value } }); } }),
     headed(LG, 'gather', true, { dbcols: ['gather_singles'], // 낱개 모으기(T-1398w) — ○ = 켬 · 비움 = 끔 · 열이 없는 옛 파일은 손 안 댐
       read(s, ctx, cells, noColumn) {
         if (noColumn) return { set: {} };
@@ -250,9 +263,9 @@ export const loadsSpec = {
         return { error: t(`${LG}.sync_bad`, { 값: s }), keep: true };
       } }),
     headed(LG, 'second', true, { dbcols: ['second_membership_id'],
-      read: (s, ctx) => { if (!s) return { set: { second_membership_id: null } }; const p = pickPerson(ctx, s); return p.error ? p : { set: { second_membership_id: p.id } }; } }),
+      read: (s, ctx, cells) => { if (!s) return { set: { second_membership_id: null } }; const p = pickPerson(ctx, s); return p.error ? p : (specPair(ctx, cells).find((e) => e.key === 'second') ?? { set: { second_membership_id: p.id } }); } }),
     headed(LG, 'second_hours', true, { dbcols: ['second_hours'],
-      read(s) { if (!s) return { set: { second_hours: null } }; const n = numIn(s, this.head, 0, CEIL.loadPerWeek); return n.error ? n : { set: { second_hours: n.value } }; } }),
+      read(s, ctx, cells) { if (!s) return { set: { second_hours: null } }; const n = numIn(s, this.head, 0, CEIL.loadPerWeek); return n.error ? n : (specPair(ctx, cells).find((e) => e.key === 'second_hours') ?? { set: { second_hours: n.value } }); } }),
   ],
   context: schoolCtx,
   rows: async (db, orgId, ctx) => (await db.query(
