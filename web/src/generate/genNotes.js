@@ -9,6 +9,9 @@ const TEXT = {
     const 더 = list.reduce((a, w) => a + Math.max(0, (Number(w.hours) || 0) - (Number(w.room_hours) || 0)), 0);
     return t('generate.note.room_block_whole', { 더 });
   },
+  room_group_empty: (list) => t('generate.note.room_group_empty', { 개수: list.length }), // 문구-예외: 문구 변수 이름
+  pin_fixed_skipped: (list) => t('generate.note.pin_fixed_skipped', { 개수: list.length }), // 문구-예외: 문구 변수 이름
+  soft_failed: () => t('generate.note.soft_failed'),
 };
 
 export function genNoteTexts(cand) {
@@ -40,4 +43,14 @@ export function roomDayFloorText(cand, floor) {
   if (k.mixedDays !== floor.mixedDays || k.sharedRoomDays !== floor.sharedRoomDays) return '';
   const n = floor.mixedDays + floor.sharedRoomDays;
   return Number.isFinite(n) && n > 0 ? t('generate.gen_cand.room_day_floor', { 날: n }) : ''; // 문구-예외: 문구 변수 이름
+}
+
+// 생성기가 건너뛴 줄(skippedLines — 있을 때만) → 「3-2 · 국어 — 까닭」 글줄들(T-1795 · 판정 T-1791 14). 반·교과 이름은 입력에서 찾는다.
+export function skippedLineTexts(lines, input) {
+  const cls = new Map((input?.classrooms || []).map((c) => [c.id, `${c.grade}-${c.class_no}`]));
+  const sub = new Map((input?.subjects || []).map((s) => [s.id, s.name]));
+  return (Array.isArray(lines) ? lines : []).map((l) => {
+    const why = ['no_class', 'no_subject', 'no_hours'].includes(l?.reason) ? t(`generate.gen_cand.skipped_${l.reason}`) : t('generate.gen_cand.skipped_unknown');
+    return t('generate.gen_cand.skipped_item', { 반: cls.get(l?.classroom_id) ?? '?', 교과: sub.get(l?.subject_id) ?? '?', 까닭: why }); // 문구-예외: 문구 변수 이름
+  });
 }
