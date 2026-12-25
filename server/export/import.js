@@ -256,7 +256,7 @@ export function sheetCols(spec, head = []) {
     return head.findIndex((h) => names.has(String(h ?? '').trim()));
   };
   return {
-    cols: spec.cols.map((c) => find(() => c.head, ...(c.old != null ? [() => c.old] : []))),
+    cols: spec.cols.map((c) => find(() => c.head, ...(c.old != null ? [() => c.old] : []), ...(c.oldHead ? [() => c.oldHead] : []))), // oldHead: 이름을 바꾼 열 머리의 옛 이름(T-1714)
     key: find(() => t('school.excel.key_name'), () => t('school.excel.key_head')),
     remove: spec.removable ? find(() => t('school.excel.remove_name'), () => t('school.excel.remove_head')) : -1,
   };
@@ -331,7 +331,7 @@ export async function readWorkbook(buf) {
     out[ws.name] = rows;
   }
   // 학교가 낱말을 바꾸기 전에 받은 양식(시트 이름이 기본 낱말)도 지금 이름으로 찾게 한다(T-1364)
-  for (const s of EXCEL_SPECS) if (!out[s.sheet]) { const old = bothWords(() => s.sheet).find((n) => out[n]); if (old) out[s.sheet] = out[old]; }
+  for (const s of EXCEL_SPECS) if (!out[s.sheet]) { const old = [...bothWords(() => s.sheet), ...(s.oldSheet ? [s.oldSheet] : [])].find((n) => out[n]); if (old) out[s.sheet] = out[old]; } // oldSheet: 이름을 바꾼 시트의 옛 이름(T-1714 고정·금지 → 고정·금지·피하기)
   return out;
 }
 

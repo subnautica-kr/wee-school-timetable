@@ -326,6 +326,7 @@ const targetText = (ctx, kind, id) => {
 export const pinsSpec = {
   name: 'pins',
   get sheet() { return t('school.excel_pins.sheet'); },
+  get oldSheet() { return t('school.excel_pins.sheet_old'); }, // 옛 이름 시트로 받은 파일도 읽는다(T-1714)
   get help() { return t('school.excel_pins.help'); },
   table: 'pin',
   removable: true,
@@ -357,7 +358,7 @@ export const pinsSpec = {
         return r.all ? { set: { pr: null, prOne: false } } : { set: { pr: r.list, prOne: r.one && !r.cut, prCut: r.cut } };
       } }),
     // 고르기 목록은 고정·금지·피하기 셋(T-1460) — 피하기는 선생님 줄만이라 반·특별실 줄에 적으면 이 칸에만 오류
-    headed(PG, 'kind', false, { dbcols: ['kind'], required: true, list: () => PIN_KINDS.map((k) => 값이름('pin.kind', k)),
+    headed(PG, 'kind', false, { get oldHead() { return t('school.excel_pins.kind_old'); }, dbcols: ['kind'], required: true, list: () => PIN_KINDS.map((k) => 값이름('pin.kind', k)),
       read: (s, ctx, cells) => { const k = PIN_KIND_OF(s); if (!k) return { error: t('school.excel_err.pin_kind') }; return avoidMisfit(cells) ? { error: t('school.excel_err.pin_avoid_target') } : { set: { kind: k } }; } }),
     headed(PG, 'subject', true, { dbcols: ['subject_id'],
       read: (s, ctx) => { if (!s) return { set: { subject_id: null } }; const p = pickSubject(ctx, s); return p.error ? p : { set: { subject_id: p.id } }; } }),
