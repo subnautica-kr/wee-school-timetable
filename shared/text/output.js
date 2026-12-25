@@ -12,6 +12,7 @@ export default {
     "picker_label": "시간표 (확정본이 먼저)",
     "target_line": "{이름} · {상태}",
     "target_from": " · {날짜}부터",
+    "target_until": " ~ {날짜}까지",
     "fail": "내려받지 못했어요",
     "empty": "아직 시간표가 없어요.",
     "view_label": "묶음",

@@ -10,7 +10,7 @@ import { placeView } from '../../../shared/sheetCalc.js';
 import { useOrgConfig } from '../orgConfig.js';
 import { todayStr } from '../today.js';
 
-const vNow = (x) => ({ 이름: x.name, 시작: x.starts_on ? t('grid.mine.since', { 날짜: x.starts_on }) : '' }); // 문구-예외: 문구 변수 이름
+const vNow = (x) => ({ 이름: x.name, 시작: x.starts_on ? t('grid.mine.since', { 날짜: x.starts_on }) + (x.ends_on ? t('grid.mine.until', { 날짜: x.ends_on }) : '') : '' }); // 문구-예외: 문구 변수 이름
 
 const subLine = (x) => t('operations.mine_sub.line', { 날짜: x.on_date, 교시: x.period, 반: `${x.grade}-${x.class_no}`, 과목: x.subject || '', 이름: x.absent_name }); // 문구-예외: 문구 변수 이름
 const ymd = (d) => todayStr(d);

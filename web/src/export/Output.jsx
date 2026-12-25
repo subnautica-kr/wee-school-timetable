@@ -32,7 +32,7 @@ export default function Output({ P, admin, onGoSetup }) {
 const statusOf = (x) => valueName('timetable.status', x.status);
 const targetName = (x) => t('output.screen_down.target_line', { 이름: x.name, 상태: statusOf(x) }); // 문구-예외: 문구 변수 이름
 const ymd = (v) => String(v).slice(0, 10);
-const targetFrom = (x) => t('output.screen_down.target_from', { 날짜: ymd(x.starts_on) }); // 문구-예외: 문구 변수 이름
+const targetFrom = (x) => t('output.screen_down.target_from', { 날짜: ymd(x.starts_on) }) + (x.ends_on ? t('output.screen_down.target_until', { 날짜: ymd(x.ends_on) }) : ''); // 문구-예외: 문구 변수 이름
 const barText = (s) => t('output.screen_lunch.bar', { 교대: s.shift, 학년: s.grades.join('·') }); // 문구-예외: 문구 변수 이름
 const commaJoin = (a) => a.join(', ');
 const gradesCell = (s) => t('output.screen_lunch.grades_cell', { 학년: commaJoin(s.grades) }); // 문구-예외: 문구 변수 이름

@@ -122,7 +122,9 @@ export default {
     "print": "인쇄",
     "confirmed": "확정됨",
     "since": " · {날짜}부터",
+    "until": " ~ {날짜}까지",
     "start_label": "적용 시작일",
+    "end_label": "끝나는 날(비우면 계속)",
     "delete": "지우기",
     "print_title": "{이름} — {학년}학년 {반}반"
   },
@@ -177,6 +179,7 @@ export default {
     "now": "{이름} (오늘 적용 중{시작})",
     "that_week": "{이름} (이 주에 적용{시작})",
     "since": " · {날짜} 시작",
+    "until": " ~ {날짜}까지",
     "none": "적용 중인 시간표 없음",
     "print": "인쇄",
     "second": "둘째",
