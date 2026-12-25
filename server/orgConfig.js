@@ -1,7 +1,7 @@
 // 기관 설정 — 학교마다 다른 값의 기본값은 여기 한 곳. 기관이 org.config 로 덮는다(하드코딩 금지 원칙).
 // 상한(limits)은 거부선이 아니라 「평소보다 큼」 경고선이다. 거부는 아래 CEIL(넓은 안전 천장)에서만 한다.
 import { FEATURES, featuresUpTo } from '../shared/features.js';
-import { GRADE_CEIL, PERIOD_CEIL, periodsMax } from '../shared/periods.js';
+import { CAPACITY_CEIL, CLASS_NO_CEIL, GRADE_CEIL, PERIOD_CEIL, periodsMax } from '../shared/periods.js';
 import { t } from '../shared/text/index.js';
 
 const DUTY = { HOMEROOM: '담임', SPECIALIST: '전담', NONCLASS: '비교과' }; // 문구-예외: 저장 값
@@ -30,7 +30,7 @@ export const DEFAULTS = {
 export const NEW_ORG_FEATURES = featuresUpTo(3);
 
 // zod 가 거부하는 넓은 안전 천장(이 위는 입력 실수·남용). 기관 limits 는 이 밑에서 경고만 한다.
-export const CEIL = { periods: PERIOD_CEIL, grades: GRADE_CEIL, classNo: 200, students: 300, capacity: 5000, loadPerWeek: 100, block: 12, cells: 50000, rosterRows: 5000 };
+export const CEIL = { periods: PERIOD_CEIL, grades: GRADE_CEIL, classNo: CLASS_NO_CEIL, students: 300, capacity: CAPACITY_CEIL, loadPerWeek: 100, block: 12, cells: 50000, rosterRows: 5000 };
 
 // 상한 이름표 — 문구 파일 admin.limit_label (설정 키 → 문구 키)
 const LABEL_KEY = { periods: 'periods', grades: 'grades', classNo: 'class_no', students: 'students', capacity: 'capacity', loadPerWeek: 'load_per_week', block: 'block', cells: 'cells', rosterRows: 'roster_rows' };

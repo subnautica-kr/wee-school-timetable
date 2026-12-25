@@ -11,7 +11,7 @@ import T, { t, valueName } from '../T.jsx';
 import { quickPeriods, hasSchoolClasses } from './quickDefaults.js';
 import { ClearTermButton } from '../settings/DangerZone.jsx';
 import { emptyCount, confirmText } from '../../../shared/ttConfirm.js';
-import { GRADE_CEIL, outsideCells, periodsMax, periodsOn } from '../../../shared/periods.js';
+import { CLASS_NO_CEIL, GRADE_CEIL, outsideCells, periodsMax, periodsOn } from '../../../shared/periods.js';
 import { roomWeek, isClash, movePreview, dropSwap } from '../../../shared/ttDrag.js';
 import { placeView, anyRoom } from '../../../shared/sheetCalc.js';
 import UnplacedList from './UnplacedList.jsx';
@@ -47,8 +47,10 @@ function QuickStart({ P, onDone }) {
   const [gradeN, setGradeN] = useState(GRADE_DEFAULT);
   const GRADES = Array.from({ length: gradeN }, (_, i) => i + 1);
   const [fromSchool, setFromSchool] = useState(false);
-  const [schoolClasses, setSchoolClasses] = useState(null); // null=읽는 중 · true/false=학교 기본에 반이 있나(있으면 상자 없이 단추 하나)
-  useEffect(() => { let off = false; api('GET', `${P}/classrooms`).then((l) => { if (!off) setSchoolClasses(hasSchoolClasses(l)); }).catch(() => { if (!off) setSchoolClasses(false); }); return () => { off = true; }; }, [P]);
+  const [schoolClasses, setSchoolClasses] = useState(null); // 'fail'=반 목록을 못 읽음(빠른 시작을 안 띄움) ·  null=읽는 중 · true/false=학교 기본에 반이 있나(있으면 상자 없이 단추 하나)
+  const [readTry, setReadTry] = useState(0);
+  const [readError, setReadError] = useState('');
+  useEffect(() => { let off = false; setReadError(''); api('GET', `${P}/classrooms`).then((l) => { if (!off) setSchoolClasses(hasSchoolClasses(l)); }).catch((e) => { if (!off) { setReadError(e.message || ' '); setSchoolClasses('fail'); } }); return () => { off = true; }; }, [P, readTry]);
   useEffect(() => { let off = false; api('GET', `${P}/school/periods`).then((c) => { if (!off && c?.grades) { setPer(quickPeriods(c)); setGradeN((n) => Math.min(GRADE_CEIL, Math.max(n, ...Object.keys(c.grades).map(Number).filter(Number.isInteger)))); setFromSchool(true); } }).catch(() => {}); return () => { off = true; }; }, [P]); // 학교 값이 없거나 못 읽으면 고정값 그대로
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -63,6 +65,12 @@ function QuickStart({ P, onDone }) {
   };
   const total = GRADES.reduce((a, g) => a + (cls[g] || 0), 0);
   if (schoolClasses === null) return null;
+  if (schoolClasses === 'fail') return (
+    <Alert color="red" maw={420} data-testid="quick-read-fail">
+      <Text size="sm" mb="xs">{t('grid.quick_start.read_fail')}{readError.trim() ? ` (${readError})` : ''}</Text>
+      <Button size="xs" variant="light" onClick={() => { setSchoolClasses(null); setReadTry((n) => n + 1); }}>{t('grid.quick_start.read_retry')}</Button>
+    </Alert>
+  );
   if (schoolClasses) return (
     <Card withBorder maw={420}>
       <Stack gap="xs">
@@ -86,7 +94,7 @@ function QuickStart({ P, onDone }) {
         <Table><Table.Thead><Table.Tr><Table.Th>{t('grid.quick_start.th_grade')}</Table.Th><Table.Th>{t('grid.quick_start.th_classes')}</Table.Th><Table.Th>{t('grid.quick_start.th_periods')}</Table.Th></Table.Tr></Table.Thead>
           <Table.Tbody>{GRADES.map((g) => (
             <Table.Tr key={g}><Table.Td>{t('grid.quick_start.grade', vGrade(g))}</Table.Td>
-              <Table.Td><NumberInput aria-label={t('grid.quick_start.classes_aria', vGrade(g))} min={0} max={30} w={90} value={cls[g] ?? 0} onChange={(v) => setCls({ ...cls, [g]: Number(v) || 0 })} /></Table.Td>
+              <Table.Td><NumberInput aria-label={t('grid.quick_start.classes_aria', vGrade(g))} min={0} max={CLASS_NO_CEIL} allowDecimal={false} w={90} value={cls[g] ?? 0} onChange={(v) => setCls({ ...cls, [g]: Number(v) || 0 })} /></Table.Td>
               <Table.Td><NumberInput aria-label={t('grid.quick_start.periods_aria', vGrade(g))} min={1} max={30} w={90} value={per[g] ?? 6} onChange={(v) => setPer({ ...per, [g]: Number(v) || 1 })} /></Table.Td></Table.Tr>
           ))}</Table.Tbody></Table>
         <NumberInput label={t('grid.quick_start.grade_count')} min={1} max={GRADE_CEIL} allowDecimal={false} w={110} value={gradeN} onChange={(v) => setGradeN(Math.min(GRADE_CEIL, Math.max(1, Number(v) || 1)))} />
@@ -105,17 +113,20 @@ export default function Grid({ P, admin }) {
   const [tid, setTid] = useState(() => loadPick().tid);
   const [name, setName] = useState('');
   const [error, setError] = useState('');
+  const [creating, setCreating] = useState(false); // 시안 만들기가 도는 동안 잠금 — 두 번 누르면 둘째가 409 로 성공을 덮는다(T-1702)
+  const creatingRef = useRef(false);
 
   const loadList = useCallback(() => api('GET', `${P}/timetables`).then((r) => { setList(r); setTid((t) => (findById(r, t) ? t : r[0]?.id ?? null)); }).catch((e) => setError(e.message)), [P]);
   useEffect(() => { loadList(); }, [loadList]);
   useEffect(() => { if (tid != null) savePick({ ...loadPick(), tid: String(tid) }); }, [tid]); // 고른 시안을 기억 — 다시 열면 그 시안(자동 생성에서 방금 저장한 시안도 같은 자리에 적는다)
 
   async function create() {
-    setError('');
+    if (creatingRef.current) return;
+    creatingRef.current = true; setCreating(true); setError('');
     try {
       const t = await api('POST', `${P}/timetables`, { name: name.trim() });
       setName(''); setTid(t.id); loadList();
-    } catch (e) { setError(e.message); }
+    } catch (e) { setError(e.message); } finally { creatingRef.current = false; setCreating(false); }
   }
 
   if (!list) return error ? <Alert color="red">{error}</Alert> : null;
@@ -127,7 +138,7 @@ export default function Grid({ P, admin }) {
         {admin && (
           <>
             <TextInput label={t('grid.list.new_label')} placeholder={t('grid.list.new_ph')} value={name} onChange={(e) => setName(e.currentTarget.value)} />
-            <Button disabled={!name.trim()} onClick={create}>{t('grid.list.create')}</Button>
+            <Button loading={creating} disabled={!name.trim()} onClick={create}>{t('grid.list.create')}</Button>
           </>
         )}
       </Group>
