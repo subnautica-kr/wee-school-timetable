@@ -16,12 +16,12 @@ test('정원: 0~천장 정수, 빈 값은 정원 없음이라 통과 (5001 은 �
 test('칸 연결: 반 수·정원 칸에 min·max·정수 · 안내 문구 · 낡은 오류 지우기', () => {
   const page = readFileSync(new URL('../web/src/school/SchoolPage.jsx', import.meta.url), 'utf8');
   const rooms = readFileSync(new URL('../web/src/school/SpecialRooms.jsx', import.meta.url), 'utf8');
-  assert.match(page, /max=\{CLASS_NO_CEIL\} step=\{1\} allowDecimal=\{false\}/);
+  assert.match(page, /max=\{CLASS_NO_CEIL\} step=\{1\} clampBehavior/);
   assert.match(page, /school\.basics\.count_range/);
   assert.match(page, /onChange=\{\(v\) => \{ setCount\(v\); setError\(''\); \}\}/); // 반 수 칸 값이 바뀌면 낡은 오류를 지운다
   assert.match(page, /setSaved\(t\('school\.basics\.saved'\)\); setError\(''\)/); // 다른 저장이 성공하면 지운다
   assert.match(page, /onSaved=\{\(\) => setError\(''\)\}/); // 정원 저장 성공도
-  assert.match(rooms, /max=\{CAPACITY_CEIL\} step=\{1\} allowDecimal=\{false\}/);
+  assert.match(rooms, /max=\{CAPACITY_CEIL\} step=\{1\} clampBehavior/);
   assert.match(rooms, /school\.room\.capacity_range/);
   assert.match(rooms, /onSaved\?\.\(\)/);
 });

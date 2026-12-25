@@ -311,7 +311,7 @@ function Basics({ P, admin, seed }) {
       {admin && (
         <Group>
           <NumberInput label={t('school.basics.grade_label')} description={t('school.basics.org_limit', { 값: org.limits.grades })} min={1} value={grade} onChange={setGrade} w={80} />
-          <NumberInput label={t('school.basics.count_label')} description={t('school.basics.class_no_hint', { 상한: org.limits.classNo })} error={countBad ? t('school.basics.count_range', { 하한: 1, 상한: CLASS_NO_CEIL }) : undefined} min={1} max={CLASS_NO_CEIL} step={1} allowDecimal={false} clampBehavior="none" value={count} onChange={(v) => { setCount(v); setError(''); }} w={80} />
+          <NumberInput label={t('school.basics.count_label')} description={t('school.basics.class_no_hint', { 상한: org.limits.classNo })} error={countBad ? t('school.basics.count_range', { 하한: 1, 상한: CLASS_NO_CEIL }) : undefined} min={1} max={CLASS_NO_CEIL} step={1} clampBehavior="none" value={count} onChange={(v) => { setCount(v); setError(''); }} w={80} />
           <Button mt={24} disabled={countBad} onClick={run(async () => { await api('POST', `${P}/classrooms/bulk`, { grade, count }); reloadC(); })}>{t('school.basics.make_button')}</Button>
           <Button mt={24} variant="default" color="red" onClick={shrink}>{t('school.class.shrink_button', gradeVar)}</Button>
         </Group>
