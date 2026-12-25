@@ -2,11 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Badge, Button, Group, MultiSelect, NumberInput, Select, Stack, Switch, Table, Tabs, Text, TextInput } from '@mantine/core';
 import { api } from '../api.js';
 import { buildTimes, rowsOf } from './periodTimes.js';
-import { numOfText } from './numberText.js';
+import { numOfText, intOutOfRange } from './numberText.js';
 import { makePeriodsSaver, gradePatch, timesPatch } from './periodsSave.js';
 import { hasSingles } from './gatherSwitch.js';
 import { onEnterDown } from './enterNext.js';
-import { GRADE_CEIL, periodsMax } from '../../../shared/periods.js';
+import { CLASS_NO_CEIL, GRADE_CEIL, periodsMax } from '../../../shared/periods.js';
 
 // 학교 기본 · 전담·비교과 · 시수표 · 고정·금지 · 규칙 수위 거부 없이 저장하고 알림만 띄운다.
 import { useOrgConfig } from '../orgConfig.js';
@@ -289,10 +289,11 @@ function Basics({ P, admin, seed }) {
     del(cascadeOpts(P, 'classroom', last.id, `${last.grade}-${last.class_no}반`, `${P}/classrooms/${last.id}`, { lead: t('school.class.shrink_lead'), onDone: reloadC })); // 문구-예외: 반 이름 꼴(236줄과 같다)
   };
   const run = (fn) => async () => { setError(''); try { await fn(); } catch (e) { setError(e.message); } };
+  const countBad = intOutOfRange(count, 1, CLASS_NO_CEIL); // 입력 단계 검사 — 서버 400 은 그대로 뒤에 있다
   const grades = cfg?.grades || {};
   const [saved, setSaved] = useState('');
   const saveP = useMemo(() => makePeriodsSaver(api, `${P}/school/periods`), [P]);
-  const doSave = (build) => { setSaved(t('school.basics.saving')); return saveP(build).then(() => { setSaved(t('school.basics.saved')); return reloadCfg(); }).catch((e) => { setSaved(''); throw e; }); };
+  const doSave = (build) => { setSaved(t('school.basics.saving')); return saveP(build).then(() => { setSaved(t('school.basics.saved')); setError(''); return reloadCfg(); }).catch((e) => { setSaved(''); throw e; }); };
   const setG = (g, patch) => doSave(gradePatch(g, patch));
   const saveTimes = (times) => doSave(timesPatch(times));
   const locked = !admin || !cfg; // 교시 설정을 못 받았으면 칸을 잠근다(빈 표에 적어 기존 설정을 덮지 않게)
@@ -310,8 +311,8 @@ function Basics({ P, admin, seed }) {
       {admin && (
         <Group>
           <NumberInput label={t('school.basics.grade_label')} description={t('school.basics.org_limit', { 값: org.limits.grades })} min={1} value={grade} onChange={setGrade} w={80} />
-          <NumberInput label={t('school.basics.count_label')} description={t('school.basics.class_no_hint', { 상한: org.limits.classNo })} min={1} value={count} onChange={setCount} w={80} />
-          <Button mt={24} onClick={run(async () => { await api('POST', `${P}/classrooms/bulk`, { grade, count }); reloadC(); })}>{t('school.basics.make_button')}</Button>
+          <NumberInput label={t('school.basics.count_label')} description={t('school.basics.class_no_hint', { 상한: org.limits.classNo })} error={countBad ? t('school.basics.count_range', { 하한: 1, 상한: CLASS_NO_CEIL }) : undefined} min={1} max={CLASS_NO_CEIL} step={1} allowDecimal={false} clampBehavior="none" value={count} onChange={(v) => { setCount(v); setError(''); }} w={80} />
+          <Button mt={24} disabled={countBad} onClick={run(async () => { await api('POST', `${P}/classrooms/bulk`, { grade, count }); reloadC(); })}>{t('school.basics.make_button')}</Button>
           <Button mt={24} variant="default" color="red" onClick={shrink}>{t('school.class.shrink_button', gradeVar)}</Button>
         </Group>
       )}
@@ -332,7 +333,7 @@ function Basics({ P, admin, seed }) {
       <Text size="sm" c="dimmed">{t('school.basics.lunch_note')}</Text>
       <TimesTable key={cfg ? 'ready' : 'wait'} n={maxP} times={cfg?.times} disabled={locked} onSave={(t) => run(() => saveTimes(t))()} />
       {delBox}
-      <SpecialRooms P={P} admin={admin} seed={seed} />
+      <SpecialRooms P={P} admin={admin} seed={seed} onSaved={() => setError('')} />
       <Subjects P={P} admin={admin} />
     </Stack>
   );

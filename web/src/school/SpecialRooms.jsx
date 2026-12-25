@@ -3,6 +3,7 @@ import { Alert, Badge, Button, Group, MultiSelect, NumberInput, Select, Stack, T
 import { api, roomRulesGet, roomRuleAdd, roomRulePatch, roomRuleDelete } from '../api.js';
 import { ruleBodies, ruleChange, ruleMissing, classesText, afterAdd } from './roomRuleInput.js';
 import { numOfText } from './numberText.js';
+import { intOutOfRange } from './numberText.js';
 import { CAPACITY_CEIL } from '../../../shared/periods.js';
 import { cascadeOpts, useDelete } from '../DeleteDialog.jsx';
 import { useConfirm } from '../Confirm.jsx';
@@ -26,7 +27,10 @@ function RoomRules({ P, admin, rooms }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false); // 호출이 도는 동안 더하기 단추 잠금(T-1694)
   const busyRef = useRef(false);
+  const [capDraft, setCapDraft] = useState({}); // 정원 칸에 적는 중인 값(방 id → 값) — 범위 밖이면 저장 전에 칸 아래 안내
+  const capBad = (id) => capDraft[id] !== undefined && intOutOfRange(capDraft[id], 0, CAPACITY_CEIL, true);
   const [failN, setFailN] = useState(0); // 실패 횟수 — 칸 key 에 섞어 서버 값으로 다시 세운다
+  useEffect(() => { setCapDraft({}); }, [failN]); // 실패해 서버 값으로 칸이 다시 서면 적던 값도 버린다
   // 읽기가 겹치면(연달아 더하기) 늦게 떠난 읽기만 반영한다 — 먼저 떠난 읽기가 늦게 와서 새 줄을 가리지 않게
   const seq = useRef(0);
   const load = () => {
@@ -40,7 +44,7 @@ function RoomRules({ P, admin, rooms }) {
   const run = (fn) => async () => {
     if (busyRef.current) return;
     busyRef.current = true; setBusy(true); setError(''); setNotes([]);
-    try { setNotes(warnTexts(await fn())); await load(); } catch (e) { setFailN((n) => n + 1); await load(); setError(e.message); } finally { busyRef.current = false; setBusy(false); }
+    try { setNotes(warnTexts(await fn())); setCapDraft({}); onSaved?.(); await load(); } catch (e) { setFailN((n) => n + 1); await load(); setError(e.message); } finally { busyRef.current = false; setBusy(false); }
   };
   const badNote = (key) => {
     if (key === 'grade_one') { setNotes([t('school.room.rule_grade_one')]); return; }
@@ -117,7 +121,7 @@ function RoomRules({ P, admin, rooms }) {
 }
 
 // 학교 기본 › 특별실(정원 고치기) · 특별실 묶음(만들기·이름·방 고르기·지우기)
-export default function SpecialRooms({ P, admin, seed }) {
+export default function SpecialRooms({ P, admin, seed, onSaved }) {
   const [rooms, setRooms] = useState(null);
   const [groups, setGroups] = useState(null);
   const [room, setRoom] = useState({ name: '', purpose: PURPOSES[0] });
@@ -136,7 +140,7 @@ export default function SpecialRooms({ P, admin, seed }) {
   const run = (fn) => async () => {
     if (busyRef.current) return;
     busyRef.current = true; setBusy(true); setError(''); setNotes([]);
-    try { setNotes(warnTexts(await fn())); await load(); } catch (e) { setFailN((n) => n + 1); await load(); setError(e.message); } finally { busyRef.current = false; setBusy(false); }
+    try { setNotes(warnTexts(await fn())); setCapDraft({}); onSaved?.(); await load(); } catch (e) { setFailN((n) => n + 1); await load(); setError(e.message); } finally { busyRef.current = false; setBusy(false); }
   };
   const capLabel = (r) => t('school.room.capacity_label', { 이름: r.name }); // 문구-예외: 문구 변수 이름
   const capShow = (r) => t('school.room.capacity_show', { 정원: r.capacity }); // 문구-예외: 문구 변수 이름
@@ -156,8 +160,8 @@ export default function SpecialRooms({ P, admin, seed }) {
           <Text size="sm">{r.name}</Text>
           <Badge variant="light">{r.purpose}</Badge>
           {admin ? (
-            <NumberInput aria-label={capLabel(r)} placeholder={t('school.room.capacity_ph')} min={0} max={CAPACITY_CEIL} allowDecimal={false} key={`${r.id}:cap:${r.capacity ?? ''}:${failN}`} defaultValue={r.capacity ?? ''}
-              onBlur={(e) => { const v = numOfText(e.currentTarget.value); if (v !== (r.capacity ?? null)) run(() => api('PATCH', `${P}/special-rooms/${r.id}`, { capacity: v }))(); }} w={150} prefix={t('school.room.capacity_prefix')} />
+            <NumberInput aria-label={capLabel(r)} placeholder={t('school.room.capacity_ph')} min={0} max={CAPACITY_CEIL} step={1} allowDecimal={false} clampBehavior="none" error={capBad(r.id) ? t('school.room.capacity_range', { 하한: 0, 상한: CAPACITY_CEIL }) : undefined} onChange={(v) => setCapDraft((d) => ({ ...d, [r.id]: v }))} key={`${r.id}:cap:${r.capacity ?? ''}:${failN}`} defaultValue={r.capacity ?? ''}
+              onBlur={(e) => { if (capBad(r.id)) return; const v = numOfText(e.currentTarget.value); if (v !== (r.capacity ?? null)) run(() => api('PATCH', `${P}/special-rooms/${r.id}`, { capacity: v }))(); }} w={150} prefix={t('school.room.capacity_prefix')} />
           ) : (r.capacity ? <Text size="sm">{capShow(r)}</Text> : null)}
           {admin && <Button size="compact-xs" variant="subtle" color="red" onClick={() => del(cascadeOpts(P, 'special_room', r.id, r.name, `${P}/special-rooms/${r.id}`, { lead: t('school.room.delete_lead'), onDone: load }))}>{t('school.room.delete_button')}</Button>}
         </Group>

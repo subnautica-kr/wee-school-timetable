@@ -5,3 +5,10 @@ export function numOfText(text) {
   const m = /-?\d+/.exec(String(text ?? ''));
   return m ? Number(m[0]) : null;
 }
+
+// 순수: 칸 값(숫자·글자·빈 값)이 [min, max] 안의 정수인가. 빈 값은 allowEmpty 일 때만 통과 — 저장 전 입력 단계 검사(T-1719). 서버 검사는 따로 그대로 있다.
+export function intOutOfRange(v, min, max, allowEmpty = false) {
+  if (v === '' || v === null || v === undefined) return !allowEmpty;
+  const n = typeof v === 'number' ? v : Number(String(v).trim());
+  return !Number.isInteger(n) || n < min || n > max;
+}
