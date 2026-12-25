@@ -11,8 +11,9 @@ export function teacherNames(cell, list, inactive = [], mark = '') {
     const a = (list || []).find((x) => same(x.id, id));
     if (a) return a.name;
     const b = (inactive || []).find((x) => same(x.id, id));
-    return b ? (mark ? `${b.name} (${mark})` : b.name) : undefined;
-  }).filter(Boolean);
+    // 어느 목록에도 없으면(지워진 계정 등) 빼지 않고 「선생님」 자리표시를 남겨 칸의 교사 수가 보이게 한다
+    return b ? (mark ? `${b.name} (${mark})` : b.name) : t('grid.second.teacher');
+  });
 }
 
 // 이 칸(같은 요일·교시)에 고른 교사가 다른 반 칸에 이미 들어 있나 — 막지 않고 알리기 위한 목록.

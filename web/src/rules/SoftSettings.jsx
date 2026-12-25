@@ -10,11 +10,13 @@ import { OPTION_SPEC, PARAM_SPEC, extraFrom, extraToWeights } from './extra.js';
 // 기본값은 soft.js 상수다. 여기서 바꾼 것만 서버(org.soft_weights)에 저장한다.
 import { useOrgConfig } from '../orgConfig.js';
 import T, { t } from '../T.jsx';
+import { useConfirm } from '../Confirm.jsx';
+import { liveText } from '../../../shared/text/index.js';
 import { featureOn } from '../features.js';
 import { routeHash } from '../tabRoute.js';
 // 묶음·요일 배치 고르개: 값은 저장 값(soft.js 상수), 보이는 글은 문구 키
-const BAND_LABEL = { [BAND.MUST]: t('rules.band.must'), [BAND.IMPORTANT]: t('rules.band.important'), [BAND.PREFER]: t('rules.band.prefer') };
-const BAND_OPTS = BANDS.map((b) => ({ value: b, label: BAND_LABEL[b] }));
+const BAND_LABEL = liveText(() => ({ [BAND.MUST]: t('rules.band.must'), [BAND.IMPORTANT]: t('rules.band.important'), [BAND.PREFER]: t('rules.band.prefer') }));
+const BAND_OPTS = liveText(() => BANDS.map((b) => ({ value: b, label: BAND_LABEL[b] })));
 // 세기 막대: 칸 셋 중 채운 칸 수(강하게 3 · 보통 2 · 약하게 1). 글자 없는 그림이라 읽기 프로그램에는 숨기고 낱말이 말한다.
 const BAND_FILL = { [BAND.MUST]: 3, [BAND.IMPORTANT]: 2, [BAND.PREFER]: 1 };
 export function BandBar({ band }) {
@@ -31,7 +33,7 @@ const PER_TEACHER_PARAM = new Set(['maxConsec', 'maxPerDay']); // 선생님마�
 const PER_TEACHER_OPTION = new Set(['oneSubjectDay']);
 const RouteLink = ({ to, k }) => <Anchor size="xs" href={routeHash(to)}>{t(k)}</Anchor>;
 const PerTeacherHint = () => <Text component="span" size="xs" c="dimmed">{t('rules.detail.per_teacher_pre')}<RouteLink to={['roster']} k="rules.detail.per_teacher_link" /></Text>;
-const DAY_MODE_OPTS = [{ value: DAY_MODE.SPREAD, label: t('rules.day_mode.spread') }, { value: DAY_MODE.PACK, label: t('rules.day_mode.pack') }];
+const DAY_MODE_OPTS = liveText(() => [{ value: DAY_MODE.SPREAD, label: t('rules.day_mode.spread') }, { value: DAY_MODE.PACK, label: t('rules.day_mode.pack') }]);
 
 export default function SoftSettings({ P }) {
   const { features } = useOrgConfig(P);
@@ -42,6 +44,8 @@ export default function SoftSettings({ P }) {
   const [small, setSmall] = useState(null);
   const [extra, setExtra] = useState({ params: {}, options: {}, avoid: {} });
   const [msg, setMsg] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [ask, confirmBox] = useConfirm();
   const load = useCallback(async () => {
     try {
       const [sw, su, cl, sm] = await Promise.all([api('GET', `${P}/soft-weights`), api('GET', `${P}/subjects`), api('GET', `${P}/classrooms`), api('GET', `${P}/small-school`)]);
@@ -51,12 +55,13 @@ export default function SoftSettings({ P }) {
     } catch (e) { setMsg({ color: 'red', text: e.message }); }
   }, [P]);
   useEffect(() => { load(); }, [load]);
-  const run = (fn, ok) => async () => { setMsg(null); try { await fn(); setMsg({ color: 'green', text: ok }); } catch (e) { setMsg({ color: 'red', text: e.message }); } };
+  const run = (fn, ok) => async () => { setMsg(null); setBusy(true); try { await fn(); setMsg({ color: 'green', text: ok }); } catch (e) { setMsg({ color: 'red', text: e.message }); } finally { setBusy(false); } };
   if (!w || !small) return msg ? <Alert color="red">{msg.text}</Alert> : null;
 
   const setParam = (k, v) => setExtra({ ...extra, params: { ...extra.params, [k]: v } });
   const saveW = run(async () => { await api('PUT', `${P}/soft-weights`, { weights: { ...diffFromDefault(w), ...extraToWeights(extra) } }); }, t('rules.weights.saved'));
-  const resetW = run(async () => { await api('PUT', `${P}/soft-weights`, { weights: extraToWeights(extra) }); setW(resolveWeights({})); }, t('rules.weights.reset_done'));
+  const resetNow = run(async () => { await api('PUT', `${P}/soft-weights`, { weights: extraToWeights(extra) }); setW(resolveWeights({})); }, t('rules.weights.reset_done'));
+  const resetW = async () => { if (await ask(t('rules.weights.reset_ask'))) await resetNow(); };
   const saveSmall = run(async () => { setSmall(await api('PUT', `${P}/small-school`, { ...small, combined: combined.filter((c) => c.classroom_ids.length >= 2) })); }, t('rules.small.saved'));
   const subjOpt = subjects.map((s) => ({ value: String(s.id), label: s.name }));
   const classOpt = classes.map((c) => ({ value: String(c.id), label: `${c.grade}-${c.class_no}` }));
@@ -65,6 +70,7 @@ export default function SoftSettings({ P }) {
 
   return (
     <Stack>
+      {confirmBox}
       {msg && <Alert color={msg.color} withCloseButton onClose={() => setMsg(null)}>{msg.text}</Alert>}
       {softOn && <>
       <Card withBorder>
@@ -78,7 +84,7 @@ export default function SoftSettings({ P }) {
             </Table.Tr>
           ))}
         </Table.Tbody></Table>
-        <Group mt="sm"><Button onClick={saveW}>{t('rules.weights.save')}</Button><Button variant="default" onClick={resetW}>{t('rules.weights.reset')}</Button></Group>
+        <Group mt="sm"><Button loading={busy} onClick={saveW}>{t('rules.weights.save')}</Button><Button variant="default" disabled={busy} onClick={resetW}>{t('rules.weights.reset')}</Button></Group>
       </Card>
 
       <Card withBorder>
@@ -96,7 +102,7 @@ export default function SoftSettings({ P }) {
         ))}
         <Text size="sm" mt="md" data-testid="soft-avoid-moved">{t('rules.detail.avoid_moved_pre')}<RouteLink to={['school', 'pins']} k="rules.detail.avoid_moved_link" /></Text>
         <Text size="sm" mt="xs" data-testid="soft-tier-moved">{t('rules.detail.tier_moved_pre')}<RouteLink to={['roster']} k="rules.detail.tier_moved_link" /></Text>
-        <Group mt="sm"><Button onClick={saveW}>{t('rules.detail.save')}</Button></Group>
+        <Group mt="sm"><Button loading={busy} onClick={saveW}>{t('rules.detail.save')}</Button></Group>
       </Card>
 
       </>}
@@ -117,7 +123,7 @@ export default function SoftSettings({ P }) {
         ))}
         <Group mt="sm">
           <Button variant="default" onClick={() => setSmall({ ...small, combined: [...combined, { name: newGroupName(combined.length + 1), classroom_ids: [] }] })}>{t('rules.small.add')}</Button>
-          <Button onClick={saveSmall}>{t('rules.small.save')}</Button>
+          <Button loading={busy} onClick={saveSmall}>{t('rules.small.save')}</Button>
         </Group>
         <Text size="xs" c="dimmed" mt="xs">{t('rules.small.save_hint')}</Text>
       </Card>}

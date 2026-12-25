@@ -20,7 +20,7 @@ test('칸 이름 — 재직 아닌 선생님은 「이름 (담당 비었음)」,
   assert.equal(mark, '담당 비었음');
   assert.deepEqual(teacherNames({ membership_id: 9 }, teachers, inactive, mark), ['휴직자 (담당 비었음)']);
   assert.deepEqual(teacherNames({ membership_id: 1, second_membership_id: 9 }, teachers, inactive, mark), ['가', '휴직자 (담당 비었음)']);
-  assert.deepEqual(teacherNames({ membership_id: 9 }, teachers), []); // 예전 호출은 그대로
+  assert.deepEqual(teacherNames({ membership_id: 9 }, teachers), [t('grid.second.teacher')]); // 어느 목록에도 없으면 자리표시(T-1749)
 });
 
 test('고르는 목록 — 현재 값이 재직 아닌 선생님일 때만 비활성 항목 하나, 그 밖엔 그대로', () => {

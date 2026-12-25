@@ -50,7 +50,7 @@ test('규칙 방 표시 — 직접 고른 방·묶음이 있거나 규칙이 없
   assert.equal(ruleRoomName({ room_group_id: 9, rule_source: 'rule', rule_room: 1 }, rooms), null);
   assert.equal(ruleRoomName({ rule_source: null, rule_room: null }, rooms), null);
   assert.equal(ruleRoomName({}, rooms), null);
-  assert.equal(ruleRoomName({ rule_source: 'rule', rule_room: 99 }, rooms), '#99');
+  assert.equal(ruleRoomName({ rule_source: 'rule', rule_room: 99 }, rooms), t('school.room.name_gone'));
 });
 
 test('새 문구 — 특별실 낱말이 풀려 나온다', () => {
@@ -103,4 +103,12 @@ test('더하기 빈 칸 — 방·교과 중 빈 칸을 알려 준다(T-1410w)', 
   assert.deepEqual(ruleMissing({ room: '', subject: '7' }), { room: true, subject: false });
   assert.equal(ruleMissing({ room: '5', subject: '7' }), null);
   assert.equal(ruleBodies({ room: '', subject: '7' }).bad, 'room');
+});
+
+test('학년 칸 — 고치기 줄도 「3학년」을 받고 상한 넘는 학년은 두 길 모두 잘못(T-1749)', () => {
+  const r = { grade: 4, classes: null, hours: 2 };
+  assert.deepEqual(ruleChange(r, 'grade', '3학년').body, { grade: 3 });
+  assert.equal(ruleChange(r, 'grade', '99').bad, 'grade');
+  assert.equal(ruleBody({ room: '1', subject: '1', grade: '99', classes: '', hours: '' }).bad, 'grade');
+  assert.deepEqual(ruleBody({ room: '1', subject: '1', grade: '3학년', classes: '', hours: '' }).body.grade, 3);
 });

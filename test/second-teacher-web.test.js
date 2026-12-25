@@ -38,3 +38,7 @@ test('생성 알림 second_block 문구 — 모르는 코드·없음은 빈 목�
   assert.deepEqual(genNoteTexts({ warnings: [{ rule: 'x' }], alerts: [{ code: 'second_block' }] }), []);
   assert.deepEqual(genNoteTexts(undefined), []);
 });
+
+test('어느 목록에도 없는 교사는 빠지지 않고 자리표시로 남는다(T-1749)', () => {
+  assert.deepEqual(teacherNames({ membership_id: 1, second_membership_id: 77 }, [{ id: 1, name: '가' }]), ['가', '선생님']);
+});
