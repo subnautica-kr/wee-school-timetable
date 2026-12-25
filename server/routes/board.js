@@ -10,13 +10,14 @@ import { audit } from '../audit.js';
 import { fail } from '../fail.js';
 import { notify } from '../notify.js';
 import { t } from '../../shared/text/index.js';
+import { BOARD_KIND, BOARD_VISIBILITY, BOARD_STAGE } from '../../shared/codes.js';
 
 // 도움·요청(요청 보드) 서버 — 기관 경로가 아니라 /api/board 다(총괄관리자는 기관 경로에서 404 라서).
 // 글쓴이 이름·번호는 응답에 싣지 않는다 — 학교 이름과 mine(내 글인가)만.
 // 보는 사람: 글쓴이 본인(늘) · 공개 범위가 허락한 쪽(아래 VIS).
-const KINDS = ['bug', 'usability', 'feature', 'question'];
-const VISIBILITIES = ['org_admins', 'sysadmin', 'org_and_sysadmin', 'public'];
-const STAGES = ['received', 'reviewing', 'working', 'done', 'hold'];
+const KINDS = Object.values(BOARD_KIND);
+const VISIBILITIES = Object.values(BOARD_VISIBILITY);
+const STAGES = Object.values(BOARD_STAGE);
 const SYS = ROLES[0]; // 시스템관리자
 const ADMIN = ROLES[1]; // 기관관리자
 
@@ -246,7 +247,7 @@ export function boardRouter(pool) {
     );
     const { orgId, authorId, ...head } = show(post);
     res.json({
-      post: { ...head, canManage: mayManage(w, post), canStage: w.sys || (mayManage(w, post) && post.visibility === 'org_admins'), canReply: mayReply(w, post) },
+      post: { ...head, canManage: mayManage(w, post), canStage: w.sys || (mayManage(w, post) && post.visibility === BOARD_VISIBILITY.ORG_ADMINS), canReply: mayReply(w, post) },
       comments: cm.rows.map((c) => ({ ...c, id: Number(c.id) })),
       grouped: kids.rows.map((k) => ({ ...k, id: Number(k.id) })),
       attachments: att.rows.map((a) => ({ ...a, id: Number(a.id) })),
@@ -267,8 +268,8 @@ export function boardRouter(pool) {
     const postId = Number(ins.rows[0].id);
     if (d.errorReportId) await pool.query(`UPDATE error_report SET board_post_id = $2 WHERE id = $1 AND user_id = $3 AND board_post_id IS NULL`, [d.errorReportId, postId, w.uid]);
     const text = t('board.notify.new_post', { 제목: d.title });
-    if (d.visibility !== 'org_admins') await notify(pool, { sysadmin: true, kind: 'board.new_post', text, link: `board:${postId}` });
-    if (d.visibility !== 'sysadmin') await notify(pool, { orgId: w.orgId, kind: 'board.new_post', text, link: `board:${postId}` });
+    if (d.visibility !== BOARD_VISIBILITY.ORG_ADMINS) await notify(pool, { sysadmin: true, kind: 'board.new_post', text, link: `board:${postId}` });
+    if (d.visibility !== BOARD_VISIBILITY.SYSADMIN) await notify(pool, { orgId: w.orgId, kind: 'board.new_post', text, link: `board:${postId}` });
     await audit(pool, { orgId: w.orgId, userId: w.uid, action: 'board.post', table: 'board_post', rowId: postId, after: { kind: d.kind, visibility: d.visibility } });
     res.status(201).json({ id: postId });
   }));
@@ -291,8 +292,8 @@ export function boardRouter(pool) {
       // 글쓴이 본인이 답했으면 공개 범위대로 관리 쪽에 알린다(새 글 알림과 같은 갈림)
       const text = t('board.notify.author_reply', { 제목: post.title });
       const link = `board:${pid.data}`;
-      if (post.visibility !== 'org_admins') await notify(pool, { sysadmin: true, kind: 'board.author_reply', text, link });
-      if (post.visibility !== 'sysadmin') await notify(pool, { orgId: post.orgId, kind: 'board.author_reply', text, link });
+      if (post.visibility !== BOARD_VISIBILITY.ORG_ADMINS) await notify(pool, { sysadmin: true, kind: 'board.author_reply', text, link });
+      if (post.visibility !== BOARD_VISIBILITY.SYSADMIN) await notify(pool, { orgId: post.orgId, kind: 'board.author_reply', text, link });
     }
     await audit(pool, { orgId: w.orgId, userId: w.uid, action: 'board.reply', table: 'board_post', rowId: pid.data });
     res.status(201).json({ id: Number(ins.rows[0].id) });
@@ -307,7 +308,7 @@ export function boardRouter(pool) {
     const w = who(req);
     const post = await findVisible(pool, w, pid.data);
     if (!post) return missing(res);
-    const ok = w.sys || (mayManage(w, post) && post.visibility === 'org_admins' && can(req.session.role, 'board.stage'));
+    const ok = w.sys || (mayManage(w, post) && post.visibility === BOARD_VISIBILITY.ORG_ADMINS && can(req.session.role, 'board.stage'));
     if (!ok) return fail(res, 403, 'board.err.stage_sysadmin');
     await pool.query(`UPDATE board_post SET stage = $2, updated_at = now() WHERE id = $1`, [pid.data, p.data.stage]);
     if (post.authorId != null && String(post.authorId) !== String(w.uid)) {
@@ -379,12 +380,12 @@ export function boardRouter(pool) {
     const post = await findVisible(pool, w, pid.data);
     if (!post) return missing(res);
     if (!w.admin || !mayManage(w, post)) return fail(res, 403, 'board.err.own_school_only');
-    if (post.visibility !== 'org_admins') return fail(res, 409, 'board.err.raise_only_admins');
-    await pool.query(`UPDATE board_post SET visibility = 'org_and_sysadmin', updated_at = now() WHERE id = $1`, [pid.data]);
+    if (post.visibility !== BOARD_VISIBILITY.ORG_ADMINS) return fail(res, 409, 'board.err.raise_only_admins');
+    await pool.query(`UPDATE board_post SET visibility = $2, updated_at = now() WHERE id = $1`, [pid.data, BOARD_VISIBILITY.ORG_AND_SYSADMIN]);
     if (post.authorId != null) await notify(pool, { userId: Number(post.authorId), orgId: post.orgId, kind: 'board.raised', text: t('board.notify.raised', { 제목: post.title }), link: `board:${pid.data}` });
     await notify(pool, { sysadmin: true, kind: 'board.raised', text: t('board.notify.raised_sys', { 제목: post.title }), link: `board:${pid.data}` });
-    await audit(pool, { orgId: w.orgId, userId: w.uid, action: 'board.raise', table: 'board_post', rowId: pid.data, before: { visibility: 'org_admins' }, after: { visibility: 'org_and_sysadmin' } });
-    res.json({ ok: true, visibility: 'org_and_sysadmin' });
+    await audit(pool, { orgId: w.orgId, userId: w.uid, action: 'board.raise', table: 'board_post', rowId: pid.data, before: { visibility: BOARD_VISIBILITY.ORG_ADMINS }, after: { visibility: BOARD_VISIBILITY.ORG_AND_SYSADMIN } });
+    res.json({ ok: true, visibility: BOARD_VISIBILITY.ORG_AND_SYSADMIN });
   }));
 
   // 첨부 올리기 — 글쓴이 본인만 · 본문은 파일 바이트 그대로(?name=파일이름) · 크기·꼴을 바로 거른다 · DB 안에 압축해 둔다
