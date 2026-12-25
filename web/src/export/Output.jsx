@@ -7,6 +7,7 @@ import { t, valueName } from '../T.jsx';
 import { OUT_TAB_FEATURE, visibleTabs } from '../features.js';
 import SetupLink from '../school/SetupLink.jsx';
 import { PickFile } from '../school/SchoolSetup.jsx';
+import { saveBlob } from '../download.js';
 
 // 출력 — 내려받기(PDF·엑셀·HWPX) · 급식 벽시계 · 반 비교 · 담임 과목 올리기
 export default function Output({ P, admin, onGoSetup }) {
@@ -62,11 +63,7 @@ async function download(path, fallback) {
   const res = await fetch(`/api${path}`, { credentials: 'same-origin' });
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || t('output.screen_down.fail'));
   const m = /filename\*=UTF-8''([^;]+)/.exec(res.headers.get('content-disposition') || '');
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(await res.blob());
-  a.download = m ? decodeURIComponent(m[1]) : fallback;
-  a.click();
-  URL.revokeObjectURL(a.href);
+  saveBlob(await res.blob(), m ? decodeURIComponent(m[1]) : fallback);
 }
 
 function Download({ P, admin }) {

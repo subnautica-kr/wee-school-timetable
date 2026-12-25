@@ -5,6 +5,7 @@ import { t } from '../T.jsx';
 import { PickFile, WidePanel } from './SchoolSetup.jsx';
 import { pairText } from '../../../shared/sameName.js';
 import RecentExcel from './RecentExcel.jsx';
+import { saveBlob } from '../download.js';
 
 const undoneText = (r) => [t('school.wizard_msg.undone'), r?.notice].filter(Boolean).join(' '); // 반쯤 되돌렸으면 서버가 notice 로 까닭을 준다(T-1674)
 
@@ -15,11 +16,7 @@ const undoneText = (r) => [t('school.wizard_msg.undone'), r?.notice].filter(Bool
 async function download(path, fallback) {
   const res = await fetch(`/api${path}`, { credentials: 'same-origin' });
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || t('school.load_upload.download_fail'));
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(await res.blob());
-  a.download = fallback;
-  a.click();
-  URL.revokeObjectURL(a.href);
+  saveBlob(await res.blob(), fallback);
 }
 
 const NOWRAP = { whiteSpace: 'nowrap' }; // 「4시수」·「연강」·「1-1」 이 칸 안에서 줄바꿈으로 잘리지 않게(T-1492 ㉕) — 좁으면 표 안에서만 가로로 민다
