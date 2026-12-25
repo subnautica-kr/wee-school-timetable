@@ -96,6 +96,20 @@ test('연락처: 승인 대기·연결 해제 화면은 닿은 학교 연락처�
   assert.deepEqual((await (await f.admin(A)).call('GET', '/api/signup/contacts')).json, {}, '공개 길목은 총괄 것만(지금은 비어)');
 });
 
+test('지워진 학교: 승인 대기 화면이 그 학교 이름·연락처를 안 보이고 대기 없음으로 돌려준다', { skip: !HAS_DB && 'DB 없음 — 건너뜀' }, async (t) => {
+  const f = await boot(t);
+  const A = await f.mkOrg('가', { contact: '내선 111' });
+  await f.setSuper(null);
+  const c = await f.waiting(A, 'pending_approval');
+  assert.equal((await c.call('GET', '/api/signup/pending')).json.pending.orgName, `${f.tag}-가`, '지우기 전엔 보인다');
+  await f.pool.query(`UPDATE org SET deleted_at = now() WHERE id = $1`, [A]);
+  const p = (await c.call('GET', '/api/signup/pending')).json;
+  assert.equal(p.pending, null);
+  assert.equal(p.noOrg, 'none');
+  assert.deepEqual(p.contacts, {});
+  assert.ok(!JSON.stringify(p).includes(f.tag), '지워진 학교 이름이 안 샌다');
+});
+
 test('연락처 칸: 기관 관리자가 적고 고친다 · 100자 넘으면 400 · 권유 표시 기록은 밖에서 못 쓴다', { skip: !HAS_DB && 'DB 없음 — 건너뜀' }, async (t) => {
   const f = await boot(t);
   const A = await f.mkOrg('가');
