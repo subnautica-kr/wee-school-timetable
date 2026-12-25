@@ -10,6 +10,7 @@ import Roster from './Roster.jsx';
 import Approve from './Approve.jsx';
 import MyOrg from './MyOrg.jsx';
 import AuditLog from './AuditLog.jsx';
+import ErrorReports from './ErrorReports.jsx';
 import SchoolPage from '../school/SchoolPage.jsx';
 import Grid from '../grid/Grid.jsx';
 import Mine from '../grid/Mine.jsx';
@@ -208,7 +209,7 @@ export default function Screens({ user, onLogout, onUser }) {
   const [rev, setRev] = useState(0); // 「안내 다시 보기」 — 메뉴 화면을 새로 그려 카드를 다시 띄운다
   const [sysSeen, setSysSeen] = useState(readSeenVersion); // 시스템 관리자 「내 정보」 의 새 기능 점
   const sysNew = hasNewVersion(sysSeen, __APP_VERSION__);
-  const [sysTab, setSysTab] = useTabRoute([], ['orgs', 'audit', 'me'], 'orgs'); // 시스템 관리자 탭도 주소 해시에 — #/audit
+  const [sysTab, setSysTab] = useTabRoute([], ['orgs', 'audit', 'errors', 'me'], 'orgs'); // 시스템 관리자 탭도 주소 해시에 — #/audit · #/errors
   useEffect(() => onSeenVersion(() => setSysSeen(readSeenVersion())), []);
   useEffect(() => {
     if (!user.mustChange) api('GET', '/auth/memberships').then((r) => setMems(r.items)).catch(() => setMems([]));
@@ -228,10 +229,12 @@ export default function Screens({ user, onLogout, onUser }) {
         <Tabs.List mb="md" mr={phone ? 0 : 'md'} className={phone ? 'app-tabs-scroll' : undefined}>
           <Tabs.Tab value="orgs">{t('admin.screens.tab_orgs')}</Tabs.Tab>
           <Tabs.Tab value="audit">{t('admin.screens.tab_audit')}</Tabs.Tab>
+          <Tabs.Tab value="errors">{t('admin.screens.tab_errors')}</Tabs.Tab>
           <Tabs.Tab value="me">{t('admin.screens.tab_me')}{sysNew && <span data-testid="new-dot" aria-label={t('admin.screens.new_feature')} style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: 'var(--mantine-color-red-6)', marginLeft: 6 }} />}</Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="orgs"><AdminOrgs /></Tabs.Panel>
         <Tabs.Panel value="audit"><AuditLog /></Tabs.Panel>
+        <Tabs.Panel value="errors"><ErrorReports /></Tabs.Panel>
         <Tabs.Panel value="me"><ChangePassword onDone={onUser} /><VersionHistory isNew={sysNew} /></Tabs.Panel>
       </Tabs>
     );

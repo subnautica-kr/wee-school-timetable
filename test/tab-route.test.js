@@ -132,3 +132,7 @@ test('탭 주소: 윗 탭이 맞고 값이 허용 목록에 있을 때만 그 �
   assert.equal(tabAt(['sub', 'free'], ['rooms'], ok, 'book'), 'book'); // 윗 탭이 다름
   assert.equal(tabAt(['audit'], [], ['orgs', 'audit'], 'orgs'), 'audit'); // 윗 탭 없음 — 첫 칸이 탭
 });
+
+test('탭 주소: 총괄관리자 오류 기록 탭은 #/errors 로 열린다 (T-1625)', () => {
+  assert.equal(tabAt(parseRoute('#/errors'), [], ['orgs', 'audit', 'errors', 'me'], 'orgs'), 'errors');
+});
