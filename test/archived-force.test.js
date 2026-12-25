@@ -23,11 +23,15 @@ test('보관 학기: 휴지통 되살리기 · 학기 비우기는 되묻고 for
   const ns = await c.call('POST', `${P}/terms/new-semester`, { confirm: true });
   assert.equal(ns.status, 200);
 
-  // 보관 학기의 반을 force 로 지움 → 감사 기록에 force 가 남는다
-  const del = await c.call('DELETE', `${P}/classrooms/${oldCls.id}?force=1`);
+  // 보관 학기의 반은 force 여도 지우기 거절(T-1678) — 되묻기 대신 바로 409
+  const noDel = await c.call('DELETE', `${P}/classrooms/${oldCls.id}?force=1`);
+  assert.equal(noDel.status, 409);
+  assert.notEqual(noDel.json.needConfirm, true);
+  // 보관 학기의 시간표를 force 로 지움 → 감사 기록에 force 가 남는다
+  const del = await c.call('DELETE', `${P}/timetables/${A.tt}?force=1`);
   assert.equal(del.status, 200, JSON.stringify(del.json));
-  const auditRows = await q(`SELECT action, after FROM audit_log WHERE org_id = $1 AND action IN ('classroom.delete','archived.force_edit') ORDER BY id`, [f.orgA]);
-  assert.ok(auditRows.some((r) => r.action === 'classroom.delete' && r.after?.force === true), '지우기 감사에 force');
+  const auditRows = await q(`SELECT action, after FROM audit_log WHERE org_id = $1 AND action IN ('timetable.delete','archived.force_edit') ORDER BY id`, [f.orgA]);
+  assert.ok(auditRows.some((r) => r.action === 'timetable.delete' && r.after?.force === true), '지우기 감사에 force');
   assert.ok(auditRows.some((r) => r.action === 'archived.force_edit'), '미들웨어 감사');
 
   // 휴지통 되살리기: 보관 학기면 되묻는다
