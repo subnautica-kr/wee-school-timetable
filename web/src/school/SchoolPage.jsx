@@ -178,6 +178,7 @@ function Semester({ P, admin, term, classes, onDone }) {
   const [terms, , termsErr] = useLoad(`${P}/terms`);
   const [ov, setOv] = useState(null);
   const [err, setErr] = useState('');
+  const [msg, setMsg] = useState(''); // 지난 학기 가져오기 결과 알림
   const [ask, confirmBox] = useConfirm();
   const start = async () => {
     setErr('');
@@ -201,9 +202,10 @@ function Semester({ P, admin, term, classes, onDone }) {
     <Stack gap="xs">
       {confirmBox}
       <Err e={err || termsErr} />
+      {msg && <Alert color="blue" withCloseButton onClose={() => setMsg('')} data-testid="import-prev-msg">{msg}</Alert>}
       <Group>
         {admin && <Button color="gray" variant="default" onClick={start}>{t('school.semester.start')}</Button>}
-        {admin && (terms || []).length > 1 && <Button variant="default" onClick={async () => { setErr(''); try { await api('POST', `${P}/terms/import-previous`, {}); onDone(); } catch (e) { setErr(e.message); } }}>{t('school.semester.import_prev')}</Button>}
+        {admin && (terms || []).length > 1 && <Button variant="default" onClick={async () => { setErr(''); setMsg(''); try { const r = await api('POST', `${P}/terms/import-previous`, {}); const n = (r?.classrooms || 0) + (r?.loads || 0) + (r?.pins || 0); setMsg(n ? t('school.semester.import_done', { 반: r.classrooms || 0, 시수: r.loads || 0, 고정: r.pins || 0 }) : t('school.semester.import_none')); onDone(); } catch (e) { setErr(e.message); } }}>{t('school.semester.import_prev')}</Button>}
         <Select placeholder={t('school.semester.view_ph')} clearable w={200} onChange={view}
           data={(terms || []).filter((tm) => tm.id !== term?.id).map((tm) => ({ value: String(tm.id), label: t('school.semester.term_label', { 년: tm.year, 학기: tm.semester, 상태: termStatus(tm) }) }))} />
       </Group>
@@ -340,6 +342,7 @@ function Specialists({ P, admin }) {
   return (
     <Stack>
       <Err e={err} />
+      {rows && rows.length === 0 && <Text size="sm" c="dimmed" data-testid="spec-empty">{t('school.tabs.spec_empty')}</Text>}
       <Table><Table.Tbody>
         {(rows || []).map((r) => (
           <Table.Tr key={r.membership_id}>
@@ -570,6 +573,7 @@ function Pins({ P, admin, kind }) {
       <Err e={err || error || e1 || e2 || e3 || e4} />
       {admin && <Group><Button variant="light" size="xs" onClick={() => setGridOpen((v) => !v)} data-testid="pin-grid-toggle">{t(gridOpen ? 'school.pin.grid_close' : 'school.pin.grid_open')}</Button></Group>}
       {admin && gridOpen && <PinGrid P={P} kind={kind} onChanged={reload} />}
+      {pins && pins.length === 0 && <Text size="sm" c="dimmed" data-testid="pins-empty">{t('school.pin.empty')}</Text>}
       {(pins || []).map((p) => (
         <Group key={p.id}>
           <Badge color={p.kind === PIN.FIX ? 'blue' : 'gray'}>{valueName('pin.kind', p.kind)}</Badge>
@@ -648,6 +652,8 @@ export default function SchoolPage({ user, goTab, focus, setupGo }) {
     goTab?.(OUTER[k]);
   };
   return (
+    <>
+    {!admin && on.length === 0 && <Alert color="gray" data-testid="school-no-feature">{t('school.tabs.no_feature')}</Alert>}
     <Tabs key={cur === 'setup' ? 'setup' : on[0]} value={cur} onChange={(v) => setTab(v)} keepMounted={false}>
       <Tabs.List>
         {admin && <Tabs.Tab value="setup">{t('school.wizard.tab')}</Tabs.Tab>}
@@ -670,5 +676,6 @@ export default function SchoolPage({ user, goTab, focus, setupGo }) {
       </Tabs.Panel>}
       {has('rules') && <Tabs.Panel value="rules" pt="md"><TabLine k="rules" testid="rules-one-line" /><Rules P={P} admin={admin} /></Tabs.Panel>}
     </Tabs>
+    </>
   );
 }

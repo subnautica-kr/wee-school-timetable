@@ -37,6 +37,17 @@ const madeText = (r) => (r.warnings?.length ? t('roster.import_ui.made_warn', { 
 
 const download = downloadTemp;
 
+// 선생님별 설정 오류는 그 줄 안에 띄운다(화면 맨 위 err 는 멀다) — 저장이 되면 지운다
+function TeacherSettingsBox({ orgId, m, busy, onSaved }) {
+  const [e, setE] = useState('');
+  return (
+    <Stack gap="xs">
+      {e && <Alert color="red" data-testid="teacher-set-err">{e}</Alert>}
+      <TeacherSettings orgId={orgId} m={m} busy={busy} onSaved={async () => { setE(''); await onSaved(); }} onError={setE} />
+    </Stack>
+  );
+}
+
 export default function Roster({ orgId, onGoSetup }) {
   const base = `/orgs/${orgId}/roster`;
   const cfg = useOrgConfig(`/orgs/${orgId}`);
@@ -216,7 +227,7 @@ export default function Roster({ orgId, onGoSetup }) {
     </Group>
   );
   const setBtn = (m) => <Button size="compact-xs" variant="subtle" onClick={() => toggleOpen(m.id)}>{openIds.has(m.id) ? t('roster.teacher_set.close') : t('roster.teacher_set.open')}</Button>;
-  const setBox = (m) => <TeacherSettings orgId={orgId} m={m} busy={busy} onSaved={load} onError={setErr} />;
+  const setBox = (m) => <TeacherSettingsBox key={m.id} orgId={orgId} m={m} busy={busy} onSaved={load} />;
   const off = (m) => m.listStatus !== MEMBER_STATUS.ACTIVE;
 
   return (
@@ -332,7 +343,7 @@ export default function Roster({ orgId, onGoSetup }) {
         )}
       </Modal>
 
-      <Modal opened={!!temp} onClose={() => setTemp(null)} title={t('roster.temp.title')}>
+      <Modal opened={!!temp} onClose={() => setTemp(null)} title={t('roster.temp.title')} closeOnClickOutside={false} closeOnEscape={false}>
         <Stack>
           <Text>{t('roster.temp.login', { 아이디: temp?.loginId ?? '' })}</Text>
           <Text>{t('roster.temp.pw', { 비밀번호: temp?.temp ?? '' })}</Text>
