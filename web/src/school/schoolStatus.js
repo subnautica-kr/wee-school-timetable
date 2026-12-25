@@ -12,12 +12,15 @@ export function createStatusStore(fetcher) {
   const set = (P, v) => { slots.set(P, v); subs.forEach((f) => f()); };
   const get = (P) => slots.get(P) || EMPTY;
 
+  const seq = new Map(); // P → 마지막으로 보낸 요청 번호 — 겹쳐 돌 때 늦게 온 옛 응답은 버린다(T-1814)
   const refresh = (P) => {
     const cur = get(P);
+    const my = (seq.get(P) || 0) + 1;
+    seq.set(P, my);
     set(P, { ...cur, loading: true });
     return fetcher(P).then(
-      (st) => set(P, { st, err: '', loading: false }),
-      (e) => set(P, { st: get(P).st, err: e.message || String(e), loading: false }), // 옛 값은 남겨 둔다
+      (st) => { if (seq.get(P) === my) set(P, { st, err: '', loading: false }); },
+      (e) => { if (seq.get(P) === my) set(P, { st: get(P).st, err: e.message || String(e), loading: false }); }, // 옛 값은 남겨 둔다
     );
   };
   // 아직 한 번도 안 받았고 받는 중도 아니면 한 번 받는다

@@ -324,9 +324,9 @@ function Drafts({ P, input, list, tid, setTid, reload }) {
               <Button variant="default" onClick={act(async () => { if (!(await ask(t('generate.drafts_edit.unconfirm_ask'), { yes: t('generate.drafts_edit.unconfirm') }))) return; await api('POST', `${P}/timetables/${tid}/unconfirm`); reload(); load(); })}>{t('generate.drafts_edit.unconfirm')}</Button>
             )}
             <TextInput label={t('generate.drafts_edit.copy_label')} placeholder={t('generate.drafts_edit.copy_default', nameV(tt.name))} value={copyName} onChange={(e) => setCopyName(e.currentTarget.value)} />
-            <Button variant="default" loading={copying} onClick={act(async () => { if (copying) return; setCopying(true); try { const r = await api('POST', `${P}/timetables/${tid}/copy`, { name: copyName.trim() || t('generate.drafts_edit.copy_default', nameV(tt.name)) }); setCopyName(''); reload(); setTid(r.id); } finally { setCopying(false); } })}>{t('generate.drafts_edit.copy')}</Button>
+            <Button variant="default" loading={copying} onClick={act(async () => { if (copying) return; setCopying(true); try { const r = await api('POST', `${P}/timetables/${tid}/copy`, { name: copyName.trim() || t('generate.drafts_edit.copy_default', nameV(tt.name)) }); setCopyName(''); reload(); schoolStatusStore.refresh(P); setTid(r.id); } finally { setCopying(false); } })}>{t('generate.drafts_edit.copy')}</Button>
             <Button color="red" variant="light" onClick={() => del(cascadeOpts(P, 'timetable', tid, tt.name, `${P}/timetables/${tid}`, {
-              lead: deleteLead(tt), onDone: () => { setTid(null); reload(); } }))}>{t('generate.drafts_edit.delete')}</Button>
+              lead: deleteLead(tt), onDone: () => { setTid(null); reload(); schoolStatusStore.refresh(P); } }))}>{t('generate.drafts_edit.delete')}</Button>
           </Group>
           <Group gap="sm">
             <Button variant="light" data-testid="go-grid" onClick={() => goGrid(tid, draftFixClass(input.classrooms, info, cur.violations))}>{t('generate.drafts_edit.go_grid')}</Button>
