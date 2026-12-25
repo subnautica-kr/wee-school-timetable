@@ -58,6 +58,7 @@ export const RELATIONS = {
   timetable: [
     { table: 'cell', col: 'timetable_id', how: 'delete', get label() { return t('admin.cascade_rel.cell'); } },
   ],
+  teaching_load: [], // 시수 줄 하나 — 딸린 것은 없고 줄 자체만 묶음에 적어 휴지통에서 되살린다(T-1665)
   term: [
     { table: 'timetable', col: 'term_id', how: 'delete', get label() { return t('admin.cascade_rel.timetable'); } },
     { table: 'cell', match: `timetable_id IN (SELECT id FROM timetable WHERE term_id = $1)`, how: 'delete', get label() { return t('admin.cascade_rel.cell'); } },
@@ -77,6 +78,7 @@ const TARGET = {
   subject: { table: 'subject', name: 'x.name', term: 'NULL::bigint' },
   special_room: { table: 'special_room', name: 'x.name', term: 'NULL::bigint' },
   timetable: { table: 'timetable', name: 'x.name', term: 'x.term_id' },
+  teaching_load: { table: 'teaching_load', name: `concat_ws(' ', (SELECT c.grade || '학년 ' || c.class_no || '반' FROM classroom c WHERE c.id = x.classroom_id), (SELECT s.name FROM subject s WHERE s.id = x.subject_id), (SELECT m.name FROM membership m WHERE m.id = x.membership_id))`, term: 'x.term_id' }, // 시수 줄 이름표 = 반 교과 선생님 // 문구-예외: SQL 이름표 조합(반 이름표와 같은 꼴)
   term: { table: 'term', name: `x.year || '년 ' || x.semester || '학기'`, term: 'x.id' }, // 문구-예외: SQL 이름표 조합(저장된 묶음 이름·확인 글자와 같아야 함)
   term_clear: { table: 'term', name: `x.year || '년 ' || x.semester || '학기'`, term: 'x.id' }, // 학기 비우기 묶음(학기 자체는 안 지운다) // 문구-예외: SQL 이름표 조합(저장된 묶음 이름·확인 글자와 같아야 함)
 };
