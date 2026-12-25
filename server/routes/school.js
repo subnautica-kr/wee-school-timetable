@@ -13,6 +13,7 @@ import { fail, inputFailer } from '../fail.js';
 import { draftParams } from '../draftScope.js';
 import { HAS_LOAD_SQL } from '../hasLoadSql.js';
 import { lockLoadTerm } from '../export/loadsImport.js';
+import { relinkCombined } from './soft-weights.js';
 import { TERM_STATUS, PIN_KIND, PIN_TARGET, ROOM_PURPOSE, MEMBER_STATUS, MEMBER_STATUS_LOGIN, DUTY_HOMEROOM, ROLE, DEFAULT_DRAFT_NAME } from '../../shared/codes.js';
 
 // 학교 기본: 학기 · 반 · 학년별 교시·점심 · 기본 교과 14 · 특별실 · 전담·비교과
@@ -127,6 +128,16 @@ const roomIn = z.object({ name: z.string().trim().min(1).max(40), purpose: z.enu
 // 학기 사이 복사 — to 학기에 없는 것만 합친다(반 = 학년·반 번호, 시수 = 교사·교과·반, 고정금지 = 대상·요일·교시·종류). 트랜잭션 안에서 부른다.
 // 전출·숨김·지운 명단 줄은 사람 칸을 못 넘긴다(T-1704) — 담임은 빈칸, 시수 줄은 건너뛰고(둘째 선생님 칸은 비움), 선생님 대상 고정금지도 건너뛴다.
 // SQL 은 `<별칭>.status = ANY($4)` 꼴로 직접 적는다(끼움 금지 정적 검사) — $4 = MEMBER_STATUS_LOGIN.
+// 작은 학교 복식 묶음(학교 설정 · 반 번호로 저장)을 받는 학기 반 번호로 다시 잇는다(T-1798) — 반을 위에서 (학년·반)으로 옮겼으니 같은 짝을 쓴다.
+// 못 이은 번호는 그대로 둔다 — 설정 화면이 읽을 때 빼고 알린다. 그새 다른 저장이 있었으면 건드리지 않는다(읽을 때 고친다).
+async function relinkSmallSchool(c, orgId, toId) {
+  const raw = (await c.query(`SELECT small_school FROM org WHERE id = $1`, [orgId])).rows[0]?.small_school;
+  if (!raw || !Array.isArray(raw.combined) || !raw.combined.length) return;
+  const r = await relinkCombined(c, orgId, toId, raw.combined, { keep: true });
+  if (!r.changed) return;
+  await c.query(`UPDATE org SET small_school = $2::jsonb WHERE id = $1 AND small_school = $3::jsonb`, [orgId, JSON.stringify({ ...raw, combined: r.combined }), JSON.stringify(raw)]);
+}
+
 async function copyTermData(c, orgId, fromId, toId) {
   await lockLoadTerm(c, toId); // 받는 학기 시수 줄의 「없는 것만 넣기」를 낱줄 넣기·엑셀 반영과 같은 학기 잠금 아래서(T-1794)
   // 못 넘기는 선생님 수 — 지난 학기 줄이 가리키는 명단 줄 중 로그인 가능 상태가 아닌 사람(중복 없이)
@@ -168,6 +179,7 @@ async function copyTermData(c, orgId, fromId, toId) {
         AND NOT EXISTS (SELECT 1 FROM pin x WHERE x.org_id = q.org_id AND x.term_id = $2 AND x.deleted_at IS NULL AND x.target_kind = q.target_kind AND x.target_id = q.tid
                           AND x.weekday = q.weekday AND x.period = q.period AND x.kind = q.kind)
       RETURNING id`, [orgId, toId, fromId, MEMBER_STATUS_LOGIN])).rows.length;
+  await relinkSmallSchool(c, orgId, toId);
   return { classrooms, loads, pins, skippedTeachers };
 }
 

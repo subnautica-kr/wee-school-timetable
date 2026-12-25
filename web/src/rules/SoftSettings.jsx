@@ -42,18 +42,27 @@ export default function SoftSettings({ P }) {
   const [subjects, setSubjects] = useState([]);
   const [classes, setClasses] = useState([]);
   const [small, setSmall] = useState(null);
+  const [smallNote, setSmallNote] = useState([]); // 서버가 묶음·담임 교과에서 뺀 것 안내(T-1798)
   const [extra, setExtra] = useState({ params: {}, options: {}, avoid: {} });
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
   const [ask, confirmBox] = useConfirm();
+  // 받은 설정에서 뺀 것 안내(dropped·dropped_subjects)를 떼어 둔다 — 그대로 되보내면 저장 검사(strict)에 걸린다
+  const takeSmall = useCallback(({ dropped = [], dropped_subjects: ds = 0, ...rest }) => {
+    setSmall(rest);
+    setSmallNote([
+      ...dropped.map((d) => t(d.whole ? 'rules.small.dropped_group' : 'rules.small.dropped_classes', { 묶음: d.name, 수: d.count })), // 문구-예외: 문구 변수 이름
+      ...(ds > 0 ? [t('rules.small.dropped_subjects', { 수: ds })] : []), // 문구-예외: 문구 변수 이름
+    ]);
+  }, []);
   const load = useCallback(async () => {
     try {
       const [sw, su, cl, sm] = await Promise.all([api('GET', `${P}/soft-weights`), api('GET', `${P}/subjects`), api('GET', `${P}/classrooms`), api('GET', `${P}/small-school`)]);
       setW(resolveWeights(sw.weights));
       setExtra(extraFrom(sw.weights));
-      setSubjects(su); setClasses(cl); setSmall(sm);
+      setSubjects(su); setClasses(cl); takeSmall(sm);
     } catch (e) { setMsg({ color: 'red', text: e.message }); }
-  }, [P]);
+  }, [P, takeSmall]);
   useEffect(() => { load(); }, [load]);
   const run = (fn, ok) => async () => { setMsg(null); setBusy(true); try { await fn(); setMsg({ color: 'green', text: ok }); } catch (e) { setMsg({ color: 'red', text: e.message }); } finally { setBusy(false); } };
   if (!w || !small) return msg ? <Alert color="red">{msg.text}</Alert> : null;
@@ -62,7 +71,7 @@ export default function SoftSettings({ P }) {
   const saveW = run(async () => { await api('PUT', `${P}/soft-weights`, { weights: { ...diffFromDefault(w), ...extraToWeights(extra) } }); }, t('rules.weights.saved'));
   const resetNow = run(async () => { await api('PUT', `${P}/soft-weights`, { weights: extraToWeights(extra) }); setW(resolveWeights({})); }, t('rules.weights.reset_done'));
   const resetW = async () => { if (await ask(t('rules.weights.reset_ask'))) await resetNow(); };
-  const saveSmall = run(async () => { setSmall(await api('PUT', `${P}/small-school`, { ...small, combined: combined.filter((c) => c.classroom_ids.length >= 2) })); }, t('rules.small.saved'));
+  const saveSmall = run(async () => { takeSmall(await api('PUT', `${P}/small-school`, { ...small, combined: combined.filter((c) => c.classroom_ids.length >= 2) })); }, t('rules.small.saved'));
   const subjOpt = subjects.map((s) => ({ value: String(s.id), label: s.name }));
   const classOpt = classes.map((c) => ({ value: String(c.id), label: `${c.grade}-${c.class_no}` }));
   const combined = small.combined || [];
@@ -109,6 +118,7 @@ export default function SoftSettings({ P }) {
 
       {smallOn && <Card withBorder>
         <Title order={4}>{t('rules.small.title')}</Title>
+        {smallNote.length > 0 && <Alert color="yellow" withCloseButton onClose={() => setSmallNote([])} mb="xs" data-testid="small-dropped">{smallNote.map((x, i) => <Text key={i} size="sm">{x}</Text>)}</Alert>}
         <Switch label={t('rules.small.enabled')} checked={small.enabled} onChange={(e) => setSmall({ ...small, enabled: e.currentTarget.checked })} mb="xs" />
         <MultiSelect label={t('rules.small.homeroom_subjects')} data={subjOpt} value={(small.homeroom_subject_ids || []).map(String)} onChange={(v) => setSmall({ ...small, homeroom_subject_ids: v.map(Number) })} />
         <Switch label={t('rules.small.homeroom_fill')} description={t('rules.small.homeroom_fill_desc')} checked={small.homeroom_fill !== false} onChange={(e) => setSmall({ ...small, homeroom_fill: e.currentTarget.checked })} mt="sm" />
