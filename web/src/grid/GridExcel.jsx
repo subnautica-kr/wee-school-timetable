@@ -49,7 +49,7 @@ export default function GridExcel({ P, tid, name, onDone }) {
   const undo = () => run(async () => {
     const out = await api('POST', `${base}/undo`, { batchId: batch });
     setBatch(null);
-    setNote([t('grid.excel.undone', { 칸: out.undone }), out.skipped.length ? t('grid.excel.undo_skipped', { 칸: out.skipped.length }) : ''].filter(Boolean).join(' ')); // 문구-예외: 문구 변수 이름
+    setNote([t('grid.excel.undone', { 칸: out.undone }), out.skipped.length ? t('grid.excel.undo_skipped', { 칸: out.skipped.length }) : '', out.notice].filter(Boolean).join(' ')); // 문구-예외: 문구 변수 이름
     await onDone?.();
   });
   const counts = (x) => t('grid.excel.preview_count', { 바뀜: x.change, 같음: x.same, 못읽음: x.errors.length }); // 문구-예외: 문구 변수 이름

@@ -179,11 +179,15 @@ export function schoolRouter(pool) {
   // 새 학기 시작: 지난 학기는 '보관', 새 학기는 반·시수표·고정금지를 지난 학기에서 같이 복사해 시작(시간표 칸은 빈 채 · body.copy=false 면 전부 빈 채). 명단(계정·소속)은 학기와 무관해 그대로.
   // 되돌릴 수 없어 confirm 없이는 409 로 되묻는다. 다음 학기 값(연·학기)은 body 로 바꿀 수 있다.
   r.post('/terms/new-semester', manage, guard(async (req, res) => {
-    const p = z.object({ confirm: z.boolean().optional(), year: z.number().int().min(2000).max(2200).optional(), semester: z.number().int().min(1).max(12).optional(), copy: z.boolean().optional() }).safeParse(req.body ?? {});
+    const p = z.object({ confirm: z.boolean().optional(), year: z.number().int().min(2000).max(2200).optional(), semester: z.number().int().min(1).max(12).optional(), copy: z.boolean().optional(), from: z.number().int().positive().optional() }).safeParse(req.body ?? {});
     if (!p.success) return bad(res);
     const cur = await currentTerm(pool, req.orgId);
     const semN = semesterCount(await loadConfig(pool, req.orgId)); // 학기 수는 기관 설정(학기 시작 달 개수)
     const next = p.data.year && p.data.semester ? { year: p.data.year, semester: p.data.semester } : cur.semester < semN ? { year: cur.year, semester: cur.semester + 1 } : { year: cur.year + 1, semester: 1 };
+    // 확인 요청이 되묻던 때의 지금 학기(from)를 싣고 왔는데 그새 다른 관리자가 넘겼으면 다시 묻는다(두 번 넘어감 막기). from 없는 옛 요청은 그대로 받는다.
+    if (p.data.confirm && p.data.from != null && p.data.from !== cur.id) {
+      return fail(res, 409, 'school.err.new_semester_moved', { 현재연도: cur.year, 현재학기: cur.semester }, { needConfirm: true, moved: true, current: cur, next });
+    }
     if (!p.data.confirm) {
       return fail(res, 409, 'school.err.new_semester_confirm', { 현재연도: cur.year, 현재학기: cur.semester, 다음연도: next.year, 다음학기: next.semester }, { needConfirm: true, current: cur, next });
     }
@@ -261,11 +265,21 @@ export function schoolRouter(pool) {
   r.put('/school/periods', manage, guard(async (req, res) => {
     const p = periodConfig.safeParse(req.body);
     if (!p.success) return bad(res, p.error);
-    await pool.query(`UPDATE org SET period_config = $2 WHERE id = $1`, [req.orgId, JSON.stringify(p.data)]);
+    // 몸통에 없는 키는 지금 저장된 값을 유지한다(바뀐 칸만 최신 값 위에 얹기) — 학년 칸 안의 키도 같다. 몸통의 null 은 값으로 본다.
+    const c = await pool.connect();
+    let merged;
+    try {
+      await c.query('BEGIN');
+      const cur = (await c.query(`SELECT period_config FROM org WHERE id = $1 FOR UPDATE`, [req.orgId])).rows[0]?.period_config ?? {};
+      merged = { ...cur, ...p.data, grades: { ...(cur.grades ?? {}) } };
+      for (const [g, v] of Object.entries(p.data.grades)) merged.grades[g] = { ...(merged.grades[g] ?? {}), ...v };
+      await c.query(`UPDATE org SET period_config = $2 WHERE id = $1`, [req.orgId, JSON.stringify(merged)]);
+      await c.query('COMMIT');
+    } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
     const cfg = await loadConfig(pool, req.orgId);
-    const gs = Object.keys(p.data.grades);
-    const w = limitWarnings(cfg, { periods: Math.max(0, ...gs.map((g) => periodsMax(p.data, g))), grades: Math.max(0, ...gs.map(Number)) });
-    res.json(withWarnings(p.data, w));
+    const gs = Object.keys(merged.grades);
+    const w = limitWarnings(cfg, { periods: Math.max(0, ...gs.map((g) => periodsMax(merged, g))), grades: Math.max(0, ...gs.map(Number)) });
+    res.json(withWarnings(merged, w));
   }));
 
   // ── 반 ──

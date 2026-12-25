@@ -181,12 +181,19 @@ function Semester({ P, admin, term, classes, onDone }) {
   const [ask, confirmBox] = useConfirm();
   const start = async () => {
     setErr('');
+    let need = null;
     try {
       await api('POST', `${P}/terms/new-semester`, {});
     } catch (e) {
       if (e.status !== 409 || !e.body?.needConfirm) return setErr(e.message);
-      if (!(await ask(t('school.semester.confirm_ask', { 내용: e.message }), { yes: t('school.semester.start') }))) return;
-      try { await api('POST', `${P}/terms/new-semester`, { confirm: true }); onDone(); } catch (e2) { setErr(e2.message); }
+      need = e;
+    }
+    // 되물을 때 본 지금 학기(from)를 싣는다 — 그새 다른 관리자가 넘겼으면 서버가 409 로 다시 묻고, 새 학기 기준으로 한 번 더 묻는다
+    while (need) {
+      if (!(await ask(t('school.semester.confirm_ask', { 내용: need.message }), { yes: t('school.semester.start') }))) return;
+      try { await api('POST', `${P}/terms/new-semester`, { confirm: true, from: need.body?.current?.id }); return onDone(); } catch (e2) {
+        if (e2.status === 409 && e2.body?.needConfirm) need = e2; else { setErr(e2.message); need = null; }
+      }
     }
   };
   const view = (v) => { setErr(''); setOv(null); if (v) api('GET', `${P}/terms/${v}/overview`).then(setOv).catch((e) => setErr(e.message)); };

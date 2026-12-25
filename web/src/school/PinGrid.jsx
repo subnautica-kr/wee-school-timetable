@@ -69,7 +69,7 @@ export default function PinGrid({ P, kind, onChanged }) {
   };
   const undo = async () => {
     setBusy(true); setErr('');
-    try { await api('POST', `${P}/school-setup/undo`, { batchId: res.batchId }); setRes(null); setMsg(t('school.pin.grid_undone')); reloadPins(); onChanged?.(); } catch (e) { setErr(e.message); } finally { setBusy(false); }
+    try { const u = await api('POST', `${P}/school-setup/undo`, { batchId: res.batchId }); setRes(null); setMsg([t('school.pin.grid_undone'), u?.notice].filter(Boolean).join(' ')); reloadPins(); onChanged?.(); } catch (e) { setErr(e.message); } finally { setBusy(false); }
   };
   const counts = res ? countsOf(res) : null;
   const actions = actionsFor(kind).map((k) => ({ value: k, label: k === PIN_KIND.RELEASE ? t('school.pin.grid_release') : valueName('pin.kind', k) }));
