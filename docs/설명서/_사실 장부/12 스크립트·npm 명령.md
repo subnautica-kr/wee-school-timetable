@@ -18,7 +18,7 @@
 | `seed:admin` | 첫 시스템 관리자 심기 → 아래 `seed-admin.js` | `ADMIN_LOGIN_ID=admin ADMIN_NAME=관리자 npm run seed:admin` | 아래 표 | `package.json:13` · `README.md:63,74` |
 | `check` | 문법 검사만 | `npm run check` | `node --check server/index.js` · `server/app.js` 둘뿐 — 실행 안 함 | `package.json:14` |
 | `test` | 시험 전부 | `npm test` | `node --test --test-concurrency=1 --test-timeout=300000 --test-force-exit test/*.test.js`(시험 파일 223개). `DATABASE_URL` 이 있으면 **그 DB 에** 기관·계정을 만들고 끝에 지운다(`sec…` 이름표) — 운영 주소를 거부하는 검사는 없다(`test/sec-helpers.js:55-67`). 백업 시험은 되넣을 DB 이름이 `_t1209r` 로 끝나는지 본다(`test/dbdump.test.js:23`) | `package.json:15` |
-| `build:web` | 화면 빌드 | `npm run build:web` | `npm --prefix web ci --include=dev && npm --prefix web run build` — DB 무관 | `package.json:16` |
+| `build:web` | 화면 빌드 | `npm run build:web` | `npm --prefix web ci --include=dev && npm --prefix web run build` — DB 무관 | `package.json:17` |
 | `web` 의 `dev` | Vite 개발 서버(`/api` 는 `127.0.0.1:3000` 으로 대리) | `npm --prefix web run dev` | DB 무관 | `web/package.json:6` · `web/vite.config.js:11` |
 | `web` 의 `build` | Vite 빌드 후 미리 압축 | `npm --prefix web run build` | `vite build && node ../scripts/precompress.js dist` | `web/package.json:6` |
 
