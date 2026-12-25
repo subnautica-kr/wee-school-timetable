@@ -239,10 +239,12 @@ export function attendanceRouter(pool) {
     const ids = [...new Set(p.data.subject_ids)];
     const ok = await pool.query(`SELECT id FROM subject WHERE org_id = $1 AND id = ANY($2) AND deleted_at IS NULL`, [req.orgId, ids]);
     if (ok.rows.length !== ids.length) return notFound(res); // 남의 기관 교과가 섞였다
+    const prev = (await pool.query(`SELECT subject_id FROM attendance_allowed WHERE org_id = $1 AND membership_id = $2 AND deleted_at IS NULL`, [req.orgId, memId])).rows.map((x) => Number(x.subject_id));
     await pool.query(`UPDATE attendance_allowed SET deleted_at = now() WHERE org_id = $1 AND membership_id = $2 AND deleted_at IS NULL AND NOT (subject_id = ANY($3))`, [req.orgId, memId, ids]);
     for (const sid of ids) {
       await pool.query(`INSERT INTO attendance_allowed (org_id, membership_id, subject_id) VALUES ($1,$2,$3) ON CONFLICT (org_id, membership_id, subject_id) WHERE deleted_at IS NULL DO NOTHING`, [req.orgId, memId, sid]);
     }
+    await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'attendance.allowed', table: 'membership', rowId: memId, before: { ids: prev }, after: { ids } });
     res.json({ membership_id: memId, subject_ids: ids });
   }));
   return r;

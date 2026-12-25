@@ -5,6 +5,7 @@ import { CEIL, loadConfig } from '../orgConfig.js';
 import { scopeTermId } from './school.js';
 import { FEATURE_KEYS } from '../../shared/features.js';
 import { fail } from '../fail.js';
+import { audit } from '../audit.js';
 import { DAY_MODE } from '../../shared/codes.js';
 import { wordOk } from '../../shared/text/index.js';
 
@@ -79,6 +80,7 @@ export function orgRouter(pool) {
       `UPDATE org SET config = (config || $2::jsonb) || CASE WHEN $3::jsonb IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('features', COALESCE(config->'features', '{}'::jsonb) || $3::jsonb) END WHERE id = $1`,
       [req.orgId, JSON.stringify(p.data), p.data.features ? JSON.stringify(p.data.features) : null],
     );
+    await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'org.config', table: 'org', rowId: req.orgId, after: p.data });
     res.json(await loadConfig(pool, req.orgId));
   }));
 
