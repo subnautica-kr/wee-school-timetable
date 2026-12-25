@@ -144,7 +144,8 @@ CREATE TABLE IF NOT EXISTS error_report (
   ua            TEXT,
   recent        JSONB NOT NULL DEFAULT '[]'::jsonb,
   board_post_id BIGINT REFERENCES board_post(id),
-  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  handled_at    TIMESTAMPTZ                              -- 처리함 표시(031 · 이미 있는 DB 는 031 이 더한다)
 );
 CREATE INDEX IF NOT EXISTS error_report_created_idx ON error_report (created_at DESC);
 

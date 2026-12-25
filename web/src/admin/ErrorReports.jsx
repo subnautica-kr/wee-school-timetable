@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, Code, Group, Select, Stack, Table, Text, TextInput } from '@mantine/core';
+import { Alert, Button, Checkbox, Code, Group, Select, Stack, Table, Text, TextInput } from '@mantine/core';
 import { api } from '../api.js';
 import { t } from '../../../shared/text/index.js';
 
@@ -22,6 +22,7 @@ export default function ErrorReports() {
   const [opening, setOpening] = useState(null); // 여는 중인 번호
   const [screen, setScreen] = useState(null); // 거름 — 화면
   const [days, setDays] = useState(null); // 거름 — 기간(일)
+  const [showHandled, setShowHandled] = useState(false); // 처리한 것도 보기(T-1788)
   const [screens, setScreens] = useState([]);
   const listSeq = useRef(0); // 늦게 온 옛 응답 버림
   const openSeq = useRef(0);
@@ -35,6 +36,7 @@ export default function ErrorReports() {
       if (add && items.length) q.set('before', items[items.length - 1].id);
       if (screen) q.set('screen', screen);
       if (days) q.set('days', days);
+      if (showHandled) q.set('handled', '1');
       const qs = q.toString();
       const r = await api('GET', `/admin/error-reports${qs ? `?${qs}` : ''}`);
       if (seq !== listSeq.current) return;
@@ -45,7 +47,7 @@ export default function ErrorReports() {
     } catch (e) { if (seq === listSeq.current) { setErr(e.message); setListFailed(true); } }
     finally { if (seq === listSeq.current) setBusy(false); }
   };
-  useEffect(() => { loadList(false); }, [screen, days]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { loadList(false); }, [screen, days, showHandled]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const open = async (id) => {
     setErr('');
@@ -57,6 +59,14 @@ export default function ErrorReports() {
     catch (e) { if (seq === openSeq.current) { setOne(null); setErr(e.status === 404 ? t('admin.errors.none_one') : e.message); } }
     finally { if (seq === openSeq.current) setOpening(null); }
   };
+  const mark = async (id, handled) => {
+    setErr('');
+    try {
+      const r = await api('POST', `/admin/error-reports/${id}/handled`, { handled });
+      setItems((cur) => (showHandled ? cur.map((x) => (x.id === id ? { ...x, handledAt: r.handledAt } : x)) : cur.filter((x) => x.id !== id || !handled)));
+      setOne((cur) => (cur && cur.id === id ? { ...cur, handledAt: r.handledAt } : cur));
+    } catch (e) { setErr(e.message); }
+  };
   const filtered = !!(screen || days);
 
   if (one) {
@@ -64,6 +74,10 @@ export default function ErrorReports() {
       <Stack>
         <Group><Button variant="default" onClick={() => setOne(null)}>{t('admin.errors.back')}</Button></Group>
         <Field label={t('admin.errors.col_no')}><Text>{one.id}</Text></Field>
+        <Group>
+          <Button size="xs" variant="default" onClick={() => mark(one.id, !one.handledAt)}>{t(one.handledAt ? 'admin.errors.unmark_handled' : 'admin.errors.mark_handled')}</Button>
+          {one.handledAt && <Text size="sm" c="dimmed">{t('admin.errors.handled_on', { 때: when(one.handledAt) })}</Text>}
+        </Group>
         <Field label={t('admin.errors.f_org')}><Text>{one.orgName ?? '-'}</Text></Field>
         <Field label={t('admin.errors.f_time')}><Text>{when(one.createdAt)}</Text></Field>
         <Field label={t('admin.errors.f_screen')}><Text>{one.screen || '-'}</Text></Field>
@@ -93,9 +107,10 @@ export default function ErrorReports() {
           <Select aria-label={t('admin.errors.f_days')} data={[['', 'days_all'], ['1', 'days_1'], ['7', 'days_7'], ['30', 'days_30']].map(([value, k]) => ({ value, label: t(`admin.errors.${k}`) }))} value={days ?? ''} onChange={(v) => setDays(v || null)} allowDeselect={false} w={110} />
         </Group>
       </Group>
+      <Checkbox label={t('admin.errors.show_handled')} checked={showHandled} onChange={(e) => setShowHandled(e.currentTarget.checked)} />
       <Table.ScrollContainer minWidth={0} type="native">
         <Table striped highlightOnHover className="card-table">
-          <Table.Thead><Table.Tr><Table.Th>{t('admin.errors.col_no')}</Table.Th><Table.Th>{t('admin.errors.col_time')}</Table.Th><Table.Th>{t('admin.errors.col_org')}</Table.Th><Table.Th>{t('admin.errors.col_screen')}</Table.Th><Table.Th>{t('admin.errors.col_message')}</Table.Th></Table.Tr></Table.Thead>
+          <Table.Thead><Table.Tr><Table.Th>{t('admin.errors.col_no')}</Table.Th><Table.Th>{t('admin.errors.col_time')}</Table.Th><Table.Th>{t('admin.errors.col_org')}</Table.Th><Table.Th>{t('admin.errors.col_screen')}</Table.Th><Table.Th>{t('admin.errors.col_message')}</Table.Th><Table.Th>{t('admin.errors.col_handled')}</Table.Th></Table.Tr></Table.Thead>
           <Table.Tbody>
             {items.map((r) => (
               <Table.Tr key={r.id} onClick={() => open(r.id)} style={{ cursor: 'pointer' }}>
@@ -104,9 +119,12 @@ export default function ErrorReports() {
                 <Table.Td>{r.orgName ?? '-'}</Table.Td>
                 <Table.Td>{r.screen || '-'}</Table.Td>
                 <Table.Td style={{ wordBreak: 'break-word' }}>{r.message}</Table.Td>
+                <Table.Td onClick={(e) => e.stopPropagation()}>
+                  <Button size="compact-xs" variant="default" onClick={() => mark(r.id, !r.handledAt)}>{t(r.handledAt ? 'admin.errors.unmark_handled' : 'admin.errors.mark_handled')}</Button>
+                </Table.Td>
               </Table.Tr>
             ))}
-            {loaded && !items.length && <Table.Tr><Table.Td colSpan={5}><Text c="dimmed">{t(filtered ? 'admin.errors.none_filtered' : 'admin.errors.none')}</Text></Table.Td></Table.Tr>}
+            {loaded && !items.length && <Table.Tr><Table.Td colSpan={6}><Text c="dimmed">{t(filtered ? 'admin.errors.none_filtered' : 'admin.errors.none')}</Text></Table.Td></Table.Tr>}
           </Table.Tbody>
         </Table>
       </Table.ScrollContainer>
