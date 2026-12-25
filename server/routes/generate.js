@@ -210,7 +210,7 @@ export function generateRouter(pool) {
         subjects: await q(`SELECT id, name, short_name FROM subject WHERE org_id = $1 AND deleted_at IS NULL ORDER BY is_default DESC, id`),
         // 선생님 세부값 넷(T-1457 명단 칸) — 값이 있는 칸만 싣는다(NULL = 학교 기본 · 키 없음). 규칙이 읽는 것은 뒤 판
         teachers: (await q(`SELECT m.id, m.name, m.gather_by_subject, m.gen_max_consec, m.gen_max_per_day, m.gen_day_mode, m.gen_one_subject_day FROM membership m WHERE m.org_id = $1 AND m.deleted_at IS NULL AND m.status = '${MEMBER_STATUS.ACTIVE}' AND m.role <> '${ROLE.SYSADMIN}' ORDER BY m.name`)).map(teacherPrefsOf),
-        inactive_teachers: await inactiveMembers(pool, o), // 재직 아닌 소속(이름·상태)
+        inactive_teachers: await inactiveMembers(pool, o, req), // 재직 아닌 소속(이름 · 상태는 학교 관리자만, T-1782)
         vacant: { count: (await vacantOf(pool, o, t.id)).count }, // 생성 전 점검: 담당이 빈 수업 n건
         rooms: await q(`SELECT id, name, purpose, capacity FROM special_room WHERE org_id = $1 AND deleted_at IS NULL ORDER BY id`),
         // 특별실 묶음(T-1312): 구성원은 살아 있는 같은 기관 방만

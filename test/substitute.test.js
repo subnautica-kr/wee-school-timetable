@@ -397,13 +397,13 @@ test('경로: 동시 맡기 20건 중 1건만 성공 · 후보 등급 · 형평�
     const mine = (await freeC('GET', `${P}/timetables/applied/mine`)).json;
     assert.deepEqual(mine.substitutes.map((x) => [x.on_date, x.period, x.grade, x.class_no, x.absent_name]), [[NEXT_MON, 2, 1, 2, 'abs']]);
     assert.equal((await absC('GET', `${P}/timetables/applied/mine`)).json.substitutes.length, 0);
-    // 다른 주로 넘기면(weekFrom~weekTo) 그 주의 보결만 온다 · 범위 밖 주는 비어 있다 · 틀린 날짜는 기본(오늘부터)
+    // 다른 주로 넘기면(weekFrom~weekTo) 그 주의 보결만 온다 · 범위 밖 주는 비어 있다 · 틀린 날짜는 400(T-1782)
     const wk = (a, b) => freeC('GET', `${P}/timetables/applied/mine?weekFrom=${a}&weekTo=${b}`);
     const sun = new Date(Date.parse(`${NEXT_MON}T00:00:00Z`) + 6 * 86400000).toISOString().slice(0, 10);
     const lastWeek = new Date(Date.parse(`${NEXT_MON}T00:00:00Z`) - 7 * 86400000).toISOString().slice(0, 10);
     assert.equal((await wk(NEXT_MON, sun)).json.substitutes.length, 1);
     assert.equal((await wk(lastWeek, new Date(Date.parse(`${NEXT_MON}T00:00:00Z`) - 86400000).toISOString().slice(0, 10))).json.substitutes.length, 0);
-    assert.equal((await freeC('GET', `${P}/timetables/applied/mine?weekFrom=가나다`)).json.substitutes.length, 1);
+    assert.equal((await freeC('GET', `${P}/timetables/applied/mine?weekFrom=가나다`)).status, 400);
   });
 
   await t.test('맡기 처리기: 내 자리 찾는 DB 질의가 터져도 500 으로 닫힌다(매달리지 않는다)', async () => {

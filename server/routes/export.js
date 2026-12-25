@@ -59,9 +59,10 @@ export function exportRouter(pool) {
     const p = settingsIn.safeParse(req.body);
     if (!p.success) return fail(res, 400, 'common.err.bad_input');
     const before = (await pool.query(`SELECT export_settings FROM org WHERE id = $1`, [req.orgId])).rows[0]?.export_settings ?? null;
-    await pool.query(`UPDATE org SET export_settings = $2 WHERE id = $1`, [req.orgId, JSON.stringify(p.data)]);
-    await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'export.settings', table: 'org', rowId: req.orgId, before, after: p.data });
-    res.json(mergeSettings(p.data));
+    const next = { ...(before && typeof before === 'object' ? before : {}), ...p.data }; // 보낸 칸만 바꾸고 나머지는 둔다(일부만 보내도 지워지지 않게 · T-1782)
+    await pool.query(`UPDATE org SET export_settings = $2 WHERE id = $1`, [req.orgId, JSON.stringify(next)]);
+    await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'export.settings', table: 'org', rowId: req.orgId, before, after: next });
+    res.json(mergeSettings(next));
   }));
 
   // 시간표 내려받기: /timetables/:tid/export.pdf|xlsx|hwpx ?view=class|teacher &id=반·교사 하나만
@@ -134,12 +135,13 @@ export function exportRouter(pool) {
       const home = new Map((await c.query(`SELECT id, homeroom_membership_id FROM classroom WHERE id = ANY($1::bigint[]) AND org_id = $2 AND term_id = $3 AND deleted_at IS NULL`, [p.data.rows.map((x) => x.classroom_id), req.orgId, t.id])).rows.map((r) => [Number(r.id), r.homeroom_membership_id ?? null]));
       const rows = p.data.rows.map((x, i) => ({ line: i + 1, membership_id: home.get(x.classroom_id) ?? null, subject_id: x.subject_id, classroom_ids: [x.classroom_id], hours: x.hours, block: null }));
       const rec = [];
-      const done = await writeRows(c, req.orgId, t.id, rows, rec);
+      const done = await writeRows(c, req.orgId, t.id, rows, rec, { fillVacant: true }); // 담임을 정해 다시 넣으면 선생님 빈 같은 줄을 채운다(T-1782)
+      const noHomeroom = new Set(p.data.rows.filter((x) => home.has(x.classroom_id) && home.get(x.classroom_id) == null).map((x) => x.classroom_id)).size; // 담임 없는 반 — 선생님 칸이 빈 줄로 들어간다
       const batchId = await saveBatch(c, req.orgId, req.session.userId, [], rec, done, tx('school.load_upload.homeroom_sheet'));
-      return { ...done, batchId };
+      return { ...done, batchId, noHomeroom };
     });
     if (out.batchId) await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'school-setup.loads', table: 'delete_batch', rowId: out.batchId, after: { added: out.created, changed: out.updated, removed: 0, failed: out.skipped } });
-    res.json(withWarnings({ applied: out.created + out.updated, skipped: out.skipped, batchId: out.batchId, ...(out.skippedRows.length && { notTaken: out.skippedRows.slice(0, 50) }) }, limitWarnings(await loadConfig(pool, req.orgId), { loadPerWeek: Math.max(0, ...p.data.rows.map((x) => x.hours)) })));
+    res.json(withWarnings({ applied: out.created + out.updated, skipped: out.skipped, batchId: out.batchId, noHomeroom: out.noHomeroom, filled: out.filled, ...(out.skippedRows.length && { notTaken: out.skippedRows.slice(0, 50) }) }, limitWarnings(await loadConfig(pool, req.orgId), { loadPerWeek: Math.max(0, ...p.data.rows.map((x) => x.hours)) })));
   }));
   return r;
 }

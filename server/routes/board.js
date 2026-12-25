@@ -9,6 +9,7 @@ import { can, ROLES } from '../permissions.js';
 import { audit } from '../audit.js';
 import { fail } from '../fail.js';
 import { notify } from '../notify.js';
+import { withTx } from '../link.js';
 import { t } from '../../shared/text/index.js';
 import { BOARD_KIND, BOARD_VISIBILITY, BOARD_STAGE } from '../../shared/codes.js';
 
@@ -42,7 +43,7 @@ const VIS = `(p.author_user_id = $1 OR p.visibility = 'public'
   OR ($3::boolean AND p.org_id = $4 AND p.visibility IN ('org_admins','org_and_sysadmin')))`;
 const visArgs = (w) => [w.uid, w.sys, w.admin, w.orgId];
 
-const COLS = `p.id, p.kind, p.visibility, p.stage, p.title, p.body, p.tags, p.group_id AS "groupId", p.context, p.created_at AS "createdAt", p.updated_at AS "updatedAt",
+const COLS = `p.id, p.kind, p.visibility, p.stage, p.title, p.body, p.tags, p.group_id AS "groupId", p.context, p.created_at AS "createdAt", p.updated_at AS "updatedAt", p.edited_at AS "editedAt",
   o.name AS "school", (p.author_user_id = $1) AS mine,
   (SELECT count(*)::int FROM board_post c WHERE c.group_id = p.id AND c.deleted_at IS NULL) AS "groupCount",
   (SELECT count(*)::int FROM board_comment k WHERE k.post_id = p.id AND k.deleted_at IS NULL) AS "commentCount"`;
@@ -66,7 +67,15 @@ async function findVisible(pool, w, postId) {
 // 총괄관리자는 보이는 글 모두, 기관 관리자는 우리 학교 글 가운데 자기가 볼 수 있는 글만
 const mayManage = (w, p) => w.sys || (w.admin && p.orgId != null && String(p.orgId) === String(w.orgId));
 // 답글 — 관리할 수 있는 사람 또는 그 글을 쓴 본인(「더 알려 주세요」에 글쓴이가 답한다)
-const mayReply = (w, p) => mayManage(w, p) || (p.authorId != null && String(p.authorId) === String(w.uid));
+const isAuthor = (w, authorId) => authorId != null && String(authorId) === String(w.uid);
+const mayReply = (w, p) => mayManage(w, p) || isAuthor(w, p.authorId);
+// 내리기(소프트 삭제) — 글쓴이 본인 · 관리할 수 있는 사람(총괄관리자 · 우리 학교 기관 관리자). 고치기는 글쓴이 본인만.
+const mayTakeDown = (w, p, authorId) => isAuthor(w, authorId) || mayManage(w, p);
+
+// 본 일(글·답글 넣기)이 끝난 뒤의 알림·기록 — 실패해도 본 응답은 간다(다시 눌러 두 벌이 생기지 않게)
+async function after(fn) {
+  try { await fn(); } catch (e) { console.error('board after-step failed', e.message); }
+}
 
 // ── 오류 기록(자동 수집) — 서버에서 가린 뒤 싣는다 ─────────────────────────
 const MASK = t('board.errlog.mask');
@@ -187,6 +196,7 @@ export function boardRouter(pool) {
     const p = z.object({
       stage: z.enum(STAGES).optional(), kind: z.enum(KINDS).optional(), tag: z.string().trim().max(30).optional(),
       mine: z.enum(['1']).optional(), limit: z.coerce.number().int().min(1).max(200).default(100),
+      offset: z.coerce.number().int().min(0).max(100000).default(0), // 쪽 넘김 — 응답 next 를 그대로 다시 보낸다
     }).safeParse(req.query);
     if (!p.success) return bad(res);
     const w = who(req);
@@ -196,10 +206,11 @@ export function boardRouter(pool) {
         WHERE p.deleted_at IS NULL AND {VIS}
           AND ($5::text IS NULL OR p.stage = $5) AND ($6::text IS NULL OR p.kind = $6) AND ($7::text IS NULL OR $7 = ANY(p.tags))
           AND (NOT $8::boolean OR p.author_user_id = $1)
-        ORDER BY {ORDER}, p.created_at DESC, p.id DESC LIMIT $9`),
-      [...visArgs(w), d.stage ?? null, d.kind ?? null, d.tag || null, d.mine === '1', d.limit],
+        ORDER BY {ORDER}, p.created_at DESC, p.id DESC LIMIT $9 OFFSET $10`),
+      [...visArgs(w), d.stage ?? null, d.kind ?? null, d.tag || null, d.mine === '1', d.limit + 1, d.offset],
     );
-    res.json({ items: rows.map((x) => { const { body, context, ...head } = show(x); return head; }) });
+    const more = rows.length > d.limit;
+    res.json({ items: rows.slice(0, d.limit).map((x) => { const { body, context, ...head } = show(x); return head; }), next: more ? d.offset + d.limit : null });
   }));
 
   // 비슷한 글 — 제목 낱말이 겹치는 글(내가 볼 수 있는 글 가운데)
@@ -231,11 +242,12 @@ export function boardRouter(pool) {
     const post = await findVisible(pool, w, pid.data);
     if (!post) return missing(res);
     const cm = await pool.query(
-      `SELECT c.id, c.body, c.created_at AS "createdAt", (c.author_user_id = $2) AS mine,
-              EXISTS (SELECT 1 FROM membership m WHERE m.user_id = c.author_user_id AND m.role = $3) AS "bySysadmin",
-              EXISTS (SELECT 1 FROM membership m WHERE m.user_id = c.author_user_id AND m.role = $4) AS "byAdmin"
+      // 딱지는 살아 있는 소속만 — 「기관 관리자」는 그 글의 학교 관리자일 때만(다른 학교·지운 소속 ✗)
+      `SELECT c.id, c.body, c.created_at AS "createdAt", c.edited_at AS "editedAt", (c.author_user_id = $2) AS mine,
+              EXISTS (SELECT 1 FROM membership m WHERE m.user_id = c.author_user_id AND m.role = $3 AND m.deleted_at IS NULL) AS "bySysadmin",
+              EXISTS (SELECT 1 FROM membership m WHERE m.user_id = c.author_user_id AND m.role = $4 AND m.deleted_at IS NULL AND m.org_id = $5) AS "byAdmin"
          FROM board_comment c WHERE c.post_id = $1 AND c.deleted_at IS NULL ORDER BY c.created_at, c.id`,
-      [pid.data, w.uid, SYS, ADMIN],
+      [pid.data, w.uid, SYS, ADMIN, post.orgId],
     );
     const kids = await pool.query(
       q(`SELECT p.id, p.title, p.stage FROM board_post p WHERE p.group_id = $5 AND p.deleted_at IS NULL AND {VIS} ORDER BY p.created_at`),
@@ -247,8 +259,9 @@ export function boardRouter(pool) {
     );
     const { orgId, authorId, ...head } = show(post);
     res.json({
-      post: { ...head, canManage: mayManage(w, post), canStage: w.sys || (mayManage(w, post) && post.visibility === BOARD_VISIBILITY.ORG_ADMINS), canReply: mayReply(w, post) },
-      comments: cm.rows.map((c) => ({ ...c, id: Number(c.id) })),
+      post: { ...head, canManage: mayManage(w, post), canStage: w.sys || (mayManage(w, post) && post.visibility === BOARD_VISIBILITY.ORG_ADMINS), canReply: mayReply(w, post),
+        canEdit: isAuthor(w, authorId), canTakeDown: mayTakeDown(w, post, authorId) },
+      comments: cm.rows.map((c) => ({ ...c, id: Number(c.id), canEdit: c.mine, canTakeDown: c.mine || mayManage(w, post) })),
       grouped: kids.rows.map((k) => ({ ...k, id: Number(k.id) })),
       attachments: att.rows.map((a) => ({ ...a, id: Number(a.id) })),
     });
@@ -266,11 +279,14 @@ export function boardRouter(pool) {
       [w.orgId, w.uid, d.kind, d.visibility, d.title, d.body, JSON.stringify(d.context)],
     );
     const postId = Number(ins.rows[0].id);
-    if (d.errorReportId) await pool.query(`UPDATE error_report SET board_post_id = $2 WHERE id = $1 AND user_id = $3 AND board_post_id IS NULL`, [d.errorReportId, postId, w.uid]);
-    const text = t('board.notify.new_post', { 제목: d.title });
-    if (d.visibility !== BOARD_VISIBILITY.ORG_ADMINS) await notify(pool, { sysadmin: true, kind: 'board.new_post', text, link: `board:${postId}` });
-    if (d.visibility !== BOARD_VISIBILITY.SYSADMIN) await notify(pool, { orgId: w.orgId, kind: 'board.new_post', text, link: `board:${postId}` });
-    await audit(pool, { orgId: w.orgId, userId: w.uid, action: 'board.post', table: 'board_post', rowId: postId, after: { kind: d.kind, visibility: d.visibility } });
+    // 글은 이미 들어갔다 — 뒤 단계가 실패해도 201 을 내 다시 쓰다 두 벌이 되지 않게
+    await after(async () => {
+      if (d.errorReportId) await pool.query(`UPDATE error_report SET board_post_id = $2 WHERE id = $1 AND user_id = $3 AND board_post_id IS NULL`, [d.errorReportId, postId, w.uid]);
+      const text = t('board.notify.new_post', { 제목: d.title });
+      if (d.visibility !== BOARD_VISIBILITY.ORG_ADMINS) await notify(pool, { sysadmin: true, kind: 'board.new_post', text, link: `board:${postId}` });
+      if (d.visibility !== BOARD_VISIBILITY.SYSADMIN) await notify(pool, { orgId: w.orgId, kind: 'board.new_post', text, link: `board:${postId}` });
+    });
+    await after(() => audit(pool, { orgId: w.orgId, userId: w.uid, action: 'board.post', table: 'board_post', rowId: postId, after: { kind: d.kind, visibility: d.visibility } }));
     res.status(201).json({ id: postId });
   }));
 
@@ -285,18 +301,96 @@ export function boardRouter(pool) {
     if (!post) return missing(res);
     if (!mayReply(w, post)) return fail(res, 403, 'board.err.forbidden');
     const ins = await pool.query(`INSERT INTO board_comment (post_id, author_user_id, body) VALUES ($1,$2,$3) RETURNING id`, [pid.data, w.uid, p.data.body]);
-    await pool.query(`UPDATE board_post SET updated_at = now() WHERE id = $1`, [pid.data]);
-    if (post.authorId != null && String(post.authorId) !== String(w.uid)) {
-      await notify(pool, { userId: Number(post.authorId), orgId: post.orgId, kind: 'board.reply', text: t('board.notify.reply', { 제목: post.title }), link: `board:${pid.data}` });
-    } else if (post.authorId != null) {
-      // 글쓴이 본인이 답했으면 공개 범위대로 관리 쪽에 알린다(새 글 알림과 같은 갈림)
-      const text = t('board.notify.author_reply', { 제목: post.title });
-      const link = `board:${pid.data}`;
-      if (post.visibility !== BOARD_VISIBILITY.ORG_ADMINS) await notify(pool, { sysadmin: true, kind: 'board.author_reply', text, link });
-      if (post.visibility !== BOARD_VISIBILITY.SYSADMIN) await notify(pool, { orgId: post.orgId, kind: 'board.author_reply', text, link });
-    }
-    await audit(pool, { orgId: w.orgId, userId: w.uid, action: 'board.reply', table: 'board_post', rowId: pid.data });
+    // 답글은 이미 들어갔다 — 뒤 단계 실패로 500 을 내 두 번 달리지 않게(글쓰기와 같은 꼴)
+    await after(async () => {
+      await pool.query(`UPDATE board_post SET updated_at = now() WHERE id = $1`, [pid.data]);
+      if (post.authorId != null && String(post.authorId) !== String(w.uid)) {
+        await notify(pool, { userId: Number(post.authorId), orgId: post.orgId, kind: 'board.reply', text: t('board.notify.reply', { 제목: post.title }), link: `board:${pid.data}` });
+      } else if (post.authorId != null) {
+        // 글쓴이 본인이 답했으면 공개 범위대로 관리 쪽에 알린다(새 글 알림과 같은 갈림)
+        const text = t('board.notify.author_reply', { 제목: post.title });
+        const link = `board:${pid.data}`;
+        if (post.visibility !== BOARD_VISIBILITY.ORG_ADMINS) await notify(pool, { sysadmin: true, kind: 'board.author_reply', text, link });
+        if (post.visibility !== BOARD_VISIBILITY.SYSADMIN) await notify(pool, { orgId: post.orgId, kind: 'board.author_reply', text, link });
+      }
+    });
+    await after(() => audit(pool, { orgId: w.orgId, userId: w.uid, action: 'board.reply', table: 'board_post', rowId: pid.data }));
     res.status(201).json({ id: Number(ins.rows[0].id) });
+  }));
+
+  // 글 고치기 — 글쓴이 본인만. 제목·본문(잘못 적은 개인 정보를 지우는 길). 기록엔 글을 싣지 않는다(지운 내용이 기록에 남지 않게)
+  r.patch('/posts/:id', guard(async (req, res) => {
+    const pid = id.safeParse(req.params.id);
+    const p = z.object({ title: postIn.shape.title.optional(), body: z.string().max(20000).optional() })
+      .refine((x) => x.title !== undefined || x.body !== undefined).safeParse(req.body);
+    if (!pid.success) return missing(res);
+    if (!p.success) return bad(res);
+    const w = who(req);
+    const post = await findVisible(pool, w, pid.data);
+    if (!post) return missing(res);
+    if (!isAuthor(w, post.authorId)) return fail(res, 403, 'board.err.edit_not_yours');
+    const title = p.data.title ?? post.title;
+    const body = p.data.body ?? post.body;
+    await pool.query(`UPDATE board_post SET title = $2, body = $3, edited_at = now(), updated_at = now() WHERE id = $1 AND deleted_at IS NULL`, [pid.data, title, body]);
+    await after(() => audit(pool, { orgId: post.orgId, userId: w.uid, action: 'board.edit', table: 'board_post', rowId: pid.data }));
+    res.json({ ok: true });
+  }));
+
+  // 글 내리기(소프트 삭제) — 글쓴이 본인 · 총괄관리자 · 우리 학교 기관 관리자. 답글·첨부도 함께 내리고, 이 글에 묶인 글은 풀어 따로 선다
+  r.delete('/posts/:id', guard(async (req, res) => {
+    const pid = id.safeParse(req.params.id);
+    if (!pid.success) return missing(res);
+    const w = who(req);
+    const post = await findVisible(pool, w, pid.data);
+    if (!post) return missing(res);
+    if (!mayTakeDown(w, post, post.authorId)) return fail(res, 403, 'board.err.take_down_forbidden');
+    const out = await withTx(pool, async (c) => {
+      const r1 = await c.query(`UPDATE board_post SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL`, [pid.data]);
+      if (!r1.rowCount) return { error: 'board.err.not_found' };
+      const cm = await c.query(`UPDATE board_comment SET deleted_at = now() WHERE post_id = $1 AND deleted_at IS NULL`, [pid.data]);
+      const at = await c.query(`UPDATE board_attachment SET deleted_at = now() WHERE post_id = $1 AND deleted_at IS NULL`, [pid.data]);
+      const kids = await c.query(`UPDATE board_post SET group_id = NULL, updated_at = now() WHERE group_id = $1 AND deleted_at IS NULL`, [pid.data]);
+      return { comments: cm.rowCount, attachments: at.rowCount, ungrouped: kids.rowCount };
+    });
+    if (out.error) return fail(res, 404, out.error);
+    await after(() => audit(pool, { orgId: post.orgId, userId: w.uid, action: 'board.take-down', table: 'board_post', rowId: pid.data, after: { by: isAuthor(w, post.authorId) ? 'author' : 'manager', ...out } }));
+    res.json({ ok: true, ...out });
+  }));
+
+  // 답글 하나 찾기 — 글을 볼 수 있을 때만(못 보면 404)
+  async function findComment(w, cid) {
+    const { rows } = await pool.query(`SELECT id, post_id AS "postId", author_user_id AS "authorId" FROM board_comment WHERE id = $1 AND deleted_at IS NULL`, [cid]);
+    if (!rows[0]) return null;
+    const post = await findVisible(pool, w, rows[0].postId);
+    return post ? { c: rows[0], post } : null;
+  }
+
+  // 답글 고치기 — 답글 쓴 본인만
+  r.patch('/comments/:id', guard(async (req, res) => {
+    const cid = id.safeParse(req.params.id);
+    const p = z.object({ body: z.string().trim().min(1).max(5000) }).safeParse(req.body);
+    if (!cid.success) return missing(res);
+    if (!p.success) return bad(res);
+    const w = who(req);
+    const f = await findComment(w, cid.data);
+    if (!f) return missing(res);
+    if (!isAuthor(w, f.c.authorId)) return fail(res, 403, 'board.err.edit_not_yours');
+    await pool.query(`UPDATE board_comment SET body = $2, edited_at = now() WHERE id = $1 AND deleted_at IS NULL`, [cid.data, p.data.body]);
+    await after(() => audit(pool, { orgId: f.post.orgId, userId: w.uid, action: 'board.reply-edit', table: 'board_post', rowId: Number(f.c.postId) }));
+    res.json({ ok: true });
+  }));
+
+  // 답글 내리기 — 답글 쓴 본인 · 총괄관리자 · 우리 학교 기관 관리자
+  r.delete('/comments/:id', guard(async (req, res) => {
+    const cid = id.safeParse(req.params.id);
+    if (!cid.success) return missing(res);
+    const w = who(req);
+    const f = await findComment(w, cid.data);
+    if (!f) return missing(res);
+    if (!mayTakeDown(w, f.post, f.c.authorId)) return fail(res, 403, 'board.err.take_down_forbidden');
+    await pool.query(`UPDATE board_comment SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL`, [cid.data]);
+    await after(() => audit(pool, { orgId: f.post.orgId, userId: w.uid, action: 'board.reply-take-down', table: 'board_post', rowId: Number(f.c.postId), after: { by: isAuthor(w, f.c.authorId) ? 'author' : 'manager' } }));
+    res.json({ ok: true });
   }));
 
   // 처리 상태 — 총괄관리자 · (예외) 공개 범위 「기관 관리자만」 글은 그 학교 기관 관리자
@@ -403,12 +497,35 @@ export function boardRouter(pool) {
     const ext = (name.split('.').pop() || '').toLowerCase();
     if (req.body.length > ATTACH_MAX) return fail(res, 413, 'board.err.attach_too_big', { 크기: mb(req.body.length) });
     if (!Object.hasOwn(TYPES, ext) || !sniffOk(ext, req.body)) return fail(res, 415, 'board.err.attach_bad_type');
-    const cnt = await pool.query(`SELECT count(*)::int AS n FROM board_attachment WHERE post_id = $1 AND deleted_at IS NULL`, [pid.data]);
-    if (cnt.rows[0].n >= ATTACH_PER_POST) return fail(res, 409, 'board.err.attach_too_many', { 개수: ATTACH_PER_POST });
     const packed = await gzip(req.body);
-    const ins = await pool.query(`INSERT INTO board_attachment (post_id, file_name, mime, size, bytes) VALUES ($1,$2,$3,$4,$5) RETURNING id`, [pid.data, name, TYPES[ext], req.body.length, packed]);
-    await audit(pool, { orgId: w.orgId, userId: w.uid, action: 'board.attach', table: 'board_post', rowId: pid.data, after: { size: req.body.length, ext } });
-    return res.status(201).json({ id: Number(ins.rows[0].id) });
+    // 세기와 넣기를 한 거래에서 글 줄을 잠그고 한다 — 동시에 올려도 5개를 넘지 않게
+    const out = await withTx(pool, async (c) => {
+      const lock = await c.query(`SELECT id FROM board_post WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, [pid.data]);
+      if (!lock.rows[0]) return { error: 'gone' };
+      const cnt = await c.query(`SELECT count(*)::int AS n FROM board_attachment WHERE post_id = $1 AND deleted_at IS NULL`, [pid.data]);
+      if (cnt.rows[0].n >= ATTACH_PER_POST) return { error: 'many' };
+      const ins = await c.query(`INSERT INTO board_attachment (post_id, file_name, mime, size, bytes) VALUES ($1,$2,$3,$4,$5) RETURNING id`, [pid.data, name, TYPES[ext], req.body.length, packed]);
+      return { id: Number(ins.rows[0].id) };
+    });
+    if (out.error === 'gone') return missing(res);
+    if (out.error) return fail(res, 409, 'board.err.attach_too_many', { 개수: ATTACH_PER_POST });
+    await after(() => audit(pool, { orgId: w.orgId, userId: w.uid, action: 'board.attach', table: 'board_post', rowId: pid.data, after: { size: req.body.length, ext } }));
+    return res.status(201).json({ id: out.id });
+  }));
+
+  // 첨부 내리기 — 글쓴이 본인 · 총괄관리자 · 우리 학교 기관 관리자
+  r.delete('/attachments/:id', guard(async (req, res) => {
+    const aid = id.safeParse(req.params.id);
+    if (!aid.success) return missing(res);
+    const w = who(req);
+    const a = (await pool.query(`SELECT post_id FROM board_attachment WHERE id = $1 AND deleted_at IS NULL`, [aid.data])).rows[0];
+    if (!a) return missing(res);
+    const post = await findVisible(pool, w, a.post_id);
+    if (!post) return missing(res);
+    if (!mayTakeDown(w, post, post.authorId)) return fail(res, 403, 'board.err.take_down_forbidden');
+    await pool.query(`UPDATE board_attachment SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL`, [aid.data]);
+    await after(() => audit(pool, { orgId: post.orgId, userId: w.uid, action: 'board.attach-take-down', table: 'board_post', rowId: Number(a.post_id), after: { by: isAuthor(w, post.authorId) ? 'author' : 'manager' } }));
+    return res.json({ ok: true });
   }));
 
   // 첨부 내려받기 — 글을 볼 수 있는 사람만. 90일이 지나 비운 것은 410

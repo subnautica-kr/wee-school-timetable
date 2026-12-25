@@ -44,9 +44,13 @@ const body = z.object({
   gather_singles: z.boolean().optional(), // 낱개 모으기(연강 줄의 낱개를 한 요일에 · 기본 꺼짐). 안 보내면 값 그대로
   block: z.number().int().min(1).max(CEIL.block).optional(), // 연강: 한 번에 붙여 놓을 시수(1 낱개). 기관 limits.block(기본 3)을 넘으면 경고
 });
+// 줄에 다는 선생님은 재직 · 시스템 관리자 아님만(격자 칸 저장과 같은 거름, T-1782)
+const LIVE_TEACHER = `SELECT 1 FROM membership WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL AND status = '${MEMBER_STATUS.ACTIVE}' AND role <> '${ROLE.SYSADMIN}'`;
+// 둘째 교사 = 첫째 교사는 받지 않는다(T-1782)
+const sameTwo = (d) => d.membership_id != null && d.second_membership_id != null && Number(d.membership_id) === Number(d.second_membership_id);
 const REFS = [
-  ['membership_id', `SELECT 1 FROM membership WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`],
-  ['second_membership_id', `SELECT 1 FROM membership WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`],
+  ['membership_id', LIVE_TEACHER],
+  ['second_membership_id', LIVE_TEACHER],
   ['subject_id', `SELECT 1 FROM subject WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`],
   ['classroom_id', `SELECT 1 FROM classroom WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`],
   ['special_room_id', `SELECT 1 FROM special_room WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`],
@@ -182,19 +186,20 @@ const overText = (read, cut) => t('school.load_upload.over_max', { 읽음: read,
 // 읽힌 줄을 넣는다. 교사·교과·반(학년)이 같은 줄이 이미 있으면 시수·연강만 고친다(같은 파일을 또 올려도 두 배가 되지 않음).
 // x.block 이 null 이면(담임 과목 취합본 길) 있던 줄의 연강은 그대로 · 새 줄은 1(T-1665)
 // rec: 되돌리기 기록 거리를 모으는 배열(탭 반영 길 · T-1378w) — { id, col|null, old, now } · 없으면 기록하지 않는다
-export async function writeRows(db, orgId, termId, rows, rec = null) {
+// opts.fillVacant: 선생님을 단 줄을 넣을 때 같은 학기·반·교과의 「선생님 빈 줄」이 있으면 새 줄 대신 그 줄을 채운다(담임 과목 길 · T-1782 — 담임 없이 넣었다가 담임을 정해 다시 넣으면 두 벌이 되던 것)
+export async function writeRows(db, orgId, termId, rows, rec = null, opts = {}) {
   const okCls = new Set((await db.query(`SELECT id FROM classroom WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL`, [orgId, termId])).rows.map((x) => Number(x.id)));
-  let created = 0; let updated = 0; let skipped = 0;
+  let created = 0; let updated = 0; let skipped = 0; let filled = 0;
   const skippedRows = []; // 못 넣은 줄의 줄 번호·이유(개수만 알려 주지 않는다 · T-1411w)
   for (const [ri, x] of rows.entries()) {
     const mem = x.membership_id ?? null;
     const sb = (await db.query(`SELECT 1 FROM subject WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [x.subject_id, orgId])).rows[0];
-    const mm = mem ? (await db.query(`SELECT 1 FROM membership WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [mem, orgId])).rows[0] : true;
+    const mm = mem ? (await db.query(LIVE_TEACHER, [mem, orgId])).rows[0] : true;
     const sec = x.second_membership_id ?? null;
-    const m2 = sec ? (await db.query(`SELECT 1 FROM membership WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [sec, orgId])).rows[0] : true;
+    const m2 = sec ? (await db.query(LIVE_TEACHER, [sec, orgId])).rows[0] : true;
     const h2 = sec ? (x.second_hours ?? null) : null;
     const targets = x.classroom_ids ?? [null];
-    const why = !sb ? 'subject' : !mm || !m2 ? 'teacher' : !targets.length || targets.some((c) => c !== null && !okCls.has(c)) ? 'class' : null;
+    const why = !sb ? 'subject' : !mm || !m2 ? 'teacher' : sameTwo({ membership_id: mem, second_membership_id: sec }) ? 'second_same' : !targets.length || targets.some((c) => c !== null && !okCls.has(c)) ? 'class' : null;
     if (why) { skipped++; skippedRows.push({ line: x.line ?? ri + 1, reason: t(`school.load_upload.skip_why_${why}`) }); continue; }
     for (const c of targets) {
       const where = `WHERE org_id = $1 AND term_id = $2 AND classroom_id IS NOT DISTINCT FROM $3::bigint AND subject_id = $4 AND membership_id IS NOT DISTINCT FROM $5::bigint AND deleted_at IS NULL`;
@@ -214,12 +219,28 @@ export async function writeRows(db, orgId, termId, rows, rec = null) {
         }
         continue;
       }
+      if (opts.fillVacant && mem && c !== null) {
+        const blank = (await db.query(`SELECT id, weekly_hours::text AS weekly_hours, block::text AS block, second_membership_id::text AS second_membership_id, second_hours::text AS second_hours FROM teaching_load WHERE org_id = $1 AND term_id = $2 AND classroom_id = $3::bigint AND subject_id = $4 AND membership_id IS NULL AND deleted_at IS NULL ORDER BY id LIMIT 1`, [orgId, termId, c, x.subject_id])).rows[0];
+        if (blank) {
+          const n = (await db.query(
+            `UPDATE teaching_load SET membership_id = $2, weekly_hours = $3, block = COALESCE($4::int, block),
+                    second_membership_id = COALESCE($5::bigint, second_membership_id), second_hours = CASE WHEN $5::bigint IS NULL THEN second_hours ELSE $6::int END
+              WHERE id = $1 RETURNING weekly_hours::text AS weekly_hours, block::text AS block, second_membership_id::text AS second_membership_id, second_hours::text AS second_hours`,
+            [blank.id, mem, x.hours, x.block, sec, h2])).rows[0];
+          updated++; filled++;
+          if (rec) {
+            rec.push({ id: Number(blank.id), col: 'membership_id', old: null, now: String(mem) });
+            for (const col of CH) if (blank[col] !== n[col]) rec.push({ id: Number(blank.id), col, old: blank[col], now: n[col] });
+          }
+          continue;
+        }
+      }
       const ins = (await db.query(`INSERT INTO teaching_load (org_id, term_id, membership_id, subject_id, classroom_id, weekly_hours, block, second_membership_id, second_hours) VALUES ($1,$2,$3,$4,$5,$6,COALESCE($7::int, 1),$8,$9) RETURNING id, membership_id::text AS membership_id, subject_id::text AS subject_id, classroom_id::text AS classroom_id, weekly_hours::text AS weekly_hours, block::text AS block, second_membership_id::text AS second_membership_id, second_hours::text AS second_hours`, [orgId, termId, mem, x.subject_id, c, x.hours, x.block, sec, h2])).rows[0];
       created++;
       if (rec) { const { id: nid, ...now } = ins; rec.push({ id: Number(nid), col: null, old: null, now }); }
     }
   }
-  return { created, updated, skipped, skippedRows };
+  return { created, updated, skipped, skippedRows, filled };
 }
 // 탭 길도 학교 자료 넣기와 같은 되돌리기 묶음(delete_batch · kind 'excel')을 남긴다(T-1378w) — 만든 이름·넣은 줄·고친 칸. school-setup/undo 가 그대로 걷는다.
 const J = (v) => JSON.stringify(v ?? null);
@@ -417,6 +438,7 @@ export function loadsRouter(pool) {
     try {
       const p = body.safeParse(req.body);
       if (!p.success) return bad(res, p.error);
+      if (sameTwo(p.data)) return fail(res, 400, 'school.loads.second_same');
       if (!(await check(req, p.data))) return notFound(res);
       const t = await currentTerm(pool, req.orgId);
       const d = p.data;
@@ -455,14 +477,16 @@ export function loadsRouter(pool) {
       if (!sets.length) return fail(res, 400, 'common.err.bad_input');
       // 고친 뒤 값이 같은 학기 다른 줄과 같아지면 되돌리고 409(POST 와 같은 검사, T-1769)
       // 지난 학기 줄은 app.js 보관 관문이 409 로 되묻고 force 로만 들어온다 — 여기서 학기로 막지 않는다
-      const DUP = Symbol('dup');
+      const DUP = Symbol('dup'); const SAME = Symbol('same');
       const rows = await inTx(pool, async (c) => {
         const got = (await c.query(`UPDATE teaching_load SET ${sets.join(', ')} WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL RETURNING ${COLS}`, vals)).rows;
         const n = got[0];
         if (n) await lockTerm(c, n.term_id); // 고친 뒤에 잠가도 된다 — 잠근 다음의 검사는 앞서 끝난 거래의 고침을 본다
+        if (n && sameTwo(n)) throw SAME; // 고친 뒤 두 교사가 같아지면 되돌린다(한쪽만 보내도 · T-1782)
         if (n && (n.subject_id || n.classroom_id) && (await dupLine(c, req.orgId, n.term_id, n, n.id))) throw DUP;
         return got;
-      }).catch((e) => { if (e === DUP) return DUP; throw e; });
+      }).catch((e) => { if (e === DUP || e === SAME) return e; throw e; });
+      if (rows === SAME) return fail(res, 400, 'school.loads.second_same');
       if (rows === DUP) return fail(res, 409, 'school.loads.dup_line');
       rows[0] ? res.json(withWarnings({ ...rows[0], incomplete: isIncomplete(rows[0]) }, await loadWarn(req, { ...p.data, ...(both ? { special_room_id: 1, room_group_id: 1 } : {}) }, rows[0]))) : notFound(res);
     } catch (e) { next(e); }

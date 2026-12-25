@@ -65,7 +65,7 @@ test('화면이 이 함수들을 쓴다', () => {
 test('못 놓은 수업: 읽기 실패는 오류로 보이고, 반 칸은 키보드로 누를 수 있다 (T-1699)', () => {
   const src = readFileSync(new URL('../web/src/grid/UnplacedList.jsx', import.meta.url), 'utf8');
   assert.ok(!src.includes('.catch(() => {})'), '실패를 삼키지 않는다');
-  assert.equal((src.match(/setFailed\(true\)/g) || []).length, 2);
+  assert.equal((src.match(/setFailed\(true\)/g) || []).length, 1); // gen-info 만 — loads 는 곁자료라 낡음 표시로 그린다(T-1785)
   assert.ok(src.includes("t('grid.unplaced.load_failed')"));
   assert.ok(src.includes('<UnstyledButton data-testid="unplaced-go"'));
 });
