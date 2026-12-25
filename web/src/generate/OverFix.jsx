@@ -4,7 +4,7 @@ import { overTargets } from '../grid/unplaced.js';
 
 const vClass = (c) => ({ 학년: c.grade, 반: c.class_no }); // 문구-예외: 문구 변수 이름
 
-// 시수 초과 경고 아래 단추 — 반마다 「시수표에서 고치기」. 시수표를 열 수 없으면(onGoLoads 없음) 아무것도 안 그린다.
+// 시수 초과 경고 아래 단추 — 반마다 고치기 단추. 시수표를 열 수 없으면(onGoLoads 없음) 아무것도 안 그린다.
 export default function OverFix({ over, classrooms, onGoLoads }) {
   const targets = overTargets(over, classrooms);
   if (!onGoLoads || !targets.length) return null;
