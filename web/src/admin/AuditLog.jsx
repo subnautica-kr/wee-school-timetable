@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Group, Select, Stack, Table, Text, TextInput } from '@mantine/core';
 import { api } from '../api.js';
 import { t } from '../../../shared/text/index.js';
+import { makeSeq } from '../board/staleSeq.js';
+import { mergeAuditItems, auditResetOnTarget } from './smallScreenSync.js';
 import { ACTION_LABEL as LABEL, TABLE_LABEL, summarizeChange } from '../../../shared/audit-labels.js';
 
 const actionCode = (r) => t('admin.audit.action_code', { 동작: r.action }); // 문구-예외: 문구 변수 이름
@@ -18,7 +20,7 @@ export default function AuditLog({ orgId }) {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const lastQ = useRef('');
-  const lock = useRef(false);
+  const seq = useRef(makeSeq()); // 낡은 응답 버리기 — 학교를 바꾸면 앞 읽기 결과는 안 쓴다
   const target = orgId ?? pick;
   const base = orgId ? `/orgs/${orgId}/audit` : `/admin/orgs/${pick}/audit`;
 
@@ -29,19 +31,24 @@ export default function AuditLog({ orgId }) {
     for (const [k, v] of Object.entries(f)) if (v) p.set(k, v);
     return p.toString();
   };
-  // 「더 보기」는 마지막 「찾기」 때 조건(lastQ)으로 잇는다 — 그 사이 칸을 고쳐도 새 조건 줄이 섞이지 않는다. 불러오는 동안은 두 단추 잠금.
+  // 「더 보기」는 마지막 「찾기」 때 조건(lastQ)으로 잇는다 — 그 사이 칸을 고쳐도 새 조건 줄이 섞이지 않는다. 요청 번호가 낡은 응답을 버린다.
   const load = async (more) => {
-    if (lock.current) return;
-    lock.current = true; setBusy(true); setErr('');
+    const k = seq.current.next();
+    setBusy(true); setErr('');
     try {
       const q = more ? lastQ.current : qs();
       const r = await api('GET', `${base}?${q}${more && next ? `${q ? '&' : ''}before=${encodeURIComponent(next)}` : ''}`);
+      if (!seq.current.isLatest(k)) return;
       if (!more) lastQ.current = q;
-      setItems(more ? [...items, ...r.items] : r.items);
+      setItems(mergeAuditItems(more, items, r.items));
       setNext(r.more ? r.next : null);
-    } catch (e) { setErr(e.message); } finally { lock.current = false; setBusy(false); }
+    } catch (e) { if (seq.current.isLatest(k)) setErr(e.message); } finally { if (seq.current.isLatest(k)) setBusy(false); }
   };
-  useEffect(() => { if (target) load(false); }, [target]);
+  useEffect(() => {
+    const z = auditResetOnTarget(target);
+    setItems(z.items); setNext(z.next);
+    if (z.reload) load(false); else { seq.current.next(); setBusy(false); }
+  }, [target]);
 
   const target_ = (r) => {
     const { text, raw: rawAny } = summarizeChange(r.before, r.after);

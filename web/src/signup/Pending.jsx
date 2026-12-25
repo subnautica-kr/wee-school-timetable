@@ -100,7 +100,7 @@ export default function PendingScreen({ user, onLogout, onSession }) {
           </Stack>
         </Paper>
       </Container>
-      {open && <CodeDialog onClose={() => setOpen(false)} onSession={onSession} />}
+      {open && <CodeDialog onClose={() => { setOpen(false); setTick((n) => n + 1); }} onSession={onSession} />}
     </Center>
   );
 }
