@@ -65,6 +65,8 @@ export default {
     "rule_hours_ph": "전부",
     "rule_add": "규칙 더하기",
     "rule_delete": "지우기",
+    "rule_delete_ask": "{이름} 규칙을 지울까요? 이 규칙으로 정해 둔 학년·반·시수가 사라져요.",
+    "rule_delete_yes": "지우기",
     "rule_need_pick": "골라 주세요",
     "rule_bad": "{칸} 칸을 읽지 못했어요. 숫자나 3~6·4,6 꼴로 적어 주세요.",
     "rule_grade_one": "이미 있는 규칙 줄엔 학년을 하나만 적어요. 여러 학년이면 아래 줄에서 3~6 꼴로 더하면 학년마다 한 줄씩 생겨요.",

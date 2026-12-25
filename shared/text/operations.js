@@ -42,7 +42,9 @@ export default {
     "memo_label": "메모",
     "lock_button": "칸 잠그기",
     "line": "{특별실} · {요일}요일 {교시}교시",
-    "release": "풀기"
+    "release": "풀기",
+    "release_ask": "{줄} 칸의 잠금을 걷을까요? 적어 둔 메모도 함께 사라져요.",
+    "release_yes": "잠금 걷기"
   },
   "sub_tabs": {
     "_자리": "보결 화면 › 위쪽 탭 줄 › 화면을 열 때",

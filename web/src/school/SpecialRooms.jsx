@@ -20,6 +20,7 @@ function RoomRules({ P, admin, rooms }) {
   const [subjects, setSubjects] = useState([]);
   const [nw, setNw] = useState({ room: '', subject: '', grade: '', classes: '', hours: '' });
   const [notes, setNotes] = useState([]);
+  const [ask, askBox] = useConfirm();
   const [tried, setTried] = useState(false); // 빈 칸으로 더하기를 눌렀다 — 비운 칸에 오류 글씨
   const [error, setError] = useState('');
   // 읽기가 겹치면(연달아 더하기) 늦게 떠난 읽기만 반영한다 — 먼저 떠난 읽기가 늦게 와서 새 줄을 가리지 않게
@@ -65,6 +66,7 @@ function RoomRules({ P, admin, rooms }) {
   const ruleLabel = (r, k) => `${roomName(r.special_room_id)} ${t(`school.room.${RULE_KEYS[k]}`)}`; // 문구-예외: 문구 변수 이름
   return (
     <Stack gap="xs" data-testid="room-rules">
+      {askBox}
       <Text fw={600} mt="sm">{t('school.room.rule_title')}</Text>
       <Text size="xs" c="dimmed">{t('school.room.rule_lead')}</Text>
       {error && <Alert color="red">{error}</Alert>}
@@ -78,7 +80,7 @@ function RoomRules({ P, admin, rooms }) {
               <TextInput aria-label={ruleLabel(r, 'grade')} placeholder={t('school.room.rule_grade_ph')} key={`${r.id}:g:${r.grade ?? ''}`} defaultValue={r.grade ?? ''} onBlur={(e) => edit(r, 'grade', e.currentTarget.value)} w={80} />
               <TextInput aria-label={ruleLabel(r, 'classes')} placeholder={t('school.room.rule_classes_ph')} key={`${r.id}:c:${classesText(r.classes)}`} defaultValue={classesText(r.classes)} onBlur={(e) => edit(r, 'classes', e.currentTarget.value)} w={150} />
               <TextInput aria-label={ruleLabel(r, 'hours')} placeholder={t('school.room.rule_hours_ph')} key={`${r.id}:h:${r.hours ?? ''}`} defaultValue={r.hours ?? ''} onBlur={(e) => edit(r, 'hours', e.currentTarget.value)} w={80} />
-              <Button size="compact-xs" variant="subtle" color="red" onClick={run(() => roomRuleDelete(P, r.id))}>{t('school.room.rule_delete')}</Button>
+              <Button size="compact-xs" variant="subtle" color="red" onClick={async () => { if (await ask(t('school.room.rule_delete_ask', { 이름: roomName(r.special_room_id) }), { yes: t('school.room.rule_delete_yes') })) run(() => roomRuleDelete(P, r.id))(); }}>{t('school.room.rule_delete')}</Button>
             </>
           ) : <Text size="sm">{subjName(r.subject_id)} · {r.grade ? `${r.grade}` : t('school.room.rule_grade_ph')} · {r.classes?.length ? classesText(r.classes) : t('school.room.rule_classes_ph')}</Text>}
         </Group>

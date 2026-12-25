@@ -125,7 +125,7 @@ export default function Rooms({ P, admin, onGo }) {
           {locks.map((l) => (
             <Group key={l.id} justify="space-between" wrap="nowrap">
               <Text size="sm">{lockLine(l)}{l.note ? ` · ${l.note}` : ''}</Text>
-              <Button size="compact-xs" variant="subtle" color="red" onClick={() => run(() => api('DELETE', `${P}/room-locks/${l.id}`))}>{t('operations.rooms_lock.release')}</Button>
+              <Button size="compact-xs" variant="subtle" color="red" onClick={async () => { if (await ask(t('operations.rooms_lock.release_ask', { 줄: lockLine(l) }), { yes: t('operations.rooms_lock.release_yes') })) run(() => api('DELETE', `${P}/room-locks/${l.id}`)); }}>{t('operations.rooms_lock.release')}</Button>
             </Group>
           ))}
         </>
