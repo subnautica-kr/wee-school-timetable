@@ -11,7 +11,8 @@ export default {
     "todo_empty": "지금 처리할 일이 없어요",
     "news_empty": "새 소식이 없어요",
     "read_all": "모두 읽음으로",
-    "load_failed": "알림을 불러오지 못했어요"
+    "load_failed": "알림을 불러오지 못했어요",
+    "more": "지난 소식 더 보기"
   },
   "todo": {
     "_자리": "상단 오른쪽 › 종 창의 할 일 묶음 › 처리를 기다리는 일이 있을 때",
