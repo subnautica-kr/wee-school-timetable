@@ -2,7 +2,7 @@
 // 코드 「쓰는 쪽」(확인·사용 = used_at)은 가입 서버(server/routes/signup.js applyCode · T-1321①b) 몫 — 여기는 발급·재발급(앞 코드 revoked_at)만.
 // 꼴: 헷갈리는 글자(0·O·1·I·L)를 뺀 대문자·숫자 8자(예 「K7QXM3HP」). 가입 쪽은 code 를 글자 그대로 맞춘다.
 import { randomInt } from 'node:crypto';
-import { INVITE_KIND } from '../shared/codes.js';
+import { INVITE_KIND, MEMBER_STATUS_LOGIN } from '../shared/codes.js';
 
 export const INVITE_DAYS = 7;
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -18,10 +18,12 @@ export function newInviteCode() {
 // 반환 { code, expiresAt, first } (first: 이 학교에서 처음 낸 코드 — 화면의 「연락처 적기 권유」 한 번) 또는 { error }
 export async function issueInvite(db, { orgId, membershipId, byUserId = null, kind = INVITE_KIND.MOVE_IN }) {
   const line = (await db.query(
-    `SELECT user_id FROM membership WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [membershipId, orgId],
+    `SELECT user_id, status FROM membership WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [membershipId, orgId],
   )).rows[0];
   if (!line) return { error: 'roster.err.line_not_found' };
   if (line.user_id != null) return { error: 'roster.err.invite_linked' };
+  // 퇴직·전출·숨김 줄엔 코드를 안 낸다 — 로그인 되는 상태(재직·휴직) 줄만(T-1781)
+  if (!MEMBER_STATUS_LOGIN.includes(line.status)) return { error: 'roster.err.invite_inactive' };
   const first = !(await db.query(`SELECT 1 FROM invite_code WHERE org_id = $1 LIMIT 1`, [orgId])).rows[0];
   await db.query(
     `UPDATE invite_code SET revoked_at = now() WHERE membership_id = $1 AND used_at IS NULL AND revoked_at IS NULL`, [membershipId],

@@ -50,6 +50,7 @@ export default {
     "roster_unlinked_release": "연결 안 된 계정 내보냄",
     "roster_approve": "가입 승인",
     "roster_approve_other": "같은 사람 다른 계정으로 연결",
+    "roster_approve_reject": "가입 승인 거절",
     "me_leave": "이 학교에서 나가기",
     "transfer_request": "전출 요청 보냄",
     "transfer_approve": "전출 승인(앞 학교 줄 전출)",
