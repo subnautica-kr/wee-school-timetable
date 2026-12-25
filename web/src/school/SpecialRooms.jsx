@@ -160,7 +160,7 @@ export default function SpecialRooms({ P, admin, seed, onSaved }) {
           <Text size="sm">{r.name}</Text>
           <Badge variant="light">{r.purpose}</Badge>
           {admin ? (
-            <NumberInput aria-label={capLabel(r)} placeholder={t('school.room.capacity_ph')} min={0} max={CAPACITY_CEIL} step={1} allowDecimal={false} clampBehavior="none" error={capBad(r.id) ? t('school.room.capacity_range', { 하한: 0, 상한: CAPACITY_CEIL }) : undefined} onChange={(v) => setCapDraft((d) => ({ ...d, [r.id]: v }))} key={`${r.id}:cap:${r.capacity ?? ''}:${failN}`} defaultValue={r.capacity ?? ''}
+            <NumberInput aria-label={capLabel(r)} placeholder={t('school.room.capacity_ph')} min={0} max={CAPACITY_CEIL} step={1} clampBehavior="none" error={capBad(r.id) ? t('school.room.capacity_range', { 하한: 0, 상한: CAPACITY_CEIL }) : undefined} onChange={(v) => setCapDraft((d) => ({ ...d, [r.id]: v }))} key={`${r.id}:cap:${r.capacity ?? ''}:${failN}`} defaultValue={r.capacity ?? ''}
               onBlur={(e) => { if (capBad(r.id)) return; const v = numOfText(e.currentTarget.value); if (v !== (r.capacity ?? null)) run(() => api('PATCH', `${P}/special-rooms/${r.id}`, { capacity: v }))(); }} w={150} prefix={t('school.room.capacity_prefix')} />
           ) : (r.capacity ? <Text size="sm">{capShow(r)}</Text> : null)}
           {admin && <Button size="compact-xs" variant="subtle" color="red" onClick={() => del(cascadeOpts(P, 'special_room', r.id, r.name, `${P}/special-rooms/${r.id}`, { lead: t('school.room.delete_lead'), onDone: load }))}>{t('school.room.delete_button')}</Button>}
