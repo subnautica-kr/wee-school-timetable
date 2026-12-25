@@ -23,3 +23,8 @@ test('한 글자만 다르면 새로 만들되 닮은 이름을 알린다(막지
   assert.equal(p.kind, 'create');
   assert.deepEqual(p.similar, ['김하나']);
 });
+test('재직 아닌 사람은 inactive 표시, 같은 이름 여럿은 many(T-1793)', () => {
+  assert.equal(planTeacherEntry('박두리', list, inactive).inactive, true);
+  assert.equal(planTeacherEntry('김하나', list, inactive).inactive, undefined);
+  assert.equal(planTeacherEntry('김하나', list, [{ id: 7, name: '김하나' }]).kind, 'many');
+});
