@@ -3,7 +3,9 @@ import { legendOf } from './pdf.js';
 
 // 최소 HWPX(OWPML) 직접 생성 — 한글이 여는지는 한글이 깔린 PC 에서 검수한다.
 // 머리 행·교시 열만 회색 음영(borderFill 3), 나머지는 글자색·굵게. 시트마다 표 하나, 사이에 쪽 나눔.
-const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+// XML 1.0 에 못 넣는 제어 문자·짝 없는 서로게이트·U+FFFE/FFFF 는 먼저 걸러 낸다(한글이 파일째 못 연다).
+const XML_BAD = /[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+const esc = (s) => String(s).replace(XML_BAD, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const NS = 'xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph" xmlns:hs="http://www.hancom.co.kr/hwpml/2011/section" xmlns:hc="http://www.hancom.co.kr/hwpml/2011/core" xmlns:hh="http://www.hancom.co.kr/hwpml/2011/head"';
 const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>';
 
@@ -19,7 +21,7 @@ const run = (cp, text) => `<hp:run charPrIDRef="${cp}"><hp:t>${esc(text)}</hp:t>
 const para = (cp, text, pp = 0, extra = '') => `<hp:p id="0" paraPrIDRef="${pp}" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">${extra}${run(cp, text)}</hp:p>`;
 
 function table(sh, startId) {
-  const colW = [6000, ...Array(Math.max(1, sh.header.length - 1)).fill(7600)];
+  const colW = [6000, ...Array(Math.max(0, sh.header.length - 1)).fill(7600)];
   const rowH = 3200;
   const tcell = (c, ci, ri, head) => {
     const cp = head ? 1 : c.kind === 'changche' ? 2 : c.kind === 'specialist' ? 3 : c.shade ? 4 : 0;
