@@ -59,6 +59,8 @@ export function LinkModal({ line, base, onClose, onChanged, onTemp, onError, onT
   const [copied, setCopied] = useState(false);
   const [working, setWorking] = useState(false);
   const [nudge, setNudge] = useState(false);
+  const [err, setErr] = useState(''); // 이 창 안의 실패 — 명단 맨 위(창 뒤)로 보내지 않는다
+  const [copyFail, setCopyFail] = useState(false); // 복사가 막힌 브라우저 — 코드는 그대로 두고 안내만
   const [link, linkBox, linkBusy] = useLinker({
     onLinked: async (r, name) => {
       await onChanged(); onTransfer?.(r);
@@ -66,13 +68,13 @@ export function LinkModal({ line, base, onClose, onChanged, onTemp, onError, onT
       else if (r.concurrentUntil) onDone?.(t('roster.link.done_concurrent', { 이름: name, 기한: r.concurrentUntil })); // 문구-예외: 문구 변수 이름
       onClose();
     }, // 전출 요청이 나갔거나 그 자리에서 옮겨졌으면 안내 창
-    onError,
+    onError: setErr,
   });
   if (!line) return null;
-  const guard = async (fn) => { setWorking(true); try { await fn(); } catch (e) { onError(e.message); } finally { setWorking(false); } };
+  const guard = async (fn) => { setWorking(true); setErr(''); try { await fn(); } catch (e) { setErr(e.message); } finally { setWorking(false); } };
   const issue = () => guard(async () => {
     const r = await api('POST', `${base}/${line.id}/invite`);
-    setInvite({ code: r.code, expiresAt: r.expiresAt }); setAgain(false); setCopied(false);
+    setInvite({ code: r.code, expiresAt: r.expiresAt }); setAgain(false); setCopied(false); setCopyFail(false);
     if (r.nudge) setNudge(true); // 서버가 「이 학교 첫 코드 · 연락처 빔 · 아직 안 보임」 일 때만 true — 한 번뿐
     await onChanged(); // 연결되면 코드는 무효라 명단은 그대로지만, 서버 쪽 변화를 한 번 맞춘다
   });
@@ -82,14 +84,15 @@ export function LinkModal({ line, base, onClose, onChanged, onTemp, onError, onT
     await onChanged(); onClose();
   });
   const copy = async () => {
-    try { await navigator.clipboard.writeText(invite.code); setCopied(true); } catch { onError(invite.code); }
+    try { await navigator.clipboard.writeText(invite.code); setCopied(true); setCopyFail(false); } catch { setCopyFail(true); }
   };
   const busy = working || linkBusy;
   const nameV = { 이름: line.name }; // 문구-예외: 문구 변수 이름
   return (
-    <Modal opened onClose={onClose} title={t('roster.link.title', nameV)} centered>
+    <Modal opened onClose={() => !busy && onClose()} title={t('roster.link.title', nameV)} closeOnClickOutside={false} closeOnEscape={false} centered>
       {linkBox}
       <Stack>
+        {err && <Alert color="red" data-testid="link-modal-err" withCloseButton onClose={() => setErr('')}>{err}</Alert>}
         <Text size="sm">{t('roster.link.lead', nameV)}</Text>
         <SegmentedControl fullWidth value={tab} onChange={setTab} data={[
           { value: 'invite', label: t('roster.link.tab_invite') },
@@ -105,6 +108,7 @@ export function LinkModal({ line, base, onClose, onChanged, onTemp, onError, onT
                 <Group mt="xs" gap="xs">
                   <Button size="xs" variant="default" onClick={copy}>{copied ? t('roster.link.copied') : t('roster.link.copy')}</Button>
                 </Group>
+                {copyFail && <Text size="sm" c="orange" mt="xs" data-testid="link-copy-fail">{t('roster.link.copy_blocked', codeV(invite))}</Text>}
               </Alert>
             )}
             {nudge && <ContactNudge orgId={orgIdOf(base)} onClose={() => setNudge(false)} />}
@@ -138,6 +142,9 @@ export function LinkModal({ line, base, onClose, onChanged, onTemp, onError, onT
             </Stack>
           </form>
         )}
+        <Group justify="flex-end">
+          <Button variant="default" disabled={busy} onClick={onClose}>{t('roster.link.close')}</Button>
+        </Group>
       </Stack>
     </Modal>
   );
@@ -177,7 +184,7 @@ export function UnlinkedBox({ base, items, rows, onChanged, onError }) {
   const [pick, setPick] = useState({}); // userId → 줄 번호
   const [rel, setRel] = useState(null); // 내보내기 확인 대상
   const [busy, setBusy] = useState(false);
-  const [link, linkBox] = useLinker({ onLinked: onChanged, onError });
+  const [link, linkBox, linkBusy] = useLinker({ onLinked: onChanged, onError });
   if (!items.length) return null;
   const options = freeLineOptions(rows);
   const countV = { 수: items.length }; // 문구-예외: 문구 변수 이름
@@ -203,7 +210,7 @@ export function UnlinkedBox({ base, items, rows, onChanged, onError }) {
                   <Group mt="xs" gap="xs">
                     <Select size="xs" w={170} placeholder={options.length ? t('roster.pool.pick_line') : t('roster.pool.no_line')} aria-label={t('roster.pool.pick_line')}
                       data={options} value={pick[u.userId] ?? null} onChange={(v) => setPick({ ...pick, [u.userId]: v })} searchable disabled={!options.length} />
-                    <Button size="xs" disabled={!pick[u.userId]} onClick={() => link(`${base}/unlinked/${u.userId}/link`, { membershipId: Number(pick[u.userId]) }, u.name)}>{t('roster.pool.link')}</Button>
+                    <Button size="xs" loading={linkBusy} disabled={!pick[u.userId]} onClick={() => link(`${base}/unlinked/${u.userId}/link`, { membershipId: Number(pick[u.userId]) }, u.name)}>{t('roster.pool.link')}</Button>
                     <Button size="xs" variant="default" color="red" onClick={() => setRel(u)}>{t('roster.pool.release')}</Button>
                   </Group>
                 </Paper>
