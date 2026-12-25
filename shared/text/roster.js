@@ -53,6 +53,13 @@ export default {
     "reset_yes": "초기화",
     "delete": "지우기",
     "status_pick": "재직 상태",
+    "change_ask_retired": "「{이름}」님을 퇴직으로 바꿀까요? 계정 연결이 끊겨요. 나중에 재직으로 되돌려도 연결은 다시 이어야 해요.",
+    "change_ask_retired_self": "「{이름}」님은 지금 로그인한 본인이에요. 퇴직으로 바꾸면 계정 연결이 끊어지고 로그인이 풀려요. 나중에 재직으로 되돌려도 연결은 다시 이어야 해요.",
+    "change_ask_transferred": "「{이름}」님을 전출로 바꿀까요? 로그인이 풀려요.",
+    "change_ask_transferred_self": "「{이름}」님은 지금 로그인한 본인이에요. 전출로 바꾸면 로그인이 풀려요.",
+    "change_ask_demote": "「{이름}」님의 권한을 내릴까요? 로그인이 풀려요. 다시 로그인하면 바뀐 권한으로 들어가요.",
+    "change_ask_demote_self": "「{이름}」님은 지금 로그인한 본인이에요. 권한을 내리면 로그인이 풀리고, 스스로는 되돌릴 수 없어요.",
+    "change_ask_yes": "바꾸기",
     "more": "더 보기"
   },
   "del": {
