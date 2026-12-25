@@ -69,7 +69,7 @@ test('격자 끌어 놓기는 저장을 한 번만 부르고 되돌리기에 한
   const drop = src.slice(src.indexOf('const drop = async'), src.indexOf('// 끌어 옮기기는 포인터 이벤트'));
   assert.equal((drop.match(/await (save|swapCells)\(/g) || []).length, 1, drop);
   assert.match(drop, /swapCells\(dropSwap\(/);
-  assert.match(src, /if \(prev\.swap\) return swapCells\(prev\.swap, \{ record: false \}\)/);
+  assert.match(src, /if \(prev\.swap\) \{ const ok = await swapCells\(prev\.swap, \{ record: false \}\)/); // 성공했을 때만 되돌리기 줄을 뺀다(T-1686)
 });
 
 test('가입 코드 확인이 실패(null)해도 화면이 죽지 않고 이름 없는 초대 문구', async () => {

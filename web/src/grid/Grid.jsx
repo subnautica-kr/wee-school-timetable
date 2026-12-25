@@ -225,9 +225,11 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
   const undoOnce = async () => {
     const prev = undo[undo.length - 1];
     if (!prev) return;
-    setUndo((u) => u.slice(0, -1));
-    if (prev.swap) return swapCells(prev.swap, { record: false });
-    await save({ classroom_id: prev.classroom_id, weekday: prev.weekday, period: prev.period, subject_id: prev.subject_id ?? null, membership_id: prev.membership_id ?? null, second_membership_id: prev.second_membership_id ?? null, special_room_id: prev.special_room_id ?? null }, { record: false });
+    const pop = () => setUndo((u) => (u[u.length - 1] === prev ? u.slice(0, -1) : u)); // 보내서 성공했을 때만 뺀다(T-1686)
+    if (prev.swap) { const ok = await swapCells(prev.swap, { record: false }); if (ok) pop(); return ok; }
+    const ok = await save({ classroom_id: prev.classroom_id, weekday: prev.weekday, period: prev.period, subject_id: prev.subject_id ?? null, membership_id: prev.membership_id ?? null, second_membership_id: prev.second_membership_id ?? null, special_room_id: prev.special_room_id ?? null }, { record: false });
+    if (ok) pop();
+    return ok;
   };
   const open = (w, p) => {
     if (!admin) return;
@@ -370,7 +372,7 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
                   const here = pv && over.weekday === w && over.period === p; // 놓을 자리 미리보기
                   const bad = here && pv.overlaps.length > 0;
                   return (
-                    <Table.Td key={w} className={`${w === day ? 'day-on' : 'day-off'} ${v ? `cell-${v.color}` : ''}`} style={{ cursor: admin ? 'pointer' : 'default', ...(spot && spot.weekday === w && spot.period === p ? { outline: '3px solid var(--mantine-color-red-6)', outlineOffset: -3 } : {}),...(admin && c ? { touchAction: 'none', userSelect: 'none' } : {}), background: here ? (bad ? 'var(--mantine-color-red-2)' : 'var(--mantine-color-green-1)') : v ? (v.color === 'red' ? 'var(--mantine-color-red-1)' : 'var(--mantine-color-yellow-1)') : undefined }} onClick={() => { if (moved.current) { moved.current = false; return; } open(w, p); }}
+                    <Table.Td key={w} className={`${w === day ? 'day-on' : 'day-off'} ${v ? `cell-${v.color}` : ''}`} style={{ cursor: admin ? 'pointer' : 'default', ...(spot && spot.weekday === w && spot.period === p ? { outline: '3px solid var(--mantine-color-red-6)', outlineOffset: -3 } : {}),...(admin && c ? { touchAction: drag ? 'none' : 'pan-y', userSelect: 'none' } : {}), background: here ? (bad ? 'var(--mantine-color-red-2)' : 'var(--mantine-color-green-1)') : v ? (v.color === 'red' ? 'var(--mantine-color-red-1)' : 'var(--mantine-color-yellow-1)') : undefined }} onClick={() => { if (moved.current) { moved.current = false; return; } open(w, p); }}
                       data-w={w} data-p={p} {...(admin && c ? { 'data-drag': 1 } : {})}
                       onPointerDown={(e) => { moved.current = false; if (admin && c && e.button === 0) { setDrag({ weekday: w, period: p }); } }}>
                       {c ? (

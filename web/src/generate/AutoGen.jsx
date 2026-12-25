@@ -128,7 +128,7 @@ function Generator({ P, input, list = [], onSaved, onGoVacant, onGoLoads }) {
         const cs = prev.length ? [...prev, ...m.candidates].sort((a, b) => a.hard - b.hard || a.rr - b.rr || a.soft - b.soft).map((c, rank) => ({ ...c, rank })) : m.candidates;
         savePartial(pkey, { relaxed: relaxedNow, done: (resume ? saved.done : 0) + m.done, k: resume ? saved.k : m.k, candidates: cs });
       }
-      if (m.type === 'error') { setRun(null); setMsg({ color: 'red', text: m.message }); }
+      if (m.type === 'error') { setRun(null); setMsg({ color: 'red', text: t('generate.gen_run.worker_error') }); console.error('[generate worker]', m.message); }
       if (m.type === 'done') {
         const out = { at: new Date().toISOString(), relaxed: relaxedNow, skipped: m.skipped, ms: m.ms, ...(m.roomDayFloor ? { roomDayFloor: m.roomDayFloor } : {}), candidates: [...prev, ...m.candidates].sort((a, b) => a.hard - b.hard || a.rr - b.rr || a.soft - b.soft).map((c, rank) => ({ ...c, rank }))
           .map((c) => ({ rank: c.rank, hard: c.hard, rr: c.rr, gaps: c.gaps, soft: c.soft, cells: c.cells, unplaced: c.unplaced, warnings: c.warnings, ...(c.roomDayKinds ? { roomDayKinds: c.roomDayKinds } : {}) })) };
@@ -187,8 +187,8 @@ function Generator({ P, input, list = [], onSaved, onGoVacant, onGoLoads }) {
         <Switch label={t('generate.gen_opt.meal_label')} description={t('generate.gen_opt.meal_desc')} checked={opt.mealGap} onChange={(e) => setOpt({ mealGap: e.currentTarget.checked })} />
       </Group>
       <Group align="end">
-        <Button onClick={() => start(false)} loading={!!run} disabled={!input.classrooms.length}>{startText(opt)}</Button>
-        <Button variant="light" data-testid="rough-gen" onClick={() => start(false, allOff())} loading={!!run} disabled={!input.classrooms.length}>{t('generate.gen_relax.rough')}</Button>
+        <Button onClick={() => start(false)} loading={!!run} disabled={!input.classrooms.length || !input.lines?.length}>{startText(opt)}</Button>
+        <Button variant="light" data-testid="rough-gen" onClick={() => start(false, allOff())} loading={!!run} disabled={!input.classrooms.length || !input.lines?.length}>{t('generate.gen_relax.rough')}</Button>
         {res && <Button variant="default" data-testid="prev-cand" disabled={!!run || rank === 0} onClick={() => setRank(rank - 1)}>{t('generate.gen_run.prev')}</Button>}
         {res && <Button variant="default" disabled={!!run || rank + 1 >= res.candidates.length} onClick={() => setRank(rank + 1)}>{t('generate.gen_run.next')}</Button>}
       </Group>
@@ -208,6 +208,7 @@ function Generator({ P, input, list = [], onSaved, onGoVacant, onGoLoads }) {
         </Alert>
       )}
       {!input.classrooms.length && <Text size="sm" c="dimmed">{t('generate.gen_warn.no_class')}</Text>}
+      {input.classrooms.length > 0 && !input.lines?.length && <Text size="sm" c="dimmed" data-testid="no-lines">{t('generate.gen_warn.no_lines')}</Text>}
       {run && <Group data-testid="run-box"><Progress value={(run.done / run.k) * 100} animated style={{ flex: 1 }} /><Button size="compact-sm" variant="default" data-testid="run-stop" onClick={stop}>{t('generate.gen_run.stop')}</Button></Group>}
       {msg && <Alert color={msg.color} withCloseButton onClose={() => setMsg(null)}>{msg.text}{msg.tid != null && !fixAtUnplaced && fixButtons(msg)}</Alert>}
       {cand && (
@@ -257,6 +258,7 @@ function Drafts({ P, input, list, tid, setTid, reload }) {
   const [d, setD] = useState(null);
   const [date, setDate] = useState(() => todayStr()); // 확정 날짜는 오늘로 미리 채운다
   const [endDate, setEndDate] = useState(''); // 끝나는 날(비우면 계속)
+  useEffect(() => { setEndDate(''); }, [tid]); // 다른 시안으로 옮기면 끝나는 날 칸을 비운다(T-1686)
   const [copyName, setCopyName] = useState('');
   const [copying, setCopying] = useState(false);
   const [msg, setMsg] = useState(null);
