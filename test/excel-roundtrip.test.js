@@ -240,6 +240,56 @@ test('엑셀 바닥: 시수표·고정금지 한 바퀴 + 길 넷', { skip: !HAS
     assert.equal((await call('POST', `${P}/roster/excel/apply`, Buffer.from('not xlsx'), { expect: 400 })).status, 400);
   });
 
+  await tt.test('(바) 진도 맞춤 칸(T-1638): ○ 켬 · 비움 끔 · 「일부」 손 안 댐 · 그 밖 글자는 그 칸만 오류 · 칸 없는 옛 양식은 손 안 댐', async () => {
+    const SYNC = t('school.excel_loads.sync_head');
+    const syncOf = async (id) => (await pool.query(`SELECT sync_progress AS s FROM teaching_load WHERE id = $1`, [id])).rows[0].s;
+    const lsRows = (await readWorkbook(await downloadAll(pool, orgId)))[LS];
+    const id = Number(lsRows[1][sheetCols(loadsSpec, lsRows[0]).key]);
+    await pool.query(`UPDATE teaching_load SET sync_progress = false WHERE org_id = $1`, [orgId]);
+    const upload = async (fn) => {
+      const buf = await editSheet(await downloadAll(pool, orgId), LS, fn);
+      const plans = await plansFor(pool, orgId, buf);
+      await inTx(pool, (c) => applyPlans(c, orgId, null, plans));
+      return plans[1];
+    };
+    const setSync = (v) => (ws) => { ws.getRow(2).getCell(colOf(ws, SYNC)).value = v; };
+    // 내려받기에 칸이 있고 끈 값은 비어 있다
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await downloadAll(pool, orgId));
+    const ws0 = wb.getWorksheet(LS);
+    assert.ok(colOf(ws0, SYNC) > 0, '머리줄에 진도 맞춤 칸');
+    assert.ok(!ws0.getRow(2).getCell(colOf(ws0, SYNC)).value);
+    // ○ → 켬 · 다시 내려받으면 ○ 로 나오고 그대로 올리면 바뀜 0
+    let p = await upload(setSync('○'));
+    assert.deepEqual([p.change.length, p.errors.length], [1, 0]);
+    assert.equal(await syncOf(id), true);
+    const back = (await readWorkbook(await downloadAll(pool, orgId)))[LS];
+    assert.equal(back[1][sheetCols(loadsSpec, back[0]).cols[loadsSpec.cols.findIndex((c) => c.key === 'sync')]], '○');
+    p = (await plansFor(pool, orgId, await downloadAll(pool, orgId)))[1];
+    assert.deepEqual([p.add.length, p.change.length, p.errors.length], [0, 0, 0]);
+    // 「일부」 → 손 안 댐
+    p = await upload(setSync(t('school.excel_wide.some_mark')));
+    assert.equal(p.errors.length, 0);
+    assert.equal(await syncOf(id), true);
+    // 그 밖 글자 → 그 칸만 오류 · 같은 줄의 시수 고침은 들어간다 · 진도 맞춤은 그대로
+    const h0 = await hoursOf(id);
+    p = await upload((ws) => { setSync('아마도')(ws); ws.getRow(2).getCell(hoursCol).value = h0 + 1; });
+    assert.equal(p.errors.length, 1);
+    assert.equal(p.errors[0].key, 'sync');
+    assert.equal(p.errors[0].msg, t('school.excel_loads.sync_bad', { 값: '아마도' }));
+    assert.equal(await hoursOf(id), h0 + 1);
+    assert.equal(await syncOf(id), true);
+    // 칸 없는 옛 양식 → 시수만 고치고 진도 맞춤은 그대로(켬 유지)
+    p = await upload((ws) => { ws.getRow(2).getCell(hoursCol).value = h0; ws.spliceColumns(colOf(ws, SYNC), 1); });
+    assert.equal(p.errors.length, 0);
+    assert.equal(await hoursOf(id), h0);
+    assert.equal(await syncOf(id), true);
+    // 비움 → 끔
+    p = await upload(setSync(null));
+    assert.equal(p.errors.length, 0);
+    assert.equal(await syncOf(id), false);
+  });
+
   await tt.test('(마) 관리 권한이 없는 사용자는 길 넷 모두 막힌다(이 앱의 가드는 404)', async () => {
     const login = await call('POST', '/api/auth/login', { orgId, loginId: `${tag}-s1`, password: 'pw-test-1234' });
     assert.equal(login.status, 200);
