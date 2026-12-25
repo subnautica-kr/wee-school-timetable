@@ -191,7 +191,7 @@ function Semester({ P, admin, term, classes, onDone }) {
   return (
     <Stack gap="xs">
       {confirmBox}
-      <Err e={err} />
+      <Err e={err || termsErr} />
       <Group>
         {admin && <Button color="gray" variant="default" onClick={start}>{t('school.semester.start')}</Button>}
         {admin && (terms || []).length > 1 && <Button variant="default" onClick={async () => { setErr(''); try { await api('POST', `${P}/terms/import-previous`, {}); onDone(); } catch (e) { setErr(e.message); } }}>{t('school.semester.import_prev')}</Button>}
@@ -286,7 +286,8 @@ function Basics({ P, admin, seed }) {
   return (
     <Stack>
       <Err e={error} />
-      <Err e={cfgErr || termErr} />
+      <Err e={cfgErr} />
+      <Err e={termErr} />
       {term && <Text size="sm" c="dimmed">{t('school.basics.term_line', { 년: term.year, 학기: term.semester, 달: org.semesterStarts.join('·') })}</Text>}
       <Semester P={P} admin={admin} term={term} classes={classes} onDone={() => { reloadTerm(); reloadC(); }} />
       <Text fw={600}>{t('school.basics.class_title')}</Text>
