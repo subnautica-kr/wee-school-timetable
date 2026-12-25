@@ -28,7 +28,6 @@ createImageBitmap __APP_VERSION__ process arguments require module exports __dir
 
 // 지금 코드에 있는 진짜 정의 안 된 이름 — 「파일 상대경로:이름」. 고치면 여기서 뺀다(남아 있으면 실패해 알려 준다).
 const KNOWN = new Set([
-  'school/SpecialRooms.jsx:onSaved', // 바퀴 8 보고: 143째 줄 onSaved 가 props 에 없는 판(121줄은 있음) — 다른 판이 고치는 중
 ]);
 
 function listSrc(dir) {
