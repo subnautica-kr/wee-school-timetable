@@ -21,6 +21,7 @@ import { linkAccount, unlinkAccount, withTx, hasPrimaryLine } from '../link.js';
 import { sendLinkRequest, orgRequests, withdrawLinkRequest, LINK_REQUEST_KIND } from '../linkRequest.js';
 import { homeOrgOf, requestTransfer } from './transfer.js';
 import { notify } from '../notify.js';
+import { todayKST } from '../applied.js';
 import { resolveUntil, notifyConcurrent } from '../concurrent.js';
 import { isLastAdmin, forced } from '../lastAdmin.js';
 import { sameName, sameBirth, matchPerson } from '../match.js';
@@ -74,15 +75,18 @@ export function rosterRouter(pool) {
   const me = (req) => ({ orgId: req.orgId, userId: req.session.userId });
 
   // 이 기관의 줄 하나(시스템관리자 줄 제외)
-  const target = async (req, db = pool) =>
-    (
+  const target = async (req, db = pool) => {
+    const ok = idParam.safeParse(req.params.mid);
+    if (!ok.success) return undefined; // 숫자가 아닌 주소는 DB 로 안 넘긴다(호출부가 404)
+    return (
       await db.query(
         `SELECT m.id, m.org_id, m.user_id, m.role, m.status AS m_status, u.login_id, m.name
            FROM membership m LEFT JOIN app_user u ON u.id = m.user_id AND u.deleted_at IS NULL
           WHERE m.id = $1 AND m.org_id = $2 AND m.deleted_at IS NULL AND m.role <> $3 AND (m.user_id IS NULL OR u.id IS NOT NULL)`,
-        [req.params.mid, req.orgId, ROLE.SYSADMIN],
+        [ok.data, req.orgId, ROLE.SYSADMIN],
       )
     ).rows[0];
+  };
 
   // 겸임(다른 기관에도 소속) 계정은 계정 전체에 닿는 일(비번·잠금·ID·이름)을 이 기관 관리자가 못 한다.
   // 막지 않으면 A 관리자가 비번을 초기화해 그 사람의 B 기관 권한(예: B 관리자)으로 로그인할 수 있다.
@@ -1134,7 +1138,7 @@ export function rosterRouter(pool) {
       const wb = new ExcelJS.Workbook();
       const ws = wb.addWorksheet(t('roster.invite_bulk.sheet'));
       ws.addRow([t('roster.invite_bulk.col_name'), t('roster.invite_bulk.col_code'), t('roster.invite_bulk.col_expires')]);
-      for (const x of items) ws.addRow([x.name, x.code, new Date(x.expiresAt).toISOString().slice(0, 10)]);
+      for (const x of items) ws.addRow([x.name, x.code, todayKST(new Date(x.expiresAt))]);
       ws.getRow(1).font = { bold: true };
       ws.columns.forEach((c, i) => (c.width = [16, 14, 14][i]));
       res.json({ items, xlsx: Buffer.from(await wb.xlsx.writeBuffer()).toString('base64'), xlsxName: t('roster.invite_bulk.file') });

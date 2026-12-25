@@ -5,6 +5,7 @@ import express from 'express';
 import { requireOrgAction } from '../guard.js';
 import { audit } from '../audit.js';
 import { fail } from '../fail.js';
+import { todayKST } from '../applied.js';
 
 // 학교 자료 내려받기(백업) — 기관 관리자만, 자기 기관 줄만 JSON 한 파일로.
 // 표마다 열을 손으로 고르지 않고 select * 로 전 열을 담는다(나중에 더해지는 열도 저절로 담김).
@@ -56,7 +57,7 @@ export function backupRouter(pool) {
     try {
       const out = await buildBackup(pool, req.orgId);
       if (!out) return fail(res, 404, 'common.err.not_found');
-      const ymd = new Date().toISOString().slice(0, 10).replaceAll('-', '');
+      const ymd = todayKST().replaceAll('-', '');
       const slug = String(out.org.name).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') || `org${req.orgId}`;
       res.set('Content-Type', 'application/json; charset=utf-8');
       res.set('Content-Disposition', `attachment; filename="backup-${slug}-${ymd}.json"; filename*=UTF-8''${encodeURIComponent(`backup-${out.org.name}-${ymd}.json`)}`);
