@@ -32,8 +32,11 @@ export const onNeedConfirm = (fn) => { asker = fn; return () => { if (asker === 
 export const isArchivedAsk = (status, json) => status === 409 && json?.needConfirm === true && json?.archived === true;
 const withForce = (path) => (/[?&]force=1(&|$)/.test(path) ? path : `${path}${path.includes('?') ? '&' : '?'}force=1`);
 
+// fetch 가 던지는 통신 끊김(TypeError 'Failed to fetch' 등)을 영어 그대로 화면에 내지 않고 한글 오류로 바꾼다(T-1632)
+const sendFetch = (url, init) => fetch(url, init).catch((cause) => { throw Object.assign(new Error(t('common.api.offline')), { offline: true, cause }); });
+
 export async function api(method, path, body, forced = false) {
-  const res = await fetch(`/api${forced ? withForce(path) : path}`, {
+  const res = await sendFetch(`/api${forced ? withForce(path) : path}`, {
     method,
     credentials: 'same-origin',
     headers: { 'Content-Type': body instanceof Blob ? 'application/octet-stream' : 'application/json', 'X-CSRF-Token': csrf },
@@ -53,7 +56,7 @@ export async function api(method, path, body, forced = false) {
 
 // 파일을 올려 파일을 돌려받는 길(T-1452 · 반 고르기 빨간 칸 파일) — 204 면 null(돌려줄 파일 없음)
 export async function apiFile(path, body) {
-  const res = await fetch(`/api${path}`, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/octet-stream', 'X-CSRF-Token': csrf }, body });
+  const res = await sendFetch(`/api${path}`, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/octet-stream', 'X-CSRF-Token': csrf }, body });
   if (res.status === 204) return null;
   if (!res.ok) { const json = await res.json().catch(() => ({})); throw Object.assign(new Error(json.error || json.message || t('common.api.fail')), { status: res.status, body: json }); }
   return res.blob();
