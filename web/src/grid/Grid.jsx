@@ -159,6 +159,8 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
   const [roomView, setRoomView] = useState(null);
   const [drag, setDrag] = useState(null); // 끌고 있는 칸 {weekday, period}
   const [over, setOver] = useState(null); // 지나가는 칸 {weekday, period}
+  const saving = useRef(false);
+  const [isSaving, setSaving] = useState(false);
   const moved = useRef(false); // 끌어서 다른 칸까지 갔으면 true — 그 뒤 클릭은 칸 열기로 치지 않는다
   const [error, setError] = useState('');
   const [msg, setMsg] = useState(null);
@@ -234,8 +236,6 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
     setSel({ weekday: w, period: p });
     setForm({ subject_id: c?.subject_id ? String(c.subject_id) : null, membership_id: c?.membership_id ? String(c.membership_id) : null, second_membership_id: c?.second_membership_id ? String(c.second_membership_id) : null, special_room_id: c?.special_room_id ? String(c.special_room_id) : null });
   };
-  const saving = useRef(false);
-  const [isSaving, setSaving] = useState(false);
   const num = (v) => (v ? Number(v) : null);
   const commit = async (clear) => {
     if (saving.current) return; // 두 번 눌러도 한 번만(같은 이름이 명단에 두 줄 생기지 않게)
