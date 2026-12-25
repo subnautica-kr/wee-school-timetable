@@ -157,3 +157,39 @@ test('오류 기록: 91일 된 줄은 지워지고 89일 된 줄은 남는다', 
   assert.deepEqual(left, [String(fresh)]);
   await f.pool.query(`DELETE FROM error_report WHERE id = $1`, [fresh]);
 });
+
+test('오류 기록 읽기: 총괄관리자만(기관 관리자·교사 404) · 한 건·최근 순 목록 · 학교 이름 붙음 · 목록엔 본문 없음', { skip }, async (t) => {
+  const f = await setup(t);
+  const sys = await f.as('sys');
+  const adminA = await f.as('adminA');
+  const staff = await f.as('staffA');
+  const orgId = (await f.pool.query(`SELECT org_id FROM membership WHERE user_id = $1 AND deleted_at IS NULL LIMIT 1`, [f.users.adminA.uid])).rows[0].org_id;
+  const ids = [];
+  for (const m of ['읽기 시험 하나', '읽기 시험 둘']) {
+    const r = await f.pool.query(`INSERT INTO error_report (org_id, message, stack, recent) VALUES ($1, $2, '스택 본문', '["> /#me"]') RETURNING id`, [orgId, m]);
+    ids.push(Number(r.rows[0].id));
+  }
+  try {
+  for (const c of [adminA, staff]) {
+    assert.equal((await c.call('GET', '/api/admin/error-reports')).status, 404, '목록');
+    assert.equal((await c.call('GET', `/api/admin/error-reports?id=${ids[0]}`)).status, 404, '한 건 — 다른 학교 자료가 새지 않는다');
+  }
+  assert.equal((await f.client().call('GET', '/api/admin/error-reports')).status === 200, false, '로그인 전');
+  const one = await sys.call('GET', `/api/admin/error-reports?id=${ids[0]}`);
+  assert.equal(one.status, 200, one.text);
+  assert.equal(one.json.message, '읽기 시험 하나');
+  assert.equal(one.json.stack, '스택 본문');
+  assert.deepEqual(one.json.recent, ['> /#me']);
+  assert.ok(one.json.orgName, '학교 이름');
+  assert.equal((await sys.call('GET', '/api/admin/error-reports?id=999999999')).status, 404);
+  assert.equal((await sys.call('GET', '/api/admin/error-reports?id=abc')).status, 400);
+  const list = await sys.call('GET', '/api/admin/error-reports?limit=1');
+  assert.equal(list.status, 200, list.text);
+  assert.equal(list.json.items.length, 1);
+  assert.equal(list.json.more, true);
+  assert.equal(list.json.items[0].id, Math.max(...ids, list.json.items[0].id));
+  assert.ok(!('stack' in list.json.items[0]) && !('recent' in list.json.items[0]), '목록엔 본문 없음');
+  const next = await sys.call('GET', `/api/admin/error-reports?limit=1&before=${list.json.items[0].id}`);
+  assert.ok(next.json.items[0].id < list.json.items[0].id);
+  } finally { await f.pool.query(`DELETE FROM error_report WHERE id = ANY($1::bigint[])`, [ids]); }
+});
