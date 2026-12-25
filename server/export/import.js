@@ -538,7 +538,13 @@ export async function undoExcel(client, orgId, batchId) {
     return false;
   };
   // 지웠던 줄 되살리기 전 — 휴지통 되살리기처럼 부모가 지워져 있나(T-1778 8)
-  const orphan = async ({ it, table }) => !!PARENTS[table] && (await client.query(`SELECT 1 FROM ${table} x WHERE x.id = $1 AND (${PARENTS[table].join(' OR ')})`, [it.row_id])).rowCount > 0;
+  const orphan = async ({ it, table }) => {
+    if (!PARENTS[table]) return false;
+    const where = PARENTS[table].join(' OR '); // cascade.js 관계표 상수에서 만든 조각(x = 되살릴 줄)
+    return (await client.query(`SELECT 1 FROM ${table} x WHERE x.id = $1 AND (${where})`, [it.row_id])).rowCount > 0;
+  };
+  // 옛값이 가리키는 줄이 지워져 있나 — table 은 REF_OF 상수 값
+  const refGone = async (table, id) => (await client.query(`SELECT 1 FROM ${table} WHERE id = $1::bigint AND deleted_at IS NOT NULL`, [id])).rowCount > 0;
   // 칸 하나 되돌리기 — 되살릴 줄은 같은 줄이 그사이 새로 생겼나, 다른 칸은 옛값이 가리키는 줄이 지워졌나 보고 쓴다
   const put = async ({ it, table, col, oldV, isOrg, keep }) => {
     if (!isOrg && col === 'deleted_at' && oldV == null) {
@@ -546,7 +552,7 @@ export async function undoExcel(client, orgId, batchId) {
       if (same && (await client.query(`SELECT 1 FROM ${table} o, ${table} x WHERE x.id = $1 AND o.org_id = x.org_id AND o.deleted_at IS NULL AND o.id <> x.id AND ${same.map((k) => `o.${k} IS NOT DISTINCT FROM x.${k}`).join(' AND ')} LIMIT 1`, [it.row_id])).rowCount) return keep('dup');
     } else if (!isOrg && oldV != null && REF_OF[col]) {
       // 옛값이 가리키는 줄이 그사이 지워졌으면 지운 줄을 가리키게 두지 않는다(T-1778 9)
-      if ((await client.query(`SELECT 1 FROM ${REF_OF[col]} WHERE id = $1::bigint AND deleted_at IS NOT NULL`, [oldV])).rowCount) return keep('gone');
+      if (await refGone(REF_OF[col], oldV)) return keep('gone');
     }
     await client.query('SAVEPOINT excel_undo_row');
     try {
