@@ -175,13 +175,13 @@ export async function planWide(db, orgId, rows) {
     const attr = (k, read) => { if (ci[k] < 0) return; const got = read(cellOf(r, ci[k])); if (got.error) bad(line, ci[k], k, got.error, got.unknown); else Object.assign(attrs, got.set); };
     attr('block', (s) => { if (!s) return { set: { block: 1 } }; const n = numIn(s, head('block'), 1, CEIL.block); return n.error ? n : { set: { block: n.value } }; });
     attr('second', (s) => { if (!s) return { set: { second_membership_id: null } }; const p = pickPerson(ctx, s); return p.error ? p : { set: { second_membership_id: p.id } }; });
-    attr('second_hours', (s) => { if (!s) return { set: { second_hours: null } }; const n = numIn(s, head('second_hours'), 0, CEIL.loadPerWeek); return n.error ? n : { set: { second_hours: n.value } }; });
+    attr('second_hours', (s) => { if (!s) return { set: { second_hours: null } }; const n = numIn(s, head('second_hours'), 1, CEIL.loadPerWeek); return n.error ? n : { set: { second_hours: n.value } }; });
     attr('room', (s) => pickSpecial(ctx, s));
     // 낱개 모으기(T-1446 · 가로표만) — ○ = 그 가로줄의 반 줄 모두 켬 · 비움 = 모두 끔 · 「일부」 = 손 안 댐 · 그 밖은 그 칸만 오류(시수는 들인다)
     if (wide) attr('gather', (s) => (!s ? { set: { gather_singles: false } } : MARK.test(s) ? { set: { gather_singles: true } } : s === t(`${W}.some_mark`) ? { set: {} } : { error: t(`${W}.gather_bad`, { 값: s }) }));
     // 진도 맞춤(T-1619 · 가로표만) — 낱개 모으기와 같은 규칙 · 열이 없는 옛 파일은 손 안 댐
     if (wide) attr('sync', (s) => (!s ? { set: { sync_progress: false } } : MARK.test(s) ? { set: { sync_progress: true } } : s === t(`${W}.some_mark`) ? { set: {} } : { error: t(`${W}.sync_bad`, { 값: s }) }));
-    attr('room_hours', (s) => { if (!s) return { set: { room_hours: null } }; const n = numIn(s, head('room_hours'), 0, CEIL.loadPerWeek); return n.error ? n : { set: { room_hours: n.value } }; });
+    attr('room_hours', (s) => { if (!s) return { set: { room_hours: null } }; const n = numIn(s, head('room_hours'), 1, CEIL.loadPerWeek); return n.error ? n : { set: { room_hours: n.value } }; });
     const hoursOf = (s, at, hd) => { const n = numIn(s, hd, 0, CEIL.loadPerWeek); if (n.error) bad(line, at, 'hours', n.error); return n.error ? null : n.value; };
     const gradeText = cellOf(r, ci.grade);
     const g = gradeText ? numIn(gradeText, head('grade'), 1, CEIL.grades) : { value: null };
