@@ -83,21 +83,21 @@
 | GET | `/api/admin/orgs/:id/audit` | (라우터) requireSystemAction('org.manage')(admin.js:58) | 기관 하나의 감사 로그(누가·언제·무엇만 — before/after 값은 비움, server/routes/admin.js:64) | server/routes/admin.js:64 |
 | GET | `/api/admin/orgs` | (라우터) requireSystemAction('org.manage')(admin.js:58) | 기관 목록(관리자 수 포함) | server/routes/admin.js:75 |
 | POST | `/api/admin/orgs` | (라우터) requireSystemAction('org.manage')(admin.js:58) | 기관 등록 | server/routes/admin.js:91 |
-| PATCH | `/api/admin/orgs/:id` | (라우터) requireSystemAction('org.manage')(admin.js:58) | 기관 상태(사용/중지)·이름·표기·코드 고치기 — 상위 기관 자신은 못 멈춤 · 중지하면 그 기관 세션 전부 끊음(admin.js:116) | server/routes/admin.js:107 |
+| PATCH | `/api/admin/orgs/:id` | (라우터) requireSystemAction('org.manage')(admin.js:58) | 기관 상태(사용/중지)·이름·표기·코드 고치기 — 상위 기관 자신은 못 멈춤 · 중지하면 그 기관 세션 전부 끊음(admin.js:126) | server/routes/admin.js:107 |
 | GET | `/api/admin/orgs/:id/admins` | (라우터) requireSystemAction('org.manage')(admin.js:58) | 기관 관리자 목록(이름·ID·상태만) — 비밀번호 초기화 대상 고르기용 | server/routes/admin.js:135 |
 | POST | `/api/admin/orgs/:id/first-admin` | (라우터) requireSystemAction('org.manage')(admin.js:58) | 첫 관리자 만들기(이미 있는 ID 면 그 계정에 소속만 더함 — 겸임) | server/routes/admin.js:152 |
 | POST | `/api/admin/orgs/:id/members` | (라우터) requireSystemAction('org.manage')(admin.js:58) | 겸임 소속 추가 — 이미 있는 계정에 이 기관 소속·역할을 더함 | server/routes/admin.js:170 |
-| POST | `/api/admin/orgs/:id/reset-password` | (라우터) requireSystemAction('org.manage')(admin.js:58) | 비밀번호 초기화(비상문, 겸임 계정 포함) — 임시 비밀번호 한 번 보임 · 시스템관리자 계정은 404(admin.js:187) | server/routes/admin.js:189 |
+| POST | `/api/admin/orgs/:id/reset-password` | (라우터) requireSystemAction('org.manage')(admin.js:58) | 비밀번호 초기화(비상문, 겸임 계정 포함) — 임시 비밀번호 한 번 보임 · 시스템관리자 계정은 404(admin.js:197) | server/routes/admin.js:189 |
 | GET | `/api/admin/orgs/:id/delete-preview` | (라우터) requireSystemAction('org.manage')(admin.js:58) | 기관 삭제 미리보기 — 영향 수만 | server/routes/admin.js:217 |
 | DELETE | `/api/admin/orgs/:id` | (라우터) requireSystemAction('org.manage')(admin.js:58) | 기관 삭제 — 중지된 기관만 · 확인 글자 = 기관 이름 · 표시 삭제 | server/routes/admin.js:235 |
 | GET | `/api/admin/users/:uid/delete-preview` | (라우터) requireSystemAction('org.manage')(admin.js:58) | 계정 삭제 미리보기 — 사라지는 것의 수만 | server/routes/admin.js:261 |
 | DELETE | `/api/admin/users/:uid` | (라우터) requireSystemAction('org.manage')(admin.js:58) | 계정 삭제 — 확인 글자 = 로그인 ID · 자기 자신·마지막 시스템관리자·어느 기관의 마지막 관리자면 409 needConfirm(force 로 진행) | server/routes/admin.js:279 |
-| POST | `/api/admin/orgs/:id/admins/:uid/demote` | (라우터) requireSystemAction('org.manage')(admin.js:58) | 기관 관리자 떼기 — 역할만 교직원으로 · 마지막 관리자면 409 needConfirm · 세션 끊음(admin.js:309) | server/routes/admin.js:310 |
+| POST | `/api/admin/orgs/:id/admins/:uid/demote` | (라우터) requireSystemAction('org.manage')(admin.js:58) | 기관 관리자 떼기 — 역할만 교직원으로 · 마지막 관리자면 409 needConfirm · 세션 끊음(admin.js:320) | server/routes/admin.js:310 |
 | GET | `/api/admin/accounts/unlinked` | (라우터) requireSystemAction('org.manage')(admin.js:58) | 소속 없는 계정 목록(adminAccounts.unlinked) | server/routes/admin.js:329 |
 | GET | `/api/admin/schools/no-admin` | (라우터) requireSystemAction('org.manage')(admin.js:58) | 기관 관리자 없는 학교 목록(adminAccounts.noAdminSchools) | server/routes/admin.js:330 |
 | GET | `/api/admin/signup-watch` | (라우터) requireSystemAction('org.manage')(admin.js:58) | 최근 하루 가입 시도·의심 수와 캡차 스위치 상태(adminAccounts.watch) | server/routes/admin.js:331 |
 | PUT | `/api/admin/signup-captcha` | (라우터) requireSystemAction('org.manage')(admin.js:58) | 가입 캡차 스위치 켜고 끄기(adminAccounts.setCaptcha) | server/routes/admin.js:332 |
-| POST | `/api/admin/users/:uid/lock` | (라우터) requireSystemAction('org.manage')(admin.js:58) | 계정 잠그기(adminAccounts.lock(true)) — 세션 끊음(adminAccounts.js:88) | server/routes/admin.js:333 |
+| POST | `/api/admin/users/:uid/lock` | (라우터) requireSystemAction('org.manage')(admin.js:58) | 계정 잠그기(adminAccounts.lock(true)) — 세션 끊음(adminAccounts.js:115) | server/routes/admin.js:333 |
 | POST | `/api/admin/users/:uid/unlock` | (라우터) requireSystemAction('org.manage')(admin.js:58) | 계정 잠금 풀기(adminAccounts.lock(false)) | server/routes/admin.js:334 |
 | GET | `/api/admin/error-reports` | (라우터) requireSystemAction('org.manage')(admin.js:58) | 오류 기록 목록(한 건·최근 순) — 4권 19장 **오류 기록** 탭이 부름 | server/routes/admin.js:335 |
 | GET | `/api/admin/contact` | (라우터) requireSystemAction('org.manage')(admin.js:58) | 총괄관리자 연락처 읽기(adminAccounts.getContact) | server/routes/admin.js:336 |
@@ -109,9 +109,9 @@
 |---|---|---|---|---|
 | GET | `/api/orgs/:orgId/attendance` | `own` = requireOrgAction('attendance.own') · 안: 관리자(attendance.manage)면 전체, 아니면 내 것(attendance.js:107) | 그 달(ym) 근태 목록 | server/routes/attendance.js:104 |
 | GET | `/api/orgs/:orgId/attendance/summary` | `own` = requireOrgAction('attendance.own') · 안: 관리자면 전체, 아니면 내 것(server/routes/attendance.js:117) | 그 달(ym) 근태 합계 | server/routes/attendance.js:117 |
-| POST | `/api/orgs/:orgId/attendance` | `own` = requireOrgAction('attendance.own') · 안: 남의 줄은 attendance.manage 만(attendance.js:62) | 근태 한 줄 넣기(같은 날 있으면 overwrite 로 덮기) · 업무 규칙 위반은 confirm 으로 되물음 | server/routes/attendance.js:130 |
-| PATCH | `/api/orgs/:orgId/attendance/:id` | `own` = requireOrgAction('attendance.own') · 안: 남의 줄은 attendance.manage 만(attendance.js:157) | 근태 한 줄 고치기 | server/routes/attendance.js:162 |
-| DELETE | `/api/orgs/:orgId/attendance/:id` | `own` = requireOrgAction('attendance.own') · 안: 남의 줄은 attendance.manage 만(attendance.js:157) | 근태 한 줄 지우기(표시만) | server/routes/attendance.js:197 |
+| POST | `/api/orgs/:orgId/attendance` | `own` = requireOrgAction('attendance.own') · 안: 남의 줄은 attendance.manage 만(attendance.js:63) | 근태 한 줄 넣기(같은 날 있으면 overwrite 로 덮기) · 업무 규칙 위반은 confirm 으로 되물음 | server/routes/attendance.js:130 |
+| PATCH | `/api/orgs/:orgId/attendance/:id` | `own` = requireOrgAction('attendance.own') · 안: 남의 줄은 attendance.manage 만(attendance.js:158) | 근태 한 줄 고치기 | server/routes/attendance.js:162 |
+| DELETE | `/api/orgs/:orgId/attendance/:id` | `own` = requireOrgAction('attendance.own') · 안: 남의 줄은 attendance.manage 만(attendance.js:158) | 근태 한 줄 지우기(표시만) | server/routes/attendance.js:197 |
 | POST | `/api/orgs/:orgId/attendance/close` | `manage` = requireOrgAction('attendance.manage') | 월 마감 | server/routes/attendance.js:211 |
 | DELETE | `/api/orgs/:orgId/attendance/close/:ym` | `manage` = requireOrgAction('attendance.manage') | 월 마감 풀기 | server/routes/attendance.js:219 |
 | GET | `/api/orgs/:orgId/attendance/allowed` | `own` = requireOrgAction('attendance.own') | 허용 교과 읽기 | server/routes/attendance.js:228 |
@@ -151,15 +151,15 @@
 | GET | `/api/board/posts` | (라우터) requireLogin(server/routes/board.js:177 — /errors 뒤부터) · 안: 볼 수 있는 글 = 내 글·public·(총괄)sysadmin 범위·(기관 관리자)우리 학교 org_admins 범위(server/routes/board.js:39-41) | 도움·요청 글 목록 — 내가 볼 수 있는 글(stage·kind·tag·mine) | server/routes/board.js:186 |
 | GET | `/api/board/similar` | (라우터) requireLogin(server/routes/board.js:177 — /errors 뒤부터) · 안: 같은 VIS 조건(server/routes/board.js:39-41) | 비슷한 글 — 제목 낱말이 겹치는 글 | server/routes/board.js:206 |
 | GET | `/api/board/posts/:id` | (라우터) requireLogin(server/routes/board.js:177 — /errors 뒤부터) · 안: 같은 VIS 조건(findVisible) | 글 하나 + 답글 + 묶인 글 | server/routes/board.js:227 |
-| POST | `/api/board/posts` | (라우터) requireLogin(server/routes/board.js:177 — /errors 뒤부터) · 안: can(role,'board.write') + 소속 있음(board.js:256) | 글쓰기 — 소속 없는 계정·승인 대기 계정은 403 | server/routes/board.js:258 |
+| POST | `/api/board/posts` | (라우터) requireLogin(server/routes/board.js:177 — /errors 뒤부터) · 안: can(role,'board.write') + 소속 있음(board.js:260) | 글쓰기 — 소속 없는 계정·승인 대기 계정은 403 | server/routes/board.js:258 |
 | POST | `/api/board/posts/:id/comments` | (라우터) requireLogin(server/routes/board.js:177 — /errors 뒤부터) · 안: mayManage = 총괄관리자 또는 우리 학교 글의 기관 관리자(shared/text/board.js:66,282) | 답글 — 총괄관리자·(우리 학교 글이면) 기관 관리자 | server/routes/board.js:278 |
-| PATCH | `/api/board/posts/:id/stage` | (라우터) requireLogin(server/routes/board.js:177 — /errors 뒤부터) · 안: 총괄관리자, 또는 mayManage + 공개 범위 org_admins + can(board.stage)(board.js:301) | 처리 상태 바꾸기 | server/routes/board.js:303 |
+| PATCH | `/api/board/posts/:id/stage` | (라우터) requireLogin(server/routes/board.js:177 — /errors 뒤부터) · 안: 총괄관리자, 또는 mayManage + 공개 범위 org_admins + can(board.stage)(board.js:311) | 처리 상태 바꾸기 | server/routes/board.js:303 |
 | PATCH | `/api/board/posts/:id/kind` | (라우터) requireLogin(server/routes/board.js:177 — /errors 뒤부터) · 안: mayManage(server/routes/board.js:317) | 글 종류 고치기 | server/routes/board.js:322 |
 | PUT | `/api/board/posts/:id/tags` | (라우터) requireLogin(server/routes/board.js:177 — /errors 뒤부터) · 안: mayManage(server/routes/board.js:332) | 태그 붙이기 | server/routes/board.js:337 |
 | PUT | `/api/board/posts/:id/group` | (라우터) requireLogin(server/routes/board.js:177 — /errors 뒤부터) · 안: mayManage(server/routes/board.js:348,353) | 비슷한 글 묶기·풀기(groupId null) | server/routes/board.js:353 |
 | POST | `/api/board/posts/:id/raise` | (라우터) requireLogin(server/routes/board.js:177 — /errors 뒤부터) · 안: 기관 관리자 + mayManage + 공개 범위 org_admins(server/routes/board.js:369-370) | 「기관 관리자만」 글을 「기관 관리자와 총괄관리자」로 올리기(거꾸로 없음) | server/routes/board.js:376 |
-| POST | `/api/board/posts/:id/attachments` | (라우터) requireLogin(server/routes/board.js:177 — /errors 뒤부터) · 안: 글쓴이 본인만(board.js:388) · [본문 raw 11mb] | 첨부 올리기 — 글쓴이만 · 10MB · 글당 5개 · 확장자+첫 바이트 검사 | server/routes/board.js:393 |
-| GET | `/api/board/attachments/:id` | (라우터) requireLogin(server/routes/board.js:177 — /errors 뒤부터) · 안: VIS 조건(board.js:408) | 첨부 내려받기 — 글을 볼 수 있는 사람만 · 90일 지나 비운 것은 410 | server/routes/board.js:415 |
+| POST | `/api/board/posts/:id/attachments` | (라우터) requireLogin(server/routes/board.js:177 — /errors 뒤부터) · 안: 글쓴이 본인만(board.js:401) · [본문 raw 11mb] | 첨부 올리기 — 글쓴이만 · 10MB · 글당 5개 · 확장자+첫 바이트 검사 | server/routes/board.js:393 |
+| GET | `/api/board/attachments/:id` | (라우터) requireLogin(server/routes/board.js:177 — /errors 뒤부터) · 안: VIS 조건(board.js:421) | 첨부 내려받기 — 글을 볼 수 있는 사람만 · 90일 지나 비운 것은 410 | server/routes/board.js:415 |
 
 ### booking.js — 7줄 · 접두사 `/api/orgs/:orgId` · 마운트 server/app.js:169
 
@@ -167,7 +167,7 @@
 |---|---|---|---|---|
 | GET | `/api/orgs/:orgId/bookings` | `own` = requireOrgAction('booking.own') | 특별실 예약 목록(from~to) | server/routes/booking.js:65 |
 | POST | `/api/orgs/:orgId/bookings` | `own` = requireOrgAction('booking.own') | 특별실 예약하기 | server/routes/booking.js:80 |
-| DELETE | `/api/orgs/:orgId/bookings/:bid` | `own` = requireOrgAction('booking.own') · 안: 남의 예약은 booking.manage 만(booking.js:119) | 예약 취소 | server/routes/booking.js:118 |
+| DELETE | `/api/orgs/:orgId/bookings/:bid` | `own` = requireOrgAction('booking.own') · 안: 남의 예약은 booking.manage 만(booking.js:125) | 예약 취소 | server/routes/booking.js:118 |
 | GET | `/api/orgs/:orgId/room-locks` | `own` = requireOrgAction('booking.own') | 고정 칸 잠금 목록 | server/routes/booking.js:133 |
 | POST | `/api/orgs/:orgId/room-locks` | `manage` = requireOrgAction('booking.manage') | 고정 칸 잠금 만들기(요일·교시) | server/routes/booking.js:141 |
 | DELETE | `/api/orgs/:orgId/room-locks/:lid` | `manage` = requireOrgAction('booking.manage') | 고정 칸 잠금 풀기 | server/routes/booking.js:155 |
@@ -267,38 +267,38 @@
 
 | 방법 | 전체 경로 | 권한 | 뜻 | 근거 |
 |---|---|---|---|---|
-| GET | `/api/orgs/:orgId/roster` | (라우터) requireOrgAction('school.manage')(roster.js:72) | 명단 목록 | roster.js:99 |
+| GET | `/api/orgs/:orgId/roster` | (라우터) requireOrgAction('school.manage')(roster.js:73) | 명단 목록 | roster.js:99 |
 | GET | `/api/orgs/:orgId/roster/gather-on` | (라우터) requireOrgAction('school.manage')(server/routes/roster.js:59) | 「교과별로 따로 모으기」를 보일 학교인가 | server/routes/roster.js:123 |
-| POST | `/api/orgs/:orgId/roster` | (라우터) requireOrgAction('school.manage')(roster.js:72) | 명단에 사람 넣기(loginId 있으면 계정도) | roster.js:127 |
-| POST | `/api/orgs/:orgId/roster/concurrent` | (라우터) requireOrgAction('school.manage')(roster.js:72) | 겸임 데려오기 — 계정 주인에게 연결 요청(202) | server/routes/roster.js:151 |
-| PATCH | `/api/orgs/:orgId/roster/:mid` | (라우터) requireOrgAction('school.manage')(roster.js:72) | 명단 줄 고치기(역할·담당·이름·생일·아이디·재직 상태·생성 옵션) | server/routes/roster.js:209 |
-| POST | `/api/orgs/:orgId/roster/status` | (라우터) requireOrgAction('school.manage')(roster.js:72) | 여러 줄 재직 상태 한 번에 | server/routes/roster.js:256 |
-| DELETE | `/api/orgs/:orgId/roster/:mid` | (라우터) requireOrgAction('school.manage')(roster.js:72) | 소속 떼기(이 기관 멤버십만 · 휴지통 묶음) | server/routes/roster.js:281 |
-| POST | `/api/orgs/:orgId/roster/:mid/link` | (라우터) requireOrgAction('school.manage')(roster.js:72) | 명단 줄에 아이디로 계정 연결(다른 학교 재직이면 전출 요청 202) | server/routes/roster.js:371 |
-| GET | `/api/orgs/:orgId/roster/link-requests` | (라우터) requireOrgAction('school.manage')(roster.js:72) | 이 학교가 보낸 연결 요청 목록 | server/routes/roster.js:406 |
-| DELETE | `/api/orgs/:orgId/roster/link-requests/:id` | (라우터) requireOrgAction('school.manage')(roster.js:72) | 보낸 연결 요청 거두기 | server/routes/roster.js:414 |
-| PUT | `/api/orgs/:orgId/roster/:mid/concurrent` | (라우터) requireOrgAction('school.manage')(roster.js:72) | 겸임 기간 바꾸기 | server/routes/roster.js:427 |
-| POST | `/api/orgs/:orgId/roster/:mid/account` | (라우터) requireOrgAction('school.manage')(roster.js:72) | 계정 만들어 주기 — 임시 비밀번호 한 번 | server/routes/roster.js:449 |
-| POST | `/api/orgs/:orgId/roster/:mid/invite` | (라우터) requireOrgAction('school.manage')(roster.js:72) | 초대 코드 발급·재발급(7일) | server/routes/roster.js:472 |
-| DELETE | `/api/orgs/:orgId/roster/:mid/link` | (라우터) requireOrgAction('school.manage')(roster.js:72) | 연결 해제 — 계정은 「연결 안 된 계정」 묶음(30일) | server/routes/roster.js:490 |
-| GET | `/api/orgs/:orgId/roster/unlinked` | (라우터) requireOrgAction('school.manage')(roster.js:72) | 「연결 안 된 계정」 묶음 목록 | server/routes/roster.js:506 |
-| POST | `/api/orgs/:orgId/roster/unlinked/:uid/link` | (라우터) requireOrgAction('school.manage')(roster.js:72) | 묶음 계정을 명단 줄에 연결 | server/routes/roster.js:532 |
-| POST | `/api/orgs/:orgId/roster/unlinked/:uid/release` | (라우터) requireOrgAction('school.manage')(roster.js:72) | 묶음 계정을 학교에서 내보내기(다른 소속 없으면 휴면) | server/routes/roster.js:549 |
-| POST | `/api/orgs/:orgId/roster/contact-nudge` | (라우터) requireOrgAction('school.manage')(roster.js:72) | 연락처 적기 권유를 보일지 | server/routes/roster.js:642 |
-| GET | `/api/orgs/:orgId/roster/approvals` | (라우터) requireOrgAction('school.manage')(roster.js:72) | 가입 승인 대기 목록 | server/routes/roster.js:651 |
-| POST | `/api/orgs/:orgId/roster/approvals/:uid/approve` | (라우터) requireOrgAction('school.manage')(roster.js:72) | 가입 한 건 승인 | server/routes/roster.js:684 |
-| POST | `/api/orgs/:orgId/roster/approvals/bulk` | (라우터) requireOrgAction('school.manage')(roster.js:72) | 가입 일괄 승인 | server/routes/roster.js:697 |
-| POST | `/api/orgs/:orgId/roster/approvals/:uid/use-other` | (라우터) requireOrgAction('school.manage')(roster.js:72) | 「이 계정으로 연결」 — 같은 사람으로 보이는 다른 계정에 연결 | server/routes/roster.js:719 |
-| POST | `/api/orgs/:orgId/roster/:mid/reset-password` | (라우터) requireOrgAction('school.manage')(roster.js:72) | 비밀번호 초기화 — 임시 비밀번호 한 번 · 겸임 계정은 막음(server/routes/roster.js:86-89 sharedElsewhere) | server/routes/roster.js:771 |
-| GET | `/api/orgs/:orgId/roster/excel` | (라우터) requireOrgAction('school.manage')(roster.js:72) | 학교 자료 통째 엑셀 내려받기 | server/routes/roster.js:864 |
-| POST | `/api/orgs/:orgId/roster/excel/preview` | (라우터) requireOrgAction('school.manage')(roster.js:72) · [본문 raw] | 학교 자료 통째 엑셀 미리보기 | server/routes/roster.js:878 |
-| POST | `/api/orgs/:orgId/roster/excel/apply` | (라우터) requireOrgAction('school.manage')(roster.js:72) · [본문 raw] | 학교 자료 통째 엑셀 반영(?remove·?names·?drop) | server/routes/roster.js:902 |
-| POST | `/api/orgs/:orgId/roster/excel/undo` | (라우터) requireOrgAction('school.manage')(roster.js:72) | 학교 자료 통째 엑셀 반영 되돌리기(batchId) | server/routes/roster.js:914 |
-| GET | `/api/orgs/:orgId/roster/template` | (라우터) requireOrgAction('school.manage')(roster.js:72) | 명단 엑셀 양식 내려받기 | server/routes/roster.js:926 |
-| POST | `/api/orgs/:orgId/roster/import/preview` | (라우터) requireOrgAction('school.manage')(roster.js:72) · [본문 raw 2mb] | 명단 파일 읽어 열 이름+줄 돌려주기(저장 안 함) | server/routes/roster.js:944 |
-| POST | `/api/orgs/:orgId/roster/import` | (라우터) requireOrgAction('school.manage')(roster.js:72) | 명단 줄별로 만들기 — 임시 비밀번호는 응답 한 번 | server/routes/roster.js:985 |
-| POST | `/api/orgs/:orgId/roster/bulk-link` | (라우터) requireOrgAction('school.manage')(roster.js:72) | 여러 줄 계정 일괄 연결 | server/routes/roster.js:1102 |
-| POST | `/api/orgs/:orgId/roster/invites/bulk` | (라우터) requireOrgAction('school.manage')(roster.js:72) | 초대 코드 일괄 발급(+xlsx) | server/routes/roster.js:1122 |
+| POST | `/api/orgs/:orgId/roster` | (라우터) requireOrgAction('school.manage')(roster.js:73) | 명단에 사람 넣기(loginId 있으면 계정도) | roster.js:127 |
+| POST | `/api/orgs/:orgId/roster/concurrent` | (라우터) requireOrgAction('school.manage')(roster.js:73) | 겸임 데려오기 — 계정 주인에게 연결 요청(202) | server/routes/roster.js:151 |
+| PATCH | `/api/orgs/:orgId/roster/:mid` | (라우터) requireOrgAction('school.manage')(roster.js:73) | 명단 줄 고치기(역할·담당·이름·생일·아이디·재직 상태·생성 옵션) | server/routes/roster.js:209 |
+| POST | `/api/orgs/:orgId/roster/status` | (라우터) requireOrgAction('school.manage')(roster.js:73) | 여러 줄 재직 상태 한 번에 | server/routes/roster.js:256 |
+| DELETE | `/api/orgs/:orgId/roster/:mid` | (라우터) requireOrgAction('school.manage')(roster.js:73) | 소속 떼기(이 기관 멤버십만 · 휴지통 묶음) | server/routes/roster.js:281 |
+| POST | `/api/orgs/:orgId/roster/:mid/link` | (라우터) requireOrgAction('school.manage')(roster.js:73) | 명단 줄에 아이디로 계정 연결(다른 학교 재직이면 전출 요청 202) | server/routes/roster.js:371 |
+| GET | `/api/orgs/:orgId/roster/link-requests` | (라우터) requireOrgAction('school.manage')(roster.js:73) | 이 학교가 보낸 연결 요청 목록 | server/routes/roster.js:406 |
+| DELETE | `/api/orgs/:orgId/roster/link-requests/:id` | (라우터) requireOrgAction('school.manage')(roster.js:73) | 보낸 연결 요청 거두기 | server/routes/roster.js:414 |
+| PUT | `/api/orgs/:orgId/roster/:mid/concurrent` | (라우터) requireOrgAction('school.manage')(roster.js:73) | 겸임 기간 바꾸기 | server/routes/roster.js:427 |
+| POST | `/api/orgs/:orgId/roster/:mid/account` | (라우터) requireOrgAction('school.manage')(roster.js:73) | 계정 만들어 주기 — 임시 비밀번호 한 번 | server/routes/roster.js:449 |
+| POST | `/api/orgs/:orgId/roster/:mid/invite` | (라우터) requireOrgAction('school.manage')(roster.js:73) | 초대 코드 발급·재발급(7일) | server/routes/roster.js:472 |
+| DELETE | `/api/orgs/:orgId/roster/:mid/link` | (라우터) requireOrgAction('school.manage')(roster.js:73) | 연결 해제 — 계정은 「연결 안 된 계정」 묶음(30일) | server/routes/roster.js:490 |
+| GET | `/api/orgs/:orgId/roster/unlinked` | (라우터) requireOrgAction('school.manage')(roster.js:73) | 「연결 안 된 계정」 묶음 목록 | server/routes/roster.js:506 |
+| POST | `/api/orgs/:orgId/roster/unlinked/:uid/link` | (라우터) requireOrgAction('school.manage')(roster.js:73) | 묶음 계정을 명단 줄에 연결 | server/routes/roster.js:532 |
+| POST | `/api/orgs/:orgId/roster/unlinked/:uid/release` | (라우터) requireOrgAction('school.manage')(roster.js:73) | 묶음 계정을 학교에서 내보내기(다른 소속 없으면 휴면) | server/routes/roster.js:549 |
+| POST | `/api/orgs/:orgId/roster/contact-nudge` | (라우터) requireOrgAction('school.manage')(roster.js:73) | 연락처 적기 권유를 보일지 | server/routes/roster.js:642 |
+| GET | `/api/orgs/:orgId/roster/approvals` | (라우터) requireOrgAction('school.manage')(roster.js:73) | 가입 승인 대기 목록 | server/routes/roster.js:651 |
+| POST | `/api/orgs/:orgId/roster/approvals/:uid/approve` | (라우터) requireOrgAction('school.manage')(roster.js:73) | 가입 한 건 승인 | server/routes/roster.js:684 |
+| POST | `/api/orgs/:orgId/roster/approvals/bulk` | (라우터) requireOrgAction('school.manage')(roster.js:73) | 가입 일괄 승인 | server/routes/roster.js:697 |
+| POST | `/api/orgs/:orgId/roster/approvals/:uid/use-other` | (라우터) requireOrgAction('school.manage')(roster.js:73) | 「이 계정으로 연결」 — 같은 사람으로 보이는 다른 계정에 연결 | server/routes/roster.js:719 |
+| POST | `/api/orgs/:orgId/roster/:mid/reset-password` | (라우터) requireOrgAction('school.manage')(roster.js:73) | 비밀번호 초기화 — 임시 비밀번호 한 번 · 겸임 계정은 막음(server/routes/roster.js:86-89 sharedElsewhere) | server/routes/roster.js:771 |
+| GET | `/api/orgs/:orgId/roster/excel` | (라우터) requireOrgAction('school.manage')(roster.js:73) | 학교 자료 통째 엑셀 내려받기 | server/routes/roster.js:864 |
+| POST | `/api/orgs/:orgId/roster/excel/preview` | (라우터) requireOrgAction('school.manage')(roster.js:73) · [본문 raw] | 학교 자료 통째 엑셀 미리보기 | server/routes/roster.js:878 |
+| POST | `/api/orgs/:orgId/roster/excel/apply` | (라우터) requireOrgAction('school.manage')(roster.js:73) · [본문 raw] | 학교 자료 통째 엑셀 반영(?remove·?names·?drop) | server/routes/roster.js:902 |
+| POST | `/api/orgs/:orgId/roster/excel/undo` | (라우터) requireOrgAction('school.manage')(roster.js:73) | 학교 자료 통째 엑셀 반영 되돌리기(batchId) | server/routes/roster.js:914 |
+| GET | `/api/orgs/:orgId/roster/template` | (라우터) requireOrgAction('school.manage')(roster.js:73) | 명단 엑셀 양식 내려받기 | server/routes/roster.js:926 |
+| POST | `/api/orgs/:orgId/roster/import/preview` | (라우터) requireOrgAction('school.manage')(roster.js:73) · [본문 raw 2mb] | 명단 파일 읽어 열 이름+줄 돌려주기(저장 안 함) | server/routes/roster.js:944 |
+| POST | `/api/orgs/:orgId/roster/import` | (라우터) requireOrgAction('school.manage')(roster.js:73) | 명단 줄별로 만들기 — 임시 비밀번호는 응답 한 번 | server/routes/roster.js:985 |
+| POST | `/api/orgs/:orgId/roster/bulk-link` | (라우터) requireOrgAction('school.manage')(roster.js:73) | 여러 줄 계정 일괄 연결 | server/routes/roster.js:1102 |
+| POST | `/api/orgs/:orgId/roster/invites/bulk` | (라우터) requireOrgAction('school.manage')(roster.js:73) | 초대 코드 일괄 발급(+xlsx) | server/routes/roster.js:1122 |
 
 ### rules.js — 2줄 · 접두사 `/api/orgs/:orgId` · 마운트 server/app.js:163
 
@@ -392,7 +392,7 @@
 | POST | `/api/orgs/:orgId/substitutes/:sid/take` | `own` = requireOrgAction('substitute.own') | 보결 맡기 | server/routes/substitute.js:282 |
 | POST | `/api/orgs/:orgId/substitutes/:sid/assign` | `requireOrgAction('substitute.force')` | 보결 강제 지정 | server/routes/substitute.js:291 |
 | POST | `/api/orgs/:orgId/substitutes/:sid/release` | `own` = requireOrgAction('substitute.own') · 안: 관리자(substitute.force) 또는 맡은 본인(server/routes/substitute.js:295) | 보결 해제 | server/routes/substitute.js:301 |
-| POST | `/api/orgs/:orgId/substitutes/:sid/cancel` | `own` = requireOrgAction('substitute.own') · 안: 관리자(substitute.force) 또는 올린 본인(substitute.js:312) | 결강 취소 | server/routes/substitute.js:320 |
+| POST | `/api/orgs/:orgId/substitutes/:sid/cancel` | `own` = requireOrgAction('substitute.own') · 안: 관리자(substitute.force) 또는 올린 본인(substitute.js:325) | 결강 취소 | server/routes/substitute.js:320 |
 
 ### timetables.js — 10줄 · 접두사 `/api/orgs/:orgId` · 마운트 server/app.js:164
 
