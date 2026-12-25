@@ -121,35 +121,34 @@ const roomIn = z.object({ name: z.string().trim().min(1).max(40), purpose: z.enu
 
 // 학기 사이 복사 — to 학기에 없는 것만 합친다(반 = 학년·반 번호, 시수 = 교사·교과·반, 고정금지 = 대상·요일·교시·종류). 트랜잭션 안에서 부른다.
 // 전출·숨김·지운 명단 줄은 사람 칸을 못 넘긴다(T-1704) — 담임은 빈칸, 시수 줄은 건너뛰고(둘째 선생님 칸은 비움), 선생님 대상 고정금지도 건너뛴다.
-const LOGIN_LIST = MEMBER_STATUS_LOGIN.map((x) => `'${x}'`).join(',');
-const memOk = (a) => `(${a}.id IS NOT NULL AND ${a}.deleted_at IS NULL AND ${a}.status IN (${LOGIN_LIST}))`;
+// SQL 은 `<별칭>.status = ANY($4)` 꼴로 직접 적는다(끼움 금지 정적 검사) — $4 = MEMBER_STATUS_LOGIN.
 async function copyTermData(c, orgId, fromId, toId) {
   // 못 넘기는 선생님 수 — 지난 학기 줄이 가리키는 명단 줄 중 로그인 가능 상태가 아닌 사람(중복 없이)
   const skippedTeachers = (await c.query(
-    `SELECT count(DISTINCT m.id)::int AS n FROM membership m WHERE m.org_id = $1 AND NOT ${memOk('m')} AND (
+    `SELECT count(DISTINCT m.id)::int AS n FROM membership m WHERE m.org_id = $1 AND NOT (m.id IS NOT NULL AND m.deleted_at IS NULL AND m.status = ANY($3::text[])) AND (
        m.id IN (SELECT homeroom_membership_id FROM classroom WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL)
        OR m.id IN (SELECT membership_id FROM teaching_load WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL)
        OR m.id IN (SELECT second_membership_id FROM teaching_load WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL)
-       OR m.id IN (SELECT target_id FROM pin WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL AND target_kind = '${PIN_TARGET.TEACHER}'))`, [orgId, fromId])).rows[0].n;
+       OR m.id IN (SELECT target_id FROM pin WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL AND target_kind = '${PIN_TARGET.TEACHER}'))`, [orgId, fromId, MEMBER_STATUS_LOGIN])).rows[0].n;
   const classrooms = (await c.query(
     `INSERT INTO classroom (org_id, term_id, grade, class_no, homeroom_membership_id, student_count)
-     SELECT o.org_id, $2, o.grade, o.class_no, CASE WHEN hm.id IS NOT NULL AND ${memOk('hm')} THEN o.homeroom_membership_id END, o.student_count FROM classroom o
+     SELECT o.org_id, $2, o.grade, o.class_no, CASE WHEN hm.id IS NOT NULL AND (hm.id IS NOT NULL AND hm.deleted_at IS NULL AND hm.status = ANY($4::text[])) THEN o.homeroom_membership_id END, o.student_count FROM classroom o
       LEFT JOIN membership hm ON hm.id = o.homeroom_membership_id
       WHERE o.org_id = $1 AND o.term_id = $3 AND o.deleted_at IS NULL
         AND NOT EXISTS (SELECT 1 FROM classroom n WHERE n.org_id = o.org_id AND n.term_id = $2 AND n.grade = o.grade AND n.class_no = o.class_no AND n.deleted_at IS NULL)
-      RETURNING id`, [orgId, toId, fromId])).rows.length;
+      RETURNING id`, [orgId, toId, fromId, MEMBER_STATUS_LOGIN])).rows.length;
   const loads = (await c.query(
     `INSERT INTO teaching_load (org_id, term_id, membership_id, subject_id, classroom_id, weekly_hours, sync_progress, special_room_id, block, second_membership_id, second_hours, room_group_id, room_hours, gather_singles)
      SELECT l.org_id, $2, l.membership_id, l.subject_id, nc.id, l.weekly_hours, l.sync_progress, l.special_room_id, l.block,
-            CASE WHEN ${memOk('m2')} THEN l.second_membership_id END, CASE WHEN ${memOk('m2')} THEN l.second_hours END, l.room_group_id, l.room_hours, l.gather_singles
+            CASE WHEN (m2.id IS NOT NULL AND m2.deleted_at IS NULL AND m2.status = ANY($4::text[])) THEN l.second_membership_id END, CASE WHEN (m2.id IS NOT NULL AND m2.deleted_at IS NULL AND m2.status = ANY($4::text[])) THEN l.second_hours END, l.room_group_id, l.room_hours, l.gather_singles
        FROM teaching_load l LEFT JOIN classroom oc ON oc.id = l.classroom_id
        LEFT JOIN membership m1 ON m1.id = l.membership_id LEFT JOIN membership m2 ON m2.id = l.second_membership_id
        LEFT JOIN classroom nc ON nc.org_id = l.org_id AND nc.term_id = $2 AND nc.grade = oc.grade AND nc.class_no = oc.class_no AND nc.deleted_at IS NULL
       WHERE l.org_id = $1 AND l.term_id = $3 AND l.deleted_at IS NULL AND (l.classroom_id IS NULL OR nc.id IS NOT NULL)
-        AND (l.membership_id IS NULL OR ${memOk('m1')})
+        AND (l.membership_id IS NULL OR (m1.id IS NOT NULL AND m1.deleted_at IS NULL AND m1.status = ANY($4::text[])))
         AND NOT EXISTS (SELECT 1 FROM teaching_load x WHERE x.org_id = l.org_id AND x.term_id = $2 AND x.deleted_at IS NULL
                           AND x.membership_id IS NOT DISTINCT FROM l.membership_id AND x.subject_id IS NOT DISTINCT FROM l.subject_id AND x.classroom_id IS NOT DISTINCT FROM nc.id)
-      RETURNING id`, [orgId, toId, fromId])).rows.length;
+      RETURNING id`, [orgId, toId, fromId, MEMBER_STATUS_LOGIN])).rows.length;
   const pins = (await c.query(
     `INSERT INTO pin (org_id, term_id, target_kind, target_id, weekday, period, kind, subject_id)
      SELECT q.org_id, $2, q.target_kind, q.tid, q.weekday, q.period, q.kind, q.subject_id FROM (
@@ -158,11 +157,11 @@ async function copyTermData(c, orgId, fromId, toId) {
          FROM pin p LEFT JOIN classroom oc ON p.target_kind = '${PIN_TARGET.CLASS}' AND oc.id = p.target_id
          LEFT JOIN classroom nc ON nc.org_id = p.org_id AND nc.term_id = $2 AND nc.grade = oc.grade AND nc.class_no = oc.class_no AND nc.deleted_at IS NULL
          LEFT JOIN membership pm ON p.target_kind = '${PIN_TARGET.TEACHER}' AND pm.id = p.target_id
-        WHERE p.org_id = $1 AND p.term_id = $3 AND p.deleted_at IS NULL AND (p.target_kind <> '${PIN_TARGET.TEACHER}' OR ${memOk('pm')})) q
+        WHERE p.org_id = $1 AND p.term_id = $3 AND p.deleted_at IS NULL AND (p.target_kind <> '${PIN_TARGET.TEACHER}' OR (pm.id IS NOT NULL AND pm.deleted_at IS NULL AND pm.status = ANY($4::text[])))) q
       WHERE q.tid IS NOT NULL
         AND NOT EXISTS (SELECT 1 FROM pin x WHERE x.org_id = q.org_id AND x.term_id = $2 AND x.deleted_at IS NULL AND x.target_kind = q.target_kind AND x.target_id = q.tid
                           AND x.weekday = q.weekday AND x.period = q.period AND x.kind = q.kind)
-      RETURNING id`, [orgId, toId, fromId])).rows.length;
+      RETURNING id`, [orgId, toId, fromId, MEMBER_STATUS_LOGIN])).rows.length;
   return { classrooms, loads, pins, skippedTeachers };
 }
 
