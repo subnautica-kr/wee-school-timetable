@@ -108,7 +108,12 @@ export default {
     "days_1": "하루",
     "days_7": "일주일",
     "days_30": "한 달",
-    "none_filtered": "고른 화면·기간에 맞는 오류 기록이 없어요"
+    "none_filtered": "고른 화면·기간에 맞는 오류 기록이 없어요",
+    "show_handled": "처리한 것도 보기",
+    "col_handled": "처리",
+    "mark_handled": "처리함",
+    "unmark_handled": "되돌리기",
+    "handled_on": "처리함 · {때}"
   },
   "backup": {
     "_자리": "내 정보 탭 › 학교 자료 내려받기 단추 › 백업 파일을 받을 때",

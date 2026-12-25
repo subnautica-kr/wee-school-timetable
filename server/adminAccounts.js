@@ -15,8 +15,10 @@ const captchaBody = z.object({ on: z.boolean() });
 const idQuery = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER); // 큰 수는 bigint 변환에서 500 이 난다(T-1783)
 const listQuery = z.object({
   before: idQuery.optional(), limit: z.coerce.number().int().min(1).max(200).default(100),
+  handled: z.enum(['0', '1']).optional(), // 1 이면 처리한 것도 보임(T-1788)
   screen: z.string().trim().max(200).optional(), days: z.coerce.number().int().min(1).max(3650).optional(), // 화면·기간 거름(T-1783)
 });
+const handledBody = z.object({ handled: z.boolean() });
 const contactBody = z.object({ contact: z.string().trim().max(100) });
 
 export function adminAccounts(pool) {
@@ -46,7 +48,7 @@ export function adminAccounts(pool) {
         if (!id.success) return bad(res);
         const row = (await pool.query(
           `SELECT e.id, e.org_id AS "orgId", o.name AS "orgName", e.user_id AS "userId", e.message, e.stack, e.screen, e.version, e.ua, e.recent,
-                  e.board_post_id AS "boardPostId", b.title AS "boardPostTitle", e.created_at AS "createdAt"
+                  e.board_post_id AS "boardPostId", b.title AS "boardPostTitle", e.created_at AS "createdAt", e.handled_at AS "handledAt"
              FROM error_report e LEFT JOIN org o ON o.id = e.org_id LEFT JOIN board_post b ON b.id = e.board_post_id WHERE e.id = $1`, [id.data])).rows[0];
         if (!row) return nf(res);
         return res.json({ ...row, id: Number(row.id), boardPostId: row.boardPostId == null ? null : Number(row.boardPostId) });
@@ -55,19 +57,33 @@ export function adminAccounts(pool) {
       if (!p.success) return bad(res);
       const { rows } = await pool.query(
         `SELECT e.id, e.org_id AS "orgId", o.name AS "orgName", left(e.message, 120) AS message, e.screen, e.version,
-                e.board_post_id AS "boardPostId", e.created_at AS "createdAt"
+                e.board_post_id AS "boardPostId", e.created_at AS "createdAt", e.handled_at AS "handledAt"
            FROM error_report e LEFT JOIN org o ON o.id = e.org_id
           WHERE ($1::bigint IS NULL OR e.id < $1)
+            AND ($5::boolean OR e.handled_at IS NULL)
             AND ($3::text IS NULL OR e.screen = $3)
             AND ($4::int IS NULL OR e.created_at > now() - make_interval(days => $4))
           ORDER BY e.id DESC LIMIT $2`,
-        [p.data.before ?? null, p.data.limit + 1, p.data.screen || null, p.data.days ?? null],
+        [p.data.before ?? null, p.data.limit + 1, p.data.screen || null, p.data.days ?? null, p.data.handled === '1'],
       );
       const items = rows.slice(0, p.data.limit).map((x) => ({ ...x, id: Number(x.id), boardPostId: x.boardPostId == null ? null : Number(x.boardPostId) }));
       // 거름 고르기용 화면 이름(최근 것부터 50개) — 첫 쪽에만
       const screens = p.data.before ? undefined : (await pool.query(
         `SELECT screen FROM error_report WHERE screen IS NOT NULL AND screen <> '' GROUP BY screen ORDER BY max(id) DESC LIMIT 50`)).rows.map((x) => x.screen);
       res.json({ items, more: rows.length > p.data.limit, screens });
+    }),
+
+    // 오류 기록 「처리함」 표시(T-1788) — body {handled: bool} 로 handled_at 을 now()/NULL. 없는 번호는 404.
+    setErrorHandled: wrap(async (req, res) => {
+      const id = idQuery.safeParse(req.params.id);
+      const b = handledBody.safeParse(req.body);
+      if (!id.success || !b.success) return bad(res);
+      const row = (await pool.query(
+        `UPDATE error_report SET handled_at = CASE WHEN $2::boolean THEN now() END WHERE id = $1 RETURNING handled_at AS "handledAt"`,
+        [id.data, b.data.handled])).rows[0];
+      if (!row) return nf(res);
+      await audit(pool, { ...who(req), action: 'admin.error-handled', table: 'error_report', rowId: id.data, after: { handled: b.data.handled } }); // audit 는 실패해도 던지지 않는다
+      res.json({ ok: true, handledAt: row.handledAt });
     }),
 
     noAdminSchools: wrap(async (req, res) => {
