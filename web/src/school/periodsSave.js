@@ -11,8 +11,10 @@ export function makePeriodsSaver(api, path) {
     return job;
   };
 }
+// 빈 칸(undefined)은 JSON 에서 키째 빠져 서버가 옛 값을 남긴다 — null 로 바꿔 보내면 서버가 그 키를 지운다(T-1811).
+export const nullifyUndefined = (patch) => Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v === undefined ? null : v]));
 export const gradePatch = (g, patch) => (latest) => ({
   ...(latest.times ? { times: latest.times } : {}),
-  grades: { ...(latest.grades || {}), [g]: { periods: 5, ...(latest.grades || {})[g], ...patch } },
+  grades: { ...(latest.grades || {}), [g]: { periods: 5, ...(latest.grades || {})[g], ...nullifyUndefined(patch) } },
 });
 export const timesPatch = (times) => (latest) => ({ grades: latest.grades || {}, times });
