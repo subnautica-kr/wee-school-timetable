@@ -454,7 +454,7 @@ export function schoolRouter(pool) {
     const ins = await pool.query(`INSERT INTO special_room_group (org_id, name, room_ids) VALUES ($1,$2,$3) RETURNING id`, [req.orgId, p.data.name, got]);
     const { rows } = await pool.query(gq(`{GSEL} WHERE g.id = $1`), [ins.rows[0].id]);
     await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'special_room_group.create', table: 'special_room_group', rowId: rows[0].id, after: { name: p.data.name } });
-    res.status(201).json(withWarnings(groupOut(rows[0]), groupWarn(p.data.room_ids, got)));
+    res.status(201).json(withWarnings(groupOut(rows[0]), groupWarn([...new Set(p.data.room_ids)], got)));
   }));
   r.patch('/special-room-groups/:id', manage, guard(async (req, res) => {
     const gid = id.safeParse(req.params.id);
@@ -468,7 +468,7 @@ export function schoolRouter(pool) {
     if (!up.rows[0]) return notFound(res);
     const { rows } = await pool.query(gq(`{GSEL} WHERE g.id = $1`), [gid.data]);
     await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'special_room_group.update', table: 'special_room_group', rowId: gid.data, after: { name: rows[0].name } });
-    res.json(withWarnings(groupOut(rows[0]), got ? groupWarn(p.data.room_ids, got) : []));
+    res.json(withWarnings(groupOut(rows[0]), got ? groupWarn([...new Set(p.data.room_ids)], got) : []));
   }));
   // 지우기 — 묶음을 가리키던 시수표 줄은 남기고 묶음 칸만 비운다
   r.delete('/special-room-groups/:id', manage, guard(async (req, res) => {
@@ -494,7 +494,7 @@ export function schoolRouter(pool) {
     subject_id: id,
     grade: z.number().int().min(1).max(CEIL.grades).nullable().optional(),
     classes: z.array(z.number().int().min(1).max(CEIL.classNo)).max(CEIL.classNo).nullable().optional(),
-    hours: z.number().int().min(0).max(CEIL.loadPerWeek).nullable().optional(),
+    hours: z.number().int().min(1).max(CEIL.loadPerWeek).nullable().optional(), // 0 은 받지 않는다 — 생성기가 방 사용 0시간 = 방 안 씀으로 읽어(core.js roomLeft) 규칙이 아무 일도 못 한다. 비움(null) = 전부
   });
   const badRule = inputFailer({ ...LABELS, special_room_id: 'common.field.special_room', subject_id: 'common.field.subject', classes: 'common.field.class_list', hours: 'common.field.room_hours' });
   // 읽기: 살아 있는 방·교과의 규칙만(기관 지우기처럼 방만 죽는 다른 길도 거른다)
