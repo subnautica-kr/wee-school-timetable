@@ -27,11 +27,15 @@ export function bookingRouter(pool) {
     (await pool.query(`SELECT id FROM membership WHERE org_id = $1 AND user_id = $2 AND deleted_at IS NULL`, [req.orgId, req.session.userId])).rows[0];
 
   // 그 날 그 교시에 그 특별실이 쓰이는 근거를 전부 모은다 (시간표 수업 · 고정 잠금 · 다른 예약)
-  async function usage(orgId, date, period, roomId = null) {
+  async function usage(orgId, date, period, roomId = null, cache = null) {
+    const key = cache && `${date}|${period}|${roomId ?? ''}`;
+    if (cache?.usage.has(key)) return cache.usage.get(key);
     const wd = weekdayOf(date);
     const q = (sql, p) => pool.query(sql, p).then((x) => x.rows);
     const rid = roomId ?? null;
-    const tt = await appliedTimetable(pool, orgId, date); // 규칙 한 곳: server/applied.js
+    let tt;
+    if (cache?.tt.has(date)) tt = cache.tt.get(date);
+    else { tt = await appliedTimetable(pool, orgId, date); cache?.tt.set(date, tt); } // 규칙 한 곳: server/applied.js
     const lessons = tt ? await q(
       `SELECT c.special_room_id AS room, cl.grade, cl.class_no FROM cell c JOIN classroom cl ON cl.id = c.classroom_id
        WHERE c.org_id = $1 AND c.timetable_id = $2 AND c.weekday = $3 AND c.period = $4 AND c.deleted_at IS NULL AND c.special_room_id IS NOT NULL AND ($5::bigint IS NULL OR c.special_room_id = $5)`, [orgId, tt.id, wd, period, rid]) : [];
@@ -39,14 +43,19 @@ export function bookingRouter(pool) {
     const books = await q(
       `SELECT b.id, b.special_room_id AS room, b.membership_id, m.name FROM booking b JOIN membership m ON m.id = b.membership_id
        WHERE b.org_id = $1 AND b.on_date = $2::date AND b.period = $3 AND b.deleted_at IS NULL AND ($4::bigint IS NULL OR b.special_room_id = $4)`, [orgId, date, period, rid]);
-    return { lessons, locks, books };
+    const out = { lessons, locks, books };
+    cache?.usage.set(key, out);
+    return out;
   }
 
-  async function warningsFor(orgId, b, levels) {
-    const u = await usage(orgId, b.on_date, b.period, b.special_room_id);
+  // cache(목록 한 번 동안만) — 같은 날짜·교시·방과 같은 방 정원을 다시 묻지 않는다(T-1762 12번)
+  async function warningsFor(orgId, b, levels, cache = null) {
+    const u = await usage(orgId, b.on_date, b.period, b.special_room_id, cache);
     const found = [];
     // 정원(한 번에 들어가는 반 수 · 비면 1)이 남으면 수업·다른 예약이 있어도 겹침이 아니다. 잠금은 늘 겹침.
-    const capRow = (await pool.query(`SELECT capacity FROM special_room WHERE id = $1 AND org_id = $2`, [b.special_room_id, orgId])).rows[0];
+    let capRow;
+    if (cache?.cap.has(String(b.special_room_id))) capRow = cache.cap.get(String(b.special_room_id));
+    else { capRow = (await pool.query(`SELECT capacity FROM special_room WHERE id = $1 AND org_id = $2`, [b.special_room_id, orgId])).rows[0]; cache?.cap.set(String(b.special_room_id), capRow); }
     const slots = capRow?.capacity > 0 ? capRow.capacity : 1;
     const others = u.books.filter((x) => String(x.id) !== String(b.id));
     const full = u.lessons.length + others.length >= slots;
@@ -72,7 +81,8 @@ export function bookingRouter(pool) {
         [req.orgId, q.data.from ?? null, q.data.to ?? null]);
       const levels = await getRuleLevels(pool, req.orgId);
       const out = [];
-      for (const b of rows) out.push({ ...b, mine: String(b.membership_id) === String(m?.id), warnings: await warningsFor(req.orgId, b, levels) });
+      const cache = { usage: new Map(), tt: new Map(), cap: new Map() };
+      for (const b of rows) out.push({ ...b, mine: String(b.membership_id) === String(m?.id), warnings: await warningsFor(req.orgId, b, levels, cache) });
       res.json({ me: m?.id ?? null, rows: out });
     } catch (e) { next(e); }
   });

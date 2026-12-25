@@ -70,11 +70,14 @@ export async function bulkPinCells(c, { orgId, termId, targetKind, targetId, act
       o.added++;
       continue;
     }
+    // 같은 요청이 겹쳐 둘째가 먼저 들어간 줄을 만나면(없는 줄은 FOR UPDATE 로 못 잠근다) 500 이 아니라 「그대로」(T-1762 2번)
     const row = (await c.query(
       `INSERT INTO pin (org_id, term_id, target_kind, target_id, weekday, period, kind, subject_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+       ON CONFLICT (term_id, target_kind, target_id, weekday, period, kind) WHERE deleted_at IS NULL DO NOTHING
        RETURNING id, target_kind, target_id::text AS target_id, weekday::text AS weekday, period::text AS period, kind, subject_id::text AS subject_id`,
       [orgId, termId, targetKind, targetId, cell.weekday, cell.period, action, subjectId],
     )).rows[0];
+    if (!row) { o.same++; continue; }
     const { id: rowId, ...now } = row;
     await item(rowId, null, null, J(now));
     o.added++;
@@ -149,6 +152,8 @@ export function pinsRouter(pool) {
         o.batchId = batchId;
         const item = (rowId, col, oldV, newV) => c.query(`INSERT INTO delete_batch_item (batch_id, table_name, row_id, column_name, old_value, new_value) VALUES ($1, 'pin', $2, $3, $4, $5)`, [batchId, rowId, col, oldV, newV]);
         Object.assign(o, await bulkPinCells(c, { orgId: req.orgId, termId: term.id, targetKind: d.target_kind, targetId: d.target_id, action: d.action, subjectId, cells, item }));
+        // 바뀐 칸이 하나도 없으면 되돌릴 것이 없는 빈 묶음 — 같은 트랜잭션에서 걷는다(T-1762 1번)
+        if (!o.added && !o.released) { await c.query(`DELETE FROM delete_batch WHERE id = $1`, [batchId]); o.batchId = null; }
         return o;
       });
       await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'pins.bulk', table: 'delete_batch', rowId: out.batchId, after: { cells: cells.length, made: out.added, failed: rejected.length } });
