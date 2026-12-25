@@ -83,7 +83,7 @@
 | `operations.sub_fair.last` |  · 마지막 {날짜} | 보결 화면 › 형평성 탭 › 맡은 횟수를 볼 때 | shared/text/operations.js:110 | web/src/operations/Substitute.jsx:17 |
 | `operations.err.book_overlap` | 겹쳐요 — 그래도 예약할지 확인해 주세요 | 특별실 예약·보결 › 저장 단추 › 서버가 거절할 때 | shared/text/operations.js:114 | server/routes/booking.js:102 |
 | `operations.err.book_locked` | 관리자가 잠근 칸이라 예약할 수 없어요. 기관 관리자에게 물어보세요. | 특별실 예약·보결 › 저장 단추 › 서버가 거절할 때 | shared/text/operations.js:115 | server/routes/booking.js:98 · web/src/operations/Rooms.jsx:41 |
-| `operations.err.book_locked_note` | 관리자가 잠근 칸이라 예약할 수 없어요({메모}). 기관 관리자에게 물어보세요. | 특별실 예약·보결 › 저장 단추 › 서버가 거절할 때 | shared/text/operations.js:116 | server/routes/booking.js:98 |
+| `operations.err.book_locked_note` | 관리자가 잠근 칸이라 예약할 수 없어요({메모}). 기관 관리자에게 물어보세요. | 특별실 예약·보결 › 저장 단추 › 서버가 거절할 때 | shared/text/operations.js:116 | server/routes/booking.js:98 · web/src/operations/Rooms.jsx:41 |
 | `operations.err.sub_taken` | 이미 다른 분이 맡았거나 취소된 건이에요 | 특별실 예약·보결 › 저장 단추 › 서버가 거절할 때 | shared/text/operations.js:117 | server/routes/substitute.js:264 |
 | `operations.err.sub_not_taken` | 맡은 건이 아니에요 | 특별실 예약·보결 › 저장 단추 › 서버가 거절할 때 | shared/text/operations.js:118 | server/routes/substitute.js:298 |
 | `operations.err.sub_self_take` | 내가 결강한 수업은 내가 맡을 수 없어요 | 특별실 예약·보결 › 저장 단추 › 서버가 거절할 때 | shared/text/operations.js:119 | server/routes/substitute.js:246 |
