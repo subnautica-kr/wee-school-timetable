@@ -3,6 +3,7 @@ import { Alert, Button, Container, Group, Select, Tabs, Text, Title } from '@man
 import { useMediaQuery } from '@mantine/hooks';
 import { api } from '../api.js';
 import { t } from '../T.jsx';
+import { pendingCount } from './pendingCount.js';
 import { ROLE } from '../../../shared/codes.js';
 import ChangePassword from './ChangePassword.jsx';
 import AdminOrgs from './AdminOrgs.jsx';
@@ -117,18 +118,21 @@ function OrgTabs({ user, admin, P, phone, tabProps, onUser, onLogout, features, 
   const dflt = firstTab({ admin, phone, schoolEmpty: !!schoolEmpty, features });
   const want = route[0] || dflt;
   const setTab = (v) => goRoute([v]);
+  const [pendingFail, setPendingFail] = useState(false);
   const [pending, setPending] = useState(0); // 가입 승인 + 받은 전출 요청 수 — 0 이면 「가입 승인」 메뉴가 안 보인다
   useEffect(() => {
     if (!admin) return;
     const base = `/orgs/${user.orgId}`;
-    Promise.all([api('GET', `${base}/roster/approvals`), api('GET', `${base}/transfers`)])
-      .then(([a, r]) => setPending((a?.length ?? 0) + (r?.received?.length ?? 0))).catch(() => setPending(0));
+    Promise.allSettled([api('GET', `${base}/roster/approvals`), api('GET', `${base}/transfers`)]) // 한쪽이 실패해도 된 쪽은 센다 — 실패해도 「가입 승인」 메뉴는 보이고 그 안에서 안내(T-1757)
+      .then(([a, r]) => { setPendingFail(a.status === 'rejected' || r.status === 'rejected'); setPending(pendingCount(a, r)); });
   }, [admin, user.orgId]);
-  const groups = groupedMenus(all, features, { pending, current: want, admin }); // 권한(show) AND 기관 스위치 AND 다섯 묶음. 「기능 고르기」는 MENU_FEATURES 에 없어 늘 보인다
+  const groups = groupedMenus(all, features, { pending: pendingFail ? Math.max(pending, 1) : pending, current: want, admin }); // 권한(show) AND 기관 스위치 AND 다섯 묶음. 「기능 고르기」는 MENU_FEATURES 에 없어 늘 보인다
   const items = groups.flatMap((x) => x.items);
   useEffect(() => { if (jump) { setTab(jump.v); if (jump.f) setFocus(Date.now()); } }, [jump]); // eslint-disable-line react-hooks/exhaustive-deps
   // // 도움말 같은 바깥 화면이 시키는 탭 이동
-  const tryGo = (v, text) => { setTab(v); setTip(text); setTimeout(() => setTip(null), 12000); };
+  const tipTimer = useRef(null);
+  const tryGo = (v, text) => { setTab(v); setTip(text); clearTimeout(tipTimer.current); tipTimer.current = setTimeout(() => setTip(null), 12000); };
+  useEffect(() => () => clearTimeout(tipTimer.current), []);
   const on = (v) => items.some((i) => i.v === v);
   const H = Object.fromEntries(items.map((i) => [i.v, i.hint]));
   const tab = pickTab(want, items.map((i) => i.v), on(dflt) ? dflt : 'grid'); // 숨겼거나 권한 없는 탭이면 기본 탭(없으면 시간표)
@@ -199,6 +203,8 @@ export default function Screens({ user, onLogout, onUser }) {
   const phone = useMediaQuery('(max-width: 48em)', false, { getInitialValueInEffect: false }); // 첫 그림부터 폭을 알아야 폰의 시작 탭이 격자로 잡힌다
   const tabProps = phone ? {} : { orientation: 'vertical', placement: 'left' }; // PC 는 왼쪽 세로 탭
   const [mems, setMems] = useState([]);
+  const [switching, setSwitching] = useState(false);
+  const [switchErr, setSwitchErr] = useState(null);
   const inOrg = !user.mustChange && user.role !== ROLE.SYSADMIN;
   const orgP = inOrg ? `/orgs/${user.orgId}` : null;
   const base = useOrgConfig(orgP);
@@ -216,8 +222,16 @@ export default function Screens({ user, onLogout, onUser }) {
   }, [user.mustChange, user.orgId]);
   async function switchOrg(v) {
     if (!v || Number(v) === user.orgId) return;
-    const r = await api('POST', '/auth/switch-org', { orgId: Number(v) });
-    onUser(r.user);
+    if (switching) return;
+    setSwitching(true);
+    try {
+      const r = await api('POST', '/auth/switch-org', { orgId: Number(v) });
+      onUser(r.user);
+    } catch (e) {
+      setSwitching(false);
+      setSwitchErr(t('admin.screens.switch_fail'));
+      return;
+    }
     window.location.reload(); // 새 세션·새 CSRF 로 화면 전체를 다시 읽는다
   }
   let body;
@@ -249,7 +263,8 @@ export default function Screens({ user, onLogout, onUser }) {
       <Group justify="space-between" mb="md">
         <Title order={3}>{userTitle(user, inOrg ? mems.find((m) => Number(m.orgId) === Number(user.orgId))?.name : null)}</Title>
         <Group className="no-print">
-          {mems.length > 1 && <Select aria-label={t('admin.screens.switch_org')} data={mems.map((m) => ({ value: String(m.orgId), label: m.name }))} value={String(user.orgId)} onChange={switchOrg} allowDeselect={false} w={200} />}
+          {switchErr && <Alert color="red" p="xs" withCloseButton onClose={() => setSwitchErr(null)}>{switchErr}</Alert>}
+          {mems.length > 1 && <Select aria-label={t('admin.screens.switch_org')} data={mems.map((m) => ({ value: String(m.orgId), label: m.name }))} value={String(user.orgId)} onChange={switchOrg} disabled={switching} allowDeselect={false} w={200} />}
           {!user.mustChange && <><HelpRequestButton onClick={() => setBoard(true)} /><Bell onOpenBoard={(id) => { setBoardOpen({ id }); setBoard(true); }} onGoTab={inOrg ? goTab : undefined} onGoMe={inOrg ? () => goTab('me') : undefined} /></>}
           {inOrg && <Button variant="default" onClick={() => { setHelpScreen(null); setHelp(true); }}>{t('admin.screens.help')}</Button>}
           <Button variant="default" onClick={onLogout}>{t('admin.screens.logout')}</Button>

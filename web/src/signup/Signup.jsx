@@ -33,14 +33,14 @@ function Shell({ children }) {
 export function CodeGate({ code, onLogin, onSignup }) {
   const [info, setInfo] = useState(undefined); // undefined 확인 중 · null 못 읽음
   useEffect(() => {
-    api('GET', `/signup/code/${encodeURIComponent(code)}`).then(setInfo).catch(() => setInfo(null));
+    api('GET', `/signup/code/${encodeURIComponent(code)}`).then(setInfo).catch((e) => setInfo(e?.status === 404 ? { bad: true } : null)); // 404 는 없는·만료 코드 / 그 밖은 끊김(T-1757)
   }, [code]);
   if (info === undefined) return null;
   const inviteVars = { 학교: info?.orgName }; // 문구-예외: 문구 변수 이름
   return (
     <Shell>
       <Stack>
-        <Text fw={600}>{info?.orgName ? <T k="signup.gate.invite" v={inviteVars} /> : <T k="signup.gate.invite_plain" />}</Text>
+        <Text fw={600}>{info?.bad ? t('signup.gate.invite_bad') : info?.orgName ? <T k="signup.gate.invite" v={inviteVars} /> : <T k="signup.gate.invite_plain" />}</Text>
         <Button onClick={onLogin}><T k="signup.gate.have_account" /></Button>
         <Button variant="light" onClick={onSignup}><T k="signup.gate.new_account" /></Button>
       </Stack>
@@ -67,14 +67,17 @@ export function SignupForm({ code: codeProp, onBack, onSession }) {
     const problems = localProblems(f);
     if (problems.length) { const head = t('signup.err.bad_input'); setError({ message: head, body: { head, fields: problems } }); return; }
     setBusy(true);
+    let posted = false;
     try {
       const body = { name: f.name.trim(), birthDate: f.birth, loginId: f.loginId.trim(), password: f.password, website: '' };
       if (f.code.trim()) body.code = f.code.trim();
       if (captcha) body.captcha = captchaAnswer;
       const r = await api('POST', '/signup', body);
       try { sessionStorage.setItem('signup.loginId', body.loginId); } catch { /* 저장 못 해도 화면은 선다 */ }
+      posted = true;
       await onSession(r);
     } catch (err) {
+      if (posted) { setError(t('signup.err.signed_up_login_fail')); return; } // 가입 POST 는 됐다 — 같은 양식으로 다시 보내면 「이미 있는 아이디」(T-1757)
       if (err?.body?.code === 'signup.err.captcha' && err.body.question) { setCaptcha({ question: err.body.question }); setCaptchaAnswer(''); }
       setError(err);
     } finally {

@@ -242,6 +242,8 @@ export default {
     "user_title": "{이름}님",
     "user_title_org": "{학교} · {이름}님",
     "switch_org": "기관 바꾸기",
+    "switch_fail": "학교를 바꾸지 못했어요. 잠시 뒤 다시 해 보세요",
+    "pending_fail": "가입 승인·전출 요청 수를 읽지 못했어요. 새로 고침해 보세요",
     "help": "도움말",
     "logout": "로그아웃"
   },
