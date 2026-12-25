@@ -74,3 +74,9 @@ test('생성 설정 세부값: 저장 조각 만들기(기본·빈 칸은 뺀다
   assert.deepEqual(extraToWeights(x), { params: { maxConsec: 4 }, options: { oneSubjectDay: true }, avoid: { 5: [{ weekday: 1, period: 1 }] } });
   assert.deepEqual(extraToWeights(extraFrom({})), {});
 });
+
+test('내 시간표 빈 사유: 끝나는 날이 지난 확정본만 남으면 「적용 기간 끝」', () => {
+  assert.match(emptyReason(null, [{ status: '확정', starts_on: '2026-03-02', ends_on: '2026-03-06' }], '2026-04-01').title, /적용 기간이 끝/);
+  assert.match(emptyReason(null, [{ status: '확정', starts_on: '2026-09-01', ends_on: null }], '2026-04-01').title, /적용 전/);
+  assert.match(emptyReason(null, [{ status: '확정', ends_on: '2026-03-06' }, { status: '확정', starts_on: '2026-09-01' }], '2026-04-01').title, /적용 전/);
+});
