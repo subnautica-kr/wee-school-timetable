@@ -10,6 +10,7 @@ import { cascadeOpts, useDelete } from '../DeleteDialog.jsx';
 import { ConcurrentUntilModal, LinkModal, LinkRequestsBox, UnlinkedBox } from './AccountLink.jsx';
 import BulkLink from './BulkLink.jsx';
 import { rowMenuItems } from './rowMenu.js';
+import { changeAskKey } from './rowChangeAsk.js';
 import RosterExcel from './RosterExcel.jsx';
 import TeacherSettings from './TeacherSettings.jsx';
 import { visibleRows } from './teacherSettingsView.js';
@@ -76,6 +77,8 @@ export default function Roster({ orgId, onGoSetup }) {
     return api('GET', base).then(setRows).catch((e) => setErr(e.message));
   };
   useEffect(() => { load(); }, [orgId]);
+  const [selfName, setSelfName] = useState(''); // 본인 줄 알림용 — 명단 줄에 사용자 번호가 없어 이름으로 맞춘다
+  useEffect(() => { api('GET', '/auth/session').then((r) => setSelfName(r.user?.name || '')).catch(() => {}); }, []);
   const [openIds, setOpenIds] = useState(() => new Set()); // 「선생님별 설정」을 펼친 줄
   const [showAll, setShowAll] = useState(false); // 수업 없는 사람도 보기
   const { shown, hidden } = visibleRows(rows, showAll);
@@ -110,8 +113,9 @@ export default function Roster({ orgId, onGoSetup }) {
     if (!res.ok) throw new Error(t('roster.import_ui.template_failed'));
     const url = URL.createObjectURL(await res.blob());
     const a = document.createElement('a');
-    a.href = url; a.download = t('roster.import_ui.template_file'); a.click();
-    URL.revokeObjectURL(url);
+    a.href = url; a.download = t('roster.import_ui.template_file');
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000); // 사파리는 내려받기가 시작되기 전에 주소를 풀면 빈 동작이 된다(BackupButton 과 같은 꼴)
   });
   const [idErr, setIdErr] = useState(''); // 중복 아이디 안내는 아이디 칸 바로 아래에
   const add = (e) => {
@@ -211,9 +215,14 @@ export default function Roster({ orgId, onGoSetup }) {
       </Menu.Dropdown>
     </Menu>
   );
-  const statusSel = (m) => <Select aria-label={t('roster.row.status_pick')} data={statusData} value={m.listStatus} onChange={(v) => v && v !== m.listStatus && patch(m, { status: v })} allowDeselect={false} disabled={busy} size="xs" w={100} />;
+  const pickChange = async (m, body) => { // 로그인·계정 연결이 끊기는 바꿈은 저장 전에 한 번 묻는다. 취소하면 patch 가 안 돌아 고르개는 원래 값(m.*) 그대로
+    const k = changeAskKey(m, body, !!selfName && m.name === selfName);
+    if (k && !(await askReset(t(`roster.row.change_ask_${k}`, { 이름: m.name }), { yes: t('roster.row.change_ask_yes') }))) return; // 문구-예외: 문구 변수 이름
+    patch(m, body);
+  };
+  const statusSel = (m) => <Select aria-label={t('roster.row.status_pick')} data={statusData} value={m.listStatus} onChange={(v) => v && v !== m.listStatus && pickChange(m, { status: v })} allowDeselect={false} disabled={busy} size="xs" w={100} />;
   const pickBox = (m) => <Checkbox aria-label={m.name} checked={sel.has(m.id)} onChange={() => setSel(toggleId(sel, m.id))} />;
-  const roleSel = (m) => <Select data={roleData} value={m.role} onChange={(v) => v && patch(m, { role: v })} allowDeselect={false} disabled={busy} size="xs" w={120} />;
+  const roleSel = (m) => <Select data={roleData} value={m.role} onChange={(v) => v && v !== m.role && pickChange(m, { role: v })} allowDeselect={false} disabled={busy} size="xs" w={120} />;
   const stateBadge = (m) => <Badge color={m.state === USER_STATUS.LOCKED ? 'red' : m.state === STATE_USING ? 'green' : m.hasAccount ? 'yellow' : 'gray'}>{m.state}</Badge>;
   const concText = (m) => (m.isConcurrent ? (m.concurrentUntil ? t('roster.concurrent_ui.badge', { 기한: m.concurrentUntil }) : t('roster.concurrent_ui.badge_open')) : ''); // 문구-예외: 문구 변수 이름
   const reqOf = requestByLine(linkReqs);
