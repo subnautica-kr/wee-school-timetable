@@ -4,6 +4,7 @@ import { api, loadsWidePath } from '../api.js';
 import { t } from '../T.jsx';
 import { PickFile, WidePanel } from './SchoolSetup.jsx';
 import { pairText } from '../../../shared/sameName.js';
+import RecentExcel from './RecentExcel.jsx';
 
 const undoneText = (r) => [t('school.wizard_msg.undone'), r?.notice].filter(Boolean).join(' '); // 반쯤 되돌렸으면 서버가 notice 로 까닭을 준다(T-1674)
 
@@ -34,6 +35,7 @@ export default function LoadUpload({ P, onDone }) {
   const [busy, setBusy] = useState(false);
   const [more, setMore] = useState(false); // 접힌 「다른 양식」
   const [seed, setSeed] = useState(null); // 반 고르기 양식이 들어와 그 길로 넘긴 파일
+  const [stamp, setStamp] = useState(0); // 최근 반영 목록 다시 읽기(다른 파일을 골라도 앞 반영은 거기서 되돌린다)
   async function pick(f) {
     if (busy) return;
     setErr(''); setMsg(''); setMade([]); setBatch(null); setPv(null); setBlank(false); setAsk(null); setFile(f); setSeed(null);
@@ -54,7 +56,7 @@ export default function LoadUpload({ P, onDone }) {
       const r = await api('POST', `${P}/loads/apply${q ? `?${q}` : ''}`, file);
       const madeLine = (k, xs) => { const names = xs.join(', '); return ` ${t(`school.setup_names.${k}`, { 개수: xs.length, 이름: names })}`; };
       setMade([...Object.entries(r.made || {}).filter(([, xs]) => xs.length).map(([k, xs]) => madeLine(k, xs).trim()), ...(r.similar?.length ? [maybeText(r.similar)] : [])]);
-      setBatch(r.batchId || null);
+      setBatch(r.batchId || null); setStamp((n) => n + 1);
       const shown = (r.notTaken || []).slice(0, 5).map((n) => t('school.load_upload.not_taken_item', { 줄: n.line, 이유: n.reason })).join(', ');
       const notTaken = shown ? t('school.load_upload.not_taken', { 목록: shown }) + ((r.notTaken || []).length > 5 ? t('school.load_upload.not_taken_more') : '') : '';
       setMsg(t('school.load_upload.applied', { 줄수: r.applied, 새로: r.created, 고침: r.updated, 건너뜀: r.skipped ? t('school.load_upload.applied_skipped', { 건너뜀: r.skipped }) : '' }) + notTaken + (r.warnings || []).map((w) => t('school.load_upload.applied_warn', { 내용: w.detail })).join('') );
@@ -64,9 +66,9 @@ export default function LoadUpload({ P, onDone }) {
       else setErr(x.message);
     } finally { setBusy(false); }
   }
-  async function undo() {
+  async function undo(id = batch) {
     setBusy(true); setErr('');
-    try { const u = await api('POST', `${P}/school-setup/undo`, { batchId: batch }); setBatch(null); setMade([]); setMsg(undoneText(u)); onDone?.(); } catch (x) { setErr(t('school.wizard_msg.fail', { 사유: x.message })); } finally { setBusy(false); }
+    try { const u = await api('POST', `${P}/school-setup/undo`, { batchId: id }); if (id === batch) { setBatch(null); setMade([]); } setMsg(undoneText(u)); setStamp((n) => n + 1); onDone?.(); } catch (x) { setErr(t('school.wizard_msg.fail', { 사유: x.message })); } finally { setBusy(false); }
   }
   return (
     <Stack gap="xs">
@@ -85,10 +87,11 @@ export default function LoadUpload({ P, onDone }) {
         </Stack>
       </Collapse>
       {seed && <><Text size="sm" c="dimmed" data-testid="load-redirect">{t('school.wide_up.redirect')}</Text><WidePanel S={`${P}/school-setup`} P={P} onChanged={() => { setSeed(null); onDone?.(); }} seed={seed} bare /></>}
+      <RecentExcel P={P} query="table=teaching_load" stamp={stamp} busy={busy} onUndo={undo} testid="load-recent" />
       {err && <Alert color="red">{err}</Alert>}
       {msg && (
         <Alert color="green">
-          {msg}{batch && <> <Button variant="subtle" size="compact-xs" disabled={busy} data-testid="load-undo" onClick={undo}>{t('school.wizard_btn.undo')}</Button></>}
+          {msg}{batch && <> <Button variant="subtle" size="compact-xs" disabled={busy} data-testid="load-undo" onClick={() => undo()}>{t('school.wizard_btn.undo')}</Button></>}
           {made.map((x, i) => <Text key={i} size="sm" data-testid="load-made">{x}</Text>)}
         </Alert>
       )}
