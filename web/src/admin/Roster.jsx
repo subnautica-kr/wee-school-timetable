@@ -122,7 +122,8 @@ export default function Roster({ orgId, onGoSetup }) {
   const bulkApply = async () => {
     const ids = shown.filter((m) => sel.has(m.id)).map((m) => m.id); // 숨은 줄은 보내지 않는다
     if (!ids.length) { setSel(new Set()); return; }
-    if (!(await askReset(t('roster.bulk.apply_ask', { 수: ids.length, 상태: 값이름('membership.status', bulkStatus) }), { yes: t('roster.bulk.apply') }))) return;
+    const 상태 = 값이름('membership.status', bulkStatus); // 문구-예외: 함수 이름
+    if (!(await askReset(t('roster.bulk.apply_ask', { 수: ids.length, 상태 }), { yes: t('roster.bulk.apply') }))) return;
     return bulkRun(ids);
   };
   const bulkRun = (ids) => run(async () => {
