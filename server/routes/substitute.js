@@ -1,5 +1,6 @@
 import express from 'express';
 import { z } from 'zod';
+import { isRealDate } from '../concurrent.js';
 import { requireOrgAction } from '../guard.js';
 import { can } from '../permissions.js';
 import { audit } from '../audit.js';
@@ -15,7 +16,7 @@ import { notify } from '../notify.js';
 
 // 보결: 올리기 · 후보(A~D·제외 사유) · 맡기(먼저 누른 한 명) · 형평성 · 관리자 강제 지정·해제.
 // 후보 밖 사람이 맡아도 거부하지 않고 경고 목록으로 돌려준다(업무 규칙은 알림·경고).
-const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isRealDate);
 const idz = z.coerce.number().int().positive();
 export const NO_PERIODS = t('operations.err.no_periods');
 const notFound = (res) => fail(res, 404, 'common.err.not_found');

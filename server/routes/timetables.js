@@ -1,5 +1,6 @@
 import express from 'express';
 import { z } from 'zod';
+import { isRealDate } from '../concurrent.js';
 import { requireOrgAction } from '../guard.js';
 import { applyLevels, getRuleLevels } from '../rules.js';
 import { findOverlapsFor } from '../violations.js';
@@ -92,7 +93,7 @@ export function timetablesRouter(pool) {
   const hasRoomsOf = async (req) => (await pool.query(`SELECT 1 FROM special_room WHERE org_id = $1 AND deleted_at IS NULL LIMIT 1`, [req.orgId])).rowCount > 0; // 내 시간표 장소 줄 — 특별실이 하나도 없는 학교는 안 보임
   // 내가 맡은 보결(오늘부터) — 내 시간표에 그 날·교시 칸으로 보인다
   // ?weekFrom=&weekTo=(YYYY-MM-DD)가 오면 그 범위(지난 주 포함), 없으면 오늘부터 — 화면이 다른 주로 넘겨 볼 때 그 주의 보결을 받는다
-  const dayQ = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v ?? '')) && !Number.isNaN(Date.parse(v)) ? String(v) : null);
+  const dayQ = (v) => (isRealDate(v) ? String(v) : null);
   async function takenSubsOf(req) {
     const me = await myMembership(req);
     if (!me) return [];
@@ -146,7 +147,7 @@ export function timetablesRouter(pool) {
   });
 
   // 오늘(또는 ?date=) 적용 중인 확정본 — 규칙은 server/applied.js 한 곳(/:tid 보다 먼저)
-  const dateQ = (req) => (/^\d{4}-\d{2}-\d{2}$/.test(String(req.query.date ?? '')) ? req.query.date : undefined);
+  const dateQ = (req) => (isRealDate(req.query.date) ? req.query.date : undefined);
   r.get('/timetables/applied', view, async (req, res, next) => {
     try { res.json({ timetable: await appliedTimetable(pool, req.orgId, dateQ(req)) }); } catch (e) { next(e); }
   });
