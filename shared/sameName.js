@@ -2,6 +2,10 @@
 // 서버(미리보기·되묻기·결과)와 화면이 같이 쓴다. 막지 않고 알리기만 한다. 공백은 무시한다.
 const squash = (s) => String(s ?? '').replace(/\s+/g, '');
 
+// 이름 맞대기 열쇠(T-1794 19) — 빈칸 모두 빼고 · 한글 자모 합치고(NFC) · 영문 소문자. 칸 편집(teacherEntry)과 엑셀 시수표 올리기가 같이 쓴다 — 「김 철수」와 「김철수」는 두 길 모두 같은 사람
+export const nameKey = (s) => squash(s).normalize('NFC').toLowerCase();
+export const sameNameKey = (a, b) => nameKey(a) !== '' && nameKey(a) === nameKey(b);
+
 // 한 글자 차이인가 — 같은 이름은 아니다(차이 0 은 같은 사람)
 export function oneCharApart(a, b) {
   const x = [...squash(a)];
