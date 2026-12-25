@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Alert, Badge, Button, Checkbox, Group, Modal, Paper, ScrollArea, SegmentedControl, Stack, Table, Text, TextInput } from '@mantine/core';
 import { api } from '../api.js';
 import { t } from '../T.jsx';
+import { useConfirm } from '../Confirm.jsx';
 import { dateText } from './linkView.js';
 import { bulkGroups, bulkRowsOf } from './forceView.js';
 
@@ -10,7 +11,8 @@ const dateV = (iso) => ({ 날짜: dateText(iso) }); // 문구-예외: 문구 변
 
 // 계정 일괄 연결 창(T-1322b③ 3) — 계정 없는 명단 줄마다 아이디 칸 → 한 번에 보내고 결과를 세 묶음으로 보여 준다
 // base = /orgs/<번호>/roster · lines: 명단 줄(계정 없는 줄만 쓴다) · onChanged: 명단을 다시 읽는다
-export default function BulkLink({ base, lines, onClose, onChanged }) {
+export default function BulkLink({ base, lines, onClose: closeNow, onChanged }) {
+  const [ask, confirmBox] = useConfirm();
   const free = lines.filter((m) => !m.hasAccount);
   const [ids, setIds] = useState({}); // 줄 번호 → 아이디
   const [concurrent, setConcurrent] = useState(false);
@@ -20,6 +22,13 @@ export default function BulkLink({ base, lines, onClose, onChanged }) {
   const [mode, setMode] = useState('ids'); // ids | invite
   const [inv, setInv] = useState(null); // { items, xlsx, xlsxName }
   const rows = bulkRowsOf(ids);
+  // 적은 아이디·방금 만든 초대 코드가 있으면 닫기 전에 되묻는다(바깥 클릭·Esc·닫기 단추 모두)
+  const onClose = async () => {
+    if (busy) return;
+    if (inv) { if (!(await ask(t('roster.bulk_link.discard_invite')))) return; }
+    else if (rows.length) { if (!(await ask(t('roster.bulk_link.discard_ids')))) return; }
+    closeNow();
+  };
   const runInvite = async () => {
     setErr(''); setBusy(true);
     try { setInv(await api('POST', `${base}/invites/bulk`, {})); } catch (e) { setErr(e.message); } finally { setBusy(false); }
@@ -46,7 +55,8 @@ export default function BulkLink({ base, lines, onClose, onChanged }) {
   const g = bulkGroups(out?.results);
   const showName = (x) => x.name || x.loginId;
   return (
-    <Modal opened onClose={() => !busy && onClose()} title={t('roster.bulk_link.title')} size="lg" centered>
+    <Modal opened onClose={onClose} closeOnClickOutside={false} title={t('roster.bulk_link.title')} size="lg" centered>
+      {confirmBox}
       <Stack data-testid="bulk-link">
         {err && <Alert color="red" withCloseButton onClose={() => setErr('')}>{err}</Alert>}
         {!out && !inv && <SegmentedControl value={mode} onChange={setMode} data={[{ value: 'ids', label: t('roster.bulk_link.mode_ids') }, { value: 'invite', label: t('roster.bulk_link.mode_invite') }]} />}
