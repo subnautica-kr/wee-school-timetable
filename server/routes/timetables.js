@@ -101,10 +101,11 @@ export function timetablesRouter(pool) {
   // ?weekFrom=&weekTo=(YYYY-MM-DD)가 오면 그 범위(지난 주 포함), 없으면 오늘부터 — 화면이 다른 주로 넘겨 볼 때 그 주의 보결을 받는다
   const dayQ = (v) => (isRealDate(v) ? String(v) : null);
   // 주 범위 상한(T-1769) — 바른 weekFrom 엔 바른 weekTo 가 있어야 하고 6주(42일) 안. 끝 없는 범위·날짜마다 질의(N+1)를 막는다.
-  // 틀린 꼴 날짜가 「오늘」로 떨어지는 것은 그대로 둔다(substitute.test.js 가 그 동작을 못박음 — 400 으로 바꿀지는 판정 대기)
+  // 틀린 꼴 날짜(2026-13-45·abc)는 「오늘」로 떨구지 않고 400 으로 거절한다(T-1782 메인 판정) — 둘 다 안 오면 오늘부터
   const SPAN_DAYS = 42;
   const badDates = (q) => {
-    if (!isRealDate(q.weekFrom)) return false;
+    if (q.weekFrom === undefined && q.weekTo === undefined) return false;
+    if (!isRealDate(q.weekFrom)) return true;
     if (!isRealDate(q.weekTo)) return true;
     const span = (Date.parse(`${q.weekTo}T00:00:00Z`) - Date.parse(`${q.weekFrom}T00:00:00Z`)) / 86400000;
     return span < 0 || span > SPAN_DAYS;

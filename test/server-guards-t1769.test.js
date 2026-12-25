@@ -50,7 +50,9 @@ test('T-1769 서버 지킴', { skip: !HAS_DB && 'DATABASE_URL 없음' }, async (
     const g = (q) => staff.call('GET', `${P}/timetables/applied/mine${q}`);
     assert.equal((await g('')).status, 200);
     assert.equal((await g('?weekFrom=2026-12-21&weekTo=2026-12-27&date=2026-12-23')).status, 200);
-    assert.equal((await g('?weekFrom=가나다')).status, 200); // 틀린 꼴은 지금껏처럼 오늘부터(판정 대기)
+    assert.equal((await g('?weekFrom=가나다')).status, 400); // 틀린 꼴은 400(T-1782 판정)
+    assert.equal((await g('?weekFrom=2026-13-45&weekTo=2026-12-27')).status, 400);
+    assert.equal((await g('?weekTo=abc')).status, 400);
     assert.equal((await g('?weekFrom=2000-01-01')).status, 400);
     assert.equal((await g('?weekFrom=2000-01-01&weekTo=x')).status, 400);
     assert.equal((await g('?weekFrom=2026-01-01&weekTo=2026-12-31')).status, 400);

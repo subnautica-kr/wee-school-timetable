@@ -248,7 +248,7 @@ function HomeroomUpload({ P, onGoSetup }) {
     setApplying(true); setErr(''); setMsg('');
     try {
       const r = await api('POST', `${P}/homeroom-subjects/apply`, { rows: pv.rows.filter((x) => x.ok).map((x) => ({ classroom_id: x.classroom_id, subject_id: x.subject_id, hours: x.hours })) });
-      setMsg(`${appliedText(r)}${r.skipped ? skippedText(r) : ''}`); setBatch(r.batchId || null); setPv(null);
+      setMsg(`${appliedText(r)}${r.skipped ? skippedText(r) : ''}${r.noHomeroom ? t('output.screen_homeroom.no_homeroom', { 수: r.noHomeroom }) : ''}`); setBatch(r.batchId || null); setPv(null);
     } catch (x) { setErr(x.message); }
     setApplying(false);
   }
