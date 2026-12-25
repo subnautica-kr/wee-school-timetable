@@ -6,6 +6,7 @@ import { applyLevels, getRuleLevels } from '../rules.js';
 import { findOverlapsFor, periodTime } from '../violations.js';
 import { appliedTimetable } from '../applied.js';
 import { currentTerm } from './school.js';
+import { smallSchoolOfTerm } from './soft-weights.js';
 import { CEIL, limitWarnings, loadConfig, periodsOf, withWarnings } from '../orgConfig.js';
 import { audit } from '../audit.js';
 import { removeWithCascade } from '../cascade.js';
@@ -202,7 +203,7 @@ export function generateRouter(pool) {
         params: { ...(await loadConfig(pool, o)).softParams, ...(org.soft_weights?.params ?? {}) },
         secondInSoft: (await loadConfig(pool, o)).secondTeacher.inSoftScore === true, // 권장 점수가 둘째 교사 칸도 세나(기관 설정)
         tiers: Object.fromEntries(tierRows.map((r) => [Number(r.id), r.tier])),
-        small: org.small_school ?? {}, // 소규모교 설정
+        small: await smallSchoolOfTerm(pool, o, t.id, org.small_school), // 소규모교 설정(묶음은 지금 학기 반으로 다시 이음 · T-1800)
         classrooms,
         lines: merged.lines,
         pins: blockPins, // 피하기는 막기가 아니라 여기 싣지 않고 avoid 로 싣는다(T-1456 · T-1458)
