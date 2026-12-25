@@ -12,6 +12,8 @@ const SUSPECT_TRIES = 5; // 하루 안에 한 곳(IP 해시)에서 이만큼 시
 const LIST_MAX = 500;
 const uidParam = z.coerce.number().int().positive();
 const captchaBody = z.object({ on: z.boolean() });
+const idQuery = z.coerce.number().int().positive();
+const listQuery = z.object({ before: idQuery.optional(), limit: z.coerce.number().int().min(1).max(200).default(100) });
 const contactBody = z.object({ contact: z.string().trim().max(100) });
 
 export function adminAccounts(pool) {
@@ -32,6 +34,31 @@ export function adminAccounts(pool) {
         [PENDING_DAYS, LIST_MAX],
       );
       res.json(rows);
+    }),
+
+    // 오류 기록 읽기(T-1613 나3) — ?id= 한 건(전체 칸) · 없으면 최근 순 목록(본문 stack·recent 는 뺌 · before 커서). 내용은 저장 때 이미 가려져 있다.
+    errorReports: wrap(async (req, res) => {
+      if (req.query.id !== undefined) {
+        const id = idQuery.safeParse(req.query.id);
+        if (!id.success) return bad(res);
+        const row = (await pool.query(
+          `SELECT e.id, e.org_id AS "orgId", o.name AS "orgName", e.user_id AS "userId", e.message, e.stack, e.screen, e.version, e.ua, e.recent,
+                  e.board_post_id AS "boardPostId", e.created_at AS "createdAt"
+             FROM error_report e LEFT JOIN org o ON o.id = e.org_id WHERE e.id = $1`, [id.data])).rows[0];
+        if (!row) return nf(res);
+        return res.json({ ...row, id: Number(row.id), boardPostId: row.boardPostId == null ? null : Number(row.boardPostId) });
+      }
+      const p = listQuery.safeParse(req.query);
+      if (!p.success) return bad(res);
+      const { rows } = await pool.query(
+        `SELECT e.id, e.org_id AS "orgId", o.name AS "orgName", left(e.message, 120) AS message, e.screen, e.version,
+                e.board_post_id AS "boardPostId", e.created_at AS "createdAt"
+           FROM error_report e LEFT JOIN org o ON o.id = e.org_id
+          WHERE ($1::bigint IS NULL OR e.id < $1) ORDER BY e.id DESC LIMIT $2`,
+        [p.data.before ?? null, p.data.limit + 1],
+      );
+      const items = rows.slice(0, p.data.limit).map((x) => ({ ...x, id: Number(x.id), boardPostId: x.boardPostId == null ? null : Number(x.boardPostId) }));
+      res.json({ items, more: rows.length > p.data.limit });
     }),
 
     noAdminSchools: wrap(async (req, res) => {
