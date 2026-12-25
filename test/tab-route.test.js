@@ -120,7 +120,7 @@ test('저장 뒤 고치기(T-1354): 화면이 저장 경로와 패널에서 그 
   assert.ok(src.includes('saveFix(input.classrooms, r, { unplaced: cand.unplaced, over })'));
   assert.ok(src.includes('tid: fx.tid'));
   assert.ok(src.includes('/gen-info'));
-  assert.ok(src.includes('draftFixClass(input.classrooms, info, d.violations)'));
+  assert.ok(src.includes('draftFixClass(input.classrooms, info, cur.violations)'));
   assert.ok(src.includes('{fixAtUnplaced && fixButtons(msg)}'));
 });
 

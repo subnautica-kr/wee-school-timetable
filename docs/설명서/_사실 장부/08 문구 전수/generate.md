@@ -1,4 +1,4 @@
-# 문구 전수 — generate (127줄)
+# 문구 전수 — generate (129줄)
 
 > 기계 추출(/tmp/t1607/dump.mjs · 레포 밖 · T-1607 에서 다시 뽑음). 「쓰는 곳」은 키 전체를 따옴표째 grep 한 결과 — 0건이면 키를 조립해 쓰는 곳(동적 키, 예: `guide.feature_${키}.name`)이거나 안 쓰는 문구다(가르지 않았다).
 > 「자리(언제)」는 문구 파일의 `_자리` 주석(화면 › 무엇 › 언제)을 그대로 옮겼다. 빈칸은 그 묶음에 `_자리` 가 없는 것.
@@ -52,9 +52,9 @@
 | `generate.gen_relax.meal` | 식사 간격 | 시간표 만들기 › 자동 생성 옵션 줄 아래 › 「규칙 없이 대강 만들기」 단추 · 접힌 「이번 생성에 쓸 것」 · 규칙을 끄고 만든 결과 줄 | shared/text/generate.js:72 | (grep 0건) |
 | `generate.gen_relax.result_note` | 규칙을 끄고 만든 결과예요 (빠진 것: {목록}). 저장된 설정은 그대로예요. | 시간표 만들기 › 자동 생성 옵션 줄 아래 › 「규칙 없이 대강 만들기」 단추 · 접힌 「이번 생성에 쓸 것」 · 규칙을 끄고 만든 결과 줄 | shared/text/generate.js:73 | web/src/generate/AutoGen.jsx:218 |
 | `generate.gen_warn.grade` | {학년}학년 | 시간표 만들기 › 만들기 전 점검 줄 › 점심 자리가 없는 학년·시수가 교시보다 많은 반·반이 없을 때 | shared/text/generate.js:77 | web/src/generate/AutoGen.jsx:39 |
-| `generate.gen_warn.no_lunch` | {학년}은 점심 자리가 비어 점심 규칙을 건너뛰어요. 「학교」 화면 학년별 교시·점심에서 「점심은 몇 교시 뒤」를 넣으면 적용돼요. | 시간표 만들기 › 만들기 전 점검 줄 › 점심 자리가 없는 학년·시수가 교시보다 많은 반·반이 없을 때 | shared/text/generate.js:78 | web/src/generate/AutoGen.jsx:39 |
+| `generate.gen_warn.no_lunch` | {학년}은 점심 자리가 비어 점심 규칙을 건너뛰어요. 「학교 자료 › 학교 기본」의 학년별 교시·점심에서 「점심은 몇 교시 뒤」를 넣으면 적용돼요. | 시간표 만들기 › 만들기 전 점검 줄 › 점심 자리가 없는 학년·시수가 교시보다 많은 반·반이 없을 때 | shared/text/generate.js:78 | web/src/generate/AutoGen.jsx:39 |
 | `generate.gen_warn.over_item` | {학년}-{반} 시수 {시수} > 한 주 교시 {교시} | 시간표 만들기 › 만들기 전 점검 줄 › 점심 자리가 없는 학년·시수가 교시보다 많은 반·반이 없을 때 | shared/text/generate.js:79 | web/src/generate/AutoGen.jsx:40 |
-| `generate.gen_warn.over_line` | {목록} — 다 못 놓을 수 있어요. 시수표나 「학교」 화면 교시 수(요일마다 다르게)를 확인하세요. | 시간표 만들기 › 만들기 전 점검 줄 › 점심 자리가 없는 학년·시수가 교시보다 많은 반·반이 없을 때 | shared/text/generate.js:80 | web/src/generate/AutoGen.jsx:40 |
+| `generate.gen_warn.over_line` | {목록} — 다 못 놓을 수 있어요. 시수표나 「학교 자료 › 학교 기본」의 교시 수(요일마다 다르게)를 확인하세요. | 시간표 만들기 › 만들기 전 점검 줄 › 점심 자리가 없는 학년·시수가 교시보다 많은 반·반이 없을 때 | shared/text/generate.js:80 | web/src/generate/AutoGen.jsx:40 |
 | `generate.gen_warn.no_class` | 「학교 자료」 메뉴에서 반을 먼저 만드세요. | 시간표 만들기 › 만들기 전 점검 줄 › 점심 자리가 없는 학년·시수가 교시보다 많은 반·반이 없을 때 | shared/text/generate.js:81 | web/src/generate/AutoGen.jsx:203 |
 | `generate.gen_warn_fix.lead` | 시수표에서 고치기 | 시간표 만들기 › 만들기 전 점검 줄 › 시수가 교시보다 많은 반 옆 단추 · 시수표를 열 수 있는 사람에게만 | shared/text/generate.js:85 | web/src/generate/OverFix.jsx:13 |
 | `generate.gen_warn_fix.class` | {학년}-{반} 시수 고치기 | 시간표 만들기 › 만들기 전 점검 줄 › 시수가 교시보다 많은 반 옆 단추 · 시수표를 열 수 있는 사람에게만 | shared/text/generate.js:86 | web/src/generate/OverFix.jsx:14 |
@@ -65,6 +65,8 @@
 | `generate.gen_run.paused_line` | {시각} · 후보 {한것}/{전체}개까지 만들었어요. | 시간표 만들기 › 자동 생성 단추·중단된 생성 상자 › 늘 · 중단된 생성이 남아 있을 때 | shared/text/generate.js:94 | web/src/generate/AutoGen.jsx:42 |
 | `generate.gen_run.resume` | 이어서 하기 | 시간표 만들기 › 자동 생성 단추·중단된 생성 상자 › 늘 · 중단된 생성이 남아 있을 때 | shared/text/generate.js:95 | web/src/generate/AutoGen.jsx:200 |
 | `generate.gen_run.discard` | 버리기 | 시간표 만들기 › 자동 생성 단추·중단된 생성 상자 › 늘 · 중단된 생성이 남아 있을 때 | shared/text/generate.js:96 | web/src/generate/AutoGen.jsx:200 |
+| `generate.gen_run.stop` | 멈추기 | 시간표 만들기 › 자동 생성 단추·중단된 생성 상자 › 늘 · 중단된 생성이 남아 있을 때 | shared/text/generate.js | web/src/generate/AutoGen.jsx |
+| `generate.gen_run.worker_dead` | 만드는 도중에 멈췄어요. 지금까지 만든 것이 있으면 「이어서 하기」로 이어요. | 시간표 만들기 › 자동 생성 단추·중단된 생성 상자 › 늘 · 중단된 생성이 남아 있을 때 | shared/text/generate.js | web/src/generate/AutoGen.jsx |
 | `generate.gen_cand.rank` | {순위}순위 / {전체} | 시간표 만들기 › 후보 결과 배지·알림 줄 › 자동 생성이 끝난 뒤 | shared/text/generate.js:100 | web/src/generate/AutoGen.jsx:43 |
 | `generate.gen_cand.hard` | 못 놓은 시수 {수} | 시간표 만들기 › 후보 결과 배지·알림 줄 › 자동 생성이 끝난 뒤 | shared/text/generate.js:101 | web/src/generate/AutoGen.jsx:210 |
 | `generate.gen_cand.rr` | 진도 맞춤 어긋남 {수} | 시간표 만들기 › 후보 결과 배지·알림 줄 › 자동 생성이 끝난 뒤 | shared/text/generate.js:102 | web/src/generate/AutoGen.jsx:211 |
