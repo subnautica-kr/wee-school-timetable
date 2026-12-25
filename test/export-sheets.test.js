@@ -190,3 +190,18 @@ test('경로: 출력 3종 · 벽시계 · 반 비교 · 취합본 올리기(교�
     assert.equal(Number(rows[0].membership_id), stf.m);
   });
 });
+
+test('취합본·시수표 읽기: 소수·음수·범위 시수는 그 줄 오류 · 상한 · 겹친 줄 (T-1673)', async () => {
+  const ctx = { classrooms: [{ id: 10, grade: 3, class_no: 1 }], subjects: [{ id: 5, name: '체육' }] };
+  const head = ['학년', '반', '교과', '주당 시수'];
+  const rows = parseRows([head, ['3', '1', '체육', '3.5'], ['3', '1', '체육', '-2'], ['3', '1', '체육', '2~3'], ['3', '1', '체육', '999'], ['3', '1', '체육', '3'], ['3', '1', '체육', '2']], ctx);
+  assert.deepEqual(rows.map((r) => r.ok), [false, false, false, false, true, false]);
+  assert.ok(rows[3].reason.includes('한도'));
+  assert.ok(rows[5].reason.includes('겹쳐요') && rows[5].reason.includes('6줄'));
+  const { parseLoadRows } = await import('../server/export/loadsImport.js');
+  const lr = parseLoadRows([['교사', '교과', '학년', '반', '시수'], ['가나다', '체육', '3', '1', '3.5'], ['가나다', '체육', '3', '1', '3']],
+    { people: [{ membership_id: 1, name: '가나다', login_id: 'a' }], classrooms: ctx.classrooms, subjects: ctx.subjects });
+  assert.equal(lr[0].ok, false);
+  assert.equal(lr[1].ok, true);
+  assert.equal(lr[1].hours, 3);
+});
