@@ -21,17 +21,17 @@ test('읽기에 성공했으면 저장 단추가 열려 있고 다시 읽기 단
 });
 
 const TR = 'web/src/admin/Transfers.jsx';
-// useState 순서: data, err, msg, busyId, autoAsk, ask
+// useState 순서: data, err, msg, busy, autoAsk, ask, stale, rej
 const cards = [{ id: 1, text: '가 선생님', createdAt: '2026-12-01T00:00:00Z' }, { id: 2, text: '나 선생님', createdAt: '2026-12-01T00:00:00Z' }];
 const trHtml = (...rest) => renderHTML(TR, { props: { orgId: 1 }, seed: { 'Transfers.jsx': [{ received: cards, autoApprove: false }, '', '', ...rest] } });
 
 test('자동 승인 링크를 누르면 되묻는 창이 뜬다(창이 닫힌 때는 없다)', async () => {
-  assert.doesNotMatch(await trHtml(null, false), /transfer-auto-ask/);
-  assert.match(await trHtml(null, true), /transfer-auto-ask/);
+  assert.doesNotMatch(await trHtml(new Set(), false), /transfer-auto-ask/);
+  assert.match(await trHtml(new Set(), true), /transfer-auto-ask/);
 });
 
 test('한 카드를 처리 중이면 그 카드 단추만 잠긴다', async () => {
-  const html = await trHtml(1, false);
+  const html = await trHtml(new Set([1]), false);
   const cardsHtml = html.split('data-testid="transfer-card"').slice(1);
   assert.equal(cardsHtml.length, 2);
   assert.match(cardsHtml[0], /data-loading/);
