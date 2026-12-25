@@ -104,6 +104,7 @@ CREATE TABLE IF NOT EXISTS board_post (
   context        JSONB NOT NULL DEFAULT '{}'::jsonb,
   created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  edited_at      TIMESTAMPTZ,                             -- 글쓴이가 고친 때(030 · 이미 있는 DB 는 030 이 더한다)
   deleted_at     TIMESTAMPTZ
 );
 CREATE INDEX IF NOT EXISTS board_post_org_idx ON board_post (org_id, created_at DESC) WHERE deleted_at IS NULL;
@@ -113,6 +114,7 @@ CREATE TABLE IF NOT EXISTS board_comment (
   author_user_id BIGINT REFERENCES app_user(id),
   body           TEXT NOT NULL,
   created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  edited_at      TIMESTAMPTZ,                             -- 030 과 같음
   deleted_at     TIMESTAMPTZ
 );
 CREATE INDEX IF NOT EXISTS board_comment_post_idx ON board_comment (post_id, created_at);

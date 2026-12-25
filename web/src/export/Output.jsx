@@ -101,11 +101,24 @@ function Download({ P, admin }) {
 function Settings({ P }) {
   const [s, setS] = useState(null);
   const [msg, setMsg] = useState('');
-  const [failed, setFailed] = useState(false);
-  useEffect(() => { api('GET', `${P}/export/settings`).then(setS).catch(() => setFailed(true)); }, [P]);
-  if (!s) return failed ? <Text size="sm" c="dimmed" mt="md">{t('output.screen_setting.load_failed')}</Text> : null;
+  const [failed, setFailed] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [bad, setBad] = useState(false);
+  useEffect(() => { api('GET', `${P}/export/settings`).then(setS).catch((e) => setFailed(e.message || ' ')); }, [P]);
+  if (!s) return failed ? <Text size="sm" c="red" mt="md">{t('output.screen_setting.load_failed')} {failed.trim()}</Text> : null;
   const set = (k, v) => setS({ ...s, [k]: v });
-  const words = (k) => <TextInput label={k === 'changcheNames' ? t('output.screen_setting.changche_words') : t('output.screen_setting.shade_words')} value={s[k].join(', ')} onChange={(e) => set(k, e.currentTarget.value.split(',').map((x) => x.trim()).filter(Boolean))} />;
+  const words = (k) => <TextInput label={k === 'changcheNames' ? t('output.screen_setting.changche_words') : t('output.screen_setting.shade_words')} value={Array.isArray(s[k]) ? s[k].join(', ') : s[k]} onChange={(e) => set(k, e.currentTarget.value)} />;
+  // 낱말 칸은 글자 그대로 두고 저장할 때만 쉼표로 쪼갠다(T-1774)
+  const split = (v) => (Array.isArray(v) ? v : String(v).split(',').map((x) => x.trim()).filter(Boolean));
+  const save = async () => {
+    if (saving) return;
+    setSaving(true); setMsg(''); setBad(false);
+    try {
+      setS(await api('PUT', `${P}/export/settings`, { ...s, changcheNames: split(s.changcheNames), shadeRoomKeywords: split(s.shadeRoomKeywords) }));
+      setMsg(t('output.screen_setting.saved'));
+    } catch (e) { setBad(true); setMsg(e.message); }
+    setSaving(false);
+  };
   return (
     <Stack gap="xs" mt="md">
       <Text fw={600}>{t('output.screen_setting.heading')}</Text>
@@ -117,8 +130,8 @@ function Settings({ P }) {
       </Group>
       <Group align="end">{words('changcheNames')}{words('shadeRoomKeywords')}</Group>
       <Group>
-        <Button variant="default" onClick={async () => { try { setS(await api('PUT', `${P}/export/settings`, s)); setMsg(t('output.screen_setting.saved')); } catch (e) { setMsg(e.message); } }}>{t('output.screen_setting.save')}</Button>
-        {msg && <Text size="sm">{msg}</Text>}
+        <Button variant="default" loading={saving} onClick={save}>{t('output.screen_setting.save')}</Button>
+        {msg && <Text size="sm" c={bad ? 'red' : undefined}>{msg}</Text>}
       </Group>
     </Stack>
   );
@@ -175,10 +188,12 @@ function Compare({ P }) {
   const [d, setD] = useState(null);
   const [err, setErr] = useState('');
   useEffect(() => {
+    setD(null);
     if (!tid) return;
     api('GET', `${P}/timetables/${tid}`).then((r) => { setClasses(r.classrooms); setA(String(r.classrooms[0]?.id ?? '')); setB(String(r.classrooms[1]?.id ?? r.classrooms[0]?.id ?? '')); }).catch((e) => setErr(e.message));
   }, [P, tid]);
   useEffect(() => {
+    setD(null);
     if (!tid || !a || !b) return;
     setErr('');
     api('GET', `${P}/timetables/${tid}/compare?a=${a}&b=${b}`).then(setD).catch((e) => setErr(e.message));
@@ -221,15 +236,21 @@ function HomeroomUpload({ P, onGoSetup }) {
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
   const [batch, setBatch] = useState(null); // 되돌리기 묶음 번호
+  const [reading, setReading] = useState(false);
+  const [applying, setApplying] = useState(false);
   async function pick(f) {
-    setErr(''); setMsg(''); setBatch(null); setPv(null);
+    setErr(''); setMsg(''); setBatch(null); setPv(null); setReading(true);
     try { setPv(await api('POST', `${P}/homeroom-subjects/preview`, f)); } catch (x) { setErr(x.message); }
+    setReading(false);
   }
   async function apply() {
+    if (applying || !pv) return;
+    setApplying(true); setErr(''); setMsg('');
     try {
       const r = await api('POST', `${P}/homeroom-subjects/apply`, { rows: pv.rows.filter((x) => x.ok).map((x) => ({ classroom_id: x.classroom_id, subject_id: x.subject_id, hours: x.hours })) });
       setMsg(`${appliedText(r)}${r.skipped ? skippedText(r) : ''}`); setBatch(r.batchId || null); setPv(null);
     } catch (x) { setErr(x.message); }
+    setApplying(false);
   }
   async function undo() {
     try { const u = await api('POST', `${P}/school-setup/undo`, { batchId: batch }); setBatch(null); setMsg([t('school.wizard_msg.undone'), u?.notice].filter(Boolean).join(' ')); } catch (x) { setErr(t('school.wizard_msg.fail', { 사유: x.message })); }
@@ -242,6 +263,7 @@ function HomeroomUpload({ P, onGoSetup }) {
         <Button variant="subtle" onClick={() => download(`${P}/homeroom-subjects/template`, t('school.excel.file_homeroom_template')).catch((e) => setErr(e.message))}>{t('output.screen_homeroom.template')}</Button>
         <SetupLink step="loads" onGo={onGoSetup} />
       </Group>
+      {reading && <Text size="sm" c="dimmed">{t('output.screen_homeroom.reading')}</Text>}
       {err && <Alert color="red">{err}</Alert>}
       {msg && <Alert color="green">{msg}{batch && <> <Button variant="subtle" size="compact-xs" data-testid="homeroom-undo" onClick={undo}>{t('school.wizard_btn.undo')}</Button></>}</Alert>}
       {pv && (
@@ -257,7 +279,7 @@ function HomeroomUpload({ P, onGoSetup }) {
               ))}
             </Table.Tbody>
           </Table>
-          <Group><Button disabled={!pv.ok} onClick={apply}>{applyText(pv.ok)}</Button>{pv.unread > 0 && <Text size="sm" c="red">{t('output.screen_homeroom.red_note')}</Text>}</Group>
+          <Group><Button disabled={!pv.ok} loading={applying} onClick={apply}>{applyText(pv.ok)}</Button>{pv.unread > 0 && <Text size="sm" c="red">{t('output.screen_homeroom.red_note')}</Text>}</Group>
         </>
       )}
     </Stack>

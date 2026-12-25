@@ -7,6 +7,7 @@ import ContactNudge from './ContactNudge.jsx';
 
 const fromV = (u) => ({ 이름: u.fromLineName }); // 문구-예외: 문구 변수 이름
 const expireV = (u) => ({ 날짜: dateText(u.expiresAt), 일: daysLeft(u.expiresAt) }); // 문구-예외: 문구 변수 이름
+const expireKey = (u) => (daysLeft(u.expiresAt) == null ? 'roster.pool.expire_none' : 'roster.pool.expire');
 const SEP = ' · ';
 const relV = (u) => ({ 이름: u?.name ?? '', 아이디: u?.loginId ?? '' }); // 문구-예외: 문구 변수 이름
 const codeV = (i) => ({ 코드: i.code, 날짜: dateText(i.expiresAt) }); // 문구-예외: 문구 변수 이름
@@ -20,14 +21,18 @@ export function useLinker({ onLinked, onError }) {
   const [busy, setBusy] = useState(false);
   const send = async (path, body, name) => {
     setBusy(true);
+    let r;
     try {
-      const r = await api('POST', path, body);
-      setAsk(null);
-      await onLinked(r, name);
+      r = await api('POST', path, body);
     } catch (e) {
       if (needsConfirm(e) && !body.force) setAsk({ path, body, name, warnings: warningLines(e.body) });
       else { setAsk(null); onError(e.message); }
-    } finally { setBusy(false); }
+      setBusy(false);
+      return;
+    }
+    setAsk(null);
+    try { await onLinked(r, name); } // 연결은 이미 됐다 — 뒤처리 실패를 「연결 실패」로 말하지 않는다
+    catch { onError(t('roster.link.done_reload_failed')); } finally { setBusy(false); }
   };
   const box = (
     <Modal opened={!!ask} onClose={() => !busy && setAsk(null)} title={t('roster.link.warn_title')} centered>
@@ -205,7 +210,7 @@ export function UnlinkedBox({ base, items, rows, onChanged, onError }) {
                 <Paper key={u.userId} withBorder p="sm">
                   <Text fw={600}>{u.name} <Text span size="sm" c="dimmed">({t('roster.col.login_id')} {u.loginId})</Text></Text>
                   <Text size="xs" c="dimmed">
-                    {[u.fromLineName && t('roster.pool.from', fromV(u)), t('roster.pool.expire', expireV(u))].filter(Boolean).join(SEP)}
+                    {[u.fromLineName && t('roster.pool.from', fromV(u)), t(expireKey(u), expireV(u))].filter(Boolean).join(SEP)}
                   </Text>
                   <Group mt="xs" gap="xs">
                     <Select size="xs" w={170} placeholder={options.length ? t('roster.pool.pick_line') : t('roster.pool.no_line')} aria-label={t('roster.pool.pick_line')}
@@ -238,21 +243,24 @@ export function UnlinkedBox({ base, items, rows, onChanged, onError }) {
 export function ConcurrentUntilModal({ line, base, onClose, onChanged, onDone, onError }) {
   const [until, setUntil] = useState(line?.concurrentUntil ?? '');
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(''); // 이 창 안의 실패 — 적던 날짜를 지우지 않는다
   if (!line) return null;
   const titleV = { 이름: line.name }; // 문구-예외: 문구 변수 이름
   const save = async () => {
-    setBusy(true);
-    try {
-      const r = await api('PUT', `${base}/${line.id}/concurrent`, { until });
-      await onChanged();
-      onDone?.(t('roster.concurrent_ui.done', { 이름: line.name, 기한: r.concurrentUntil })); // 문구-예외: 문구 변수 이름
-      onClose();
-    } catch (e) { onError(e.message); onClose(); } finally { setBusy(false); }
+    setBusy(true); setErr('');
+    let r;
+    try { r = await api('PUT', `${base}/${line.id}/concurrent`, { until }); }
+    catch (e) { setErr(e.message); setBusy(false); return; }
+    try { await onChanged(); } catch { onError(t('roster.link.done_reload_failed')); } // 기한은 이미 바뀌었다
+    onDone?.(t('roster.concurrent_ui.done', { 이름: line.name, 기한: r.concurrentUntil })); // 문구-예외: 문구 변수 이름
+    setBusy(false);
+    onClose();
   };
   return (
     <Modal opened onClose={() => !busy && onClose()} title={t('roster.concurrent_ui.title', titleV)} centered>
       <Stack>
         <Text size="sm">{t('roster.concurrent_ui.lead')}</Text>
+        {err && <Alert color="red" data-testid="concurrent-modal-err" withCloseButton onClose={() => setErr('')}>{err}</Alert>}
         <TextInput type="date" label={t('roster.concurrent_ui.label')} value={until} onChange={(e) => setUntil(e.currentTarget.value)} />
         <Group justify="flex-end">
           <Button variant="default" disabled={busy} onClick={onClose}>{t('roster.concurrent_ui.cancel')}</Button>

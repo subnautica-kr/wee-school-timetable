@@ -15,15 +15,16 @@ export default function UnplacedList({ P, tid, d, classId, onPick }) {
   const [lines, setLines] = useState(null);
   const [open, setOpen] = useState(true);
   const [failed, setFailed] = useState(false);
+  const [again, setAgain] = useState(0); // 「다시 불러오기」 횟수
   useEffect(() => {
     let off = false;
     setInfo(null); setLines(null); setFailed(false);
     api('GET', `${P}/timetables/${tid}/gen-info`).then((x) => { if (!off) setInfo(x); }).catch(() => { if (!off) setFailed(true); });
-    api('GET', `${P}/loads`).then((x) => { if (!off) setLines(x?.lines || null); }).catch(() => { if (!off) setFailed(true); });
+    api('GET', `${P}/loads`).then((x) => { if (!off) setLines(x?.lines || null); }).catch(() => { if (!off) setLines(null); }); // 시수표는 「낡았나」 판정용 곁자료 — 못 읽어도 낡음 표시로 그린다
     return () => { off = true; };
-  }, [P, tid]);
+  }, [P, tid, again]);
   const rows = useMemo(() => unplacedRows(info?.unplaced, d.cells, lines, d.classrooms), [info, d.cells, lines, d.classrooms]);
-  if (failed) return <Alert className="no-print" color="red" variant="light" p="xs" data-testid="unplaced-error"><Text size="sm">{t('grid.unplaced.load_failed')}</Text></Alert>;
+  if (failed) return <Alert className="no-print" color="red" variant="light" p="xs" data-testid="unplaced-error"><Group gap="xs"><Text size="sm">{t('grid.unplaced.load_failed')}</Text><Button size="compact-xs" variant="default" data-testid="unplaced-retry" onClick={() => setAgain((n) => n + 1)}>{t('grid.unplaced.retry')}</Button></Group></Alert>;
   if (!rows.length) return null;
   const stale = rows.some((r) => r.stale);
   const nameOf = (list, id) => findById(list, id);

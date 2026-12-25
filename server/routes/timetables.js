@@ -39,15 +39,15 @@ async function saveCell(db, orgId, ttId, d) {
   }
   const v = [d.subject_id ?? null, d.membership_id ?? null, d.special_room_id ?? null];
   const keep2 = d.second_membership_id === undefined;
-  const up = keep2
-    ? await db.query(`UPDATE cell SET subject_id = $6, membership_id = $7, special_room_id = $8 WHERE ${where}`, [...key, ...v])
-    : await db.query(`UPDATE cell SET subject_id = $6, membership_id = $7, special_room_id = $8, second_membership_id = $9 WHERE ${where}`, [...key, ...v, d.second_membership_id]);
-  if (!up.rowCount) {
-    await db.query(
-      `INSERT INTO cell (org_id, timetable_id, classroom_id, weekday, period, subject_id, membership_id, special_room_id, second_membership_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-      [...key, ...v, d.second_membership_id ?? null],
-    );
-  }
+  // 한 문장 넣기-또는-고치기 — 칸 유일 색인 cell_slot_uq(schema.sql) 에 기대 동시에 두 번 와도 산 줄은 하나(T-1769)
+  await db.query(
+    `INSERT INTO cell (org_id, timetable_id, classroom_id, weekday, period, subject_id, membership_id, special_room_id, second_membership_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+     ON CONFLICT (timetable_id, classroom_id, weekday, period) WHERE deleted_at IS NULL
+     DO UPDATE SET subject_id = EXCLUDED.subject_id, membership_id = EXCLUDED.membership_id, special_room_id = EXCLUDED.special_room_id,
+                   second_membership_id = CASE WHEN $10::boolean THEN cell.second_membership_id ELSE EXCLUDED.second_membership_id END
+     WHERE cell.org_id = EXCLUDED.org_id`,
+    [...key, ...v, d.second_membership_id ?? null, keep2],
+  );
 }
 const slotIn = z.object({ classroom_id: z.coerce.number().int().positive(), weekday: z.number().int().min(1).max(7), period: z.number().int().min(1).max(CEIL.periods) });
 const swapIn = z.object({ from: slotIn, to: slotIn });
@@ -72,6 +72,12 @@ export function timetablesRouter(pool) {
 
   const myMembership = async (req) =>
     (await pool.query(`SELECT id, guide_done FROM membership WHERE org_id = $1 AND user_id = $2 AND deleted_at IS NULL`, [req.orgId, req.session.userId])).rows[0];
+  const teacherOk = async (mid, orgId, tt) => (await pool.query(
+    `SELECT 1 FROM membership m WHERE m.id = $1 AND m.org_id = $2 AND m.deleted_at IS NULL AND m.role <> $5
+        AND (m.status = $6
+          OR EXISTS (SELECT 1 FROM cell c WHERE c.timetable_id = $3 AND c.deleted_at IS NULL AND $1 IN (c.membership_id, c.second_membership_id))
+          OR EXISTS (SELECT 1 FROM teaching_load l WHERE l.org_id = $2 AND l.term_id = $4 AND l.deleted_at IS NULL AND $1 IN (l.membership_id, l.second_membership_id)))`,
+    [mid, orgId, tt.id, tt.term_id, ROLE.SYSADMIN, MEMBER_STATUS.ACTIVE])).rowCount > 0;
   const getTt = async (req) => {
     const tid = id.safeParse(req.params.tid);
     if (!tid.success) return null;
@@ -94,6 +100,16 @@ export function timetablesRouter(pool) {
   // 내가 맡은 보결(오늘부터) — 내 시간표에 그 날·교시 칸으로 보인다
   // ?weekFrom=&weekTo=(YYYY-MM-DD)가 오면 그 범위(지난 주 포함), 없으면 오늘부터 — 화면이 다른 주로 넘겨 볼 때 그 주의 보결을 받는다
   const dayQ = (v) => (isRealDate(v) ? String(v) : null);
+  // 주 범위 상한(T-1769) — 바른 weekFrom 엔 바른 weekTo 가 있어야 하고 6주(42일) 안. 끝 없는 범위·날짜마다 질의(N+1)를 막는다.
+  // 틀린 꼴 날짜가 「오늘」로 떨어지는 것은 그대로 둔다(substitute.test.js 가 그 동작을 못박음 — 400 으로 바꿀지는 판정 대기)
+  const SPAN_DAYS = 42;
+  const badDates = (q) => {
+    if (!isRealDate(q.weekFrom)) return false;
+    if (!isRealDate(q.weekTo)) return true;
+    const span = (Date.parse(`${q.weekTo}T00:00:00Z`) - Date.parse(`${q.weekFrom}T00:00:00Z`)) / 86400000;
+    return span < 0 || span > SPAN_DAYS;
+  };
+  const dateGuard = (req, res, next) => (badDates(req.query) ? fail(res, 400, 'common.err.bad_input') : next());
   async function takenSubsOf(req) {
     const me = await myMembership(req);
     if (!me) return [];
@@ -148,11 +164,11 @@ export function timetablesRouter(pool) {
 
   // 오늘(또는 ?date=) 적용 중인 확정본 — 규칙은 server/applied.js 한 곳(/:tid 보다 먼저)
   const dateQ = (req) => (isRealDate(req.query.date) ? req.query.date : undefined);
-  r.get('/timetables/applied', view, async (req, res, next) => {
+  r.get('/timetables/applied', view, dateGuard, async (req, res, next) => {
     try { res.json({ timetable: await appliedTimetable(pool, req.orgId, dateQ(req)) }); } catch (e) { next(e); }
   });
   // 내 시간표(적용 중인 확정본 기준) — 확정본이 없으면 timetable: null · 칸 없음
-  r.get('/timetables/applied/mine', view, async (req, res, next) => {
+  r.get('/timetables/applied/mine', view, dateGuard, async (req, res, next) => {
     try {
       const tt = await appliedTimetable(pool, req.orgId, dateQ(req));
       const substitutes = await takenSubsOf(req);
@@ -177,7 +193,7 @@ export function timetablesRouter(pool) {
         classrooms: await q(`SELECT id, grade, class_no, student_count FROM classroom WHERE org_id = $1 AND term_id = ${Number(tt.term_id)} AND deleted_at IS NULL ORDER BY grade, class_no`),
         subjects: await q(`SELECT id, name, short_name FROM subject WHERE org_id = $1 AND deleted_at IS NULL ORDER BY is_default DESC, id`),
         teachers: await q(`SELECT m.id, m.name FROM membership m WHERE m.org_id = $1 AND m.deleted_at IS NULL AND m.status = '${MEMBER_STATUS.ACTIVE}' AND m.role <> '${ROLE.SYSADMIN}' ORDER BY m.name`),
-        inactive_teachers: await inactiveMembers(pool, o), // 재직 아닌 소속(이름·상태) — 담당 비었음 표시용
+        inactive_teachers: await inactiveMembers(pool, o, req), // 재직 아닌 소속(이름·상태) — 담당 비었음 표시용
         rooms: await q(`SELECT id, name, capacity FROM special_room WHERE org_id = $1 AND deleted_at IS NULL ORDER BY id`),
         periods: (await q(`SELECT period_config FROM org WHERE id = $1`))[0]?.period_config ?? {},
         levels,
@@ -197,9 +213,16 @@ export function timetablesRouter(pool) {
       for (const k of Object.keys(REFS)) {
         if (d[k] && !(await refOk(pool, k, d[k], req.orgId, tt))) return notFound(res);
       }
+      // 교사는 격자 목록과 같게 — 시스템관리자 ⛔ · 재직 아님은 이 시안 칸이나 이 학기 시수 줄에 이미 걸린 사람만(되돌리기·담당 비었음 칸 고치기, T-1769)
+      for (const k of ['membership_id', 'second_membership_id']) {
+        if (d[k] && !(await teacherOk(d[k], req.orgId, tt))) return notFound(res);
+      }
+      const cfg = await loadConfig(pool, req.orgId);
+      const empty = !d.subject_id && !d.membership_id && !d.special_room_id && !d.second_membership_id;
+      if (!empty && d.weekday > cfg.weekdays.length) return fail(res, 400, 'common.err.bad_input'); // 학교 요일 밖 칸은 비우기만 된다
       await saveCell(pool, req.orgId, tt.id, d);
       if (tt.status === TIMETABLE_STATUS.CONFIRMED) await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'timetable.edit_confirmed', table: 'timetable', rowId: tt.id, after: { name: tt.name, classroom_id: d.classroom_id, weekday: d.weekday, period: d.period } });
-      const w = limitWarnings(await loadConfig(pool, req.orgId), { periods: d.period });
+      const w = limitWarnings(cfg, { periods: d.period });
       res.json(withWarnings({ ok: true, ...(await recheck(req.orgId, tt)) }, w));
     } catch (e) {
       if (e.code === '23505') return fail(res, 409, 'common.err.duplicate');
@@ -248,7 +271,7 @@ export function timetablesRouter(pool) {
   });
 
   // 내 시간표 — 내 칸만(교직원)
-  r.get('/timetables/:tid/mine', view, async (req, res, next) => {
+  r.get('/timetables/:tid/mine', view, dateGuard, async (req, res, next) => {
     try {
       const tt = await getTt(req);
       if (!tt) return notFound(res);

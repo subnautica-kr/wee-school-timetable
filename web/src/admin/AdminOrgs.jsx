@@ -178,7 +178,7 @@ export default function AdminOrgs() {
         </Table.ScrollContainer>
       )}
 
-      <AdminAccounts />
+      <AdminAccounts onGo={(s) => { const o = orgs.find((x) => x.id === s.id); if (o) setAdmin(o); }} />
 
       <Modal opened={!!admin} onClose={() => setAdmin(null)} title={orgTitle('first_modal', admin)}>
         <form onSubmit={makeAdmin}>

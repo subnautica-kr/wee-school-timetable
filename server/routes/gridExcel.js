@@ -73,9 +73,12 @@ export function gridExcelRouter(pool) {
       if (noFile(req)) return fail(res, 400, 'school.excel_err.empty_file');
       if (tt.status === CONFIRMED && req.query.confirm !== '1') return fail(res, 409, 'grid.excel_err.confirm', undefined, { needConfirm: true });
       const out = await inTx(pool, async (c) => {
-        await c.query(`SELECT id FROM timetable WHERE id = $1 AND org_id = $2 FOR UPDATE`, [tt.id, req.orgId]);
+        const locked = (await c.query(`SELECT status FROM timetable WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL FOR UPDATE`, [tt.id, req.orgId])).rows[0];
+        // 잠근 뒤 다시 읽는다 — 그 사이 확정됐으면 되묻기 없이 반영하지 않는다(T-1773)
+        if (locked?.status === CONFIRMED && req.query.confirm !== '1') return null;
         return applyGrid(c, req.orgId, req.session.userId, await planGrid(c, req.orgId, tt.id, req.body));
       });
+      if (!out) return fail(res, 409, 'grid.excel_err.confirm', undefined, { needConfirm: true });
       await auditEdit(req, tt, 'timetable.excel', { name: tt.name, batch: out.batchId, changed: out.changed, skipped: out.skipped });
       res.json({ ...out, violations: await recheck(req.orgId, tt.id) });
     } catch (e) {
