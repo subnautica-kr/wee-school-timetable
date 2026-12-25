@@ -76,7 +76,7 @@
 | `settings.org_limits.roster_rows` | 명단 한 번에 올릴 줄 | 기관 설정 화면 › 숫자 상한 칸 › 학교별 상한을 고칠 때 | shared/text/settings.js:96 | web/src/settings/OrgConfig.jsx:14 |
 | `settings.org_level.warn` | 경고 | 기관 설정 화면 › 보결 칸 › 강사·급식지도 수위를 고를 때 | shared/text/settings.js:100 | web/src/settings/OrgConfig.jsx:17 |
 | `settings.org_level.exclude` | 제외 | 기관 설정 화면 › 보결 칸 › 강사·급식지도 수위를 고를 때 | shared/text/settings.js:101 | web/src/settings/OrgConfig.jsx:17 |
-| `settings.org_page.load_fail` | 서버 설정을 못 불러와 기본값을 보여 드려요. | 기관 설정 화면 › 화면 위쪽 · 저장 줄 › 화면을 열고 저장할 때 | shared/text/settings.js:105 | web/src/settings/OrgConfig.jsx:24 |
+| `settings.org_page.load_fail` | 서버 설정을 못 불러왔어요. 보이는 값은 기본값일 뿐이라 저장은 잠가 두었어요. 「다시 읽기」를 눌러 주세요. | 기관 설정 화면 › 화면 위쪽 · 저장 줄 › 화면을 열고 저장할 때 | shared/text/settings.js:105 | web/src/settings/OrgConfig.jsx:24 |
 | `settings.org_page.saved` | 저장했어요 | 기관 설정 화면 › 화면 위쪽 · 저장 줄 › 화면을 열고 저장할 때 | shared/text/settings.js:106 | web/src/settings/OrgConfig.jsx:36 |
 | `settings.org_page.title` | 기관 설정 | 기관 설정 화면 › 화면 위쪽 · 저장 줄 › 화면을 열고 저장할 때 | shared/text/settings.js:107 | web/src/settings/OrgConfig.jsx:42 |
 | `settings.org_page.lead` | 학교마다 다른 값이에요. 기본값은 지금 쓰는 값 그대로이고, 범위를 넘어도 막지 않고 알려만 드려요. | 기관 설정 화면 › 화면 위쪽 · 저장 줄 › 화면을 열고 저장할 때 | shared/text/settings.js:108 | web/src/settings/OrgConfig.jsx:43 |
