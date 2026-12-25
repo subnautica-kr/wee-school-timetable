@@ -45,6 +45,14 @@ export function parseBlock(raw) {
 
 const norm = (s) => String(s ?? '').trim().toLowerCase();
 
+// 시수 칸 읽기(T-1673 가2·가3) — 정수만. 빈칸 null · 「3」「3시간」 → 3 · 「3.5」「-2」「2~3」 같은 꼴은 NaN(조용히 자르지 않는다 — 부르는 쪽이 그 줄 오류로)
+export const wholeNum = (v) => {
+  const s = String(v ?? '').trim();
+  if (!s) return null;
+  const m = /^(\d+)\s*(?:시수|시간)?$/.exec(s);
+  return m ? Number(m[1]) : NaN;
+};
+
 // table: 문자열 2차원 배열(readTable). people: [{membership_id,name,login_id}] · classrooms · subjects
 export function parseLoadRows(table, { people, classrooms, subjects }) {
   const hi = table.findIndex((r) => r.some((c) => /교과|과목/.test(c)) && r.some((c) => /교사|선생|시수/.test(c)));
@@ -71,7 +79,7 @@ export function parseLoadRows(table, { people, classrooms, subjects }) {
       if (g) { gradeRaw = g[1]; clsRaw = String(g[2] ?? '').replace(/전체/g, '').trim(); } // 문구-예외: 올린 칸 읽기
     }
     const grade = gradeRaw ? num(gradeRaw) : null;
-    const hours = num(at(r, 'hours'));
+    const hours = wholeNum(at(r, 'hours'));
     const why = [];
     // 처음 보는 이름(T-1373) — 학교 자료 넣기와 같은 꼴 { kind, value[, grade, class_no] }. 이것만 걸린 줄은 만들어 넣으면 읽힌다.
     const names = [];
@@ -101,8 +109,8 @@ export function parseLoadRows(table, { people, classrooms, subjects }) {
       if (second_membership_id && second_membership_id === membership_id) { why.push(t('output.load_err.second_same')); second_membership_id = null; }
       const h2raw = String(at(r, 'hours2')).trim();
       if (h2raw) {
-        const h2 = num(h2raw);
-        if (h2 == null) why.push(t('output.load_err.hours2_bad'));
+        const h2 = wholeNum(h2raw);
+        if (h2 == null || Number.isNaN(h2)) why.push(t('output.load_err.hours2_bad'));
         else if (hours > 0 && h2 > hours) why.push(t('output.load_err.hours2_over'));
         else second_hours = h2;
       }

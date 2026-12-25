@@ -2,7 +2,7 @@ import ExcelJS from 'exceljs';
 import JSZip from 'jszip';
 import { t, liveText, bothWords } from '../../shared/text/index.js';
 import { CEIL, dutyFromText, loadConfig } from '../orgConfig.js';
-import { loadsSpec, pinsSpec } from './loadsImport.js';
+import { loadsSpec, pinsSpec, wholeNum } from './loadsImport.js';
 import { gradeSpec, roomsSpec } from './schoolImport.js';
 import { EXAMPLE_ROW, headed } from './sheetHead.js';
 import { DAY_MODE } from '../../shared/codes.js';
@@ -13,6 +13,7 @@ export const TEMPLATE_HEADER = liveText(() => ['grade', 'cls', 'subject', 'hours
 
 const text = (v) => {
   if (v == null) return '';
+  if (typeof v === 'object' && v.result && typeof v.result === 'object' && v.result.error) return ''; // 수식 오류 칸(#N/A 등) — 「[object Object]」로 읽지 않는다(T-1673 가10)
   if (typeof v === 'object') return String(v.text ?? v.result ?? (v.richText ? v.richText.map((x) => x.text).join('') : '')).trim();
   return String(v).trim();
 };
@@ -59,11 +60,12 @@ export function parseRows(table, { classrooms, subjects }) {
   const ci = { grade: col(/학년/, 0), cls: col(/^반|반$/, 1), sub: col(/교과|과목/, 2), hours: col(/시수|시간/, 3) };
   const bySub = new Map(subjects.map((s) => [s.name, s]).concat(subjects.filter((s) => s.short_name).map((s) => [s.short_name, s])));
   const out = [];
+  const seenKey = new Map();
   table.forEach((r, i) => {
     if (i === hi || !r.some((c) => c)) return;
     if (hi < 0 && i === 0 && !/\d/.test(r[ci.grade] ?? '')) return; // 머리 없는 파일의 제목 줄
     const num = (v) => { const m = /\d+/.exec(v ?? ''); return m ? Number(m[0]) : null; };
-    const grade = num(r[ci.grade]); const cls = num(r[ci.cls]); const hours = num(r[ci.hours]);
+    const grade = num(r[ci.grade]); const cls = num(r[ci.cls]); const hours = wholeNum(r[ci.hours]); // 시수는 정수만(「3.5」→3 으로 자르지 않음 · T-1673 가2)
     const subName = (r[ci.sub] ?? '').trim();
     const cl = classrooms.find((c) => c.grade === grade && c.class_no === cls);
     const sb = bySub.get(subName);
@@ -71,6 +73,11 @@ export function parseRows(table, { classrooms, subjects }) {
     if (!cl) why.push(t('output.import_err.no_class'));
     if (!sb) why.push(t('output.import_err.no_subject'));
     if (!(hours > 0)) why.push(t('output.import_err.no_hours'));
+    else if (hours > CEIL.loadPerWeek) why.push(t('output.import_err.hours_ceil', { 한도: CEIL.loadPerWeek }));
+    if (cl && sb && !why.length) { // (읽힌 줄끼리만) 같은 반·교과가 두 줄이면 둘째 줄부터 겹침 — 뒤 줄이 앞 줄을 말없이 덮지 않게
+      const k = `${cl.id}:${sb.id}`;
+      if (seenKey.has(k)) why.push(t('output.import_err.dup', { 줄: seenKey.get(k) })); else seenKey.set(k, i + 1);
+    }
     out.push({ line: i + 1, grade, class_no: cls, subject: subName, hours, classroom_id: cl?.id ?? null, subject_id: sb?.id ?? null, ok: !why.length, reason: why.join(' · ') });
   });
   return out;
@@ -338,7 +345,7 @@ export async function planSheet(db, orgId, spec, rows) {
   Object.defineProperty(plan, 'lineId', { value: lineId });
   const { cols: ci, key: ki, remove: rmi } = sheetCols(spec, rows[0] ?? []);
   const cellAt = (r, i) => (i >= 0 ? String(r[i] ?? '').trim() : '');
-  const colNo = (i) => (i >= 0 ? i + 1 : 1); // 오류 칸(1부터) — 못 찾은 열은 첫 칸에 표시
+  const colNo = (i) => (i >= 0 ? i + 1 : 0); // 오류 칸(1부터) — 못 찾은 열은 0 = 머리줄에 표시(bad 가 바꾼다 · T-1673 가10)
   // 관리 번호가 빈 줄은 내용으로 맞춰 본다 — 이 파일의 어느 줄도 번호로 부르지 않은 줄 중, 찾은 열 글자가 모두 같은 줄(못 맞추면 새 줄)
   const keyed = new Set();
   for (let li = 1; li < rows.length; li++) { const id = Number(cellAt(rows[li] ?? [], ki)); if (cur.has(id)) keyed.add(id); }
@@ -351,7 +358,7 @@ export async function planSheet(db, orgId, spec, rows) {
     if (!r.some((c) => c)) continue;
     if (EXAMPLE_ROW.test(cellAt(r, ci[0]))) continue; // 양식 보기 줄(「예) 가나다」) — 못 읽음으로 세지 않는다
     const line = li + 1;
-    const bad = (col, key, msg, unknown) => plan.errors.push({ line, col, key, msg, ...(unknown ? { unknown } : {}) }); // unknown: 처음 보는 이름(T-1369)
+    const bad = (col, key, msg, unknown) => plan.errors.push({ line: col > 0 ? line : 1, col: col > 0 ? col : 1, key, msg, ...(unknown ? { unknown } : {}) }); // unknown: 처음 보는 이름(T-1369)
     const keyText = cellAt(r, ki);
     let old = null;
     if (keyText) {
@@ -378,6 +385,7 @@ export async function planSheet(db, orgId, spec, rows) {
       const same = (x) => (c.norm ? c.norm(x) : x);
       if (old && same(s) === same(old.text[c.key] ?? '')) return; // 손 안 댄 칸 — 다시 읽지 않는다
       if (c.required && !s) { hard++; return bad(colNo(ci[i]), c.key, t('school.excel_err.required', { 칸: c.head })); }
+      if (c.max && [...s].length > c.max) { hard++; return bad(colNo(ci[i]), c.key, t('school.excel_err.too_long', { 칸: c.head, 최대: c.max })); } // 칸 스펙의 max(T-1673 가6)
       const got = c.read(s, ctx, cells, ci[i] < 0); // 넷째 값: 이 파일에 그 열이 아예 없음(옛 양식) — 빈칸과 다르게 다뤄야 하는 열이 쓴다
       if (got.error) { if (!got.keep) hard++; return bad(colNo(ci[i]), c.key, got.error, got.unknown); }
       Object.assign(set, got.set);
