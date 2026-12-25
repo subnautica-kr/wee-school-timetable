@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { ActionIcon, Alert, Badge, Button, Checkbox, FileButton, Group, Menu, Modal, Paper, Select, Stack, Switch, Table, Text, TextInput, Title } from '@mantine/core';
 import { api } from '../api.js';
 import { downloadTemp } from './csv.js';
@@ -82,10 +82,13 @@ export default function Roster({ orgId, onGoSetup }) {
   const [bulkLink, setBulkLink] = useState(false); // 계정 일괄 연결 창
   const [moveNote, setMoveNote] = useState(null); // 학교 옮기기 안내(전출 요청이 나갔거나 그 자리에서 옮겨짐)
   const statusData = STATUS_KEYS.map((v) => ({ value: v, label: 값이름('membership.status', v) })); // 문구-예외: 함수 이름
-  const run = async (fn) => {
+  const [impErr, setImpErr] = useState(''); // 열 맞추기 창 안 오류(창 뒤 화면 맨 위에 뜨면 안 보인다)
+  const [unlinkErr, setUnlinkErr] = useState(''); // 연결 해제 창 안 오류
+  const uploadReset = useRef(null); // 같은 이름 파일을 고쳐 다시 골라도 onChange 가 돌게 비운다
+  const run = async (fn, onErr = setErr) => {
     if (busy) return;
-    setErr(''); setBusy(true);
-    try { await fn(); await load(); } catch (e) { setErr(e.message); } finally { setBusy(false); }
+    onErr(''); setBusy(true);
+    try { await fn(); await load(); } catch (e) { onErr(e.message); } finally { setBusy(false); }
   };
 
   // 앵커 링크는 이 화면에서 내려받기가 안 돼(같은 주소 fetch 는 됨) 받아서 직접 저장한다
@@ -116,8 +119,15 @@ export default function Roster({ orgId, onGoSetup }) {
     const r = await guarded((force) => api('PATCH', `${base}/${m.id}`, force ? { ...body, force: true } : body));
     if (r) setNote(vacatedCounts(r));
   });
-  const bulkApply = () => run(async () => {
-    let r = await api('POST', `${base}/status`, { ids: [...sel], status: bulkStatus });
+  const bulkApply = async () => {
+    const ids = shown.filter((m) => sel.has(m.id)).map((m) => m.id); // 숨은 줄은 보내지 않는다
+    if (!ids.length) { setSel(new Set()); return; }
+    const 상태 = 값이름('membership.status', bulkStatus); // 문구-예외: 함수 이름
+    if (!(await askReset(t('roster.bulk.apply_ask', { 수: ids.length, 상태 }), { yes: t('roster.bulk.apply') }))) return;
+    return bulkRun(ids);
+  };
+  const bulkRun = (ids) => run(async () => {
+    let r = await api('POST', `${base}/status`, { ids, status: bulkStatus });
     const flagged = flaggedRows(r.results); // 마지막 기관 관리자가 든 줄은 멈춰 있다 — 한 번 묻고 그 줄만 force 로 다시
     if (flagged.length) {
       const names = flagged.map((x) => rows.find((m) => m.id === x.id)?.name ?? '').filter(Boolean).join(', ');
@@ -130,7 +140,7 @@ export default function Roster({ orgId, onGoSetup }) {
   const doUnlink = () => run(async () => {
     const r = await guarded((force) => api('DELETE', forcePath(`${base}/${unlinkAsk.id}/link`, force)));
     if (r) setUnlinkAsk(null);
-  });
+  }, setUnlinkErr);
   const post = (m, what) => run(async () => {
     const r = await api('POST', `${base}/${m.id}/${what}`);
     if (r.temp) setTemp({ name: m.name, loginId: r.loginId, temp: r.temp });
@@ -138,7 +148,7 @@ export default function Roster({ orgId, onGoSetup }) {
 
   async function pick(file) {
     if (!file) return;
-    setErr('');
+    setErr(''); setImpErr('');
     try {
       const r = await api('POST', `${base}/import/preview`, file);
       setImp({ headers: r.headers, rows: r.rows, truncated: r.truncated, map: r.mapping });
@@ -157,7 +167,7 @@ export default function Roster({ orgId, onGoSetup }) {
     } catch (e) {
       if (e.body?.needConfirm) setOdd(e.body); else throw e;
     }
-  });
+  }, setImpErr);
   // 못 읽은 줄 빨강: 올리기 전에 화면에서도 같은 기준으로 미리 표시한다(서버가 최종 판정)
   const preBad = (r) => !r.name.trim() ? t('roster.import_ui.bad_name') : r.role && !ROLES.includes(r.role.trim()) ? t('roster.import_ui.bad_role') : '';
   const preOdd = (r) => { const d = (r.duty || '').trim(); return d && !cfg.duties.includes(d) && !/담임|전담|비교과/.test(d) ? t('roster.import_ui.odd_duty') : ''; }; // 문구-예외: 저장 값(담당 구분 기본값)
@@ -243,7 +253,7 @@ export default function Roster({ orgId, onGoSetup }) {
       <Group gap="xs">
         <Text size="xs" c="dimmed">{t('roster.excel_ui.other_hint')}</Text>
         <Button size="xs" variant="subtle" onClick={getTemplate}>{t('roster.excel_ui.other_template')}</Button>
-        <FileButton onChange={pick} accept=".xlsx">{(p) => <Button size="xs" variant="subtle" {...p}>{t('roster.excel_ui.other_upload')}</Button>}</FileButton>
+        <FileButton resetRef={uploadReset} onChange={(f) => { pick(f); uploadReset.current?.(); }} accept=".xlsx">{(p) => <Button size="xs" variant="subtle" {...p}>{t('roster.excel_ui.other_upload')}</Button>}</FileButton>
       </Group>
 
       {(hv.noClass.length > 0 || hv.noTeacher.length > 0) && (
@@ -279,7 +289,7 @@ export default function Roster({ orgId, onGoSetup }) {
       </Stack>
       <Table.ScrollContainer minWidth={700} visibleFrom="sm">
         <Table striped>
-          <Table.Thead><Table.Tr><Table.Th w={36}><Checkbox aria-label={t('roster.bulk.pick_all')} checked={rows.length > 0 && sel.size === rows.length} indeterminate={sel.size > 0 && sel.size < rows.length} onChange={() => setSel(sel.size === rows.length ? new Set() : new Set(rows.map((m) => m.id)))} /></Table.Th><Table.Th>{t('roster.col.name')}</Table.Th><Table.Th>{t('roster.col.birth')}</Table.Th>{showAccount && <Table.Th>{t('roster.account.col')}</Table.Th>}<Table.Th>{t('roster.col.classes')}</Table.Th><Table.Th>{t('roster.col.role')}</Table.Th><Table.Th>{t('roster.col.status')}</Table.Th>{gatherOn && <Table.Th>{t('roster.col.gather')}</Table.Th>}<Table.Th /><Table.Th>{t('roster.col.last')}</Table.Th><Table.Th /></Table.Tr></Table.Thead>
+          <Table.Thead><Table.Tr><Table.Th w={36}><Checkbox aria-label={t('roster.bulk.pick_all')} checked={shown.length > 0 && shown.every((m) => sel.has(m.id))} indeterminate={shown.some((m) => sel.has(m.id)) && !shown.every((m) => sel.has(m.id))} onChange={() => setSel(shown.length > 0 && shown.every((m) => sel.has(m.id)) ? new Set() : new Set(shown.map((m) => m.id)))} /></Table.Th><Table.Th>{t('roster.col.name')}</Table.Th><Table.Th>{t('roster.col.birth')}</Table.Th>{showAccount && <Table.Th>{t('roster.account.col')}</Table.Th>}<Table.Th>{t('roster.col.classes')}</Table.Th><Table.Th>{t('roster.col.role')}</Table.Th><Table.Th>{t('roster.col.status')}</Table.Th>{gatherOn && <Table.Th>{t('roster.col.gather')}</Table.Th>}<Table.Th /><Table.Th>{t('roster.col.last')}</Table.Th><Table.Th /></Table.Tr></Table.Thead>
           <Table.Tbody>
             {shown.map((m) => (
               <Fragment key={m.id}>
@@ -307,9 +317,10 @@ export default function Roster({ orgId, onGoSetup }) {
       {concLine && <ConcurrentUntilModal line={concLine} base={base} onClose={() => setConcLine(null)} onChanged={load} onDone={setOkMsg} onError={setErr} />}
       {linkLine && <LinkModal line={linkLine} onDone={setOkMsg} base={base} onClose={() => setLinkLine(null)} onChanged={load} onTemp={setTemp} onError={setErr} onTransfer={(r) => setMoveNote(transferNote(r))} />}
       {bulkLink && <BulkLink base={base} lines={rows} onClose={() => setBulkLink(false)} onChanged={load} />}
-      <Modal opened={!!unlinkAsk} onClose={() => setUnlinkAsk(null)} title={t('roster.unlink.title', { 이름: unlinkAsk?.name ?? '' })} centered>
+      <Modal opened={!!unlinkAsk} onClose={() => { setUnlinkAsk(null); setUnlinkErr(''); }} title={t('roster.unlink.title', { 이름: unlinkAsk?.name ?? '' })} centered>
         {unlinkAsk && (
           <Stack>
+            {unlinkErr && <Alert color="red">{unlinkErr}</Alert>}
             <Text size="sm">{t('roster.unlink.lead', { 이름: unlinkAsk.name })}</Text>
             <Group justify="flex-end">
               <Button variant="default" disabled={busy} onClick={() => setUnlinkAsk(null)}>{t('roster.unlink.no')}</Button>
@@ -332,6 +343,7 @@ export default function Roster({ orgId, onGoSetup }) {
       <Modal opened={!!imp} onClose={() => setImp(null)} title={t('roster.import_ui.map_title')} size="xl">
         {imp && (
           <Stack>
+            {impErr && <Alert color="red">{impErr}</Alert>}
             <Text size="sm">{t('roster.import_ui.map_lead')}{imp.truncated && t('roster.import_ui.truncated')}</Text>
             <Group>
               {FIELDS.map(([k, label]) => (
@@ -354,10 +366,10 @@ export default function Roster({ orgId, onGoSetup }) {
               <Alert color="orange" title={t('roster.import_ui.odd_title')}>
                 {odd.odd.map((x) => <Text key={x.line} size="sm">{oddRow(x)}</Text>)}
                 <Text size="xs" c="dimmed">{oddList(odd)}</Text>
-                <Button mt="xs" color="orange" onClick={() => doImport(true)}>{t('roster.import_ui.odd_go')}</Button>
+                <Button mt="xs" color="orange" loading={busy} onClick={() => doImport(true)}>{t('roster.import_ui.odd_go')}</Button>
               </Alert>
             )}
-            <Button onClick={() => doImport()} disabled={imp.map.name < 0}>{goText(imp.rows.length)}</Button>
+            <Button onClick={() => doImport()} loading={busy} disabled={imp.map.name < 0}>{goText(imp.rows.length)}</Button>
           </Stack>
         )}
       </Modal>

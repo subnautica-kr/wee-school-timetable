@@ -1,5 +1,5 @@
 // 시간표 엑셀로 고치기(T-1304b) — 내려받기 → 올리기 → 미리 보기(바뀐 칸 수·못 읽은 칸 목록) → 반영(확정본이면 확인 한 번) → 방금 반영 되돌리기
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert, Button, FileButton, Group, List, Modal, Stack, Text } from '@mantine/core';
 import { api } from '../api.js';
 import { useConfirm } from '../Confirm.jsx';
@@ -11,6 +11,7 @@ export default function GridExcel({ P, tid, name, onDone }) {
   const [pv, setPv] = useState(null);
   const [batch, setBatch] = useState(null);
   const [note, setNote] = useState('');
+  const upReset = useRef(null); // 같은 이름 파일을 다시 골라도 onChange 가 돌게 비운다
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [confirm, confirmBox] = useConfirm();
@@ -66,7 +67,7 @@ export default function GridExcel({ P, tid, name, onDone }) {
           {note && <Alert color="green">{note}</Alert>}
           <Group>
             <Button variant="default" onClick={download} loading={busy}>{t('grid.excel.download')}</Button>
-            <FileButton onChange={pick} accept=".xlsx">{(p) => <Button variant="default" {...p} loading={busy} data-testid="grid-excel-upload">{t('grid.excel.upload')}</Button>}</FileButton>
+            <FileButton resetRef={upReset} onChange={(f) => { pick(f); upReset.current?.(); }} accept=".xlsx">{(p) => <Button variant="default" {...p} loading={busy} data-testid="grid-excel-upload">{t('grid.excel.upload')}</Button>}</FileButton>
             {batch && <Button variant="light" color="orange" onClick={undo} loading={busy} data-testid="grid-excel-undo">{t('grid.excel.undo')}</Button>}
           </Group>
           {pv && (
