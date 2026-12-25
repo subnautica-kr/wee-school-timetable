@@ -27,6 +27,7 @@ import { loadsOfClass } from '../grid/unplaced.js';
 import LoadsFilter from './LoadsFilter.jsx';
 import { ruleRoomName } from './roomRuleInput.js';
 import { runLoad } from './loadRun.js';
+import { addToClasses, leftClasses } from './loadAdd.js';
 import { t, 값이름 as valueName } from '../../../shared/text/index.js'; // 문구-예외: 함수 이름
 import { ROLE, PIN_TARGET, PIN_KIND } from '../../../shared/codes.js';
 const termStatus = (tm) => valueName('term.status', tm.status);
@@ -125,7 +126,8 @@ function Subjects({ P, admin }) {
   const [nw, setNw] = useState({ name: '', short_name: '' });
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
-  const run = (fn) => async () => { setError(''); setNote(''); try { await fn(); reload(); } catch (e) { setError(e.message); } };
+  const [failN, setFailN] = useState(0); // 실패 횟수 — 칸 key 에 섞어 서버 값으로 다시 세운다(T-1672)
+  const run = (fn) => async () => { setError(''); setNote(''); try { await fn(); reload(); } catch (e) { setError(e.message); setFailN((n) => n + 1); reload(); } };
   const shown = (rows || []).filter((s) => !s.hidden);
   const hidden = (rows || []).filter((s) => s.hidden);
   const patch = (s, body) => run(() => api('PATCH', `${P}/subjects/${s.id}`, body))();
@@ -140,8 +142,8 @@ function Subjects({ P, admin }) {
         <Table.ScrollContainer minWidth={0} type="native"><Table><Table.Tbody>
           {shown.map((s) => (
             <Table.Tr key={s.id}>
-              <Table.Td><TextInput defaultValue={s.name} onBlur={(e) => e.currentTarget.value.trim() && e.currentTarget.value !== s.name && patch(s, { name: e.currentTarget.value })} w={{ base: 140, sm: 190 }} /></Table.Td>
-              <Table.Td><TextInput defaultValue={s.short_name ?? ''} placeholder={t('school.subjects.short_ph')} onBlur={(e) => e.currentTarget.value !== (s.short_name ?? '') && patch(s, { short_name: e.currentTarget.value })} w={80} /></Table.Td>
+              <Table.Td><TextInput key={`${s.id}:n:${failN}`} defaultValue={s.name} onBlur={(e) => e.currentTarget.value.trim() && e.currentTarget.value !== s.name && patch(s, { name: e.currentTarget.value })} w={{ base: 140, sm: 190 }} /></Table.Td>
+              <Table.Td><TextInput key={`${s.id}:s:${failN}`} defaultValue={s.short_name ?? ''} placeholder={t('school.subjects.short_ph')} onBlur={(e) => e.currentTarget.value !== (s.short_name ?? '') && patch(s, { short_name: e.currentTarget.value })} w={80} /></Table.Td>
               <Table.Td><Group gap={4} wrap="nowrap"><Button size="xs" variant="default" onClick={() => patch(s, { hidden: true })}>{t('school.subjects.hide')}</Button><Button size="xs" variant="subtle" color="red" onClick={() => del(cascadeOpts(P, 'subject', s.id, s.name, `${P}/subjects/${s.id}`, { lead: t('school.subjects.delete_lead'), onDone: reload }))}>{t('school.page_common.delete')}</Button></Group></Table.Td>
             </Table.Tr>
           ))}
@@ -410,6 +412,10 @@ function Loads({ P, admin, focus, classId, onAllClasses }) {
   const [picking, setPicking] = useState(null); // 규칙으로 붙은 방을 눌러 직접 고르는 중인 줄
   const [ask, box] = useConfirm();
   const [fail, setFail] = useState('');
+  const [failN, setFailN] = useState(0); // 실패 횟수 — 칸 key 에 섞어 서버 값으로 다시 세운다(T-1672)
+  const [adding, setAdding] = useState(false);
+  const errRef = useRef(null);
+  useEffect(() => { if (fail) errRef.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' }); }, [fail, failN]);
   const [notes, setNotes] = useState([]); // 저장하며 서버가 돌려준 알림(노랑)
   // 특별실 고르기 — 방은 r번호, 묶음은 g번호. 묶음은 맨 위 「묶음」 모음에 둔다
   const roomData = [
@@ -425,7 +431,7 @@ function Loads({ P, admin, focus, classId, onAllClasses }) {
   const opt = (a, f) => (a || []).map((x) => ({ value: String(f.v(x)), label: f.l(x) }));
   const nm = (arr, k, id) => (arr || []).find((x) => String(x[k]) === String(id));
   const secondName = (l) => nm(people, 'membership_id', l.second_membership_id)?.name ?? '';
-  const guard = (fn) => () => { setFail(''); setNotes([]); return Promise.resolve().then(fn).then((r) => { setNotes(warnTexts(r)); return reload(); }).catch((e) => setFail(e.message)); };
+  const guard = (fn) => () => { setFail(''); setNotes([]); return Promise.resolve().then(fn).then((r) => { setNotes(warnTexts(r)); return reload(); }).catch((e) => { setFail(e.message); setFailN((n) => n + 1); return reload(); }); };
   // 반 고르기: 「○학년 전체」(g○)와 낱개 반을 섞어 고른다. 겹치면 한 번만 센다. 비우면 모든 반(반 지정 없음).
   const grades = [...new Set((classes || []).map((c) => c.grade))].sort((a, b) => a - b);
   const classData = [
@@ -436,11 +442,16 @@ function Loads({ P, admin, focus, classId, onAllClasses }) {
   const add = guard(async () => {
     const ids = pickedIds(row.c);
     const base = { membership_id: row.m ? Number(row.m) : null, subject_id: row.s ? Number(row.s) : null, weekly_hours: row.h || 0, sync_progress: !!row.p, block: row.b ? 2 : 1, ...(row.m2 ? { second_membership_id: Number(row.m2), second_hours: row.h2 === '' || row.h2 == null ? null : Number(row.h2) } : {}), ...(row.r ? { ...roomBody(row.r), room_hours: row.rh === '' || row.rh == null ? null : Number(row.rh) } : {}) };
-    const got = [];
-    for (const c of ids.length ? ids : [null]) got.push(...warnTexts(await api('POST', `${P}/loads`, { ...base, classroom_id: c })));
-    setRow({});
-    return { warnings: [...new Set(got)].map((msg) => ({ msg })) };
+    try {
+      const { got } = await addToClasses((c) => api('POST', `${P}/loads`, { ...base, classroom_id: c }), ids);
+      setRow({});
+      return { warnings: [...new Set(got.flatMap((r) => warnTexts(r)))].map((msg) => ({ msg })) };
+    } catch (e) {
+      if (e.done?.length) setRow((r) => ({ ...r, c: leftClasses(ids, e.done) })); // 이미 들어간 반은 목록에서 뺀다
+      throw e;
+    }
   });
+  const addOnce = async () => { if (adding) return; setAdding(true); try { await add(); } finally { setAdding(false); } };
   const patch = (l, body) => guard(() => api('PATCH', `${P}/loads/${l.id}`, body))();
   const remove = async (l) => {
     const who = nm(people, 'membership_id', l.membership_id)?.name ?? findPerson(l.membership_id, [], d?.inactive_teachers)?.name ?? t('school.vacant.teacher_empty');
@@ -451,7 +462,7 @@ function Loads({ P, admin, focus, classId, onAllClasses }) {
   return (
     <Stack>
       {box}
-      <Err e={err || fail || pickErr} />
+      <div ref={errRef}><Err e={err || fail || pickErr} /></div>
       <VacantBox P={P} admin={admin} people={people} focus={focus} onChanged={reload} />
       {notes.map((m, i) => <Alert key={i} color="yellow">{m}</Alert>)}
       {(d?.alerts || []).map((a, i) => <MissingBox key={i} a={a} />)}
@@ -476,14 +487,14 @@ function Loads({ P, admin, focus, classId, onAllClasses }) {
               {admin ? (
                 <Group gap="xs" wrap="nowrap">
                   <Select aria-label={t('school.loads.second')} placeholder={t('school.loads.second_ph')} clearable searchable data={opt(people, { v: (x) => x.membership_id, l: (x) => x.name }).filter((o) => o.value !== String(l.membership_id))} value={l.second_membership_id ? String(l.second_membership_id) : null} onChange={(v) => patch(l, v ? { second_membership_id: Number(v) } : { second_membership_id: null, second_hours: null })} w={130} />
-                  {l.second_membership_id && <NumberInput aria-label={t('school.loads.second_hours')} onKeyDown={onEnterDown} placeholder={t('school.loads.all')} min={0} allowDecimal={false} key={`${l.id}:h2:${l.second_hours}`} defaultValue={l.second_hours ?? ''} onBlur={(e) => { const v = numOfText(e.currentTarget.value); if (v !== (l.second_hours ?? null)) patch(l, { second_hours: v }); }} w={90} suffix={t('school.loads.hours')} />}
+                  {l.second_membership_id && <NumberInput aria-label={t('school.loads.second_hours')} onKeyDown={onEnterDown} placeholder={t('school.loads.all')} min={0} allowDecimal={false} key={`${l.id}:h2:${l.second_hours}:${failN}`} defaultValue={l.second_hours ?? ''} onBlur={(e) => { const v = numOfText(e.currentTarget.value); if (v !== (l.second_hours ?? null)) patch(l, { second_hours: v }); }} w={90} suffix={t('school.loads.hours')} />}
                 </Group>
               ) : (l.second_membership_id ? <>{t('school.loads.second_show', { 이름: secondName(l) })}{l.second_hours != null ? t('school.loads.second_show_hours', { 시수: l.second_hours }) : t('school.loads.second_show_all')}</> : null)}
             </Table.Td>
             <Table.Td>
               {admin ? (
                 <Group gap="xs" wrap="nowrap">
-                  <NumberInput aria-label={t('school.loads.hours')} onKeyDown={onEnterDown} min={0} allowDecimal={false} key={`${l.id}:${l.weekly_hours}`} defaultValue={l.weekly_hours} onBlur={(e) => { const v = numOfText(e.currentTarget.value); if (v !== null && v !== l.weekly_hours) patch(l, { weekly_hours: v }); }} w={70} suffix={t('school.loads.hours')} />
+                  <NumberInput aria-label={t('school.loads.hours')} onKeyDown={onEnterDown} min={0} allowDecimal={false} key={`${l.id}:${l.weekly_hours}:${failN}`} defaultValue={l.weekly_hours} onBlur={(e) => { const v = numOfText(e.currentTarget.value); if (v !== null && v !== l.weekly_hours) patch(l, { weekly_hours: v }); }} w={70} suffix={t('school.loads.hours')} />
                   <Switch size="xs" label={t('school.loads.block')} checked={l.block === 2} onChange={(e) => patch(l, { block: e.currentTarget.checked ? 2 : 1 })} />
                   {(hasSingles(l.block, l.weekly_hours) || l.gather_singles) && <Switch size="xs" label={t('school.loads.gather')} checked={!!l.gather_singles} onChange={(e) => patch(l, { gather_singles: e.currentTarget.checked })} />}
                   {l.sync_progress && <Text size="xs" c="dimmed">{t('school.loads.sync')}</Text>}
@@ -496,7 +507,7 @@ function Loads({ P, admin, focus, classId, onAllClasses }) {
                   {ruleRoomName(l, rooms) && picking !== l.id
                     ? <Text size="sm" c="dimmed" fs="italic" style={{ cursor: 'pointer' }} title={t('school.room.rule_by_rule')} data-testid={`rule-room-${l.id}`} onClick={() => setPicking(l.id)}>{ruleRoomName(l, rooms)}</Text>
                     : <Select aria-label={t('school.room.load_room_label')} placeholder={t('school.room.load_room_ph')} clearable searchable data={roomData} value={roomVal(l)} defaultDropdownOpened={picking === l.id} onBlur={() => setPicking(null)} onChange={(v) => { setPicking(null); if (v || roomVal(l)) patch(l, roomBody(v)); }} w={150} />}
-                  {roomVal(l) && <NumberInput aria-label={t('school.room.load_hours_label')} onKeyDown={onEnterDown} placeholder={t('school.room.load_hours_ph')} min={0} allowDecimal={false} key={`${l.id}:rh:${l.room_hours}`} defaultValue={l.room_hours ?? ''} onBlur={(e) => { const v = numOfText(e.currentTarget.value); if (v !== (l.room_hours ?? null)) patch(l, { room_hours: v }); }} w={110} suffix={t('school.room.load_hours_suffix')} />}
+                  {roomVal(l) && <NumberInput aria-label={t('school.room.load_hours_label')} onKeyDown={onEnterDown} placeholder={t('school.room.load_hours_ph')} min={0} allowDecimal={false} key={`${l.id}:rh:${l.room_hours}:${failN}`} defaultValue={l.room_hours ?? ''} onBlur={(e) => { const v = numOfText(e.currentTarget.value); if (v !== (l.room_hours ?? null)) patch(l, { room_hours: v }); }} w={110} suffix={t('school.room.load_hours_suffix')} />}
                 </Group>
               ) : (roomShow(l) ?? (ruleRoomName(l, rooms) && <Text size="sm" c="dimmed" fs="italic" title={t('school.room.rule_by_rule')}>{ruleRoomName(l, rooms)}</Text>))}
             </Table.Td>
@@ -516,7 +527,7 @@ function Loads({ P, admin, focus, classId, onAllClasses }) {
           {row.r && <NumberInput placeholder={t('school.room.load_hours_ph')} description={t('school.room.load_hours_hint')} min={0} allowDecimal={false} value={row.rh ?? ''} onChange={(v) => setRow({ ...row, rh: v })} w={130} />}
           <Switch label={t('school.loads.sync')} checked={!!row.p} onChange={(e) => setRow({ ...row, p: e.currentTarget.checked })} />
           <Switch label={t('school.loads.block_2')} checked={!!row.b} onChange={(e) => setRow({ ...row, b: e.currentTarget.checked })} />
-          <Button onClick={add}>{t('school.loads.add_button')}</Button>
+          <Button loading={adding} onClick={addOnce}>{t('school.loads.add_button')}</Button>
         </Group>
       )}
       <Text size="xs" c="dimmed">{t('school.loads.note')}</Text>
