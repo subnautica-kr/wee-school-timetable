@@ -9,6 +9,8 @@
 // 겸임 교사: ctx.external 에 다른 기관의 「오늘 적용 중인 확정본」 수업을 넣으면 같이 본다(둘 다 시각이 있으면 시각, 아니면 교시 번호).
 import { appliedTimetable } from './applied.js';
 import { loadConfig } from './orgConfig.js';
+import { currentTerm } from './routes/school.js';
+import { smallSchoolOfTerm } from './routes/soft-weights.js';
 import { t } from '../shared/text/index.js';
 
 import { periodTime, combinedOf, findOverlaps as sharedOverlaps, weekdayName } from '../shared/overlap.js';
@@ -62,7 +64,9 @@ export async function overlapContext(pool, orgId, cells, { date } = {}) {
   if (clsIds.length) {
     for (const r of (await pool.query(`SELECT id, grade FROM classroom WHERE org_id = $1 AND id = ANY($2::bigint[])`, [orgId, clsIds])).rows) gradeOf[r.id] = r.grade;
   }
-  const small = org.small_school ?? {};
+  // 복식 묶음은 지금 학기 반으로 다시 이어 읽는다(T-1800 · 이미 깨진 학기 · 저장값은 안 건드림)
+  const small = Array.isArray(org.small_school?.combined) && org.small_school.combined.length
+    ? await smallSchoolOfTerm(pool, orgId, (await currentTerm(pool, orgId)).id, org.small_school) : (org.small_school ?? {});
   const combined = combinedOf(small);
 
   const external = [];
