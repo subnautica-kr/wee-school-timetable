@@ -250,7 +250,7 @@ export function generateRouter(pool) {
         const levels = await getRuleLevels(pool, req.orgId);
         w = limitWarnings(await loadConfig(pool, req.orgId), { cells: cells.length, periods: Math.max(0, ...cells.map((c) => c.period)) });
         body = { ...tt, violations: applyLevels(levels, await findOverlapsFor(pool, req.orgId, cells)) };
-      } catch (e2) { console.error('timetable.save 뒤 단계 실패(시안은 저장됨)', e2); }
+      } catch (e2) { console.error('timetable.save post-commit step failed (draft is saved)', e2); }
       if (dropped.length) body.dropped = { count: dropped.length, text: await droppedText(pool, req.orgId, dropped) };
       res.status(201).json(withWarnings(body, w));
     } catch (e) { dupOr(res, next)(e); }
