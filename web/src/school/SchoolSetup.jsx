@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Badge, Button, Card, Collapse, FileButton, Group, Stack, Text } from '@mantine/core';
 import { api, apiFile, loadsWidePath } from '../api.js';
+import { saveBlob } from '../download.js';
 import T, { t } from '../T.jsx';
 import { pairText } from '../../../shared/sameName.js';
 import { wholeLines } from './wholeResult.js';
@@ -12,13 +13,6 @@ const undoneText = (r) => [t('school.wizard_msg.undone'), r?.notice].filter(Bool
 // 학교 자료 넣기 7단계 — 1~5 양식 받기+올리기(올리면 바로 저장) · 6 확인 · 7 생성. 서버: /school-setup/*
 const STEPS = ['school', 'rooms', 'roster', 'loads', 'pins'];
 
-function saveBlob(blob, name) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  a.click();
-  URL.revokeObjectURL(a.href);
-}
 const b64Blob = (b64) => new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: 'application/octet-stream' });
 
 // 점검 항목 한 줄 — 서버가 주는 꼴(이름 · 학년-반 · 시수/한도)을 그대로 읽는다
