@@ -11,7 +11,7 @@ import { fail } from '../fail.js';
 import { draftParams } from '../draftScope.js';
 import { t } from '../../shared/text/index.js';
 import { undoExcel } from '../export/import.js';
-import { applyGrid, loadGrid, makeGridWorkbook, planGrid } from '../export/gridExcel.js';
+import { applyGrid, loadGrid, makeGridWorkbook, planGrid, planWarnings } from '../export/gridExcel.js';
 
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const CONFIRMED = '확정'; // 문구-예외: 저장 값
@@ -62,7 +62,7 @@ export function gridExcelRouter(pool) {
       if (!tt) return notFound(res);
       if (noFile(req)) return fail(res, 400, 'school.excel_err.empty_file');
       const plan = await planGrid(pool, req.orgId, tt.id, req.body);
-      res.json({ change: plan.changes.length, same: plan.same, errors: plan.errors, confirmed: tt.status === CONFIRMED });
+      res.json({ change: plan.changes.length, same: plan.same, errors: plan.errors, reads: plan.reads, warnings: await planWarnings(pool, req.orgId, plan), confirmed: tt.status === CONFIRMED });
     } catch (e) { excelErr(res, next, e); }
   });
 
@@ -79,7 +79,7 @@ export function gridExcelRouter(pool) {
         return applyGrid(c, req.orgId, req.session.userId, await planGrid(c, req.orgId, tt.id, req.body));
       });
       if (!out) return fail(res, 409, 'grid.excel_err.confirm', undefined, { needConfirm: true });
-      await auditEdit(req, tt, 'timetable.excel', { name: tt.name, batch: out.batchId, changed: out.changed, skipped: out.skipped });
+      await auditEdit(req, tt, 'timetable.excel', { name: tt.name, batch: out.batchId, changed: out.changed, skipped: out.skipped, raced: out.raced });
       res.json({ ...out, violations: await recheck(req.orgId, tt.id) });
     } catch (e) {
       if (e.code === '23505') return fail(res, 409, 'school.excel_err.duplicate');
