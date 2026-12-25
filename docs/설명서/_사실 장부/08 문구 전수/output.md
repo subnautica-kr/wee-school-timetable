@@ -1,4 +1,4 @@
-# 문구 전수 — output (115줄)
+# 문구 전수 — output (118줄)
 
 > 기계 추출(/tmp/t1607/dump.mjs · 레포 밖 · T-1607 에서 다시 뽑음). 「쓰는 곳」은 키 전체를 따옴표째 grep 한 결과 — 0건이면 키를 조립해 쓰는 곳(동적 키, 예: `guide.feature_${키}.name`)이거나 안 쓰는 문구다(가르지 않았다).
 > 「자리(언제)」는 문구 파일의 `_자리` 주석(화면 › 무엇 › 언제)을 그대로 옮겼다. 빈칸은 그 묶음에 `_자리` 가 없는 것.
@@ -121,3 +121,6 @@
 | `output.legend.shade` | {낱말} {낱말:특별실} 칸 | 출력 파일 › 범례 줄 › 엑셀·PDF·한글 만들 때 | shared/text/output.js:159 | server/export/pdf.js:31 |
 | `output.file.draft` |  (시안) | 출력 파일 › 문서 제목·시트 이름 › 엑셀·PDF·한글 만들 때 | shared/text/output.js:163 | server/export/data.js:25 |
 | `output.file.sheet_fallback` | 시트 | 출력 파일 › 문서 제목·시트 이름 › 엑셀·PDF·한글 만들 때 | shared/text/output.js:164 | server/export/xlsx.js:13 |
+| `output.screen_homeroom.no_homeroom` |  · 담임이 없는 반 {수}반은 선생님 칸을 비워 넣었어요(담임을 정하고 다시 넣으면 그 줄이 채워져요) | 출력 화면 › 담임 과목 올리기 탭 › 취합 파일을 올릴 때 | shared/text/output.js:58 | web/src/export/Output.jsx:248 |
+| `output.screen_homeroom.reading` | 파일을 읽는 중이에요… | 출력 화면 › 담임 과목 올리기 탭 › 취합 파일을 올릴 때 | shared/text/output.js:59 | web/src/export/Output.jsx:263 |
+| `output.import_err.nested_table` | 표 안의 표는 못 읽어요 — 엑셀로 올려 주세요 | 담임 과목 취합본 올리기 › 미리 보기 빨간 줄·오류 › 파일을 못 읽을 때 | shared/text/output.js:95 | server/export/import.js:44 |

@@ -1,4 +1,4 @@
-# 문구 전수 — roster (447줄)
+# 문구 전수 — roster (483줄)
 
 > 기계 추출(/tmp/t1607/dump.mjs · 레포 밖 · T-1607 에서 다시 뽑음). 「쓰는 곳」은 키 전체를 따옴표째 grep 한 결과 — 0건이면 키를 조립해 쓰는 곳(동적 키, 예: `guide.feature_${키}.name`)이거나 안 쓰는 문구다(가르지 않았다).
 > 「자리(언제)」는 문구 파일의 `_자리` 주석(화면 › 무엇 › 언제)을 그대로 옮겼다. 빈칸은 그 묶음에 `_자리` 가 없는 것.
@@ -453,3 +453,39 @@
 | `roster.link_request.sent` | 연결 요청을 보냈어요. 계정 주인이 승낙하면 연결돼요 | 명단 탭 › 아이디로 연결·겸임 데려오기·일괄 연결 › 바로 잇지 않고 계정 주인에게 보낸 연결 요청(T-1440) · 첫 화면 위 › 받은 연결 요청(T-1441) | shared/text/roster.js:578 | (grep 0건) |
 | `roster.link_request.notice` | {학교}에서 연결 요청을 보냈어요. 첫 화면 위 알림에서 받아들이거나 거절해 주세요 | 명단 탭 › 아이디로 연결·겸임 데려오기·일괄 연결 › 바로 잇지 않고 계정 주인에게 보낸 연결 요청(T-1440) · 첫 화면 위 › 받은 연결 요청(T-1441) | shared/text/roster.js:579 | server/linkRequest.js:51 |
 | `roster.link_request.accepted` | {아이디} 계정 주인이 연결 요청을 승낙했어요 | 명단 탭 › 아이디로 연결·겸임 데려오기·일괄 연결 › 바로 잇지 않고 계정 주인에게 보낸 연결 요청(T-1440) · 첫 화면 위 › 받은 연결 요청(T-1441) | shared/text/roster.js:580 | server/linkRequest.js:102 |
+| `roster.row.change_ask_retired` | 「{이름}」님을 퇴직으로 바꿀까요? 계정 연결이 끊겨요. 나중에 재직으로 되돌려도 연결은 다시 이어야 해요. | 명단 탭 › 줄 오른쪽 단추 › 늘 | shared/text/roster.js:56 |  |
+| `roster.row.change_ask_retired_self` | 「{이름}」님은 지금 로그인한 본인이에요. 퇴직으로 바꾸면 계정 연결이 끊어지고 로그인이 풀려요. 나중에 재직으로 되돌려도 연결은 다시 이어야 해요. | 명단 탭 › 줄 오른쪽 단추 › 늘 | shared/text/roster.js:57 |  |
+| `roster.row.change_ask_transferred` | 「{이름}」님을 전출로 바꿀까요? 로그인이 풀려요. | 명단 탭 › 줄 오른쪽 단추 › 늘 | shared/text/roster.js:58 |  |
+| `roster.row.change_ask_transferred_self` | 「{이름}」님은 지금 로그인한 본인이에요. 전출로 바꾸면 로그인이 풀려요. | 명단 탭 › 줄 오른쪽 단추 › 늘 | shared/text/roster.js:59 |  |
+| `roster.row.change_ask_demote` | 「{이름}」님의 권한을 내릴까요? 로그인이 풀려요. 다시 로그인하면 바뀐 권한으로 들어가요. | 명단 탭 › 줄 오른쪽 단추 › 늘 | shared/text/roster.js:60 |  |
+| `roster.row.change_ask_demote_self` | 「{이름}」님은 지금 로그인한 본인이에요. 권한을 내리면 로그인이 풀리고, 스스로는 되돌릴 수 없어요. | 명단 탭 › 줄 오른쪽 단추 › 늘 | shared/text/roster.js:61 |  |
+| `roster.row.change_ask_yes` | 바꾸기 | 명단 탭 › 줄 오른쪽 단추 › 늘 | shared/text/roster.js:62 | web/src/admin/Roster.jsx:217 |
+| `roster.link.done_reload_failed` | 연결은 됐어요. 다만 명단을 다시 읽지 못했어요. 화면을 새로 고쳐 주세요. | 명단 탭 › 줄 단추 「계정 연결」 창 › 계정 연결을 눌렀을 때 | shared/text/roster.js:89 | web/src/admin/AccountLink.jsx:35 |
+| `roster.pool.expire_none` | 내보낼 날짜가 없어요 | 명단 탭 › 표 아래 접힌 줄 「연결 안 된 계정」 › 연결 해제된 계정이 있을 때 | shared/text/roster.js:157 | web/src/admin/AccountLink.jsx:10 |
+| `roster.contact.saved` | 연락처를 저장했어요. | 명단 탭 › 알림 한 줄 › 이 학교에서 처음 초대 코드를 냈을 때(한 번만) | shared/text/roster.js:177 | web/src/admin/ContactNudge.jsx:25 |
+| `roster.contact.saved_close` | 닫기 | 명단 탭 › 알림 한 줄 › 이 학교에서 처음 초대 코드를 냈을 때(한 번만) | shared/text/roster.js:178 | web/src/admin/ContactNudge.jsx:25 |
+| `roster.contact.odd` | 숫자나 @ 가 없어요. 연락처가 맞나요? 맞으면 한 번 더 눌러 저장하세요. | 명단 탭 › 알림 한 줄 › 이 학교에서 처음 초대 코드를 냈을 때(한 번만) | shared/text/roster.js:179 | web/src/admin/ContactNudge.jsx:34 |
+| `roster.contact.save_anyway` | 그대로 저장 | 명단 탭 › 알림 한 줄 › 이 학교에서 처음 초대 코드를 냈을 때(한 번만) | shared/text/roster.js:180 | web/src/admin/ContactNudge.jsx:37 |
+| `roster.err.invite_inactive` | 재직·휴직이 아닌 줄(퇴직·전출 등)이라 초대 코드를 낼 수 없어요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:311 | server/invite.js:26 |
+| `roster.err.row_error` | 이 건을 처리하다 문제가 생겨 건너뛰었어요. 잠시 뒤 한 건씩 다시 해 주세요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:313 | server/routes/roster.js:761 |
+| `roster.err.leave_org_changed` | 그사이 다른 창에서 학교를 바꿨어요. 화면을 새로 고친 뒤 나갈 학교를 다시 확인해 주세요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:317 | server/routes/me.js:25 |
+| `roster.transfer.request_gone` | {학교}에서 {이름} 선생님(아이디 {아이디})의 전출을 요청했어요. 우리 명단에 이 계정의 재직·휴직 줄이 없어 승인할 수 없어요. 거절해 주세요. | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:342 | server/routes/transfer.js:183 |
+| `roster.transfer.reject_title` | {이름} 선생님 전출 요청 거절 | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:343 | web/src/admin/Transfers.jsx:89 |
+| `roster.transfer.reject_body` | 거절하면 {학교}에 「거절했어요」 소식이 가고, 되돌릴 수 없어요. 마음이 바뀌면 {학교}에서 「아이디로 연결」을 다시 하면 새 요청이 와요. | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:344 | web/src/admin/Transfers.jsx:92 |
+| `roster.transfer.reject_reason` | 사유(적지 않아도 돼요 · {학교}에 소식으로 가요) | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:345 | web/src/admin/Transfers.jsx:93 |
+| `roster.transfer.reject_no` | 그만두기 | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:346 | web/src/admin/Transfers.jsx:95 |
+| `roster.transfer.reject_yes` | 거절하기 | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:347 | web/src/admin/Transfers.jsx:96 |
+| `roster.transfer.reload_failed` | 처리는 됐는데 목록을 새로 못 읽었어요. 다시 불러와 주세요. | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:348 | web/src/admin/Transfers.jsx:54 |
+| `roster.transfer.load_failed` | 받은 전출 요청을 못 읽었어요. | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:349 | web/src/admin/Transfers.jsx:65 |
+| `roster.transfer.reload` | 다시 불러오기 | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:350 | web/src/admin/Transfers.jsx:64 |
+| `roster.transfer_notice.rejected_why` | {학교}(이/가) {이름} 선생님 전출 요청을 거절했어요. 사유: {사유} | 소식 › 학교 소식 한 줄 › 전출 요청이 승인·거절·만료됐거나 자동 승인됐을 때 | shared/text/roster.js:393 | server/routes/transfer.js:244 |
+| `roster.approve.reject` | 거절 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:341 | web/src/admin/Approve.jsx:189 |
+| `roster.approve.reject_ask` | {이름}({아이디}) 님의 가입을 거절할까요? 계정은 그대로 남고, 이 학교 승인 대기에서만 빠져요. 본인에게 소식이 한 줄 가요. | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:422 | web/src/admin/Approve.jsx:97 |
+| `roster.approve.reject_yes` | 거절하기 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:347 | web/src/admin/Approve.jsx:97 |
+| `roster.approve.reject_done` | {이름} 님의 가입을 거절했어요. | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:424 | web/src/admin/Approve.jsx:101 |
+| `roster.approve.reload` | 다시 불러오기 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:350 | web/src/admin/Approve.jsx:136 |
+| `roster.approve_notice.rejected` | {학교} 가입 신청이 받아들여지지 않았어요. 궁금하면 학교에 물어봐 주세요. | 소식 › 개인 소식 한 줄 › 가입 승인으로 학교 명단에 연결됐을 때 | shared/text/roster.js:451 | server/routes/roster.js:832 |
+| `roster.leave.which` | 나갈 학교: {학교} | 내 정보 › 「이 학교에서 나가기」 단추·확인창 › 학교 소속을 스스로 끊을 때 | shared/text/roster.js:464 | web/src/admin/MyOrg.jsx:53 |
+| `roster.leave_notice.left_duties` | {이름} 선생님이 「이 학교에서 나가기」로 학교를 나갔어요. 맡은 담임 {담임}건·수업 {수업}건은 명단 줄에 그대로 있어요. 명단에서 재직 상태를 바꾸거나 담당을 옮겨 주세요. | 소식 › 학교 소식 한 줄 › 선생님이 「이 학교에서 나가기」를 했을 때 | shared/text/roster.js:469 | server/routes/me.js:41 |
+| `roster.bulk_link.row_error` | 이 줄을 처리하다 문제가 생겨 건너뛰었어요. 잠시 뒤 다시 해 주세요 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:509 | server/routes/roster.js:1206 |
+| `roster.invite_bulk.skipped` | 코드를 못 낸 줄 {수} — {이름} | 명단 탭 › 계정 일괄 연결 › 초대 코드 일괄 발급 · 결과 표와 엑셀 | shared/text/roster.js:553 | web/src/admin/BulkLink.jsx:74 |

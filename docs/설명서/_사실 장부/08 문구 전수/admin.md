@@ -1,4 +1,4 @@
-# 문구 전수 — admin (302줄)
+# 문구 전수 — admin (335줄)
 
 > 기계 추출(/tmp/t1607/dump.mjs · 레포 밖 · T-1607 에서 다시 뽑음). 「쓰는 곳」은 키 전체를 따옴표째 grep 한 결과 — 0건이면 키를 조립해 쓰는 곳(동적 키, 예: `guide.feature_${키}.name`)이거나 안 쓰는 문구다(가르지 않았다).
 > 「자리(언제)」는 문구 파일의 `_자리` 주석(화면 › 무엇 › 언제)을 그대로 옮겼다. 빈칸은 그 묶음에 `_자리` 가 없는 것.
@@ -123,7 +123,7 @@
 | `admin.orgs.delete_org_title` | 「{기관}」 기관 지우기 | 총괄관리자 화면 › 기관 관리 탭 › 기관 등록·목록·관리자 창 | shared/text/admin.js:146 | (grep 0건) |
 | `admin.orgs.delete_org_type` | 기관 이름 | 총괄관리자 화면 › 기관 관리 탭 › 기관 등록·목록·관리자 창 | shared/text/admin.js:147 | web/src/admin/AdminOrgs.jsx:84 |
 | `admin.orgs.delete_org_yes` | 기관 지우기 | 총괄관리자 화면 › 기관 관리 탭 › 기관 등록·목록·관리자 창 | shared/text/admin.js:148 | web/src/admin/AdminOrgs.jsx:84 |
-| `admin.orgs.delete_org_lead` | 이 기관과 안의 자료(반·학기·시간표 등)를 지워요. 되살리기는 없어요. 지운 뒤에는 되돌릴 수 없으니 꼭 필요한 경우만 지우세요. | 총괄관리자 화면 › 기관 관리 탭 › 기관 등록·목록·관리자 창 | shared/text/admin.js:149 | web/src/admin/AdminOrgs.jsx:85 |
+| `admin.orgs.delete_org_lead` | 이곳과 안의 자료(반·학기·시간표 등)를 지워요. 아래 「지운 학교」에서 되살릴 수 있지만, 닫힌 초대 코드·요청은 다시 열리지 않아요. 꼭 필요한 경우만 지우세요. | 총괄관리자 화면 › 기관 관리 탭 › 기관 등록·목록·관리자 창 | shared/text/admin.js:149 | web/src/admin/AdminOrgs.jsx:85 |
 | `admin.orgs.delete_user_title` | 계정 「{아이디}」 지우기 | 총괄관리자 화면 › 기관 관리 탭 › 기관 등록·목록·관리자 창 | shared/text/admin.js:150 | web/src/admin/AdminOrgs.jsx:22 |
 | `admin.orgs.delete_user_type` | 아이디 | 총괄관리자 화면 › 기관 관리 탭 › 기관 등록·목록·관리자 창 | shared/text/admin.js:151 | web/src/admin/AdminOrgs.jsx:94 |
 | `admin.orgs.delete_user_yes` | 계정 지우기 | 총괄관리자 화면 › 기관 관리 탭 › 기관 등록·목록·관리자 창 | shared/text/admin.js:152 | web/src/admin/AdminOrgs.jsx:94 |
@@ -148,7 +148,7 @@
 | `admin.orgs.first_modal` | {기관} — 첫 관리자 만들기 | 총괄관리자 화면 › 기관 관리 탭 › 기관 등록·목록·관리자 창 | shared/text/admin.js:171 | (grep 0건) |
 | `admin.orgs.person_name` | 이름 | 총괄관리자 화면 › 기관 관리 탭 › 기관 등록·목록·관리자 창 | shared/text/admin.js:172 | web/src/admin/AdminOrgs.jsx:149 |
 | `admin.orgs.login_label` | 로그인 아이디 | 총괄관리자 화면 › 기관 관리 탭 › 기관 등록·목록·관리자 창 | shared/text/admin.js:173 | web/src/admin/AdminOrgs.jsx:150 · web/src/admin/AdminOrgs.jsx:158 |
-| `admin.orgs.first_hint` | 이미 있는 아이디면 그 사람에게 소속만 더해요(겸임) | 총괄관리자 화면 › 기관 관리 탭 › 기관 등록·목록·관리자 창 | shared/text/admin.js:174 | web/src/admin/AdminOrgs.jsx:150 |
+| `admin.orgs.first_hint` | 이미 있는 아이디면 누구 계정인지 보여 주고 되물어요. 붙이면 그 사람에게 소속만 더해요(겸임) | 총괄관리자 화면 › 기관 관리 탭 › 기관 등록·목록·관리자 창 | shared/text/admin.js:174 | web/src/admin/AdminOrgs.jsx:150 |
 | `admin.orgs.create` | 만들기 | 총괄관리자 화면 › 기관 관리 탭 › 기관 등록·목록·관리자 창 | shared/text/admin.js:175 | web/src/admin/AdminOrgs.jsx:151 |
 | `admin.orgs.conc_modal` | {기관} — 겸임 소속 추가 | 총괄관리자 화면 › 기관 관리 탭 › 기관 등록·목록·관리자 창 | shared/text/admin.js:176 | (grep 0건) |
 | `admin.orgs.conc_hint` | 이미 있는 계정에 이 기관 소속을 더해요. 비밀번호는 그대로예요. | 총괄관리자 화면 › 기관 관리 탭 › 기관 등록·목록·관리자 창 | shared/text/admin.js:177 | web/src/admin/AdminOrgs.jsx:158 |
@@ -285,7 +285,7 @@
 | `admin.cascade_rel.classroom` | 반 | 기관 관리 › 지우기 미리보기·지운 것 보관함 › 딸려 가는 것을 셀 때 | shared/text/admin.js:338 | server/cascade.js:72 · server/cascade.js:349 |
 | `admin.cascade_err.archived_data` | 보관된 학기 자료라 지울 수 없어요 | 기관 관리 › 지우기·되살리기·학기 비우기 창 › 서버가 막거나 경고할 때 | shared/text/admin.js:342 | server/cascade.js:162 |
 | `admin.cascade_err.archived_class` | 보관한 학기의 반은 지울 수 없어요 — 학기 보관을 풀고 지워 주세요 | 기관 관리 › 지우기·되살리기·학기 비우기 창 › 서버가 막거나 경고할 때 | shared/text/admin.js:343 | server/cascade.js:153 · server/cascade.js:213 |
-| `admin.cascade_err.restore_orphan` | {수}줄은 가리키는 반·선생님·{낱말:교과}가 지워져 있어 못 되살렸어요 | 기관 관리 › 지우기·되살리기·학기 비우기 창 › 서버가 막거나 경고할 때 | shared/text/admin.js:344 | server/cascade.js:314 |
+| `admin.cascade_err.restore_orphan` | {수}줄은 가리키는 반·선생님·{낱말:교과}가 지워져 있어 못 되살렸어요. 그것을 먼저 되살린 뒤 이 묶음을 다시 되살리면 남은 줄이 마저 살아나요 | 기관 관리 › 지우기·되살리기·학기 비우기 창 › 서버가 막거나 경고할 때 | shared/text/admin.js:344 | server/cascade.js:314 |
 | `admin.cascade_err.confirmed_hit` | 확정된 시간표 {수}개에 걸려요 — 지우면 그 시간표도 바뀌어요 | 기관 관리 › 지우기·되살리기·학기 비우기 창 › 서버가 막거나 경고할 때 | shared/text/admin.js:345 | server/cascade.js:164 |
 | `admin.cascade_err.restore_class` | 같은 반({이름})이 이미 다시 만들어져 있어 되살릴 수 없어요. 새로 만든 {이름}을 먼저 지워 주세요 | 기관 관리 › 지우기·되살리기·학기 비우기 창 › 서버가 막거나 경고할 때 | shared/text/admin.js:346 | server/cascade.js:231 |
 | `admin.cascade_err.restore_subject` | 같은 이름의 {낱말:교과}({이름})가 이미 있어 되살릴 수 없어요 | 기관 관리 › 지우기·되살리기·학기 비우기 창 › 서버가 막거나 경고할 때 | shared/text/admin.js:347 | server/cascade.js:232 |
@@ -308,3 +308,36 @@
 | `admin.undo_term.has_confirmed` | 새 학기에 확정한 시간표가 있어 되돌릴 수 없어요 | 학기 관리 › 방금 연 학기 되돌리기 단추 › 되돌릴 수 없을 때 | shared/text/admin.js:370 | server/cascade.js:405 |
 | `admin.undo_term.has_sub` | 새 학기에 {낱말:보결} 기록이 있어 되돌릴 수 없어요 | 학기 관리 › 방금 연 학기 되돌리기 단추 › 되돌릴 수 없을 때 | shared/text/admin.js:371 | server/cascade.js:406 |
 | `admin.undo_term.has_att` | 새 학기에 {낱말:근태} 기록이 있어 되돌릴 수 없어요 | 학기 관리 › 방금 연 학기 되돌리기 단추 › 되돌릴 수 없을 때 | shared/text/admin.js:372 | server/cascade.js:407 |
+| `admin.err.first_admin_existing` | 이미 있는 계정이에요 — 「{아이디}」({이름} · 소속: {소속}). 이 계정을 「{학교}」 관리자로 세울까요? 비밀번호는 그대로예요. | 총괄관리자 화면 › 계정 관리 영역 › 서버가 거절할 때 | shared/text/admin.js:14 | server/routes/admin.js:165 |
+| `admin.err.no_org_yet` | 소속 없음 | 총괄관리자 화면 › 계정 관리 영역 › 서버가 거절할 때 | shared/text/admin.js:15 | server/routes/admin.js:164 |
+| `admin.err.restore_name_taken` | 같은 이름의 학교가 이미 있어서 되살릴 수 없어요. 먼저 그쪽 이름을 바꾸세요 | 총괄관리자 화면 › 계정 관리 영역 › 서버가 거절할 때 | shared/text/admin.js:16 | server/routes/admin.js:294 |
+| `admin.err.restore_login_taken` | 지운 뒤 같은 아이디로 새 계정이 생겨서 되살릴 수 없어요: {아이디} | 총괄관리자 화면 › 계정 관리 영역 › 서버가 거절할 때 | shared/text/admin.js:17 | server/routes/admin.js:302 |
+| `admin.accounts.contact_saved` | 연락처를 저장했어요. | 총괄관리자 화면 › 학교 관리 탭 › 계정 관리 영역(소속 없는 계정 · 학교 · 가입 감시 · 연락처) | shared/text/admin.js:53 | web/src/admin/AdminAccounts.jsx:45 |
+| `admin.errors.retry` | 다시 불러오기 | 오류 기록 탭 › 번호로 열기·최근 목록·한 건 자세히 › 선생님이 알려 준 오류를 볼 때 | shared/text/admin.js:103 | web/src/admin/ErrorReports.jsx:96 |
+| `admin.errors.opening` | 여는 중… | 오류 기록 탭 › 번호로 열기·최근 목록·한 건 자세히 › 선생님이 알려 준 오류를 볼 때 | shared/text/admin.js:104 |  |
+| `admin.errors.f_screen_all` | 모든 화면 | 오류 기록 탭 › 번호로 열기·최근 목록·한 건 자세히 › 선생님이 알려 준 오류를 볼 때 | shared/text/admin.js:105 | web/src/admin/ErrorReports.jsx:106 |
+| `admin.errors.f_days` | 기간 | 오류 기록 탭 › 번호로 열기·최근 목록·한 건 자세히 › 선생님이 알려 준 오류를 볼 때 | shared/text/admin.js:106 | web/src/admin/ErrorReports.jsx:107 |
+| `admin.errors.days_all` | 전체 | 오류 기록 탭 › 번호로 열기·최근 목록·한 건 자세히 › 선생님이 알려 준 오류를 볼 때 | shared/text/admin.js:107 |  |
+| `admin.errors.days_1` | 하루 | 오류 기록 탭 › 번호로 열기·최근 목록·한 건 자세히 › 선생님이 알려 준 오류를 볼 때 | shared/text/admin.js:108 |  |
+| `admin.errors.days_7` | 일주일 | 오류 기록 탭 › 번호로 열기·최근 목록·한 건 자세히 › 선생님이 알려 준 오류를 볼 때 | shared/text/admin.js:109 |  |
+| `admin.errors.days_30` | 한 달 | 오류 기록 탭 › 번호로 열기·최근 목록·한 건 자세히 › 선생님이 알려 준 오류를 볼 때 | shared/text/admin.js:110 |  |
+| `admin.errors.none_filtered` | 고른 화면·기간에 맞는 오류 기록이 없어요 | 오류 기록 탭 › 번호로 열기·최근 목록·한 건 자세히 › 선생님이 알려 준 오류를 볼 때 | shared/text/admin.js:111 | web/src/admin/ErrorReports.jsx:127 |
+| `admin.errors.show_handled` | 처리한 것도 보기 | 오류 기록 탭 › 번호로 열기·최근 목록·한 건 자세히 › 선생님이 알려 준 오류를 볼 때 | shared/text/admin.js:112 | web/src/admin/ErrorReports.jsx:110 |
+| `admin.errors.col_handled` | 처리 | 오류 기록 탭 › 번호로 열기·최근 목록·한 건 자세히 › 선생님이 알려 준 오류를 볼 때 | shared/text/admin.js:113 | web/src/admin/ErrorReports.jsx:113 |
+| `admin.errors.mark_handled` | 처리함 | 오류 기록 탭 › 번호로 열기·최근 목록·한 건 자세히 › 선생님이 알려 준 오류를 볼 때 | shared/text/admin.js:114 | web/src/admin/ErrorReports.jsx:78 |
+| `admin.errors.unmark_handled` | 되돌리기 | 오류 기록 탭 › 번호로 열기·최근 목록·한 건 자세히 › 선생님이 알려 준 오류를 볼 때 | shared/text/admin.js:115 | web/src/admin/ErrorReports.jsx:78 |
+| `admin.errors.handled_on` | 처리함 · {때} | 오류 기록 탭 › 번호로 열기·최근 목록·한 건 자세히 › 선생님이 알려 준 오류를 볼 때 | shared/text/admin.js:116 | web/src/admin/ErrorReports.jsx:79 |
+| `admin.trash.partial_badge` | 일부 되살림 — 다시 누르면 마저 살아나요 | 기관 관리 › 지운 것 보관함 › 지운 묶음을 보고 되살릴 때 | shared/text/admin.js:148 | web/src/admin/TrashBox.jsx:41 |
+| `admin.orgs.first_existing_yes` | 관리자로 세우기 | 총괄관리자 화면 › 기관 관리 탭 › 기관 등록·목록·관리자 창 | shared/text/admin.js:170 | web/src/admin/AdminOrgs.jsx:65 |
+| `admin.orgs.deleted_title` | 지운 학교 | 총괄관리자 화면 › 기관 관리 탭 › 기관 등록·목록·관리자 창 | shared/text/admin.js:171 | web/src/admin/AdminOrgs.jsx:162 |
+| `admin.orgs.deleted_none` | 지운 학교가 없어요. | 총괄관리자 화면 › 기관 관리 탭 › 기관 등록·목록·관리자 창 | shared/text/admin.js:172 | web/src/admin/AdminOrgs.jsx:163 |
+| `admin.orgs.col_deleted_at` | 지운 때 | 총괄관리자 화면 › 기관 관리 탭 › 기관 등록·목록·관리자 창 | shared/text/admin.js:173 | web/src/admin/AdminOrgs.jsx:166 |
+| `admin.orgs.col_deleted_accounts` | 같이 지운 계정 | 총괄관리자 화면 › 기관 관리 탭 › 기관 등록·목록·관리자 창 | shared/text/admin.js:174 | web/src/admin/AdminOrgs.jsx:166 |
+| `admin.orgs.restore_button` | 되살리기 | 총괄관리자 화면 › 기관 관리 탭 › 기관 등록·목록·관리자 창 | shared/text/admin.js:175 | web/src/admin/AdminOrgs.jsx:173 |
+| `admin.orgs.restore_ask` | 「{학교}」(을/를) 되살릴까요? 같이 지운 자료와 계정이 돌아오고, 「중지」 상태로 돌아와요. 닫힌 초대 코드·요청은 다시 열리지 않아요. | 총괄관리자 화면 › 기관 관리 탭 › 기관 등록·목록·관리자 창 | shared/text/admin.js:176 | web/src/admin/AdminOrgs.jsx:100 |
+| `admin.orgs.restore_yes` | 되살리기 | 총괄관리자 화면 › 기관 관리 탭 › 기관 등록·목록·관리자 창 | shared/text/admin.js:177 | web/src/admin/AdminOrgs.jsx:100 |
+| `admin.orgs.restore_done` | 「{학교}」(을/를) 되살렸어요(계정 {계정}개). 쓰려면 「사용으로」를 누르세요. | 총괄관리자 화면 › 기관 관리 탭 › 기관 등록·목록·관리자 창 | shared/text/admin.js:178 | web/src/admin/AdminOrgs.jsx:103 |
+| `admin.cascade_err.restore_parent_first` | {이름}(이/가) 가리키는 반·선생님·{낱말:교과}가 지워져 있어 되살릴 수 없어요. 그것을 먼저 되살린 뒤 다시 되살려 주세요 | 기관 관리 › 지우기·되살리기·학기 비우기 창 › 서버가 막거나 경고할 때 | shared/text/admin.js:376 | server/cascade.js:315 |
+| `admin.cascade_err.restore_load` | 같은 시수 줄({이름})이 이미 있어 되살릴 수 없어요. 새로 넣은 줄을 먼저 지워 주세요 | 기관 관리 › 지우기·되살리기·학기 비우기 창 › 서버가 막거나 경고할 때 | shared/text/admin.js:377 | server/cascade.js:250 |
+| `admin.cascade_err.restore_confirmed` | 확정된 시간표 {수}칸에 선생님이 도로 들어갔어요 | 기관 관리 › 지우기·되살리기·학기 비우기 창 › 서버가 막거나 경고할 때 | shared/text/admin.js:378 | server/cascade.js:347 |
+| `admin.cascade_err.restore_clash` | {수}칸은 같은 교시에 그 선생님이 다른 반도 맡고 있어 겹쳐요 — 시간표에서 확인해 주세요 | 기관 관리 › 지우기·되살리기·학기 비우기 창 › 서버가 막거나 경고할 때 | shared/text/admin.js:379 | server/cascade.js:348 |

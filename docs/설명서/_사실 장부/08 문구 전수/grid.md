@@ -1,4 +1,4 @@
-# 문구 전수 — grid (189줄)
+# 문구 전수 — grid (204줄)
 
 > 기계 추출(/tmp/t1607/dump.mjs · 레포 밖 · T-1607 에서 다시 뽑음). 「쓰는 곳」은 키 전체를 따옴표째 grep 한 결과 — 0건이면 키를 조립해 쓰는 곳(동적 키, 예: `guide.feature_${키}.name`)이거나 안 쓰는 문구다(가르지 않았다).
 > 「자리(언제)」는 문구 파일의 `_자리` 주석(화면 › 무엇 › 언제)을 그대로 옮겼다. 빈칸은 그 묶음에 `_자리` 가 없는 것.
@@ -191,7 +191,22 @@
 | `grid.unplaced.col_hours` | 못 놓은 시수 | 시간표 화면 › 격자 위 못 놓은 수업 목록 › 자동 생성으로 만든 시안에 못 놓은 수업이 남았을 때 | shared/text/grid.js:248 | web/src/grid/UnplacedList.jsx:41 |
 | `grid.unplaced.hours` | {시수}시간 | 시간표 화면 › 격자 위 못 놓은 수업 목록 › 자동 생성으로 만든 시안에 못 놓은 수업이 남았을 때 | shared/text/grid.js:249 | web/src/grid/UnplacedList.jsx:52 |
 | `grid.unplaced.go` | 누르면 이 반 시간표로 가요 | 시간표 화면 › 격자 위 못 놓은 수업 목록 › 자동 생성으로 만든 시안에 못 놓은 수업이 남았을 때 | shared/text/grid.js:250 | web/src/grid/UnplacedList.jsx:48 · web/src/grid/UnplacedList.jsx:49 |
-| `grid.unplaced.load_failed` | 못 놓은 수업 목록을 못 읽었어요. 화면을 새로 고쳐 보세요. | 시간표 화면 › 격자 위 못 놓은 수업 목록 › 자동 생성으로 만든 시안에 못 놓은 수업이 남았을 때 | shared/text/grid.js:251 | web/src/grid/UnplacedList.jsx:26 |
+| `grid.unplaced.load_failed` | 못 놓은 수업 목록을 못 읽었어요. | 시간표 화면 › 격자 위 못 놓은 수업 목록 › 자동 생성으로 만든 시안에 못 놓은 수업이 남았을 때 | shared/text/grid.js:251 | web/src/grid/UnplacedList.jsx:26 |
 | `grid.welcome.title` | 환영해요 | 처음 로그인 환영 줄 › 안내 글 › 처음 로그인했을 때 | shared/text/grid.js:255 | web/src/grid/Guide.jsx:184 |
 | `grid.welcome.lead` | 시수표 한 장만 올리면 시간표가 나와요. 학교 자료 › 시수표 → 자동 생성 → (필요하면) 명단 → 고정·금지·피하기 순서예요. | 처음 로그인 환영 줄 › 안내 글 › 처음 로그인했을 때 | shared/text/grid.js:256 | web/src/grid/Guide.jsx:184 |
 | `grid.welcome.staff` | 「내 시간표」 메뉴에서 내 수업을 폰으로 볼 수 있어요. | 처음 로그인 환영 줄 › 안내 글 › 처음 로그인했을 때 | shared/text/grid.js:257 | web/src/grid/Guide.jsx:184 |
+| `grid.excel.applied_skipped` | 못 읽은 {칸}개 칸은 그대로 두었어요. | 시간표 화면 › 관리 단추 줄 › 엑셀로 고치기 상자(내려받기·올리기·미리 보기·반영·되돌리기)와 그 엑셀 파일 | shared/text/grid.js:33 | web/src/grid/GridExcel.jsx:48 |
+| `grid.excel.applied_raced` | 그사이 다른 곳에서 고친 {칸}개 칸은 건너뛰었어요. | 시간표 화면 › 관리 단추 줄 › 엑셀로 고치기 상자(내려받기·올리기·미리 보기·반영·되돌리기)와 그 엑셀 파일 | shared/text/grid.js:34 | web/src/grid/GridExcel.jsx:49 |
+| `grid.excel.read_head` | 짐작으로 읽은 글자(맞는지 보세요) | 시간표 화면 › 관리 단추 줄 › 엑셀로 고치기 상자(내려받기·올리기·미리 보기·반영·되돌리기)와 그 엑셀 파일 | shared/text/grid.js:35 | web/src/grid/GridExcel.jsx:88 |
+| `grid.excel.read_line` | {줄}째 줄 · {반} {교시} {요일} · 「{글자}」 → {이름}(으)로 읽음 | 시간표 화면 › 관리 단추 줄 › 엑셀로 고치기 상자(내려받기·올리기·미리 보기·반영·되돌리기)와 그 엑셀 파일 | shared/text/grid.js:36 | web/src/grid/GridExcel.jsx:61 |
+| `grid.excel.warn_head` | 반영하면 생기는 겹침·확인할 것(막지는 않아요) | 시간표 화면 › 관리 단추 줄 › 엑셀로 고치기 상자(내려받기·올리기·미리 보기·반영·되돌리기)와 그 엑셀 파일 | shared/text/grid.js:37 | web/src/grid/GridExcel.jsx:93 |
+| `grid.excel.warn_away` | {이름} 선생님은 지금 재직 중이 아니에요({상태}). | 시간표 화면 › 관리 단추 줄 › 엑셀로 고치기 상자(내려받기·올리기·미리 보기·반영·되돌리기)와 그 엑셀 파일 | shared/text/grid.js:38 | web/src/grid/GridExcel.jsx:62 |
+| `grid.excel.warn_away_gone` | {이름} 선생님은 명단에서 지운 분이에요. | 시간표 화면 › 관리 단추 줄 › 엑셀로 고치기 상자(내려받기·올리기·미리 보기·반영·되돌리기)와 그 엑셀 파일 | shared/text/grid.js:39 | web/src/grid/GridExcel.jsx:62 |
+| `grid.modal.teacher_many` | {이름} 선생님이 {개수}명이에요. 위 선생님 목록에서 골라 주세요 | 시간표 화면 › 칸 편집 창 › 칸을 눌렀을 때 | shared/text/grid.js:175 | web/src/grid/Grid.jsx:271 |
+| `grid.modal.teacher_inactive_ask` | {이름} 선생님은 지금 재직 상태가 아니에요(전출·숨김·휴직). 그래도 이 칸에 넣을까요? | 시간표 화면 › 칸 편집 창 › 칸을 눌렀을 때 | shared/text/grid.js:176 | web/src/grid/Grid.jsx:272 |
+| `grid.modal.teacher_inactive_yes` | 그래도 넣기 | 시간표 화면 › 칸 편집 창 › 칸을 눌렀을 때 | shared/text/grid.js:177 | web/src/grid/Grid.jsx:272 |
+| `grid.modal.subject_kept` | (새 {낱말:교과} 「{이름}」은 이미 만들어졌어요) | 시간표 화면 › 칸 편집 창 › 칸을 눌렀을 때 | shared/text/grid.js:178 | web/src/grid/Grid.jsx:279 |
+| `grid.mine.list_fail` | 시간표 목록을 불러오지 못해 비어 있는 까닭을 알 수 없어요. 망을 확인하고 다시 불러와 주세요. | 내 시간표 화면 › 위쪽 줄·격자 › 교직원이 열었을 때 | shared/text/grid.js:205 | web/src/grid/Mine.jsx:67 |
+| `grid.walk.load_fail` | 기능 설정을 못 불러와서 「켜고 해 보기」 단추를 잠가 두었어요. 「다시 불러오기」를 눌러 주세요. | 도움말 창 › 따라 하기 › 단계를 켜고 해 볼 때 | shared/text/grid.js:229 | web/src/grid/Guide.jsx:72 |
+| `grid.walk.reload` | 다시 불러오기 | 도움말 창 › 따라 하기 › 단계를 켜고 해 볼 때 | shared/text/grid.js:230 | web/src/grid/Guide.jsx:72 |
+| `grid.unplaced.retry` | 다시 불러오기 | 시간표 화면 › 격자 위 못 놓은 수업 목록 › 자동 생성으로 만든 시안에 못 놓은 수업이 남았을 때 | shared/text/grid.js:266 | web/src/grid/UnplacedList.jsx:27 |

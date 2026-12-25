@@ -1,4 +1,4 @@
-# 문구 전수 — school (604줄)
+# 문구 전수 — school (625줄)
 
 > 기계 추출(/tmp/t1607/dump.mjs · 레포 밖 · T-1607 에서 다시 뽑음). 「쓰는 곳」은 키 전체를 따옴표째 grep 한 결과 — 0건이면 키를 조립해 쓰는 곳(동적 키, 예: `guide.feature_${키}.name`)이거나 안 쓰는 문구다(가르지 않았다).
 > 「자리(언제)」는 문구 파일의 `_자리` 주석(화면 › 무엇 › 언제)을 그대로 옮겼다. 빈칸은 그 묶음에 `_자리` 가 없는 것.
@@ -617,3 +617,24 @@
 | `school.err.quick_start_exists` | 이미 반이 있어요. 빠른 시작은 빈 학교에서만 쓸 수 있어요. | 학교 설정 › 학기·학급 만들기 › 서버가 거절할 때 | shared/text/school.js:728 | server/routes/school.js:251 |
 | `school.err.new_semester_confirm` | {현재연도}년 {현재학기}학기를 보관하고 {다음연도}년 {다음학기}학기를 시작해요. 반·시수표·고정·금지·피하기는 새 학기로 함께 복사하고 시간표 칸은 비어 시작해요. 명단은 그대로예요. | 학교 설정 › 학기·학급 만들기 › 서버가 거절할 때 | shared/text/school.js:729 | server/routes/school.js:206 |
 | `school.err.new_semester_moved` | 그사이 다른 관리자가 학기를 넘겼어요. 지금은 {현재연도}년 {현재학기}학기예요. 다시 확인해 주세요. | 학교 설정 › 학기·학급 만들기 › 서버가 거절할 때 | shared/text/school.js:730 | server/routes/school.js:203 |
+| `school.excel.undo_kept_dup` | {수}줄은 그사이 같은 줄이 새로 생겨서 되살리지 않았어요. | 학교 자료 화면 › 엑셀 내려받기·올리기 단추 › 모든 표에 같이 쓰는 머리줄·시트·도움말 | shared/text/school.js:123 | server/export/import.js:618 |
+| `school.excel.undo_kept_orphan` | {수}줄은 딸린 반·선생님·{낱말:교과} 같은 것이 지워져 있어서 되살리지 않았어요. 그것부터 되살리세요. | 학교 자료 화면 › 엑셀 내려받기·올리기 단추 › 모든 표에 같이 쓰는 머리줄·시트·도움말 | shared/text/school.js:124 | server/export/import.js:619 |
+| `school.excel.undo_kept_gone` | {수}칸은 예전 값이 가리키던 것이 지워져 있어서 되돌리지 않았어요. | 학교 자료 화면 › 엑셀 내려받기·올리기 단추 › 모든 표에 같이 쓰는 머리줄·시트·도움말 | shared/text/school.js:125 | server/export/import.js:620 |
+| `school.excel_err.row_ref` | 이 줄이 가리키는 것이 없어서 넣지 못했어요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:168 | server/export/import.js:435 |
+| `school.excel_err.row_check` | 이 줄에 빠졌거나 허용되지 않는 값이 있어서 넣지 못했어요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:169 | server/export/import.js:435 |
+| `school.excel_err.row_long` | 이 줄에 너무 긴 글자가 있어서 넣지 못했어요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:170 | server/export/import.js:435 |
+| `school.excel_err.row_bad` | 이 줄의 값을 저장하지 못했어요. 칸 값을 다시 살펴 주세요. | 학교 자료 화면 › 엑셀 올리기 단추 › 반영 미리 보기에서 줄별 오류·서버 오류가 날 때 | shared/text/school.js:171 | server/export/import.js:436 |
+| `school.wide_up.failed` | 넣지 못한 줄 {개수}개가 있어요. 같은 줄이 이미 있는지 확인해 주세요. | 학교 자료 넣기 › 시수표 단계 › 반 고르기 양식 받기·올리기(미리 보기 → 반영) | shared/text/school.js:318 | web/src/school/SchoolSetup.jsx:95 |
+| `school.load_upload.skip_why_second_same` | 둘째 선생님이 첫째 선생님과 같아요 | 학교 자료 화면 › 시수표 › 엑셀·한글 표 올리기 › 양식 받기·미리 보기·반영 | shared/text/school.js:556 |  |
+| `school.period_times.overlap` | {교시}교시 시작이 앞 교시 끝보다 빠를 수 없어요 | 학교 기본 › 교시별 시각 칸 › 저장 전에 칸을 확인할 때 | shared/text/school.js:591 | web/src/school/periodTimes.js:15 |
+| `school.period_ui.lunch_bad` | 점심 시각은 12:10 꼴로 적어 주세요. | 학교 자료 화면 › 학교 기본 › 학년별 교시 수·점심·교시 시각·요일별 교시 수 | shared/text/school.js:606 | web/src/school/SchoolPage.jsx:68 |
+| `school.semester.import_ask` | 지난 학기의 반·{낱말:교과} 시수·고정·피하기를 이번 학기로 가져와요. 이번 학기에 이미 있는 것은 건드리지 않아요.<br><br>가져올까요? | 학교 자료 화면 › 학교 기본 › 새 학기 시작 · 지난 학기 가져오기 · 보관 학기 보기 | shared/text/school.js:635 | web/src/school/SchoolPage.jsx:221 |
+| `school.semester.import_yes` | 가져오기 | 학교 자료 화면 › 학교 기본 › 새 학기 시작 · 지난 학기 가져오기 · 보관 학기 보기 | shared/text/school.js:636 | web/src/school/SchoolPage.jsx:221 |
+| `school.class_table.fill_partial` | 빈 줄 {전체}개 중 {완료}개만 채웠어요. {오류} | 학교 자료 화면 › 학교 기본 › 반 표 › 반마다 담임 고르기 · 반 지우기 | shared/text/school.js:661 | web/src/school/SchoolPage.jsx:271 |
+| `school.loads.second_same` | 둘째 선생님이 첫째 선생님과 같아요 | 학교 자료 화면 › 시수표 › 줄 목록·줄 추가 칸 · 줄 지우기 확인 창 | shared/text/school.js:699 | server/routes/loads.js:442 |
+| `school.excel_recent.title` | 최근 반영 | 명단 엑셀 창·시수표 올리기·시간표 엑셀로 고치기 창 › 최근 반영 작은 목록과 되돌리기 단추 › 엑셀을 반영한 뒤(다른 파일을 골라도 남는다 · T-1789) | shared/text/school.js:754 | web/src/school/RecentExcel.jsx:31 |
+| `school.excel_recent.line` | {시각} · {이름} · {건수}건 | 명단 엑셀 창·시수표 올리기·시간표 엑셀로 고치기 창 › 최근 반영 작은 목록과 되돌리기 단추 › 엑셀을 반영한 뒤(다른 파일을 골라도 남는다 · T-1789) | shared/text/school.js:755 | web/src/school/RecentExcel.jsx:34 |
+| `school.excel_recent.by` |  · {사람} | 명단 엑셀 창·시수표 올리기·시간표 엑셀로 고치기 창 › 최근 반영 작은 목록과 되돌리기 단추 › 엑셀을 반영한 뒤(다른 파일을 골라도 남는다 · T-1789) | shared/text/school.js:756 | web/src/school/RecentExcel.jsx:34 |
+| `school.excel_recent.undo` | 되돌리기 | 명단 엑셀 창·시수표 올리기·시간표 엑셀로 고치기 창 › 최근 반영 작은 목록과 되돌리기 단추 › 엑셀을 반영한 뒤(다른 파일을 골라도 남는다 · T-1789) | shared/text/school.js:757 | web/src/school/RecentExcel.jsx:37 |
+| `school.excel_recent.undone` | 되돌림 | 명단 엑셀 창·시수표 올리기·시간표 엑셀로 고치기 창 › 최근 반영 작은 목록과 되돌리기 단추 › 엑셀을 반영한 뒤(다른 파일을 골라도 남는다 · T-1789) | shared/text/school.js:758 | web/src/school/RecentExcel.jsx:36 |
+| `school.excel_recent.ask` | {시각}에 반영한 「{이름}」(을/를) 되돌릴까요? 그 뒤에 다른 곳에서 고친 칸은 그대로 둬요. | 명단 엑셀 창·시수표 올리기·시간표 엑셀로 고치기 창 › 최근 반영 작은 목록과 되돌리기 단추 › 엑셀을 반영한 뒤(다른 파일을 골라도 남는다 · T-1789) | shared/text/school.js:759 | web/src/school/RecentExcel.jsx:24 |

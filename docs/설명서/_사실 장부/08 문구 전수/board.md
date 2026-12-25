@@ -1,4 +1,4 @@
-# 문구 전수 — board (118줄)
+# 문구 전수 — board (134줄)
 
 > 기계 추출(/tmp/t1607/dump.mjs · 레포 밖 · T-1607 에서 다시 뽑음). 「쓰는 곳」은 키 전체를 따옴표째 grep 한 결과 — 0건이면 키를 조립해 쓰는 곳(동적 키, 예: `guide.feature_${키}.name`)이거나 안 쓰는 문구다(가르지 않았다).
 > 「자리(언제)」는 문구 파일의 `_자리` 주석(화면 › 무엇 › 언제)을 그대로 옮겼다. 빈칸은 그 묶음에 `_자리` 가 없는 것.
@@ -124,3 +124,19 @@
 | `board.guide.faq_a3` | 소속 학교가 없거나 총괄관리자 계정은 글을 쓸 수 없어요. 글쓴이로 학교 이름을 적어야 해서예요. | 도움·요청 창 › 사용 설명·자주 묻는 질문·공지 탭 › 안내를 읽을 때 | shared/text/board.js:144 | (grep 0건) |
 | `board.guide.notice_head` | 공지 | 도움·요청 창 › 사용 설명·자주 묻는 질문·공지 탭 › 안내를 읽을 때 | shared/text/board.js:145 | web/src/board/BoardModal.jsx:266 |
 | `board.guide.notice_empty` | 아직 공지가 없어요 | 도움·요청 창 › 사용 설명·자주 묻는 질문·공지 탭 › 안내를 읽을 때 | shared/text/board.js:146 | web/src/board/BoardModal.jsx:267 |
+| `board.err.edit_not_yours` | 내가 쓴 글·답글만 고칠 수 있어요 | 글 목록·글 창 › 글쓰기·답글·처리 상태·묶기·태그 단추 › 서버가 거절할 때 | shared/text/board.js:21 | server/routes/board.js:338 |
+| `board.err.widen_forbidden` | 공개 범위는 좁히기만 할 수 있어요. 더 넓게 보이게 하려면 새 글을 써 주세요 | 글 목록·글 창 › 글쓰기·답글·처리 상태·묶기·태그 단추 › 서버가 거절할 때 | shared/text/board.js:22 | server/routes/board.js:340 |
+| `board.err.take_down_forbidden` | 내가 쓴 글이거나 우리 학교 글일 때만 내릴 수 있어요 | 글 목록·글 창 › 글쓰기·답글·처리 상태·묶기·태그 단추 › 서버가 거절할 때 | shared/text/board.js:23 | server/routes/board.js:356 |
+| `board.list.more` | 더 보기 | 도움·요청 창 › 글 목록 탭 › 글을 훑어볼 때 | shared/text/board.js:73 | web/src/board/BoardModal.jsx:97 |
+| `board.detail.edited` | 고침 | 도움·요청 창 › 글 보기 › 글 하나를 열었을 때 | shared/text/board.js:135 | web/src/board/BoardModal.jsx:249 |
+| `board.detail.edit` | 고치기 | 도움·요청 창 › 글 보기 › 글 하나를 열었을 때 | shared/text/board.js:136 | web/src/board/BoardModal.jsx:253 |
+| `board.detail.edit_save` | 고친 내용 저장 | 도움·요청 창 › 글 보기 › 글 하나를 열었을 때 | shared/text/board.js:137 | web/src/board/BoardModal.jsx:242 |
+| `board.detail.edit_cancel` | 그만두기 | 도움·요청 창 › 글 보기 › 글 하나를 열었을 때 | shared/text/board.js:138 | web/src/board/BoardModal.jsx:243 |
+| `board.detail.edit_visibility` | 공개 범위 좁히기 | 도움·요청 창 › 글 보기 › 글 하나를 열었을 때 | shared/text/board.js:139 | web/src/board/BoardModal.jsx:238 |
+| `board.detail.edit_visibility_hint` | 지금보다 보는 쪽이 줄어드는 범위만 고를 수 있어요 | 도움·요청 창 › 글 보기 › 글 하나를 열었을 때 | shared/text/board.js:140 | web/src/board/BoardModal.jsx:238 |
+| `board.detail.take_down` | 내리기 | 도움·요청 창 › 글 보기 › 글 하나를 열었을 때 | shared/text/board.js:141 | web/src/board/BoardModal.jsx:218 |
+| `board.detail.raise_ask` | 「{제목}」 글을 총괄관리자에게 올릴까요? 총괄관리자에게 보이고 알림이 가요. 되돌릴 수 없어요 | 도움·요청 창 › 글 보기 › 글 하나를 열었을 때 | shared/text/board.js:142 | web/src/board/BoardModal.jsx:287 |
+| `board.detail.take_down_ask` | 이 글을 내릴까요? 답글과 첨부도 함께 내려가 아무도 볼 수 없게 돼요 | 도움·요청 창 › 글 보기 › 글 하나를 열었을 때 | shared/text/board.js:143 | web/src/board/BoardModal.jsx:218 |
+| `board.detail.reply_take_down_ask` | 이 답글을 내릴까요? 아무도 볼 수 없게 돼요 | 도움·요청 창 › 글 보기 › 글 하나를 열었을 때 | shared/text/board.js:144 | web/src/board/BoardModal.jsx:219 |
+| `board.detail.attach_take_down_ask` | 첨부 「{이름}」(을/를) 내릴까요? 아무도 내려받을 수 없게 돼요 | 도움·요청 창 › 글 보기 › 글 하나를 열었을 때 | shared/text/board.js:145 | web/src/board/BoardModal.jsx:220 |
+| `board.detail.taken_down` | 글을 내렸어요 | 도움·요청 창 › 글 보기 › 글 하나를 열었을 때 | shared/text/board.js:146 |  |
