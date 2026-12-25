@@ -660,15 +660,17 @@ export function rosterRouter(pool) {
       for (const x of rows) {
         const user = await userRow(pool, x.user_id);
         const ln = (await pool.query(`SELECT id, user_id, name, birth_date, duty FROM membership WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [x.membership_id, req.orgId])).rows[0];
-        if (!user || !ln) continue;
+        if (!user) continue;
         const kind = await codeKind(pool, req.orgId, user.id);
         const moveFrom = kind === INVITE_KIND.MOVE_IN ? (await moveInFrom(pool, user.id, req.orgId)).map((f) => f.org_name) : [];
         out.push({
           userId: Number(user.id),
           account: { loginId: user.login_id, name: user.name, birthDate: birthText(user.birth_date) || null, signedUpAt: user.created_at, orgs: orgs.get(Number(user.id)) ?? [] },
-          line: { id: Number(ln.id), name: ln.name, birthDate: birthText(ln.birth_date) || null, duty: ln.duty, taken: ln.user_id != null },
-          kind, moveFrom, birthOnly: !ln.birth_date,
-          warnings: ln.user_id != null ? [] : await approveWarnings(pool, ln, user),
+          // 명단 줄이 지워진 대기 건도 목록에 남긴다 — line null + lineGone(줄을 다시 골라 승인한다 · T-1679)
+          line: ln ? { id: Number(ln.id), name: ln.name, birthDate: birthText(ln.birth_date) || null, duty: ln.duty, taken: ln.user_id != null } : null,
+          lineGone: !ln, lineGoneText: ln ? null : t('roster.approve.line_gone'),
+          kind, moveFrom, birthOnly: ln ? !ln.birth_date : false,
+          warnings: !ln || ln.user_id != null ? [] : await approveWarnings(pool, ln, user),
         });
       }
       res.json(out);
@@ -1002,16 +1004,27 @@ export function rosterRouter(pool) {
         if (bad) {
           return { line, name, loginId, ok: false, error: bad };
         }
-        let a = await createAccount(pool, { orgId: req.orgId, name, loginId, role, duty });
+        let a;
+        try {
+          a = await createAccount(pool, { orgId: req.orgId, name, loginId, role, duty });
+        } catch (e) {
+          return { line, name, loginId, ok: false, error: t('roster.row_err.crashed') }; // 이 줄만 실패로 — 앞서 만든 줄의 임시 비밀번호는 응답에 그대로 싣는다(T-1679)
+        }
         const dw = dutyLevel === '끔' ? [] : dutyWarnings(cfg, duty); // 문구-예외: 저장 값
         if (a.error) return { line, name, loginId, ok: false, error: a.error };
         // 선택 열 「반」: 있는 반이면 그 반 담임으로 붙인다. 없는 반이면 사람은 받고 못 찾았다고만 알린다.
         const room = (raw.classroom || '').trim();
         let classroom;
         if (room) {
+         try {
           const m = room.match(/^(\d{1,2})\s*(?:학년|-|\s)\s*(\d{1,2})\s*(?:반)?$/);
-          const hit = m && (await pool.query(`UPDATE classroom SET homeroom_membership_id = $4 WHERE org_id = $1 AND term_id = $2 AND grade = $3 AND class_no = $5 AND deleted_at IS NULL RETURNING id`, [req.orgId, term.id, Number(m[1]), a.membershipId, Number(m[2])])).rows[0];
-          classroom = hit ? { text: room, found: true } : { text: room, found: false };
+          // 담임이 이미 있는 반은 바꾸지 않는다(IS NULL) — 새로 온 선생님 명단의 「반」 칸이 있던 담임을 말없이 밀어내지 않게(T-1679)
+          const hit = m && (await pool.query(`UPDATE classroom SET homeroom_membership_id = $4 WHERE org_id = $1 AND term_id = $2 AND grade = $3 AND class_no = $5 AND deleted_at IS NULL AND homeroom_membership_id IS NULL RETURNING id`, [req.orgId, term.id, Number(m[1]), a.membershipId, Number(m[2])])).rows[0];
+          const exists = hit || (m && (await pool.query(`SELECT 1 FROM classroom WHERE org_id = $1 AND term_id = $2 AND grade = $3 AND class_no = $4 AND deleted_at IS NULL`, [req.orgId, term.id, Number(m[1]), Number(m[2])])).rows[0]);
+          classroom = hit ? { text: room, found: true } : exists ? { text: room, found: true, taken: true } : { text: room, found: false };
+         } catch (e) {
+          classroom = { text: room, found: false }; // 반 붙이기만 터져도 계정은 이미 있다 — 줄 결과는 ok 로 두어 임시 비밀번호를 잃지 않게
+         }
         }
         return { line, name, loginId, role, ok: true, temp: a.temp, ...(dw.length ? { warnings: dw } : {}), ...(classroom ? { classroom } : {}) };
       };
@@ -1020,7 +1033,8 @@ export function rosterRouter(pool) {
       const made = results.filter((x) => x.ok).length;
       await audit(pool, { ...me(req), action: 'roster.import', table: 'membership', after: { made, failed: results.length - made } });
       const classMissing = results.filter((x) => x.classroom && !x.classroom.found).map((x) => ({ line: x.line, name: x.name, classroom: x.classroom.text }));
-      res.json(withWarnings({ results, made, failed: results.length - made, classMissing }, warnings));
+      const classTaken = results.filter((x) => x.classroom?.taken).map((x) => ({ line: x.line, name: x.name, classroom: x.classroom.text, text: t('roster.row_err.class_taken', { 반: x.classroom.text }) }));
+      res.json(withWarnings({ results, made, failed: results.length - made, classMissing, classTaken }, warnings));
     } catch (e) {
       next(e);
     }

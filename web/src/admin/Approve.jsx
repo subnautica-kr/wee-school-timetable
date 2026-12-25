@@ -144,9 +144,9 @@ export default function Approve({ orgId, onCount, onChanged }) {
                   </Stack>
                   <Stack gap={2}>
                     <Text size="xs" c="dimmed">{t('roster.approve.line')}</Text>
-                    <Text fw={600}>{it.line.name}</Text>
-                    <Text size="sm">{it.line.birthDate ? showBirth(it.line.birthDate) : t('roster.approve.birth_unknown')}</Text>
-                    {it.line.duty && <Text size="sm" c="dimmed">{t('roster.approve.duty', dutyV(it.line.duty))}</Text>}
+                    {it.line ? <Text fw={600}>{it.line.name}</Text> : <Text fw={600} c="orange.8">{it.lineGoneText}</Text>}
+                    {it.line && <Text size="sm">{it.line.birthDate ? showBirth(it.line.birthDate) : t('roster.approve.birth_unknown')}</Text>}
+                    {it.line?.duty && <Text size="sm" c="dimmed">{t('roster.approve.duty', dutyV(it.line.duty))}</Text>}
                     {it.birthOnly && <Text size="xs" c="dimmed">{t('roster.approve.birth_only')}</Text>}
                   </Stack>
                 </Group>
@@ -154,7 +154,7 @@ export default function Approve({ orgId, onCount, onChanged }) {
               {it.kind === 'move_in' && it.moveFrom?.length > 0 && <Badge color="blue" variant="light" size="lg" tt="none">{t('roster.approve.move_in', orgsV(it.moveFrom))}</Badge>}
               {it.kind === 'concurrent' && <Badge color="grape" variant="light" size="lg" tt="none">{t('roster.approve.concurrent')}</Badge>}
               {hint[it.userId] && <Text size="sm" c="orange.8">{hint[it.userId]}</Text>}
-              {pickOpen[it.userId] && (
+              {(pickOpen[it.userId] || it.lineGone) && (
                 <Group align="flex-end">
                   <Select size="xs" w={200} label={t('roster.approve.repick_label')} placeholder={free.length ? t('roster.approve.repick') : t('roster.approve.pick_no_line')}
                     data={free} value={pick[it.userId] ?? null} onChange={(v) => setOne(pick, setPick, it.userId, v)} searchable disabled={!free.length} />
@@ -170,7 +170,7 @@ export default function Approve({ orgId, onCount, onChanged }) {
               )}
               <Group justify="flex-end">
                 <Button size="xs" variant="subtle" onClick={() => setOne(pickOpen, setPickOpen, it.userId, !pickOpen[it.userId])}>{t('roster.approve.repick')}</Button>
-                <Button size="xs" loading={busy} onClick={() => clickApprove(it)}>{t('roster.approve.approve')}</Button>
+                <Button size="xs" loading={busy} disabled={it.lineGone} onClick={() => clickApprove(it)}>{t('roster.approve.approve')}</Button>
               </Group>
             </Stack>
           </Paper>

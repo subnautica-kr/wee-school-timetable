@@ -217,6 +217,8 @@ export async function removeWithCascade(client, orgId, kind, id, userId, force =
     [orgId, kind, id, tg.label, userId ?? null],
   )).rows[0].id;
   const effects = await applyRelations(client, orgId, RELATIONS[kind], id, batchId);
+  // 선생님 줄을 지우면 그 줄의 살아 있는 초대 코드도 무효로(invite.js 와 같은 질의 · 되살리면 새 코드를 낸다 · T-1679)
+  if (kind === 'membership') await client.query(`UPDATE invite_code SET revoked_at = now() WHERE membership_id = $1 AND used_at IS NULL AND revoked_at IS NULL`, [id]);
   const table = TARGET[kind].table;
   await client.query(`UPDATE ${table} SET deleted_at = ${STAMP} WHERE id = $1 AND org_id = $2`, [id, orgId, batchId]);
   await addItems(client, batchId, TARGET[kind].table, [{ id }]);
