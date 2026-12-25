@@ -15,12 +15,31 @@ export default function PendingScreen({ user, onLogout, onSession }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState('');
   const [manual, setManual] = useState('');
+  const [loadFail, setLoadFail] = useState(false); // 대기 정보를 못 읽었다 — 가입 안내로 감추지 않는다
+  const [tick, setTick] = useState(0);
 
   useEffect(() => {
-    api('GET', '/signup/pending').then(setData).catch(() => setData(null));
-  }, [user?.id]);
+    setLoadFail(false);
+    api('GET', '/signup/pending').then(setData).catch(() => { setLoadFail(true); setData(null); });
+  }, [user?.id, tick]);
 
   if (data === undefined) return null;
+  if (loadFail) {
+    return (
+      <Center mih="100vh" p="md">
+        <Container size={440} w="100%">
+          <Title order={2} ta="center" mb="md">{t('signup.pending.title')}</Title>
+          <Paper withBorder shadow="sm" p="lg" radius="md">
+            <Stack>
+              <Alert color="red">{t('signup.pending.load_fail')}</Alert>
+              <Button onClick={() => { setData(undefined); setTick((n) => n + 1); }}>{t('signup.pending.load_retry')}</Button>
+              <Button variant="subtle" onClick={onLogout}>{t('signup.pending.logout')}</Button>
+            </Stack>
+          </Paper>
+        </Container>
+      </Center>
+    );
+  }
   const pending = data?.pending || null;
   const loginId = storedLoginId(user) || t('signup.form.login_id');
   const copyVars = { 아이디: loginId, 주소: window.location.origin }; // 문구-예외: 문구 변수 이름

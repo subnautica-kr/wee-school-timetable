@@ -71,18 +71,21 @@ function Login({ onDone, onSignup, ended }) {
 function PendingWrite() {
   const [p, setP] = useState(readPending);
   const [msg, setMsg] = useState(null);
+  const [busy, setBusy] = useState(false); // 두 번 눌러 같은 저장이 두 번 가지 않게 잠근다
   if (!p && !msg) return null;
   const drop = () => { clearPending(); setP(null); setMsg(null); };
   async function retry() {
-    try { await api(p.method, p.path, p.body); clearPending(); setP(null); setMsg(t('common.api.pending_done')); notifyDataChanged(); } catch { setMsg(t('common.api.pending_fail')); } // 떠 있는 화면(근태 목록 등)이 새로고침 없이 바로 보이게(T-1349)
+    if (busy) return;
+    setBusy(true);
+    try { await api(p.method, p.path, p.body); clearPending(); setP(null); setMsg(t('common.api.pending_done')); notifyDataChanged(); } catch { setMsg(t('common.api.pending_fail')); setBusy(false); } // 떠 있는 화면(근태 목록 등)이 새로고침 없이 바로 보이게(T-1349)
   }
   if (!p) return <Alert color="blue" mb="md" withCloseButton onClose={drop}>{msg}</Alert>;
   return (
     <Alert color="yellow" mb="md">
       <Text size="sm">{t('common.api.pending_title')}</Text>
       {msg && <Text size="sm" c="red">{msg}</Text>}
-      <Button size="compact-sm" mt="xs" mr="xs" onClick={retry}>{t('common.api.pending_retry')}</Button>
-      <Button size="compact-sm" mt="xs" variant="default" onClick={drop}>{t('common.api.pending_drop')}</Button>
+      <Button size="compact-sm" mt="xs" mr="xs" loading={busy} onClick={retry}>{t('common.api.pending_retry')}</Button>
+      <Button size="compact-sm" mt="xs" variant="default" disabled={busy} onClick={drop}>{t('common.api.pending_drop')}</Button>
     </Alert>
   );
 }
@@ -96,11 +99,22 @@ function codeFromUrl() {
   try { return new URLSearchParams(window.location.search).get('code') || ''; } catch { return ''; }
 }
 
+// 코드를 상태로 옮겼으면 주소에서 code 만 뗀다 — 새로 고칠 때마다 같은 코드가 다시 쓰이지 않게
+function stripCodeFromUrl() {
+  try {
+    const u = new URL(window.location.href);
+    if (!u.searchParams.has('code')) return;
+    u.searchParams.delete('code');
+    window.history.replaceState(null, '', u.pathname + u.search + u.hash);
+  } catch { /* 주소를 못 고쳐도 화면은 그대로 쓴다 */ }
+}
+
 export default function App() {
   const [user, setUser] = useState(undefined);
   const [noOrg, setNoOrg] = useState(null);
   const [code, setCode] = useState(codeFromUrl); // 로그인 뒤 바로 쓸 코드(쓰고 나면 비운다)
   const [view, setView] = useState(() => (codeFromUrl() ? 'gate' : 'login')); // gate · login · signup
+  useEffect(() => { stripCodeFromUrl(); }, []); // 위 code 상태가 이미 읽은 뒤
   const [ask, askBox] = useConfirm(); // 지난 학기 되묻기 창(api.js 가 부른다)
   useEffect(() => onNeedConfirm(ask), []); // eslint-disable-line react-hooks/exhaustive-deps
   const [ended, setEnded] = useState(false); // 쓰는 중에 세션이 끊겨 로그인 화면으로 돌아온 것
@@ -133,6 +147,6 @@ export default function App() {
     return <Login onDone={(r) => { setEnded(false); apply(r); }} onSignup={() => setView('signup')} ended={ended} />;
   }
   const codeRun = code ? <CodeDialog initialCode={code} auto onClose={() => setCode('')} onSession={reload} /> : null; // 로그인 뒤 그 코드가 바로 쓰인다
-  if (user.orgId == null && noOrg) return <><MyLinkRequests onSession={reload} /><PendingScreen user={user} onLogout={logout} onSession={reload} />{codeRun}</>;
+  if (user.orgId == null && noOrg) return <><MyLinkRequests onSession={reload} /><PendingScreen user={user} onLogout={logout} onSession={reload} />{codeRun}{askBox}</>;
   return <><Home user={user} onLogout={logout} onUser={setUser} />{codeRun}{askBox}</>;
 }

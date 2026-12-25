@@ -22,10 +22,15 @@ export default function MyLinkRequests({ onSession }) {
       else setMsg({ text: t('signup.link_mine.declined') });
     } catch { setErr(t('signup.link_mine.fail')); } finally { setBusy(0); }
   };
+  const [going, setGoing] = useState(false);
   const go = async (orgId) => {
-    await api('POST', '/auth/switch-org', { orgId: Number(orgId) });
-    if (onSession) await onSession();
-    window.location.reload(); // 새 세션·새 CSRF 로 화면 전체를 다시 읽는다
+    if (going) return;
+    setGoing(true); setErr('');
+    try {
+      await api('POST', '/auth/switch-org', { orgId: Number(orgId) });
+      if (onSession) await onSession();
+      window.location.reload(); // 새 세션·새 CSRF 로 화면 전체를 다시 읽는다
+    } catch { setErr(t('signup.link_mine.go_fail')); setGoing(false); }
   };
   if (!items.length && !msg && !err) return null;
   return (
@@ -35,7 +40,7 @@ export default function MyLinkRequests({ onSession }) {
         <Alert color="green" withCloseButton onClose={() => setMsg(null)}>
           <Group gap="xs">
             <Text size="sm">{msg.text}</Text>
-            {msg.orgId != null && <Button size="compact-sm" onClick={() => go(msg.orgId)}>{t('signup.link_mine.go')}</Button>}
+            {msg.orgId != null && <Button size="compact-sm" loading={going} onClick={() => go(msg.orgId)}>{t('signup.link_mine.go')}</Button>}
           </Group>
         </Alert>
       )}
