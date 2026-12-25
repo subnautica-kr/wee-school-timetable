@@ -11,40 +11,40 @@
 
 | 파일 | 표 줄 | 마운트 |
 |---|---|---|
-| admin.js | 22 | app.js:124 |
-| attendance.js | 9 | app.js:166 |
-| audit-log.js | 1 | app.js:157 |
-| auth.js | 9 | app.js:122 |
-| backup.js | 1 | app.js:172 |
-| board.js | 13 | app.js:128 |
-| booking.js | 7 | app.js:169 |
-| export.js | 9 | app.js:171 |
-| generate.js | 8 | timetables.js:71 (r.use(generateRouter) — timetablesRouter 안, app.js:164) |
-| gridExcel.js | 4 | app.js:165 |
-| linkRequest.js | 3 | app.js:127 |
-| loads.js | 10 | app.js:160 |
-| me.js | 1 | app.js:126 |
-| notifications.js | 2 | app.js:125 |
-| org.js | 4 | app.js:158 |
-| pins.js | 4 | app.js:162 |
-| roster.js | 32 | app.js:156 |
-| rules.js | 2 | app.js:163 |
-| school.js | 31 | app.js:159 |
-| schoolSetup.js | 11 | app.js:161 |
-| signup.js | 6 | app.js:123 |
-| soft-weights.js | 5 | app.js:167 |
-| substitute.js | 9 | app.js:168 |
-| timetables.js | 10 | app.js:164 |
-| transfer.js | 4 | app.js:170 |
-| trash.js | 7 | app.js:173 |
+| admin.js | 22 | server/app.js:124 |
+| attendance.js | 9 | server/app.js:166 |
+| audit-log.js | 1 | server/app.js:157 |
+| auth.js | 9 | server/app.js:122 |
+| backup.js | 1 | server/app.js:172 |
+| board.js | 13 | server/app.js:128 |
+| booking.js | 7 | server/app.js:169 |
+| export.js | 9 | server/app.js:171 |
+| generate.js | 8 | server/routes/timetables.js:71 (r.use(generateRouter) — timetablesRouter 안, server/app.js:164) |
+| gridExcel.js | 4 | server/app.js:165 |
+| linkRequest.js | 3 | server/app.js:127 |
+| loads.js | 10 | server/app.js:160 |
+| me.js | 1 | server/app.js:126 |
+| notifications.js | 2 | server/app.js:125 |
+| org.js | 4 | server/app.js:158 |
+| pins.js | 4 | server/app.js:162 |
+| roster.js | 32 | server/app.js:156 |
+| rules.js | 2 | server/app.js:163 |
+| school.js | 31 | server/app.js:159 |
+| schoolSetup.js | 11 | server/app.js:161 |
+| signup.js | 6 | server/app.js:123 |
+| soft-weights.js | 5 | server/app.js:167 |
+| substitute.js | 9 | server/app.js:168 |
+| timetables.js | 10 | server/app.js:164 |
+| transfer.js | 4 | server/app.js:170 |
+| trash.js | 7 | server/app.js:173 |
 | **합계** | **224** | |
 
 ## 공통 미들웨어 (app.js 순서대로)
 
 | 무엇 | 거는 범위 | 값 | 근거 |
 |---|---|---|---|
-| helmet(CSP: self · style unsafe-inline · img data: · worker blob:) | 전부 | — | app.js:51-63 |
-| JSON 본문 | 전부 | 1mb | app.js:64 |
+| helmet(CSP: self · style unsafe-inline · img data: · worker blob:) | 전부 | — | server/app.js:51-63 |
+| JSON 본문 | 전부 | 1mb | server/app.js:64 |
 | NUL 글자 거절 | 본문·쿼리 | 400 `admin.err.bad_input` | server/app.js:66-70 |
 | `GET /healthz/db` | 세션 앞(로그인 안 봄) | DB `SELECT 1`, 2초 넘으면 503 | server/app.js:73-82 |
 | 세션(express-session + connect-pg-simple) | 전부 | 쿠키 `sid` · httpOnly · sameSite lax · secure(COOKIE_SECURE≠false) · 15분마다 지난 세션 치움 · 비밀 키 쉼표로 여러 개 | server/app.js:86-99 |
@@ -57,7 +57,7 @@
 | 보관 학기 시수·고정·반 고치기 되묻기 | `/api/orgs/:orgId/(loads\|pins\|classrooms)/:id` GET·HEAD 뺀 것 | 같은 409 | server/app.js:139-155 |
 | 없는 `/api` | 마지막 | 404 | server/app.js:175 |
 | 화면 파일·SPA 되돌림 | `/assets`(1년 캐시) · `GET *` → index.html | — | server/app.js:177-189 |
-| 오류 처리 | 마지막 | 500 은 오류 기록에 남기고 reportId 만 응답 | app.js:191-199 |
+| 오류 처리 | 마지막 | 500 은 오류 기록에 남기고 reportId 만 응답 | server/app.js:191-199 |
 
 | 길목별 속도 제한 | 값 | 근거 |
 |---|---|---|
@@ -65,14 +65,14 @@
 | pwLimit(`POST /api/auth/password`) | 15분 30회 · 성공은 안 셈 · 값은 opts.loginLimit 을 같이 씀 | server/routes/auth.js:235 |
 | codeLimit(`/api/signup/code…`) | 15분 60회 | server/routes/signup.js:158 |
 | errLimit(`POST /api/board/errors`) | 1분 20회 | server/routes/board.js:174 |
-| 가입 하루 한도 | IP 하루·학교 하루(코드 있을 때) → 429 | signup.js 가입 길목 안(signup.js:201 아래) |
-| 로그인 실패 잠금 | MAX_FAILS 회 넘으면 LOCK_MINUTES 동안 잠김 | auth.js:122-127 |
+| 가입 하루 한도 | IP 하루·학교 하루(코드 있을 때) → 429 | signup.js 가입 길목 안(server/routes/signup.js:201 아래) |
+| 로그인 실패 잠금 | MAX_FAILS 회 넘으면 LOCK_MINUTES 동안 잠김 | server/routes/auth.js:122-127 |
 
 | 본문 raw 한도 | 근거 |
 |---|---|
-| 엑셀 5mb(rawXlsx·raw) | gridExcel.js:25 · roster.js:862 · schoolSetup.js:45 · loads.js:298 · export.js:110 |
-| 명단 가져오기 2mb | roster.js:944 |
-| 게시판 첨부 11mb(파일 10MB 상한) | board.js:392 · board.js:138 |
+| 엑셀 5mb(rawXlsx·raw) | server/routes/gridExcel.js:25 · server/routes/roster.js:862 · server/routes/schoolSetup.js:45 · server/routes/loads.js:298 · server/routes/export.js:110 |
+| 명단 가져오기 2mb | server/routes/roster.js:944 |
+| 게시판 첨부 11mb(파일 10MB 상한) | server/routes/board.js:392 · server/routes/board.js:138 |
 
 ## 라우터별 표
 
