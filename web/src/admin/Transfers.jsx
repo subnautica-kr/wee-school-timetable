@@ -69,15 +69,7 @@ export default function Transfers({ orgId, onCount, onChanged }) {
           </Stack>
         </Paper>
       ))}
-      <Modal opened={autoAsk} onClose={() => setAutoAsk(false)} title={t('roster.transfer.auto_ask_title')} centered>
-        <Stack data-testid="transfer-auto-ask">
-          <Text size="sm">{t('roster.transfer.auto_ask_body')}</Text>
-          <Group justify="flex-end" wrap="wrap">
-            <Button variant="default" onClick={() => setAutoAsk(false)}>{t('roster.transfer.auto_ask_no')}</Button>
-            <Button onClick={() => { setAutoAsk(false); auto(); }}>{t('roster.transfer.auto_ask_yes')}</Button>
-          </Group>
-        </Stack>
-      </Modal>
+      <AutoAskModal opened={autoAsk} onNo={() => setAutoAsk(false)} onYes={() => { setAutoAsk(false); auto(); }} />
       <Modal opened={!!ask} onClose={() => setAsk(null)} title={t('roster.last_admin.title')} centered>
         {ask && (
           <Stack data-testid="transfer-last-admin">
@@ -111,12 +103,28 @@ export function TransferNote({ note, onClose }) {
   );
 }
 
+// 「앞으로 전출 요청을 자동 승인할까요?」 되묻기 창 — 승인 화면 링크와 설정 화면 스위치가 같이 쓴다(켤 때만)
+function AutoAskModal({ opened, onNo, onYes }) {
+  return (
+    <Modal opened={opened} onClose={onNo} title={t('roster.transfer.auto_ask_title')} centered>
+      <Stack data-testid="transfer-auto-ask">
+        <Text size="sm">{t('roster.transfer.auto_ask_body')}</Text>
+        <Group justify="flex-end" wrap="wrap">
+          <Button variant="default" onClick={onNo}>{t('roster.transfer.auto_ask_no')}</Button>
+          <Button onClick={onYes}>{t('roster.transfer.auto_ask_yes')}</Button>
+        </Group>
+      </Stack>
+    </Modal>
+  );
+}
+
 // 설정 화면 한 칸(T-1322b③ 5) — 다른 학교의 전출 요청을 묻지 않고 승인. 켜고 끄는 즉시 저장한다(기관 설정 저장 단추와 따로).
 export function TransferAutoSwitch({ P, value, onChanged }) {
   const [on, setOn] = useState(!!value);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
+  const [ask, setAsk] = useState(false); // 켤 때 되묻기(끌 때는 안 물음)
   const flip = async (v) => {
     setErr(''); setMsg(''); setBusy(true);
     try {
@@ -126,7 +134,8 @@ export function TransferAutoSwitch({ P, value, onChanged }) {
   };
   return (
     <Stack gap={4}>
-      <Switch label={t('roster.transfer.auto_label')} description={`${t('roster.transfer.auto_setting')} ${t('roster.transfer.auto_safe')}`} checked={on} disabled={busy} onChange={(e) => flip(e.currentTarget.checked)} />
+      <Switch label={t('roster.transfer.auto_label')} description={`${t('roster.transfer.auto_setting')} ${t('roster.transfer.auto_safe')}`} checked={on} disabled={busy} onChange={(e) => (e.currentTarget.checked ? setAsk(true) : flip(false))} />
+      <AutoAskModal opened={ask} onNo={() => setAsk(false)} onYes={() => { setAsk(false); flip(true); }} />
       {err && <Alert color="red" p="xs">{err}</Alert>}
       {msg && <Text size="xs" c="dimmed">{msg}</Text>}
     </Stack>
