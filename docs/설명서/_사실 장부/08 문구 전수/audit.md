@@ -68,9 +68,9 @@
 | `audit.action.school_setup_roster` | 명단 엑셀 반영(자료 넣기) | 기록 탭 › 동작 칸 › 서버가 남긴 동작 이름을 보일 때 | shared/text/audit.js:64 | (grep 0건) |
 | `audit.action.school_setup_loads` | 시수표 엑셀 반영 | 기록 탭 › 동작 칸 › 서버가 남긴 동작 이름을 보일 때 | shared/text/audit.js:65 | (grep 0건) |
 | `audit.action.school_setup_loads_wide` | 시수표(반 고르기) 반영 | 기록 탭 › 동작 칸 › 서버가 남긴 동작 이름을 보일 때 | shared/text/audit.js:66 | (grep 0건) |
-| `audit.action.school_setup_pins` | 고정·금지 엑셀 반영 | 기록 탭 › 동작 칸 › 서버가 남긴 동작 이름을 보일 때 | shared/text/audit.js:67 | (grep 0건) |
+| `audit.action.school_setup_pins` | 고정·금지·피하기 엑셀 반영 | 기록 탭 › 동작 칸 › 서버가 남긴 동작 이름을 보일 때 | shared/text/audit.js:67 | (grep 0건) |
 | `audit.action.school_setup_whole` | 학교 자료 한 파일 반영 | 기록 탭 › 동작 칸 › 서버가 남긴 동작 이름을 보일 때 | shared/text/audit.js:68 | (grep 0건) |
-| `audit.action.pins_bulk` | 고정·금지 여러 칸 | 기록 탭 › 동작 칸 › 서버가 남긴 동작 이름을 보일 때 | shared/text/audit.js:69 | (grep 0건) |
+| `audit.action.pins_bulk` | 고정·금지·피하기 여러 칸 | 기록 탭 › 동작 칸 › 서버가 남긴 동작 이름을 보일 때 | shared/text/audit.js:69 | (grep 0건) |
 | `audit.action.school_setup_undo` | 자료 넣기 되돌림 | 기록 탭 › 동작 칸 › 서버가 남긴 동작 이름을 보일 때 | shared/text/audit.js:70 | (grep 0건) |
 | `audit.action.export_settings` | 출력 설정 저장 | 기록 탭 › 동작 칸 › 서버가 남긴 동작 이름을 보일 때 | shared/text/audit.js:71 | (grep 0건) |
 | `audit.action.roster_create` | 명단 추가 | 기록 탭 › 동작 칸 › 서버가 남긴 동작 이름을 보일 때 | shared/text/audit.js:72 | (grep 0건) |
@@ -86,8 +86,8 @@
 | `audit.action.soft_weights_tier` | 사람 등급 바꿈 | 기록 탭 › 동작 칸 › 서버가 남긴 동작 이름을 보일 때 | shared/text/audit.js:82 | (grep 0건) |
 | `audit.action.rules_save` | 규칙 수위 바꿈 | 기록 탭 › 동작 칸 › 서버가 남긴 동작 이름을 보일 때 | shared/text/audit.js:83 | (grep 0건) |
 | `audit.action.org_config` | 기관 설정·기능 스위치 바꿈 | 기록 탭 › 동작 칸 › 서버가 남긴 동작 이름을 보일 때 | shared/text/audit.js:84 | (grep 0건) |
-| `audit.action.pins_add` | 고정·금지 한 칸 넣음 | 기록 탭 › 동작 칸 › 서버가 남긴 동작 이름을 보일 때 | shared/text/audit.js:85 | (grep 0건) |
-| `audit.action.pins_remove` | 고정·금지 한 칸 지움 | 기록 탭 › 동작 칸 › 서버가 남긴 동작 이름을 보일 때 | shared/text/audit.js:86 | (grep 0건) |
+| `audit.action.pins_add` | 고정·금지·피하기 한 칸 넣음 | 기록 탭 › 동작 칸 › 서버가 남긴 동작 이름을 보일 때 | shared/text/audit.js:85 | (grep 0건) |
+| `audit.action.pins_remove` | 고정·금지·피하기 한 칸 지움 | 기록 탭 › 동작 칸 › 서버가 남긴 동작 이름을 보일 때 | shared/text/audit.js:86 | (grep 0건) |
 | `audit.action.attendance_allowed` | {낱말:근태} 허용 {낱말:교과} 바꿈 | 기록 탭 › 동작 칸 › 서버가 남긴 동작 이름을 보일 때 | shared/text/audit.js:87 | (grep 0건) |
 | `audit.action.substitute_assign` | {낱말:보결} 지정 | 기록 탭 › 동작 칸 › 서버가 남긴 동작 이름을 보일 때 | shared/text/audit.js:88 | (grep 0건) |
 | `audit.action.substitute_cancel` | {낱말:보결} 취소 | 기록 탭 › 동작 칸 › 서버가 남긴 동작 이름을 보일 때 | shared/text/audit.js:89 | (grep 0건) |
@@ -141,7 +141,7 @@
 | `audit.table.app_setting` | 앱 설정 | 기록 탭 › 대상 칸 › 어느 표를 고쳤는지 보일 때 | shared/text/audit.js:140 | (grep 0건) |
 | `audit.table.transfer_request` | 전출 요청 | 기록 탭 › 대상 칸 › 어느 표를 고쳤는지 보일 때 | shared/text/audit.js:141 | (grep 0건) |
 | `audit.table.board_post` | 도움·요청 글 | 기록 탭 › 대상 칸 › 어느 표를 고쳤는지 보일 때 | shared/text/audit.js:142 | (grep 0건) |
-| `audit.table.pin` | 고정·금지 칸 | 기록 탭 › 대상 칸 › 어느 표를 고쳤는지 보일 때 | shared/text/audit.js:143 | (grep 0건) |
+| `audit.table.pin` | 고정·금지·피하기 칸 | 기록 탭 › 대상 칸 › 어느 표를 고쳤는지 보일 때 | shared/text/audit.js:143 | (grep 0건) |
 | `audit.field.on_date` | 날짜 | 기록 탭 › 대상 칸 요약 › 항목 이름을 보일 때 | shared/text/audit.js:147 | (grep 0건) |
 | `audit.field.date` | 날짜 | 기록 탭 › 대상 칸 요약 › 항목 이름을 보일 때 | shared/text/audit.js:148 | (grep 0건) |
 | `audit.field.starts_on` | 적용 시작일 | 기록 탭 › 대상 칸 요약 › 항목 이름을 보일 때 | shared/text/audit.js:149 | (grep 0건) |

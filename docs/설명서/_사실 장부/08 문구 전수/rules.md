@@ -135,7 +135,7 @@
 | `rules.check_rule.teacher_overlap` | 선생님 겹침 | 시간표·명단·근태 화면 › 규칙 수위 표·저장 뒤 알림 줄 › 규칙 이름을 보일 때 | shared/text/rules.js:167 | server/rules.js:20 |
 | `rules.check_rule.room_overlap` | {낱말:특별실} 겹침 | 시간표·명단·근태 화면 › 규칙 수위 표·저장 뒤 알림 줄 › 규칙 이름을 보일 때 | shared/text/rules.js:168 | server/rules.js:21 |
 | `rules.check_rule.lunch_conflict` | 급식 시각 충돌 | 시간표·명단·근태 화면 › 규칙 수위 표·저장 뒤 알림 줄 › 규칙 이름을 보일 때 | shared/text/rules.js:169 | server/rules.js:22 |
-| `rules.check_rule.pin_conflict` | 고정·금지 충돌 | 시간표·명단·근태 화면 › 규칙 수위 표·저장 뒤 알림 줄 › 규칙 이름을 보일 때 | shared/text/rules.js:170 | server/rules.js:23 |
+| `rules.check_rule.pin_conflict` | 고정·금지·피하기 충돌 | 시간표·명단·근태 화면 › 규칙 수위 표·저장 뒤 알림 줄 › 규칙 이름을 보일 때 | shared/text/rules.js:170 | server/rules.js:23 |
 | `rules.check_rule.attendance_month_cap` | {낱말:근태} 월 상한 초과 | 시간표·명단·근태 화면 › 규칙 수위 표·저장 뒤 알림 줄 › 규칙 이름을 보일 때 | shared/text/rules.js:171 | server/rules.js:24 |
 | `rules.check_rule.weekday_range` | 학교 요일 밖 칸 | 시간표·명단·근태 화면 › 규칙 수위 표·저장 뒤 알림 줄 › 규칙 이름을 보일 때 | shared/text/rules.js:172 | server/rules.js:25 |
 | `rules.check_rule.edit_confirmed` | 확정된 시간표 고치기 | 시간표·명단·근태 화면 › 규칙 수위 표·저장 뒤 알림 줄 › 규칙 이름을 보일 때 | shared/text/rules.js:173 | server/rules.js:26 |

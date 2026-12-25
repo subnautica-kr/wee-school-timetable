@@ -86,7 +86,7 @@
 | `guide.pitch_pins.relief` | 사정을 한 번 적어 두면 자동 생성이 그 칸을 피하거나 지켜서 후보를 내요. 다시 돌려도 유지돼요. | 기능 판 › pins 소개 카드 › 카드를 펼칠 때 | shared/text/guide.js:106 | (grep 0건) |
 | `guide.pitch_pins.scene` | 가상의 「한빛초」 스포츠강사 박다온 선생님은 화·목에만 오세요. 월·수·금을 금지로 걸고 다시 돌리니 체육이 화·목에만 놓여요. | 기능 판 › pins 소개 카드 › 카드를 펼칠 때 | shared/text/guide.js:107 | (grep 0건) |
 | `guide.pitch_pins.skip_if` | 자동 생성을 쓰지 않는 학교(손으로 짜면 원하는 칸에 직접 넣으면 돼요). 못 오는 요일이나 꼭 지킬 칸이 없는 학교. | 기능 판 › pins 소개 카드 › 카드를 펼칠 때 | shared/text/guide.js:108 | (grep 0건) |
-| `guide.pitch_pins.try_it` | 학교 자료의 「고정·금지」 탭에서 체육 한 시간을 「수요일 4교시 고정」으로 걸고 자동 생성을 다시 돌려 봐요. | 기능 판 › pins 소개 카드 › 카드를 펼칠 때 | shared/text/guide.js:109 | (grep 0건) |
+| `guide.pitch_pins.try_it` | 학교 자료의 「고정·금지·피하기」 탭에서 체육 한 시간을 「수요일 4교시 고정」으로 걸고 자동 생성을 다시 돌려 봐요. | 기능 판 › pins 소개 카드 › 카드를 펼칠 때 | shared/text/guide.js:109 | (grep 0건) |
 | `guide.pitch_soft.line` | 우리 학교가 더 중요하게 보는 것을 정해요 | 기능 판 › soft 소개 카드 › 카드를 펼칠 때 | shared/text/guide.js:113 | (grep 0건) |
 | `guide.pitch_soft.term1` | 권장 규칙 | 기능 판 › soft 소개 카드 › 카드를 펼칠 때 | shared/text/guide.js:114 | (grep 0건) |
 | `guide.pitch_soft.term2` | 세기 | 기능 판 › soft 소개 카드 › 카드를 펼칠 때 | shared/text/guide.js:115 | (grep 0건) |
@@ -176,7 +176,7 @@
 | `guide.feature_import.why` | 담임들이 낸 {낱말:교과} 배정 파일을 시수표에 옮겨 적지 않게 해요 | 기능 판 › import 스위치 줄 › 이름과 한 줄 설명을 보일 때 | shared/text/guide.js:232 | (grep 0건) |
 | `guide.feature_gen.name` | 자동 생성 | 기능 판 › gen 스위치 줄 › 이름과 한 줄 설명을 보일 때 | shared/text/guide.js:236 | (grep 0건) |
 | `guide.feature_gen.why` | 몇 분 만에 시간표 후보 여러 개를 받아 골라 고쳐요 | 기능 판 › gen 스위치 줄 › 이름과 한 줄 설명을 보일 때 | shared/text/guide.js:237 | (grep 0건) |
-| `guide.feature_pins.name` | 고정·금지 | 기능 판 › pins 스위치 줄 › 이름과 한 줄 설명을 보일 때 | shared/text/guide.js:241 | (grep 0건) |
+| `guide.feature_pins.name` | 고정·금지·피하기 | 기능 판 › pins 스위치 줄 › 이름과 한 줄 설명을 보일 때 | shared/text/guide.js:241 | (grep 0건) |
 | `guide.feature_pins.why` | 「이 수업은 이 칸」「이 선생님은 이 칸 금지」를 자동 생성에 알려 줘요 | 기능 판 › pins 스위치 줄 › 이름과 한 줄 설명을 보일 때 | shared/text/guide.js:242 | (grep 0건) |
 | `guide.feature_soft.name` | 생성 설정 | 기능 판 › soft 스위치 줄 › 이름과 한 줄 설명을 보일 때 | shared/text/guide.js:246 | (grep 0건) |
 | `guide.feature_soft.why` | 권장 규칙의 우선순위·세부값·교사 티어를 학교 취향대로 정해요 | 기능 판 › soft 스위치 줄 › 이름과 한 줄 설명을 보일 때 | shared/text/guide.js:247 | (grep 0건) |
@@ -197,7 +197,7 @@
 | `guide.data_loads.unit` | 줄 | 기능 판 › loads 끔 안내 › 남는 자료를 알릴 때 | shared/text/guide.js:286 | shared/features.js:80 |
 | `guide.data_loads.where` | 「학교 자료 → 시수표」 | 기능 판 › loads 끔 안내 › 남는 자료를 알릴 때 | shared/text/guide.js:287 | shared/features.js:80 |
 | `guide.data_pins.unit` | 칸 | 기능 판 › pins 끔 안내 › 남는 자료를 알릴 때 | shared/text/guide.js:291 | shared/features.js:81 |
-| `guide.data_pins.where` | 「학교 자료 → 고정·금지」 | 기능 판 › pins 끔 안내 › 남는 자료를 알릴 때 | shared/text/guide.js:292 | shared/features.js:81 |
+| `guide.data_pins.where` | 「학교 자료 → 고정·금지·피하기」 | 기능 판 › pins 끔 안내 › 남는 자료를 알릴 때 | shared/text/guide.js:292 | shared/features.js:81 |
 | `guide.data_sub.unit` | 건 | 기능 판 › sub 끔 안내 › 남는 자료를 알릴 때 | shared/text/guide.js:296 | shared/features.js:82 |
 | `guide.data_sub.where` | 「{낱말:보결}」 | 기능 판 › sub 끔 안내 › 남는 자료를 알릴 때 | shared/text/guide.js:297 | shared/features.js:82 |
 | `guide.data_rooms.unit` | 개 | 기능 판 › rooms 끔 안내 › 남는 자료를 알릴 때 | shared/text/guide.js:301 | shared/features.js:83 |
@@ -216,7 +216,7 @@
 | `guide.help_gen.title` | 자동 생성 — 시수표를 넣었으면 시안을 만들어요 | 도움말 창 › 화면별 소개 › 자동 생성을 골랐을 때(화면 위에서 걷은 소개 글을 여기서 읽어요) | shared/text/guide.js:323 | web/src/grid/Guide.jsx:104 |
 | `guide.welcome.s1` | 학교 자료 › 시수표 — 한 장 올리면 반·선생님·{낱말:교과}(이/가) 같이 들어가요 | 처음 안내 › 환영 창 목록 › 켜진 기능만 | shared/text/guide.js:327 | shared/feature-guide.js:48 |
 | `guide.welcome.s2` | 자동 생성 — 시안을 만들어요 | 처음 안내 › 환영 창 목록 › 켜진 기능만 | shared/text/guide.js:328 | shared/feature-guide.js:49 |
-| `guide.welcome.s3` | 필요하면 — 명단(선생님 계정)·고정·금지를 더 넣어요 | 처음 안내 › 환영 창 목록 › 켜진 기능만 | shared/text/guide.js:329 | shared/feature-guide.js:50 |
+| `guide.welcome.s3` | 필요하면 — 명단(선생님 계정)·고정·금지·피하기를 더 넣어요 | 처음 안내 › 환영 창 목록 › 켜진 기능만 | shared/text/guide.js:329 | shared/feature-guide.js:50 |
 | `guide.welcome.s4` | 시간표 격자 — 시안을 손보고 확정해요 | 처음 안내 › 환영 창 목록 › 켜진 기능만 | shared/text/guide.js:330 | shared/feature-guide.js:51 |
 | `guide.walk_1.title` | 1단계 · 칸에 {낱말:교과} 써서 인쇄하기 | 처음 안내 › 따라 하기 1단계 › 그 단계를 펼칠 때 | shared/text/guide.js:334 | (grep 0건) |
 | `guide.walk_1.step1` | 시간표 격자에서 「빠른 시작」 카드에 반 수와 교시 수만 넣으면 빈 시간표가 생겨요. | 처음 안내 › 따라 하기 1단계 › 그 단계를 펼칠 때 | shared/text/guide.js:335 | (grep 0건) |
@@ -229,7 +229,7 @@
 | `guide.walk_3.title` | 3단계 · 자동 생성과 고정 | 처음 안내 › 따라 하기 3단계 › 그 단계를 펼칠 때 | shared/text/guide.js:348 | (grep 0건) |
 | `guide.walk_3.step1` | 자동 생성에서 후보 수를 3으로 두고 눌러 후보를 받아요. | 처음 안내 › 따라 하기 3단계 › 그 단계를 펼칠 때 | shared/text/guide.js:349 | (grep 0건) |
 | `guide.walk_3.step2` | 마음에 드는 후보를 시안으로 저장해요. | 처음 안내 › 따라 하기 3단계 › 그 단계를 펼칠 때 | shared/text/guide.js:350 | (grep 0건) |
-| `guide.walk_3.step3` | 학교 자료의 「고정·금지」 탭에서 체육 한 시간을 「수요일 4교시 고정」으로 걸고 다시 돌려 봐요. | 처음 안내 › 따라 하기 3단계 › 그 단계를 펼칠 때 | shared/text/guide.js:351 | (grep 0건) |
+| `guide.walk_3.step3` | 학교 자료의 「고정·금지·피하기」 탭에서 체육 한 시간을 「수요일 4교시 고정」으로 걸고 다시 돌려 봐요. | 처음 안내 › 따라 하기 3단계 › 그 단계를 펼칠 때 | shared/text/guide.js:351 | (grep 0건) |
 | `guide.walk_4.title` | 4단계 · 우리 학교 취향 맞추기 | 처음 안내 › 따라 하기 4단계 › 그 단계를 펼칠 때 | shared/text/guide.js:355 | (grep 0건) |
 | `guide.walk_4.step1` | 생성 설정에서 「연속 수업 한도」를 하나 낮추고 다시 돌려 달라진 점을 봐요. | 처음 안내 › 따라 하기 4단계 › 그 단계를 펼칠 때 | shared/text/guide.js:356 | (grep 0건) |
 | `guide.walk_4.step2` | 학교 자료의 「규칙 수위」 탭에서 규칙 하나를 「끔」으로 바꾸고 시간표 격자 표시를 봐요. | 처음 안내 › 따라 하기 4단계 › 그 단계를 펼칠 때 | shared/text/guide.js:357 | (grep 0건) |

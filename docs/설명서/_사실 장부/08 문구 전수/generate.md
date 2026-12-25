@@ -28,7 +28,7 @@
 | `generate.hard_rule.teacher_meal` | 전담 선생님 식사용 빈 칸 하루 하나 이상 | 시간표 만들기 › 필수 규칙 12 이름(gen/core.js HARD_RULES) › 생성기가 지키는 규칙 목록 | shared/text/generate.js:33 | web/src/gen/core.js:21 |
 | `generate.hard_rule.teacher_unavail` | 선생님 불가 시간(교시 기준) | 시간표 만들기 › 필수 규칙 12 이름(gen/core.js HARD_RULES) › 생성기가 지키는 규칙 목록 | shared/text/generate.js:34 | web/src/gen/core.js:22 |
 | `generate.hard_rule.room_unavail` | {낱말:특별실} 불가 시간(시각 칸 기준) | 시간표 만들기 › 필수 규칙 12 이름(gen/core.js HARD_RULES) › 생성기가 지키는 규칙 목록 | shared/text/generate.js:35 | web/src/gen/core.js:23 |
-| `generate.hard_rule.class_pin` | 반 고정·금지 칸에 다른 수업 안 넣기 | 시간표 만들기 › 필수 규칙 12 이름(gen/core.js HARD_RULES) › 생성기가 지키는 규칙 목록 | shared/text/generate.js:36 | web/src/gen/core.js:24 |
+| `generate.hard_rule.class_pin` | 반 고정·금지·피하기 칸에 다른 수업 안 넣기 | 시간표 만들기 › 필수 규칙 12 이름(gen/core.js HARD_RULES) › 생성기가 지키는 규칙 목록 | shared/text/generate.js:36 | web/src/gen/core.js:24 |
 | `generate.hard_rule.block_same_day` | 연강은 같은 날 붙여서 · 점심을 넘지 않게 | 시간표 만들기 › 필수 규칙 12 이름(gen/core.js HARD_RULES) › 생성기가 지키는 규칙 목록 | shared/text/generate.js:37 | web/src/gen/core.js:25 |
 | `generate.hard_rule.round_robin` | 진도 맞춤(라운드로빈) — 순위로 센다 | 시간표 만들기 › 필수 규칙 12 이름(gen/core.js HARD_RULES) › 생성기가 지키는 규칙 목록 | shared/text/generate.js:38 | web/src/gen/core.js:26 |
 | `generate.partial.need_org_term` | 학교·학기가 필요해요 | 시간표 만들기 › 중간 결과 저장(gen/store.js) › 기관·학기 없이 키를 만들려 할 때 오류 | shared/text/generate.js:42 | web/src/gen/store.js:9 |
@@ -43,10 +43,10 @@
 | `generate.gen_opt.meal_desc` | 전담 선생님이 점심때 쉴 칸을 꼭 비워 둬요. 끄면 그 칸에도 수업이 들어갈 수 있어요. | 시간표 만들기 › 자동 생성 옵션 줄(후보 수·후보당 초·식사 빈 칸) › 늘 · 식사 빈 칸을 끈 때 | shared/text/generate.js:60 | web/src/generate/AutoGen.jsx:187 |
 | `generate.gen_opt.meal_off` | 식사 빈 칸을 필수에서 뺐어요. 대신 권장 점수의 「선생님 점심시간 확보」가 세어 줘요. | 시간표 만들기 › 자동 생성 옵션 줄(후보 수·후보당 초·식사 빈 칸) › 늘 · 식사 빈 칸을 끈 때 | shared/text/generate.js:61 | web/src/generate/AutoGen.jsx:180 |
 | `generate.gen_relax.rough` | 규칙 없이 대강 만들기 | 시간표 만들기 › 자동 생성 옵션 줄 아래 › 「규칙 없이 대강 만들기」 단추 · 접힌 「이번 생성에 쓸 것」 · 규칙을 끄고 만든 결과 줄 | shared/text/generate.js:65 | web/src/generate/AutoGen.jsx:191 |
-| `generate.gen_relax.rough_desc` | 고정·금지, 권장 규칙, {낱말:특별실} 규칙, 식사 간격을 빼고 한 번 만들어요. 겹침·시수 같은 필수는 그대로예요. 저장된 설정은 안 바뀌어요. | 시간표 만들기 › 자동 생성 옵션 줄 아래 › 「규칙 없이 대강 만들기」 단추 · 접힌 「이번 생성에 쓸 것」 · 규칙을 끄고 만든 결과 줄 | shared/text/generate.js:66 | web/src/generate/AutoGen.jsx:199 |
+| `generate.gen_relax.rough_desc` | 고정·금지·피하기, 권장 규칙, {낱말:특별실} 규칙, 식사 간격을 빼고 한 번 만들어요. 겹침·시수 같은 필수는 그대로예요. 저장된 설정은 안 바뀌어요. | 시간표 만들기 › 자동 생성 옵션 줄 아래 › 「규칙 없이 대강 만들기」 단추 · 접힌 「이번 생성에 쓸 것」 · 규칙을 끄고 만든 결과 줄 | shared/text/generate.js:66 | web/src/generate/AutoGen.jsx:199 |
 | `generate.gen_relax.open` | 이번 생성에 쓸 것 | 시간표 만들기 › 자동 생성 옵션 줄 아래 › 「규칙 없이 대강 만들기」 단추 · 접힌 「이번 생성에 쓸 것」 · 규칙을 끄고 만든 결과 줄 | shared/text/generate.js:67 | web/src/generate/AutoGen.jsx:196 |
 | `generate.gen_relax.hint` | 이번 한 번만 적용돼요. 다음에 열면 다시 전부 켜져 있어요. | 시간표 만들기 › 자동 생성 옵션 줄 아래 › 「규칙 없이 대강 만들기」 단추 · 접힌 「이번 생성에 쓸 것」 · 규칙을 끄고 만든 결과 줄 | shared/text/generate.js:68 | web/src/generate/AutoGen.jsx:201 |
-| `generate.gen_relax.pins` | 고정·금지 | 시간표 만들기 › 자동 생성 옵션 줄 아래 › 「규칙 없이 대강 만들기」 단추 · 접힌 「이번 생성에 쓸 것」 · 규칙을 끄고 만든 결과 줄 | shared/text/generate.js:69 | (grep 0건) |
+| `generate.gen_relax.pins` | 고정·금지·피하기 | 시간표 만들기 › 자동 생성 옵션 줄 아래 › 「규칙 없이 대강 만들기」 단추 · 접힌 「이번 생성에 쓸 것」 · 규칙을 끄고 만든 결과 줄 | shared/text/generate.js:69 | (grep 0건) |
 | `generate.gen_relax.soft` | 권장 규칙 | 시간표 만들기 › 자동 생성 옵션 줄 아래 › 「규칙 없이 대강 만들기」 단추 · 접힌 「이번 생성에 쓸 것」 · 규칙을 끄고 만든 결과 줄 | shared/text/generate.js:70 | (grep 0건) |
 | `generate.gen_relax.rooms` | {낱말:특별실} 규칙 | 시간표 만들기 › 자동 생성 옵션 줄 아래 › 「규칙 없이 대강 만들기」 단추 · 접힌 「이번 생성에 쓸 것」 · 규칙을 끄고 만든 결과 줄 | shared/text/generate.js:71 | (grep 0건) |
 | `generate.gen_relax.meal` | 식사 간격 | 시간표 만들기 › 자동 생성 옵션 줄 아래 › 「규칙 없이 대강 만들기」 단추 · 접힌 「이번 생성에 쓸 것」 · 규칙을 끄고 만든 결과 줄 | shared/text/generate.js:72 | (grep 0건) |

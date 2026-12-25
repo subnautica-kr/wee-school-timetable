@@ -258,10 +258,10 @@
 
 | 방법 | 전체 경로 | 권한 | 뜻 | 근거 |
 |---|---|---|---|---|
-| GET | `/api/orgs/:orgId/pins` | `requireOrgAction('timetable.view')` | 고정·금지 목록 — timetable.edit 없으면 내 교사 칸 것만(pins.js:92-93) | pins.js:88 |
-| POST | `/api/orgs/:orgId/pins` | `requireOrgAction('timetable.edit')` | 고정·금지 하나 넣기 | pins.js:102 |
-| POST | `/api/orgs/:orgId/pins/bulk` | `requireOrgAction('timetable.edit')` | 고정·금지·풀기 여러 칸 한 번에(되돌리기 묶음) | pins.js:124 |
-| DELETE | `/api/orgs/:orgId/pins/:id` | `requireOrgAction('timetable.edit')` | 고정·금지 지우기(표시만) | pins.js:160 |
+| GET | `/api/orgs/:orgId/pins` | `requireOrgAction('timetable.view')` | 고정·금지·피하기 목록 — timetable.edit 없으면 내 교사 칸 것만(pins.js:92-93) | pins.js:88 |
+| POST | `/api/orgs/:orgId/pins` | `requireOrgAction('timetable.edit')` | 고정·금지·피하기 하나 넣기 | pins.js:102 |
+| POST | `/api/orgs/:orgId/pins/bulk` | `requireOrgAction('timetable.edit')` | 고정·금지·피하기·풀기 여러 칸 한 번에(되돌리기 묶음) | pins.js:124 |
+| DELETE | `/api/orgs/:orgId/pins/:id` | `requireOrgAction('timetable.edit')` | 고정·금지·피하기 지우기(표시만) | pins.js:160 |
 
 ### roster.js — 32줄 · 접두사 `/api/orgs/:orgId/roster` · 마운트 app.js:156
 
@@ -315,7 +315,7 @@
 | GET | `/api/orgs/:orgId/terms` | `view` = requireOrgAction('timetable.view') | 학기 목록(보관 포함) | school.js:177 |
 | GET | `/api/orgs/:orgId/terms/:termId/overview` | `view` = requireOrgAction('timetable.view') | 보관 학기 개요(읽기 전용) | school.js:180 |
 | POST | `/api/orgs/:orgId/terms/new-semester` | `manage` = requireOrgAction('school.manage') | 새 학기 시작 — 지난 학기 보관 · confirm 없이는 409 | school.js:195 |
-| POST | `/api/orgs/:orgId/terms/import-previous` | `manage` = requireOrgAction('school.manage') | 지난 학기 반·시수표·고정금지 가져오기(없는 것만) | school.js:223 |
+| POST | `/api/orgs/:orgId/terms/import-previous` | `manage` = requireOrgAction('school.manage') | 지난 학기 반·시수표·고정·금지·피하기 가져오기(없는 것만) | school.js:223 |
 | POST | `/api/orgs/:orgId/quick-start` | `manage` = requireOrgAction('school.manage') | 빠른 시작(학기·반·교시·빈 시안) — 반이 있으면 409 | school.js:238 |
 | GET | `/api/orgs/:orgId/school/periods` | `view` = requireOrgAction('timetable.view') | 학년별 교시·점심 읽기 | school.js:275 |
 | PUT | `/api/orgs/:orgId/school/periods` | `manage` = requireOrgAction('school.manage') | 학년별 교시·점심 저장 | school.js:279 |

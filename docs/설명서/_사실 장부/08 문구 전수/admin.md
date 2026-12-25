@@ -258,7 +258,7 @@
 | `admin.limit_label.roster_rows` | 명단 줄 수 | 학교 기본·명단·시수표 저장 › 노란 경고 줄 앞 항목 이름 › 평소보다 큰 값을 알릴 때 | shared/text/admin.js:308 | (grep 0건) |
 | `admin.cascade_rel.load_row` | 시수 줄 | 기관 관리 › 지우기 미리보기·지운 것 보관함 › 딸려 가는 것을 셀 때 | shared/text/admin.js:312 | server/cascade.js:26 · server/cascade.js:46 · server/cascade.js:67 외 1 |
 | `admin.cascade_rel.cell` | 시간표 칸 | 기관 관리 › 지우기 미리보기·지운 것 보관함 › 딸려 가는 것을 셀 때 | shared/text/admin.js:313 | server/cascade.js:27 · server/cascade.js:61 · server/cascade.js:66 외 1 |
-| `admin.cascade_rel.pin` | 고정·금지 칸 | 기관 관리 › 지우기 미리보기·지운 것 보관함 › 딸려 가는 것을 셀 때 | shared/text/admin.js:314 | server/cascade.js:28 · server/cascade.js:38 · server/cascade.js:55 외 2 |
+| `admin.cascade_rel.pin` | 고정·금지·피하기 칸 | 기관 관리 › 지우기 미리보기·지운 것 보관함 › 딸려 가는 것을 셀 때 | shared/text/admin.js:314 | server/cascade.js:28 · server/cascade.js:38 · server/cascade.js:55 외 2 |
 | `admin.cascade_rel.substitute` | {낱말:보결} | 기관 관리 › 지우기 미리보기·지운 것 보관함 › 딸려 가는 것을 셀 때 | shared/text/admin.js:315 | server/cascade.js:29 · server/cascade.js:69 |
 | `admin.cascade_rel.booking` | {낱말:특별실} 예약 | 기관 관리 › 지우기 미리보기·지운 것 보관함 › 딸려 가는 것을 셀 때 | shared/text/admin.js:316 | server/cascade.js:30 |
 | `admin.cascade_rel.load_teacher` | 시수 줄의 선생님(줄은 남김) | 기관 관리 › 지우기 미리보기·지운 것 보관함 › 딸려 가는 것을 셀 때 | shared/text/admin.js:317 | server/cascade.js:33 |
