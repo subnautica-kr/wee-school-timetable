@@ -12,7 +12,8 @@ import { t } from '../../shared/text/index.js';
 import { notify } from '../notify.js';
 import { withOrgWords } from '../words.js';
 import { fail } from '../fail.js';
-import { ROLE, ORG_STATUS, ORG_KIND, MEMBER_STATUS, DELETED_LOGIN_MARK } from '../../shared/codes.js';
+import { ROLE, ORG_STATUS, ORG_KIND, MEMBER_STATUS, DELETED_LOGIN_MARK, TRANSFER_STATUS } from '../../shared/codes.js';
+import { LINK_REQUEST_STATUS } from '../link.js';
 
 // 시스템 관리자(상위 기관) — 기관 관리 넷뿐: 기관 등록 · 기관 상태 · 첫 관리자 만들기 · 관리자 비밀번호 초기화.
 // 기관 안 데이터(시간표·보결·근태·명단)는 못 본다. 명단·시간표 경로는 하나도 없고,
@@ -34,6 +35,15 @@ const confirmBody = z.object({ confirm: z.string() });
 // 지우는 기관에만 속한 계정(다른 살아 있는 기관 소속이 없는 사람). 나머지는 겸임 계정
 const SOLE_USERS = `SELECT m.user_id FROM membership m WHERE m.org_id = $1 AND m.deleted_at IS NULL
    AND NOT EXISTS (SELECT 1 FROM membership o JOIN org oo ON oo.id = o.org_id AND oo.deleted_at IS NULL WHERE o.user_id = m.user_id AND o.org_id <> $1 AND o.deleted_at IS NULL)`;
+
+// T-1682 지운 기관의 열린 건을 같은 거래 안에서 닫는다 — 초대 코드(revoked_at) · 연결 안 된 계정(resolved_at, 승인 대기·연결 해제 둘 다)
+// · 전출 요청(보내는·받는 쪽 어느 쪽이든 expired) · 연결 요청(void). 표마다 닫는 칸이 다르다. 기관을 되살리는 길은 없고, 되살려도 다시 열지 않는다.
+async function closeOrgOpenItems(c, orgId) {
+  await c.query(`UPDATE invite_code SET revoked_at = now() WHERE org_id = $1 AND used_at IS NULL AND revoked_at IS NULL`, [orgId]);
+  await c.query(`UPDATE unlinked_account SET resolved_at = now() WHERE org_id = $1 AND resolved_at IS NULL`, [orgId]);
+  await c.query(`UPDATE transfer_request SET status = $2, decided_at = now() WHERE (from_org = $1 OR to_org = $1) AND status = $3`, [orgId, TRANSFER_STATUS.EXPIRED, TRANSFER_STATUS.WAITING]);
+  await c.query(`UPDATE link_request SET status = $2, decided_at = now() WHERE org_id = $1 AND status = $3`, [orgId, LINK_REQUEST_STATUS.VOID, LINK_REQUEST_STATUS.OPEN]);
+}
 
 // 계정 표시 삭제 — 로그인 ID 는 다시 쓸 수 있게 뒤에 번호를 붙여 비킨다. 소속·세션도 같이 정리.
 async function dropUsers(c, ids) {
@@ -236,6 +246,7 @@ export function adminRouter(pool) {
         await dropUsers(c, sole);
         await c.query(`UPDATE membership SET deleted_at = now() WHERE org_id = $1 AND deleted_at IS NULL`, [org.id]); // 겸임 계정은 소속만
         for (const table of ORG_DATA) await c.query(`UPDATE ${table} SET deleted_at = now() WHERE org_id = $1 AND deleted_at IS NULL`, [org.id]);
+        await closeOrgOpenItems(c, org.id);
         await c.query(`UPDATE org SET deleted_at = now() WHERE id = $1`, [org.id]);
         await killOrgSessions(c, org.id);
         await audit(c, { ...who(req), action: 'org.delete', table: 'org', rowId: org.id, before: { name: org.name, status: org.status }, after: { accounts: sole.length } });
