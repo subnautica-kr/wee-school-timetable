@@ -82,6 +82,7 @@ test('알림 길목 — DB', { skip: !HAS_DB && 'DB 없음' }, async (t) => {
         const a = f.client(); await a.login('adminA');
         const d = (await a.call('GET', '/api/notifications')).json;
         assert.deepEqual(d.todos.map((x) => [x.kind, x.count]), [['signup', 1], ['transfer', 1]]);
+        assert.deepEqual(d.todos.map((x) => x.tab), ['approve', 'approve'], '가입·전출 카드는 둘 다 가입 승인 탭에 있다');
         assert.match(d.todos[0].text, /1건/);
         assert.equal(d.badge, 2, '배지는 할 일(가입 승인·전출)만 — 안내성 소식 t1323 은 숫자에서 뺀다(T-1409w)');
         const act = (await notify(pool, { orgId: f.orgA, kind: 'roster_vacated', text: `${tag}-빈자리`, link: 'tab:school:vacant' })).id; made.push(act);

@@ -40,7 +40,7 @@ export function notificationsRouter(pool) {
         const move = (await pool.query(
           `SELECT count(*)::int AS n FROM transfer_request WHERE from_org = $1 AND status = 'waiting' AND (expires_at IS NULL OR expires_at > now())`, [org])).rows[0].n;
         if (signup) todos.push({ kind: 'signup', count: signup, text: t('notify.todo.signup', { 건수: signup }), tab: 'approve' });
-        if (move) todos.push({ kind: 'transfer', count: move, text: t('notify.todo.transfer', { 건수: move }), tab: 'roster' });
+        if (move) todos.push({ kind: 'transfer', count: move, text: t('notify.todo.transfer', { 건수: move }), tab: 'approve' });
       }
       res.json({
         badge: badgeCount(unreadByKind, todos), unread, todos, // 배지는 「내가 할 일」만 — 안내성 소식은 목록에만(T-1409w)
