@@ -17,7 +17,8 @@ export default function Transfers({ orgId, onCount, onChanged }) {
   const [data, setData] = useState(null); // { received, autoApprove }
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [busyId, setBusyId] = useState(null); // 처리 중인 카드 id(자동 승인은 'auto') — 그 줄 단추만 잠근다
+  const [autoAsk, setAutoAsk] = useState(false); // 「자동 승인 켜기」 되묻기
   const [ask, setAsk] = useState(null); // 마지막 기관 관리자 되묻기 — { x, text }(런11-라 · 막지 않고 한 번 묻는다)
 
   const load = async () => {
@@ -29,7 +30,7 @@ export default function Transfers({ orgId, onCount, onChanged }) {
   useEffect(() => { load(); }, [orgId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const act = async (x, what, force = false) => {
-    setErr(''); setMsg(''); setBusy(true);
+    setErr(''); setMsg(''); setBusyId(x.id);
     try {
       await api('POST', `${base}/${x.id}/${what}`, force ? { force: true } : undefined);
       setMsg(what === 'approve' ? t('roster.transfer.approved_done', doneV(x)) : t('roster.transfer.rejected_done', nameV(x)));
@@ -38,11 +39,11 @@ export default function Transfers({ orgId, onCount, onChanged }) {
     } catch (e) {
       if (what === 'approve' && !force && e.body?.lastAdmin) { setAsk({ x, text: e.message }); return; }
       setErr(e.message); await load();
-    } finally { setBusy(false); }
+    } finally { setBusyId(null); }
   };
   const auto = async () => {
-    setErr(''); setBusy(true);
-    try { await api('PUT', `${base}/auto-approve`, { on: true }); setMsg(`${t('roster.transfer.auto_on')} ${t('roster.transfer.auto_safe')}`); await load(); } catch (e) { setErr(e.message); } finally { setBusy(false); }
+    setErr(''); setBusyId('auto');
+    try { await api('PUT', `${base}/auto-approve`, { on: true }); setMsg(`${t('roster.transfer.auto_on')} ${t('roster.transfer.auto_safe')}`); await load(); } catch (e) { setErr(e.message); } finally { setBusyId(null); }
   };
 
   if (!data) return err ? <Alert color="red">{err}</Alert> : null;
@@ -59,15 +60,24 @@ export default function Transfers({ orgId, onCount, onChanged }) {
             <Text size="xs" c="dimmed">{t('roster.transfer.since', dateV(x.createdAt))}{x.stale && <Badge ml="xs" size="sm" color="orange" variant="light" data-testid="transfer-stale">{t('roster.transfer.stale')}</Badge>}</Text>
             {data.autoApprove && <Text size="xs" c="dimmed" data-testid="transfer-held">{t('roster.transfer.held_note')}</Text>}
             <Group justify="space-between">
-              {data.autoApprove ? <span /> : <Anchor component="button" type="button" size="xs" disabled={busy} onClick={auto}>{t('roster.transfer.auto_link')}</Anchor>}
+              {data.autoApprove ? <span /> : <Anchor component="button" type="button" size="xs" disabled={busyId === x.id || busyId === 'auto'} onClick={() => setAutoAsk(true)}>{t('roster.transfer.auto_link')}</Anchor>}
               <Group gap="xs">
-                <Button size="xs" variant="default" disabled={busy} onClick={() => act(x, 'reject')}>{t('roster.transfer.reject')}</Button>
-                <Button size="xs" loading={busy} onClick={() => act(x, 'approve')}>{t('roster.transfer.approve')}</Button>
+                <Button size="xs" variant="default" disabled={busyId === x.id || busyId === 'auto'} onClick={() => act(x, 'reject')}>{t('roster.transfer.reject')}</Button>
+                <Button size="xs" loading={busyId === x.id} disabled={busyId === 'auto'} onClick={() => act(x, 'approve')}>{t('roster.transfer.approve')}</Button>
               </Group>
             </Group>
           </Stack>
         </Paper>
       ))}
+      <Modal opened={autoAsk} onClose={() => setAutoAsk(false)} title={t('roster.transfer.auto_ask_title')} centered>
+        <Stack data-testid="transfer-auto-ask">
+          <Text size="sm">{t('roster.transfer.auto_ask_body')}</Text>
+          <Group justify="flex-end" wrap="wrap">
+            <Button variant="default" onClick={() => setAutoAsk(false)}>{t('roster.transfer.auto_ask_no')}</Button>
+            <Button onClick={() => { setAutoAsk(false); auto(); }}>{t('roster.transfer.auto_ask_yes')}</Button>
+          </Group>
+        </Stack>
+      </Modal>
       <Modal opened={!!ask} onClose={() => setAsk(null)} title={t('roster.last_admin.title')} centered>
         {ask && (
           <Stack data-testid="transfer-last-admin">
