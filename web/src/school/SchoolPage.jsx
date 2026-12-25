@@ -26,6 +26,7 @@ import { useRoute } from '../tabRoute.js';
 import { loadsOfClass } from '../grid/unplaced.js';
 import LoadsFilter from './LoadsFilter.jsx';
 import { ruleRoomName } from './roomRuleInput.js';
+import { runLoad } from './loadRun.js';
 import { t, 값이름 as valueName } from '../../../shared/text/index.js'; // 문구-예외: 함수 이름
 import { ROLE, PIN_TARGET, PIN_KIND } from '../../../shared/codes.js';
 const termStatus = (tm) => valueName('term.status', tm.status);
@@ -36,7 +37,7 @@ const PIN = { TEACHER: PIN_TARGET.TEACHER, CLASS: PIN_TARGET.CLASS, ROOM: PIN_TA
 function useLoad(path) {
   const [data, setData] = useState(null);
   const [err, setErr] = useState('');
-  const reload = () => api('GET', path).then(setData).catch((e) => setErr(e.message));
+  const reload = () => runLoad(() => api('GET', path), setData, setErr);
   useEffect(() => { reload(); }, [path]); // eslint-disable-line
   return [data, reload, err];
 }
@@ -120,7 +121,7 @@ const Err = ({ e }) => (e ? <Alert color="red">{e}</Alert> : null);
 
 // 교과 — 기본 14 는 프리셋일 뿐. 기관이 추가·이름·줄임말 고치기·숨김(되살리기)·프리셋 다시 불러오기(없는 것만)
 function Subjects({ P, admin }) {
-  const [rows, reload] = useLoad(`${P}/subjects?hidden=1`);
+  const [rows, reload, loadErr] = useLoad(`${P}/subjects?hidden=1`);
   const [nw, setNw] = useState({ name: '', short_name: '' });
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
@@ -132,7 +133,7 @@ function Subjects({ P, admin }) {
   return (
     <Stack>
       {delBox}
-      <Err e={error} />
+      <Err e={error || loadErr} />
       <Text fw={600}>{t('school.subjects.title', { 개수: shown.length })}</Text>
       {!admin && <Text size="sm">{shown.map((s) => s.name).join(' · ')}</Text>}
       {admin && (
@@ -172,7 +173,7 @@ function Subjects({ P, admin }) {
 
 // 새 학기 시작(되돌릴 수 없음 — 한 번 더 묻는다) · 보관 학기 보기(읽기 전용)
 function Semester({ P, admin, term, classes, onDone }) {
-  const [terms] = useLoad(`${P}/terms`);
+  const [terms, , termsErr] = useLoad(`${P}/terms`);
   const [ov, setOv] = useState(null);
   const [err, setErr] = useState('');
   const [ask, confirmBox] = useConfirm();
@@ -208,8 +209,8 @@ function Semester({ P, admin, term, classes, onDone }) {
 
 // 반 표 — 반마다 담임 고르기(선택 항목). 담당 구분 「담임」인 분을 위에, 나머지 분도 아래에 둔다(작은 학교는 교감·전담이 담임을 겸한다).
 // 한 분이 두 반 이상이어도 막지 않고 노란 알림만. 붙일 때 그 반 시수표에 교사 빈 줄이 있으면 담임으로 채울지 묻는다.
-function ClassTable({ P, admin, classes, reload, setError }) {
-  const [people] = useLoad(`${P}/specialists`);
+function ClassTable({ P, admin, classes, reload, setError, loadErr }) {
+  const [people, , peopleErr] = useLoad(`${P}/specialists`);
   const [ask, box] = useConfirm();
   const [del, delBox] = useDelete();
   const list = classes || [];
@@ -238,7 +239,8 @@ function ClassTable({ P, admin, classes, reload, setError }) {
     <Stack gap="xs">
       {box}{delBox}
       {dup.map(([mid, v]) => <Alert key={mid} color="yellow">{t('school.class_table.dup_alert', { 이름: nameOf(Number(mid)) ?? t('school.class_table.someone'), 반목록: v.join('·') })}</Alert>)}
-      {list.length === 0 ? <Text size="sm">{t('school.class_table.none')}</Text> : (
+      {(loadErr || peopleErr) && <Err e={loadErr || peopleErr} />}
+      {list.length === 0 ? (loadErr ? null : <Text size="sm">{t('school.class_table.none')}</Text>) : (
         <Table w="auto"><Table.Tbody>
           {list.map((c) => (
             <Table.Tr key={c.id}>
@@ -255,8 +257,8 @@ function ClassTable({ P, admin, classes, reload, setError }) {
 
 function Basics({ P, admin, seed }) {
   const org = useOrgConfig(P); // 기관 설정: 학기 시작 달·상한(넘으면 경고만 — 입력은 막지 않음)
-  const [term, reloadTerm] = useLoad(`${P}/term`);
-  const [classes, reloadClasses] = useLoad(`${P}/classrooms`);
+  const [term, reloadTerm, termErr] = useLoad(`${P}/term`);
+  const [classes, reloadClasses, classesErr] = useLoad(`${P}/classrooms`);
   const reloadC = () => { schoolStatusStore.refresh(P); return reloadClasses(); }; // 반 수가 바뀌면 한 줄 상태도 새로
   const [cfg, reloadCfg, cfgErr] = useLoad(`${P}/school/periods`);
   const [del, delBox] = useDelete();
@@ -284,11 +286,11 @@ function Basics({ P, admin, seed }) {
   return (
     <Stack>
       <Err e={error} />
-      <Err e={cfgErr} />
+      <Err e={cfgErr || termErr} />
       {term && <Text size="sm" c="dimmed">{t('school.basics.term_line', { 년: term.year, 학기: term.semester, 달: org.semesterStarts.join('·') })}</Text>}
       <Semester P={P} admin={admin} term={term} classes={classes} onDone={() => { reloadTerm(); reloadC(); }} />
       <Text fw={600}>{t('school.basics.class_title')}</Text>
-      <ClassTable P={P} admin={admin} classes={classes} reload={reloadC} setError={setError} />
+      <ClassTable P={P} admin={admin} classes={classes} reload={reloadC} setError={setError} loadErr={classesErr} />
       {admin && (
         <Group>
           <NumberInput label={t('school.basics.grade_label')} description={t('school.basics.org_limit', { 값: org.limits.grades })} min={1} value={grade} onChange={setGrade} w={80} />
@@ -322,7 +324,9 @@ function Basics({ P, admin, seed }) {
 
 function Specialists({ P, admin }) {
   const cfg = useOrgConfig(P);
-  const [rows, reload, err] = useLoad(`${P}/specialists`);
+  const [rows, reload, loadErr] = useLoad(`${P}/specialists`);
+  const [saveErr, setSaveErr] = useState('');
+  const err = saveErr || loadErr;
   return (
     <Stack>
       <Err e={err} />
@@ -332,7 +336,7 @@ function Specialists({ P, admin }) {
             <Table.Td>{r.name}</Table.Td>
             <Table.Td>
               <Switch disabled={!admin} label={t('school.basics.specialist_switch')} checked={!!r.duty && r.duty !== DUTY.HOME}
-                onChange={(e) => api('PATCH', `${P}/specialists/${r.membership_id}`, { duty: e.currentTarget.checked ? (cfg.duties.find((d) => d !== DUTY.HOME) ?? DUTY.SPEC) : DUTY.HOME }).then(reload)} />
+                onChange={(e) => api('PATCH', `${P}/specialists/${r.membership_id}`, { duty: e.currentTarget.checked ? (cfg.duties.find((d) => d !== DUTY.HOME) ?? DUTY.SPEC) : DUTY.HOME }).then(() => { setSaveErr(''); return reload(); }).catch((e) => setSaveErr(e.message))} />
             </Table.Td>
           </Table.Tr>
         ))}
@@ -395,11 +399,12 @@ function Loads({ P, admin, focus, classId, onAllClasses }) {
   const org = useOrgConfig(P);
   const [d, reloadLoads, err] = useLoad(`${P}/loads`);
   const reload = () => { schoolStatusStore.refresh(P); return reloadLoads(); }; // 시수표가 바뀌면 한 줄 상태도 새로
-  const [people] = useLoad(`${P}/specialists`);
-  const [subjects] = useLoad(`${P}/subjects`);
-  const [classes] = useLoad(`${P}/classrooms`);
-  const [rooms] = useLoad(`${P}/special-rooms`);
-  const [roomGroups] = useLoad(`${P}/special-room-groups`);
+  const [people, , e1] = useLoad(`${P}/specialists`);
+  const [subjects, , e2] = useLoad(`${P}/subjects`);
+  const [classes, , e3] = useLoad(`${P}/classrooms`);
+  const [rooms, , e4] = useLoad(`${P}/special-rooms`);
+  const [roomGroups, , e5] = useLoad(`${P}/special-room-groups`);
+  const pickErr = e1 || e2 || e3 || e4 || e5; // 고르기 목록을 못 받은 오류
   const [row, setRow] = useState({});
   const [picking, setPicking] = useState(null); // 규칙으로 붙은 방을 눌러 직접 고르는 중인 줄
   const [ask, box] = useConfirm();
@@ -445,7 +450,7 @@ function Loads({ P, admin, focus, classId, onAllClasses }) {
   return (
     <Stack>
       {box}
-      <Err e={err || fail} />
+      <Err e={err || fail || pickErr} />
       <VacantBox P={P} admin={admin} people={people} focus={focus} onChanged={reload} />
       {notes.map((m, i) => <Alert key={i} color="yellow">{m}</Alert>)}
       {(d?.alerts || []).map((a, i) => <MissingBox key={i} a={a} />)}
@@ -523,26 +528,27 @@ function Pins({ P, admin, kind }) {
   const DAYS = org.weekdays;
   const [pins, reloadPins, err] = useLoad(`${P}/pins?target_kind=${encodeURIComponent(kind)}`);
   const reload = () => { schoolStatusStore.refresh(P); return reloadPins(); };
-  const [people] = useLoad(`${P}/specialists`);
-  const [classes] = useLoad(`${P}/classrooms`);
-  const [rooms] = useLoad(`${P}/special-rooms`);
+  const [people, , e1] = useLoad(`${P}/specialists`);
+  const [classes, , e2] = useLoad(`${P}/classrooms`);
+  const [rooms, , e3] = useLoad(`${P}/special-rooms`);
   const [f, setF] = useState({ kind: PIN.BAN, weekday: '1', period: 1 });
   const [showAll, setShowAll] = useState(false); // 수업 없는 사람도 보기
   const { shown: pickPeople, hidden: pickHidden } = pickerRows(people || [], showAll, f.t);
   const targets = kind === PIN.TEACHER ? pickPeople.map((x) => ({ value: String(x.membership_id), label: x.name }))
     : kind === PIN.CLASS ? (classes || []).map((x) => ({ value: String(x.id), label: `${x.grade}-${x.class_no}` }))
     : (rooms || []).map((x) => ({ value: String(x.id), label: x.name }));
-  const [subjects] = useLoad(`${P}/subjects`);
+  const [subjects, , e4] = useLoad(`${P}/subjects`);
   const [error, setError] = useState('');
   const [gridOpen, setGridOpen] = useState(false);
   const [ask, box] = useConfirm();
   const add = () => api('POST', `${P}/pins`, { target_kind: kind, target_id: Number(f.t), weekday: Number(f.weekday), period: f.period, kind: f.kind, subject_id: kind === PIN.CLASS && f.kind === PIN.FIX && f.s ? Number(f.s) : null }).then(reload).catch((e) => setError(e.message));
-  const label = (id) => targets.find((x) => x.value === String(id))?.label ?? id;
+  const nameOfTarget = (id) => (kind === PIN.TEACHER ? (people || []).find((x) => String(x.membership_id) === String(id))?.name : null); // 고르기 목록은 수업 없는 사람을 숨기니 이름은 전체에서(T-1671)
+  const label = (id) => nameOfTarget(id) ?? targets.find((x) => x.value === String(id))?.label ?? id;
   const delAsk = (p) => t('school.pin.delete_ask', { 종류: p.kind, 대상: label(p.target_id), 요일: DAYS[p.weekday - 1], 교시: p.period }); // 문구-예외: 문구 변수 이름
   return (
     <Stack>
       {box}
-      <Err e={err || error} />
+      <Err e={err || error || e1 || e2 || e3 || e4} />
       {admin && <Group><Button variant="light" size="xs" onClick={() => setGridOpen((v) => !v)} data-testid="pin-grid-toggle">{t(gridOpen ? 'school.pin.grid_close' : 'school.pin.grid_open')}</Button></Group>}
       {admin && gridOpen && <PinGrid P={P} kind={kind} onChanged={reload} />}
       {(pins || []).map((p) => (
