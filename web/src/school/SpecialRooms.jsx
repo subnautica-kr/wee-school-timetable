@@ -3,6 +3,7 @@ import { Alert, Badge, Button, Group, MultiSelect, NumberInput, Select, Stack, T
 import { api, roomRulesGet, roomRuleAdd, roomRulePatch, roomRuleDelete } from '../api.js';
 import { ruleBodies, ruleChange, ruleMissing, classesText, afterAdd } from './roomRuleInput.js';
 import { numOfText } from './numberText.js';
+import { saveThen } from './saveThen.js';
 import { intOutOfRange } from './numberText.js';
 import { CAPACITY_CEIL } from '../../../shared/periods.js';
 import { cascadeOpts, useDelete } from '../DeleteDialog.jsx';
@@ -11,13 +12,13 @@ import { t } from '../../../shared/text/index.js';
 
 const PURPOSES = ['수업용', '예약용']; // 문구-예외: 저장 값
 
-// 서버가 저장하면서 돌려준 알림({key,msg}) 글만 뽑는다
-export const warnTexts = (r) => (r?.warnings || []).map((w) => w.msg);
+import { warnTexts } from './warnTexts.js';
+export { warnTexts };
 
 const RULE_KEYS = { room: 'rule_room', subject: 'rule_subject', grade: 'rule_grade', classes: 'rule_classes', hours: 'rule_hours' };
 
 // 특별실 규칙 — 방마다 「교과 · 학년 · 반 · 쓰는 시수」 줄 더하기·고치기·지우기. 규칙이 없고 고칠 권한도 없으면 아무것도 안 그린다.
-function RoomRules({ P, admin, rooms }) {
+function RoomRules({ P, admin, rooms, onSaved }) {
   const [rules, setRules] = useState(null);
   const [subjects, setSubjects] = useState([]);
   const [nw, setNw] = useState({ room: '', subject: '', grade: '', classes: '', hours: '' });
@@ -41,7 +42,7 @@ function RoomRules({ P, admin, rooms }) {
   const run = (fn) => async () => {
     if (busyRef.current) return;
     busyRef.current = true; setBusy(true); setError(''); setNotes([]);
-    try { setNotes(warnTexts(await fn())); onSaved?.(); await load(); } catch (e) { setFailN((n) => n + 1); await load(); setError(e.message); } finally { busyRef.current = false; setBusy(false); }
+    try { setNotes(await saveThen(fn, onSaved)); await load(); } catch (e) { setFailN((n) => n + 1); await load(); setError(e.message); } finally { busyRef.current = false; setBusy(false); }
   };
   const badNote = (key) => {
     if (key === 'grade_one') { setNotes([t('school.room.rule_grade_one')]); return; }
@@ -198,7 +199,7 @@ export default function SpecialRooms({ P, admin, seed, onSaved }) {
           <Button loading={busy} disabled={!grp.name.trim()} onClick={run(async () => { const r = await api('POST', `${P}/special-room-groups`, { name: grp.name.trim(), room_ids: grp.room_ids.map(Number) }); setGrp({ name: '', room_ids: [] }); return r; })}>{t('school.room.group_add')}</Button>
         </Group>
       )}
-      <RoomRules P={P} admin={admin} rooms={rooms} />
+      <RoomRules P={P} admin={admin} rooms={rooms} onSaved={onSaved} />
     </Stack>
   );
 }
