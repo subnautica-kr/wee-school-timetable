@@ -4,6 +4,8 @@ import { Alert, Anchor, Button, Checkbox, FileButton, Group, List, Modal, Stack,
 import { api } from '../api.js';
 import { sheetTitle } from '../school/wholeResult.js';
 import { t } from '../T.jsx';
+import RecentExcel from '../school/RecentExcel.jsx';
+import { pairText } from '../../../shared/sameName.js';
 
 function saveBlob(blob, name) {
   const a = document.createElement('a');
@@ -24,6 +26,8 @@ export default function RosterExcel({ base, onDone }) {
   const upReset = useRef(null); // 같은 이름 파일을 다시 골라도 onChange 가 돌게 비운다
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [stamp, setStamp] = useState(0); // 최근 반영 목록 다시 읽기
+  const P = base.replace(/\/roster$/, ''); // 최근 반영 목록은 학교 길(/orgs/:id/excel-batches)
   const [goSetup, setGoSetup] = useState(false); // 서버가 처음 보는 이름·지울 방을 물어 왔다 → 학교 자료 넣기로(T-1397w)
   const run = async (fn) => {
     setBusy(true); setErr(''); setGoSetup(false);
@@ -43,7 +47,7 @@ export default function RosterExcel({ base, onDone }) {
   });
   const apply = () => run(async () => {
     const out = await api('POST', `${base}/excel/apply${rm ? '?remove=all' : ''}`, file);
-    setBatch(out.batchId); setPv(null); setFile(null);
+    setBatch(out.batchId); setPv(null); setFile(null); setStamp((n) => n + 1);
     const lines = [t('roster.excel_ui.applied', { 더함: out.added, 바뀜: out.changed, 뺌: out.removed })]; // 문구-예외: 문구 변수 이름
     if (out.failed?.length) {
       lines.push(t('roster.excel_ui.failed', { 수: out.failed.length })); // 문구-예외: 문구 변수 이름
@@ -59,9 +63,10 @@ export default function RosterExcel({ base, onDone }) {
     setNote(lines);
     await onDone?.();
   });
-  const undo = () => run(async () => {
-    const out = await api('POST', `${base}/excel/undo`, { batchId: batch });
-    setBatch(null);
+  const undo = (id = batch) => run(async () => {
+    const out = await api('POST', `${base}/excel/undo`, { batchId: id });
+    if (id === batch) setBatch(null);
+    setStamp((n) => n + 1);
     setNote([t('roster.excel_ui.undone', { 수: out.undone }), out.skipped.length ? t('roster.excel_ui.undo_skipped', { 수: out.skipped.length }) : '', out.notice].filter(Boolean)); // 문구-예외: 문구 변수 이름
     await onDone?.();
   });
@@ -87,11 +92,13 @@ export default function RosterExcel({ base, onDone }) {
           <Group>
             <Button variant="default" onClick={download} loading={busy} data-testid="roster-excel-download">{t('roster.excel_ui.download')}</Button>
             <FileButton resetRef={upReset} onChange={(f) => { pick(f); upReset.current?.(); }} accept=".xlsx">{(p) => <Button variant="default" {...p} loading={busy} data-testid="roster-excel-upload">{t('roster.excel_ui.upload')}</Button>}</FileButton>
-            {batch && <Button variant="light" color="orange" onClick={undo} loading={busy} data-testid="roster-excel-undo">{t('roster.excel_ui.undo')}</Button>}
+            {batch && <Button variant="light" color="orange" onClick={() => undo()} loading={busy} data-testid="roster-excel-undo">{t('roster.excel_ui.undo')}</Button>}
           </Group>
+          <RecentExcel P={P} query="table=membership" stamp={stamp} busy={busy} onUndo={undo} testid="roster-excel-recent" />
           {pv && (
             <Stack gap="xs" data-testid="roster-excel-preview">
               <Text fw={700}>{t('roster.excel_ui.preview_title')}</Text>
+              {pv.similar?.length > 0 && <Text size="sm" c="orange" data-testid="roster-excel-maybe-same">{t('school.setup_names.maybe_same', { 쌍: pairText(pv.similar) })}</Text>}
               {pv.sheets.map((s) => <Text key={s.sheet} size="sm">{count(s)}</Text>)}
               {!todo && !errors.length && <Text c="dimmed">{t('roster.excel_ui.none')}</Text>}
               {pv.links.length > 0 && (
