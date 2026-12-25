@@ -32,12 +32,12 @@ const bad = inputFailer(LABELS);
 const body = z.object({
   membership_id: ref,
   second_membership_id: ref, // 둘째 교사(선택 · 명단의 누구나)
-  second_hours: z.union([z.null(), z.number().int().min(0).max(CEIL.loadPerWeek)]).optional(), // 함께 들어가는 시수(비우면 전부)
+  second_hours: z.union([z.null(), z.number().int().min(1).max(CEIL.loadPerWeek)]).optional(), // 함께 들어가는 시수(비우면 전부 · 0 은 받지 않는다 — 생성기(core.js)가 0 을 둘째 교사 안 붙임으로 읽는다, T-1753)
   subject_id: ref,
   classroom_id: ref,
   special_room_id: ref,
   room_group_id: ref, // 방 하나 대신 「아무 방」 묶음(특별실 묶음). 방과 묶음을 함께 보내면 묶음을 비운다
-  room_hours: z.union([z.null(), z.number().int().min(0).max(CEIL.loadPerWeek)]).optional(), // 방을 쓰는 시수(비우면 전부)
+  room_hours: z.union([z.null(), z.number().int().min(1).max(CEIL.loadPerWeek)]).optional(), // 방을 쓰는 시수(비우면 전부 · 0 은 받지 않는다 — 생성기(core.js roomLeft)가 방 안 씀으로 읽는다, T-1753)
   weekly_hours: z.number().int().min(0).max(CEIL.loadPerWeek).optional(),
   sync_progress: z.boolean().optional(),
   gather_singles: z.boolean().optional(), // 낱개 모으기(연강 줄의 낱개를 한 요일에 · 기본 꺼짐). 안 보내면 값 그대로
