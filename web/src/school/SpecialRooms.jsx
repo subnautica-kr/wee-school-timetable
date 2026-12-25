@@ -27,10 +27,7 @@ function RoomRules({ P, admin, rooms }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false); // 호출이 도는 동안 더하기 단추 잠금(T-1694)
   const busyRef = useRef(false);
-  const [capDraft, setCapDraft] = useState({}); // 정원 칸에 적는 중인 값(방 id → 값) — 범위 밖이면 저장 전에 칸 아래 안내
-  const capBad = (id) => capDraft[id] !== undefined && intOutOfRange(capDraft[id], 0, CAPACITY_CEIL, true);
   const [failN, setFailN] = useState(0); // 실패 횟수 — 칸 key 에 섞어 서버 값으로 다시 세운다
-  useEffect(() => { setCapDraft({}); }, [failN]); // 실패해 서버 값으로 칸이 다시 서면 적던 값도 버린다
   // 읽기가 겹치면(연달아 더하기) 늦게 떠난 읽기만 반영한다 — 먼저 떠난 읽기가 늦게 와서 새 줄을 가리지 않게
   const seq = useRef(0);
   const load = () => {
@@ -44,7 +41,7 @@ function RoomRules({ P, admin, rooms }) {
   const run = (fn) => async () => {
     if (busyRef.current) return;
     busyRef.current = true; setBusy(true); setError(''); setNotes([]);
-    try { setNotes(warnTexts(await fn())); setCapDraft({}); onSaved?.(); await load(); } catch (e) { setFailN((n) => n + 1); await load(); setError(e.message); } finally { busyRef.current = false; setBusy(false); }
+    try { setNotes(warnTexts(await fn())); onSaved?.(); await load(); } catch (e) { setFailN((n) => n + 1); await load(); setError(e.message); } finally { busyRef.current = false; setBusy(false); }
   };
   const badNote = (key) => {
     if (key === 'grade_one') { setNotes([t('school.room.rule_grade_one')]); return; }
@@ -132,6 +129,9 @@ export default function SpecialRooms({ P, admin, seed, onSaved }) {
   const [busy, setBusy] = useState(false); // 호출이 도는 동안 더하기 단추 잠금(T-1694)
   const busyRef = useRef(false);
   const [failN, setFailN] = useState(0); // 실패 횟수 — 칸 key 에 섞어 서버 값으로 다시 세운다
+  const [capDraft, setCapDraft] = useState({}); // 정원 칸에 적는 중인 값(방 id → 값) — 범위 밖이면 저장 전에 칸 아래 안내
+  const capBad = (id) => capDraft[id] !== undefined && intOutOfRange(capDraft[id], 0, CAPACITY_CEIL, true);
+  useEffect(() => { setCapDraft({}); }, [failN]); // 실패해 서버 값으로 칸이 다시 서면 적던 값도 버린다
   const [del, delBox] = useDelete();
   const [ask, askBox] = useConfirm();
   const load = () => Promise.all([api('GET', `${P}/special-rooms`).then(setRooms), api('GET', `${P}/special-room-groups`).then(setGroups)]).catch((e) => setError(e.message));
