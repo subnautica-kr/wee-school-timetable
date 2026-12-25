@@ -50,14 +50,14 @@
 | `signup.captcha.n8` | 여덟 | 가입 화면 › 사람 확인 셈 문제 › 서버가 한 자리 수 두 개의 덧셈을 한글 낱말로 낼 때 | shared/text/signup.js:0 | (grep 0건) |
 | `signup.captcha.n9` | 아홉 | 가입 화면 › 사람 확인 셈 문제 › 서버가 한 자리 수 두 개의 덧셈을 한글 낱말로 낼 때 | shared/text/signup.js:0 | (grep 0건) |
 | `signup.captcha.n10` | 열 | 가입 화면 › 사람 확인 셈 문제 › 서버가 한 자리 수 두 개의 덧셈을 한글 낱말로 낼 때 | shared/text/signup.js:53 | (grep 0건) |
-| `signup.captcha.n11` | 열하나 | 가입 화면 › 사람 확인 셈 문제 › 서버가 한 자리 수 두 개의 덧셈을 한글 낱말로 낼 때 | shared/text/signup.js:0 | (grep 0건) |
-| `signup.captcha.n12` | 열둘 | 가입 화면 › 사람 확인 셈 문제 › 서버가 한 자리 수 두 개의 덧셈을 한글 낱말로 낼 때 | shared/text/signup.js:0 | (grep 0건) |
-| `signup.captcha.n13` | 열셋 | 가입 화면 › 사람 확인 셈 문제 › 서버가 한 자리 수 두 개의 덧셈을 한글 낱말로 낼 때 | shared/text/signup.js:0 | (grep 0건) |
-| `signup.captcha.n14` | 열넷 | 가입 화면 › 사람 확인 셈 문제 › 서버가 한 자리 수 두 개의 덧셈을 한글 낱말로 낼 때 | shared/text/signup.js:0 | (grep 0건) |
-| `signup.captcha.n15` | 열다섯 | 가입 화면 › 사람 확인 셈 문제 › 서버가 한 자리 수 두 개의 덧셈을 한글 낱말로 낼 때 | shared/text/signup.js:0 | (grep 0건) |
-| `signup.captcha.n16` | 열여섯 | 가입 화면 › 사람 확인 셈 문제 › 서버가 한 자리 수 두 개의 덧셈을 한글 낱말로 낼 때 | shared/text/signup.js:0 | (grep 0건) |
-| `signup.captcha.n17` | 열일곱 | 가입 화면 › 사람 확인 셈 문제 › 서버가 한 자리 수 두 개의 덧셈을 한글 낱말로 낼 때 | shared/text/signup.js:0 | (grep 0건) |
-| `signup.captcha.n18` | 열여덟 | 가입 화면 › 사람 확인 셈 문제 › 서버가 한 자리 수 두 개의 덧셈을 한글 낱말로 낼 때 | shared/text/signup.js:0 | (grep 0건) |
+| `signup.captcha.n11` | 열하나 | 가입 화면 › 사람 확인 셈 문제 › 서버가 한 자리 수 두 개의 덧셈을 한글 낱말로 낼 때 | shared/text/signup.js:53 | (grep 0건) |
+| `signup.captcha.n12` | 열둘 | 가입 화면 › 사람 확인 셈 문제 › 서버가 한 자리 수 두 개의 덧셈을 한글 낱말로 낼 때 | shared/text/signup.js:53 | (grep 0건) |
+| `signup.captcha.n13` | 열셋 | 가입 화면 › 사람 확인 셈 문제 › 서버가 한 자리 수 두 개의 덧셈을 한글 낱말로 낼 때 | shared/text/signup.js:53 | (grep 0건) |
+| `signup.captcha.n14` | 열넷 | 가입 화면 › 사람 확인 셈 문제 › 서버가 한 자리 수 두 개의 덧셈을 한글 낱말로 낼 때 | shared/text/signup.js:53 | (grep 0건) |
+| `signup.captcha.n15` | 열다섯 | 가입 화면 › 사람 확인 셈 문제 › 서버가 한 자리 수 두 개의 덧셈을 한글 낱말로 낼 때 | shared/text/signup.js:53 | (grep 0건) |
+| `signup.captcha.n16` | 열여섯 | 가입 화면 › 사람 확인 셈 문제 › 서버가 한 자리 수 두 개의 덧셈을 한글 낱말로 낼 때 | shared/text/signup.js:53 | (grep 0건) |
+| `signup.captcha.n17` | 열일곱 | 가입 화면 › 사람 확인 셈 문제 › 서버가 한 자리 수 두 개의 덧셈을 한글 낱말로 낼 때 | shared/text/signup.js:53 | (grep 0건) |
+| `signup.captcha.n18` | 열여덟 | 가입 화면 › 사람 확인 셈 문제 › 서버가 한 자리 수 두 개의 덧셈을 한글 낱말로 낼 때 | shared/text/signup.js:53 | (grep 0건) |
 | `signup.gate.invite` | {학교} 초대예요. | 가입 화면 › 코드 링크 첫 갈래 › 초대 코드가 든 주소로 들어왔을 때 | shared/text/signup.js:57 | web/src/signup/Signup.jsx:43 |
 | `signup.gate.invite_plain` | 초대 코드가 있는 주소예요. | 가입 화면 › 코드 링크 첫 갈래 › 초대 코드가 든 주소로 들어왔을 때 | shared/text/signup.js:58 | web/src/signup/Signup.jsx:43 |
 | `signup.gate.have_account` | 계정이 있어요 — 로그인 | 가입 화면 › 코드 링크 첫 갈래 › 초대 코드가 든 주소로 들어왔을 때 | shared/text/signup.js:59 | web/src/signup/Signup.jsx:44 |
