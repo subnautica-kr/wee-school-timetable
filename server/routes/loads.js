@@ -412,9 +412,9 @@ export function loadsRouter(pool) {
       const d = p.data;
       // 같은 학기·반·교과·선생님 줄이 이미 있으면 또 만들지 않는다(T-1679)
       const dup = (await pool.query(
-        `SELECT 1 FROM teaching_load WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL AND membership_id IS NOT DISTINCT FROM $3 AND subject_id IS NOT DISTINCT FROM $4 AND classroom_id IS NOT DISTINCT FROM $5 AND special_room_id IS NOT DISTINCT FROM $6 LIMIT 1`,
-        [req.orgId, t.id, d.membership_id ?? null, d.subject_id ?? null, d.classroom_id ?? null, d.special_room_id ?? null])).rows[0];
-      if (dup) return fail(res, 409, 'school.loads.dup_line');
+        `SELECT 1 FROM teaching_load WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL AND membership_id IS NOT DISTINCT FROM $3 AND subject_id IS NOT DISTINCT FROM $4 AND classroom_id IS NOT DISTINCT FROM $5 AND special_room_id IS NOT DISTINCT FROM $6 AND block = $7 AND second_membership_id IS NOT DISTINCT FROM $8 LIMIT 1`,
+        [req.orgId, t.id, d.membership_id ?? null, d.subject_id ?? null, d.classroom_id ?? null, d.special_room_id ?? null, d.block ?? 1, d.second_membership_id ?? null])).rows[0];
+      if ((d.subject_id || d.classroom_id) && dup) return fail(res, 409, 'school.loads.dup_line');
       const { rows } = await pool.query(
         `INSERT INTO teaching_load (org_id, term_id, membership_id, subject_id, classroom_id, special_room_id, weekly_hours, sync_progress, block, second_membership_id, second_hours, room_group_id, room_hours, gather_singles) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING ${COLS}`,
         [req.orgId, t.id, d.membership_id ?? null, d.subject_id ?? null, d.classroom_id ?? null, d.special_room_id ?? null, d.weekly_hours ?? 0, d.sync_progress ?? false, d.block ?? 1, d.second_membership_id ?? null, d.second_hours ?? null, d.special_room_id ? null : (d.room_group_id ?? null), d.room_hours ?? null, d.gather_singles ?? false],
