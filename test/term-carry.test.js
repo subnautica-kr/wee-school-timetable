@@ -31,11 +31,12 @@ test('새 학기 한 번에 반·시수·고정금지 복사 · 지난 학기 �
   assert.equal(ask.json.needConfirm, true);
   const ok = await c.call('PATCH', `${P}/timetables/${A.tt}`, { name: '고침', force: true });
   assert.notEqual(ok.status, 409, JSON.stringify(ok.json));
+  // 보관 학기의 반 지우기는 되묻지 않고 거절 — force 여도(T-1678)
   const askDel = await c.call('DELETE', `${P}/classrooms/${oldCls.id}`);
   assert.equal(askDel.status, 409);
-  assert.equal(askDel.json.needConfirm, true);
-  const okDel = await c.call('DELETE', `${P}/classrooms/${oldCls.id}?force=1`);
-  assert.equal(okDel.status, 200, JSON.stringify(okDel.json));
+  assert.notEqual(askDel.json.needConfirm, true);
+  const noDel = await c.call('DELETE', `${P}/classrooms/${oldCls.id}?force=1`);
+  assert.equal(noDel.status, 409, JSON.stringify(noDel.json));
 
   // 지난 학기 가져오기: 지금 학기에 반이 있어도 거부하지 않고, 없는 것만 합친다
   await pool.query(`UPDATE classroom SET deleted_at = now() WHERE term_id = $1 AND grade = $2 AND class_no = $3`, [nt, oldCls.grade, oldCls.class_no]);
