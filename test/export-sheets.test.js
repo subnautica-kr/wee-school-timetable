@@ -205,3 +205,23 @@ test('취합본·시수표 읽기: 소수·음수·범위 시수는 그 줄 오�
   assert.equal(lr[1].ok, true);
   assert.equal(lr[1].hours, 3);
 });
+
+// T-1742 — 지운 선생님·반·바뀐 요일 설정에도 옛 시간표 내려받기가 칸을 잃지 않는다
+test('옛 시간표 내려받기: 지운 선생님·반을 칸이 가리키면 읽고, 토요일 칸은 5일 설정에서도 남는다', async () => {
+  const { loadSheetData, sheetWeekdays } = await import('../server/export/data.js');
+  assert.deepEqual(sheetWeekdays(['월', '화', '수', '목', '금'], [{ weekday: 6 }]), ['월', '화', '수', '목', '금', '토']);
+  assert.deepEqual(sheetWeekdays(['월', '화', '수', '목', '금'], [{ weekday: 2 }]), ['월', '화', '수', '목', '금']);
+  const seen = [];
+  const pool = { query: async (sql, p) => {
+    seen.push([sql, p]);
+    if (/FROM timetable /.test(sql)) return { rows: [{ id: 1, term_id: 1, name: 'x', status: '확정' }] };
+    if (/FROM cell /.test(sql)) return { rows: [{ classroom_id: 9, weekday: 6, period: 1, subject_id: 1, membership_id: 7, second_membership_id: 8, special_room_id: null }] };
+    return { rows: [] };
+  } };
+  const d = await loadSheetData(pool, 1, 1);
+  const mq = seen.find(([s]) => /FROM membership/.test(s));
+  const cq = seen.find(([s]) => /FROM classroom/.test(s));
+  assert.match(mq[0], /id = ANY/); assert.deepEqual(mq[1][1], [7, 8]);
+  assert.match(cq[0], /id = ANY/); assert.deepEqual(cq[1][2], [9]);
+  assert.equal(d.weekdays.length, 6);
+});
