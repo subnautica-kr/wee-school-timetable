@@ -39,13 +39,13 @@ export async function auditPage(pool, orgId, query) {
   const p = q.safeParse(query);
   if (!p.success) return { error: t('common.err.bad_filter'), code: 'common.err.bad_filter' };
   const d = p.data;
-  // 값은 전부 자리표시자 — 안 쓴 거르기는 NULL 로 넘겨 꺼진다
+  // 값은 전부 자리표시자 — 안 쓴 거르기는 NULL 로 넘겨 꺼진다. 날짜는 DB 세션 시각대가 아니라 한국 날짜(Asia/Seoul)로 가른다
   const { rows } = await pool.query(
     `SELECT a.id, a.at, a.action, a.table_name AS "table", a.row_id AS "rowId", a.before, a.after, u.name AS "who", u.login_id AS "loginId"
        FROM audit_log a LEFT JOIN app_user u ON u.id = a.user_id
       WHERE a.org_id = $1 AND a.deleted_at IS NULL
-        AND ($2::date IS NULL OR a.at >= $2::date)
-        AND ($3::date IS NULL OR a.at < $3::date + 1)
+        AND ($2::date IS NULL OR (a.at AT TIME ZONE 'Asia/Seoul')::date >= $2::date)
+        AND ($3::date IS NULL OR (a.at AT TIME ZONE 'Asia/Seoul')::date <= $3::date)
         AND ($4::text IS NULL OR position(lower($4) in lower(u.name)) > 0)
         AND ($5::text IS NULL OR starts_with(a.action, $5))
         AND ($6::bigint IS NULL OR a.id < $6)
