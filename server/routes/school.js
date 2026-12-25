@@ -204,12 +204,13 @@ export function schoolRouter(pool) {
     const semN = semesterCount(await loadConfig(pool, req.orgId)); // 학기 수는 기관 설정(학기 시작 달 개수)
     if (p.data.semester != null && p.data.semester > semN) return fail(res, 400, 'school.err.semester_over', { 학기수: semN });
     const next = p.data.year && p.data.semester ? { year: p.data.year, semester: p.data.semester } : cur.semester < semN ? { year: cur.year, semester: cur.semester + 1 } : { year: cur.year + 1, semester: 1 };
-    const dup = (await pool.query(`SELECT 1 FROM term WHERE org_id = $1 AND year = $2 AND semester = $3 AND deleted_at IS NULL`, [req.orgId, next.year, next.semester])).rows[0];
-    if (dup) return fail(res, 409, 'school.err.term_exists', { 연도: next.year, 학기: next.semester });
     // 확인 요청이 되묻던 때의 지금 학기(from)를 싣고 왔는데 그새 다른 관리자가 넘겼으면 다시 묻는다(두 번 넘어감 막기). from 없는 옛 요청은 그대로 받는다.
     if (p.data.confirm && p.data.from != null && p.data.from !== cur.id) {
       return fail(res, 409, 'school.err.new_semester_moved', { 현재연도: cur.year, 현재학기: cur.semester }, { needConfirm: true, moved: true, current: cur, next });
     }
+    const dupQ = (q) => q.query(`SELECT 1 FROM term WHERE org_id = $1 AND year = $2 AND semester = $3 AND deleted_at IS NULL`, [req.orgId, next.year, next.semester]);
+    const dupFail = () => fail(res, 409, 'school.err.term_exists', { 연도: next.year, 학기: next.semester });
+    if (!p.data.confirm && (await dupQ(pool)).rows[0]) return dupFail(); // 되묻기 단계에서 미리 알린다(확인 단계는 아래 잠금 안에서 — 그새 넘어간 것과 가르려고)
     if (!p.data.confirm) {
       return fail(res, 409, 'school.err.new_semester_confirm', { 현재연도: cur.year, 현재학기: cur.semester, 다음연도: next.year, 다음학기: next.semester }, { needConfirm: true, current: cur, next });
     }
@@ -225,6 +226,7 @@ export function schoolRouter(pool) {
         const now = await currentTerm(pool, req.orgId);
         return fail(res, 409, 'school.err.new_semester_moved', { 현재연도: now.year, 현재학기: now.semester }, { needConfirm: true, moved: true, current: now, next });
       }
+      if ((await dupQ(c)).rows[0]) { await c.query('ROLLBACK'); return dupFail(); }
       await c.query(`UPDATE term SET status = '${TERM_STATUS.ARCHIVED}' WHERE org_id = $1 AND status = '${TERM_STATUS.ACTIVE}' AND deleted_at IS NULL`, [req.orgId]);
       made = (await c.query(`INSERT INTO term (org_id, year, semester) VALUES ($1,$2,$3) RETURNING id, year, semester, status`, [req.orgId, next.year, next.semester])).rows[0];
       if (p.data.copy !== false) copied = await copyTermData(c, req.orgId, cur.id, made.id); // 반·시수·고정금지를 한 번에(끄려면 copy:false)
@@ -270,7 +272,7 @@ export function schoolRouter(pool) {
     const cfg = (await pool.query(`SELECT period_config FROM org WHERE id = $1`, [req.orgId])).rows[0]?.period_config ?? {};
     const pc = { ...cfg, grades: { ...(cfg.grades ?? {}) } };
     const keptPeriods = []; // 상자에 적었는데 학교에 저장된 교시 수가 먼저라 버려진 학년
-    for (const [g] of grades) if (cfg.grades?.[g]?.periods != null && p.data.periods?.[g] != null && cfg.grades[g].periods !== p.data.periods[g]) keptPeriods.push(`${g}학년 ${cfg.grades[g].periods}교시`);
+    for (const [g] of grades) if (periodsMax(cfg, g, 0) > 0 && p.data.periods?.[g] != null && periodsMax(cfg, g, 0) !== p.data.periods[g]) keptPeriods.push(tx('school.err.quick_start_kept_item', { 학년: g, 교시: periodsMax(cfg, g, 0) }));
     for (const [g] of grades) pc.grades[g] = { ...(pc.grades[g] ?? {}), periods: pc.grades[g]?.periods ?? p.data.periods?.[g] ?? firstPeriodsOf(await loadConfig(pool, req.orgId), g) }; // 학교에 저장된 기본이 먼저 — 있는 값은 안 덮는다
     const c = await pool.connect();
     let tt;
