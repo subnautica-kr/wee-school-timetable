@@ -9,6 +9,7 @@ import { audit, killSessions } from '../audit.js';
 import { ARGON } from '../accounts.js';
 import { MEMBER_STATUS_LOGIN, ORG_STATUS, USER_STATUS, ORG_KIND } from '../../shared/codes.js';
 import { fail } from '../fail.js';
+import { FAIL_SQL, lockNotice } from '../loginLock.js';
 import { t } from '../../shared/text/index.js';
 
 const MAX_FAILS = 10;
@@ -115,14 +116,14 @@ export function authRouter(pool, opts = {}) {
       const picked = orgId ? cands.find((x) => Number(x.org_id) === Number(orgId)) : null;
       const locked = isLocked(u);
       const ok = await argon2.verify(u.password_hash, password).catch(() => false);
-      if (locked || (orgId && !picked)) return fail(res, 401, SAME_FAIL);
+      if (locked) {
+        // 잠긴 동안엔 비밀번호가 맞았을 때만 잠겼다고 알린다(틀리면 계정이 있는지·잠겼는지 안 샌다). 맞아도 로그인은 안 된다.
+        const n = lockNotice(u, ok);
+        return n ? fail(res, 401, n.code, n.vars) : fail(res, 401, SAME_FAIL);
+      }
+      if (orgId && !picked) return fail(res, 401, SAME_FAIL);
       if (!ok) {
-        await pool.query(
-          `UPDATE app_user SET failed_count = failed_count + 1,
-                  locked_until = CASE WHEN failed_count + 1 >= $2 THEN now() + make_interval(mins => $3) ELSE locked_until END
-            WHERE id = $1`,
-          [u.id, MAX_FAILS, LOCK_MINUTES],
-        );
+        await pool.query(FAIL_SQL, [u.id, MAX_FAILS, LOCK_MINUTES]);
         return fail(res, 401, SAME_FAIL);
       }
       await pool.query(`UPDATE app_user SET failed_count = 0, locked_until = NULL, last_login_at = now() WHERE id = $1`, [u.id]);

@@ -65,6 +65,7 @@ export default {
     "bad_filter": "조건을 확인해 주세요",
     "file_unreadable": "파일을 읽지 못했어요. 한글에서 hwpx·엑셀로 다른 이름 저장 해 주세요",
     "login_failed": "아이디 또는 비밀번호가 맞지 않아요",
+    "login_locked": "여러 번 틀려 잠시 잠겼어요. {시각} 뒤에 다시 해 주세요",
     "pw_current_wrong": "현재 비밀번호가 맞지 않아요",
     "pw_same": "현재와 다른 비밀번호로 정해 주세요",
     "pick_gone": "지금은 그 학교로 들어갈 수 없어요. 다른 학교를 고르거나 다시 로그인해 주세요"
