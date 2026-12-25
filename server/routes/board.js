@@ -286,6 +286,12 @@ export function boardRouter(pool) {
     await pool.query(`UPDATE board_post SET updated_at = now() WHERE id = $1`, [pid.data]);
     if (post.authorId != null && String(post.authorId) !== String(w.uid)) {
       await notify(pool, { userId: Number(post.authorId), orgId: post.orgId, kind: 'board.reply', text: t('board.notify.reply', { 제목: post.title }), link: `board:${pid.data}` });
+    } else if (post.authorId != null) {
+      // 글쓴이 본인이 답했으면 공개 범위대로 관리 쪽에 알린다(새 글 알림과 같은 갈림)
+      const text = t('board.notify.author_reply', { 제목: post.title });
+      const link = `board:${pid.data}`;
+      if (post.visibility !== 'org_admins') await notify(pool, { sysadmin: true, kind: 'board.author_reply', text, link });
+      if (post.visibility !== 'sysadmin') await notify(pool, { orgId: post.orgId, kind: 'board.author_reply', text, link });
     }
     await audit(pool, { orgId: w.orgId, userId: w.uid, action: 'board.reply', table: 'board_post', rowId: pid.data });
     res.status(201).json({ id: Number(ins.rows[0].id) });
@@ -303,6 +309,9 @@ export function boardRouter(pool) {
     const ok = w.sys || (mayManage(w, post) && post.visibility === 'org_admins' && can(req.session.role, 'board.stage'));
     if (!ok) return fail(res, 403, 'board.err.stage_sysadmin');
     await pool.query(`UPDATE board_post SET stage = $2, updated_at = now() WHERE id = $1`, [pid.data, p.data.stage]);
+    if (post.authorId != null && String(post.authorId) !== String(w.uid)) {
+      await notify(pool, { userId: Number(post.authorId), orgId: post.orgId, kind: 'board.stage', text: t('board.notify.stage', { 제목: post.title, 상태: t(`board.notify.stage_${p.data.stage}`) }), link: `board:${pid.data}` });
+    }
     await audit(pool, { orgId: w.orgId, userId: w.uid, action: 'board.stage', table: 'board_post', rowId: pid.data, before: { stage: post.stage }, after: { stage: p.data.stage } });
     res.json({ ok: true, stage: p.data.stage });
   }));
