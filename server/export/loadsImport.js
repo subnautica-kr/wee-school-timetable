@@ -109,7 +109,7 @@ export function parseLoadRows(table, { people, classrooms, subjects }) {
     const h2raw = String(at(r, 'hours2')).trim();
     if (h2raw) {
       const h2 = wholeNum(h2raw);
-      if (h2 == null || Number.isNaN(h2)) why.push(t('output.load_err.hours2_bad'));
+      if (h2 == null || Number.isNaN(h2) || h2 < 1) why.push(t('output.load_err.hours2_bad'));
       else second_hours = h2;
     }
     const secondSame = !!who2 && (who2 === who || (second_membership_id != null && second_membership_id === membership_id));
@@ -265,7 +265,7 @@ export const loadsSpec = {
     headed(LG, 'second', true, { dbcols: ['second_membership_id'],
       read: (s, ctx, cells) => { if (!s) return { set: { second_membership_id: null } }; const p = pickPerson(ctx, s); return p.error ? p : (specPair(ctx, cells).find((e) => e.key === 'second') ?? { set: { second_membership_id: p.id } }); } }),
     headed(LG, 'second_hours', true, { dbcols: ['second_hours'],
-      read(s, ctx, cells) { if (!s) return { set: { second_hours: null } }; const n = numIn(s, this.head, 0, CEIL.loadPerWeek); return n.error ? n : (specPair(ctx, cells).find((e) => e.key === 'second_hours') ?? { set: { second_hours: n.value } }); } }),
+      read(s, ctx, cells) { if (!s) return { set: { second_hours: null } }; const n = numIn(s, this.head, 1, CEIL.loadPerWeek); return n.error ? n : (specPair(ctx, cells).find((e) => e.key === 'second_hours') ?? { set: { second_hours: n.value } }); } }),
   ],
   context: schoolCtx,
   rows: async (db, orgId, ctx) => (await db.query(
