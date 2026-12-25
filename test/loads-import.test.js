@@ -123,6 +123,9 @@ test('올리기: 학년 전체·반 목록이 반마다 줄로 · 교사 못 찾
   // 반 하나 없는 학교 전체 줄(학년·반 모두 비움)
   const all = await xlsx([HEAD, [`${tag}-s03`, '과학', '', '', 1, '']]);
   const pv3 = (await call('POST', `${P}/loads/preview`, all)).json;
+  const z = (await call('POST', `${P}/loads/preview`, await xlsx([HEAD, [`${tag}-s03`, '과학', '', '', 0, '']]))).json; // 탭 길도 시수 0 을 받는다(T-1797)
+  assert.equal(z.rows[0].hours, 0);
+  assert.ok(!z.rows[0].reason.includes('시수를 읽지'), z.rows[0].reason);
   assert.equal(pv3.rows[0].classroom_ids, null);
   await call('POST', `${P}/loads/apply`, { rows: [pick(pv3.rows[0])] });
   lines = (await call('GET', `${P}/loads`)).json.lines;
@@ -137,7 +140,8 @@ test('올리기: 남의 기관 자료·깨진 파일은 막는다', { skip: !HAS
   assert.equal((await call('POST', `${P}/loads/preview`, Buffer.from('zzzz'), { expect: 400 })).status, 400);
   const ap = await call('POST', `${P}/loads/apply`, { rows: [{ membership_id: 999999999, subject_id: 999999999, classroom_ids: [999999999], hours: 2 }] });
   assert.deepEqual([ap.json.applied, ap.json.skipped], [0, 1]);
-  assert.equal((await call('POST', `${P}/loads/apply`, { rows: [{ subject_id: 1, classroom_ids: null, hours: 0 }] }, { expect: 400 })).status, 400);
+  assert.equal((await call('POST', `${P}/loads/apply`, { rows: [{ subject_id: 1, classroom_ids: null, hours: -1 }] }, { expect: 400 })).status, 400); // 음수는 막고 0 은 받는다(T-1797)
+  assert.equal((await call('POST', `${P}/loads/apply`, { rows: [{ subject_id: 1, classroom_ids: null, hours: 0 }] })).status, 200);
 });
 
 test('시수표 화면: 반 여러 개·학년 전체 고르기 · 줄에서 바로 고치기(PATCH) · 지우기 전 확인 · 올리기 칸', async () => {

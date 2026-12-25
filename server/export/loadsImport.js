@@ -116,7 +116,7 @@ export function parseLoadRows(table, { people, classrooms, subjects }) {
     const secondSame = !!who2 && (nameKey(who2) === nameKey(who) || (second_membership_id != null && second_membership_id === membership_id));
     const sb = findSubject(subjects, subName);
     if (!sb) { if (subName) unknown({ kind: 'subject', value: subName }, t('output.load_err.subject_none')); else why.push(t('output.load_err.subject_empty')); }
-    if (!(hours > 0)) why.push(t('output.load_err.hours_bad'));
+    if (hours == null || Number.isNaN(hours)) why.push(t('output.load_err.hours_bad'));
     else if (hours > CEIL.loadPerWeek) why.push(t('output.load_err.hours_ceil', { 한도: CEIL.loadPerWeek }));
     const blk = parseBlock(at(r, 'block'));
     if (blk.bad) why.push(blk.bad);

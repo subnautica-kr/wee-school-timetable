@@ -9,10 +9,10 @@ export const genKey = (orgId, termId, tid = 'new') => {
   if (orgId == null || termId == null) throw new Error(t('generate.partial.need_org_term'));
   return `org${orgId}:term${termId}:tt${tid}`;
 };
-export const packPartial = (key, { done, k, candidates, stamp }) => JSON.stringify({ v: 1, key, at: new Date().toISOString(), done, k, candidates, ...(stamp ? { stamp } : {}) });
+export const packPartial = (key, { done, k, candidates, stamp, relaxed }) => JSON.stringify({ v: 1, key, at: new Date().toISOString(), done, k, candidates, relaxed: relaxed ?? [], ...(stamp ? { stamp } : {}) });
 // 키가 다르거나 깨졌으면 null — 남의 것·낡은 꼴을 이어 쓰지 않는다
 export const unpackPartial = (key, s) => {
-  try { const p = JSON.parse(s); return p?.v === 1 && p.key === key && Array.isArray(p.candidates) && p.candidates.length ? p : null; } catch { return null; }
+  try { const p = JSON.parse(s); return p?.v === 1 && p.key === key && Array.isArray(p.candidates) && p.candidates.length ? { ...p, relaxed: Array.isArray(p.relaxed) ? p.relaxed : [] } : null; } catch { return null; }
 };
 
 const open = () => new Promise((ok, no) => {

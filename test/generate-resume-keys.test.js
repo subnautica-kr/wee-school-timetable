@@ -15,6 +15,8 @@ test('직렬화 왕복 · 다른 기관 키/깨진 값/빈 후보는 null', () =
   const back = unpackPartial(k, packPartial(k, p));
   assert.deepEqual(back.candidates, p.candidates);
   assert.equal(back.done, 3);
+  assert.deepEqual(back.relaxed, []); // 옛 조각은 빈 목록
+  assert.deepEqual(unpackPartial(k, packPartial(k, { ...p, relaxed: ['x'] })).relaxed, ['x']);
   assert.equal(unpackPartial(genKey(9, 2), packPartial(k, p)), null);
   assert.equal(unpackPartial(k, '{깨짐'), null);
   assert.equal(unpackPartial(k, packPartial(k, { ...p, candidates: [] })), null);
