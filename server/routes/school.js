@@ -11,7 +11,7 @@ import { CEIL, dutyWarnings, firstPeriodsOf, semesterCount, limitWarnings, loadC
 import { fail, inputFailer } from '../fail.js';
 import { draftParams } from '../draftScope.js';
 import { HAS_LOAD_SQL } from '../hasLoadSql.js';
-import { TERM_STATUS, PIN_KIND, PIN_TARGET, ROOM_PURPOSE, MEMBER_STATUS, DUTY_HOMEROOM, ROLE, DEFAULT_DRAFT_NAME } from '../../shared/codes.js';
+import { TERM_STATUS, PIN_KIND, PIN_TARGET, ROOM_PURPOSE, MEMBER_STATUS, MEMBER_STATUS_LOGIN, DUTY_HOMEROOM, ROLE, DEFAULT_DRAFT_NAME } from '../../shared/codes.js';
 
 // 학교 기본: 학기 · 반 · 학년별 교시·점심 · 기본 교과 14 · 특별실 · 전담·비교과
 const id = z.coerce.number().int().positive();
@@ -120,19 +120,33 @@ const bigCapWarning = (n) => (n >= 7 ? [{ key: 'capacity', msg: t('school.room.c
 const roomIn = z.object({ name: z.string().trim().min(1).max(40), purpose: z.enum([ROOM_PURPOSE.CLASS, ROOM_PURPOSE.BOOKING]).optional(), capacity: z.number().int().min(0).max(CEIL.capacity).nullable().optional() });
 
 // 학기 사이 복사 — to 학기에 없는 것만 합친다(반 = 학년·반 번호, 시수 = 교사·교과·반, 고정금지 = 대상·요일·교시·종류). 트랜잭션 안에서 부른다.
+// 전출·숨김·지운 명단 줄은 사람 칸을 못 넘긴다(T-1704) — 담임은 빈칸, 시수 줄은 건너뛰고(둘째 선생님 칸은 비움), 선생님 대상 고정금지도 건너뛴다.
+const LOGIN_LIST = MEMBER_STATUS_LOGIN.map((x) => `'${x}'`).join(',');
+const memOk = (a) => `(${a}.id IS NOT NULL AND ${a}.deleted_at IS NULL AND ${a}.status IN (${LOGIN_LIST}))`;
 async function copyTermData(c, orgId, fromId, toId) {
+  // 못 넘기는 선생님 수 — 지난 학기 줄이 가리키는 명단 줄 중 로그인 가능 상태가 아닌 사람(중복 없이)
+  const skippedTeachers = (await c.query(
+    `SELECT count(DISTINCT m.id)::int AS n FROM membership m WHERE m.org_id = $1 AND NOT ${memOk('m')} AND (
+       m.id IN (SELECT homeroom_membership_id FROM classroom WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL)
+       OR m.id IN (SELECT membership_id FROM teaching_load WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL)
+       OR m.id IN (SELECT second_membership_id FROM teaching_load WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL)
+       OR m.id IN (SELECT target_id FROM pin WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL AND target_kind = '${PIN_TARGET.TEACHER}'))`, [orgId, fromId])).rows[0].n;
   const classrooms = (await c.query(
     `INSERT INTO classroom (org_id, term_id, grade, class_no, homeroom_membership_id, student_count)
-     SELECT o.org_id, $2, o.grade, o.class_no, o.homeroom_membership_id, o.student_count FROM classroom o
+     SELECT o.org_id, $2, o.grade, o.class_no, CASE WHEN hm.id IS NOT NULL AND ${memOk('hm')} THEN o.homeroom_membership_id END, o.student_count FROM classroom o
+      LEFT JOIN membership hm ON hm.id = o.homeroom_membership_id
       WHERE o.org_id = $1 AND o.term_id = $3 AND o.deleted_at IS NULL
         AND NOT EXISTS (SELECT 1 FROM classroom n WHERE n.org_id = o.org_id AND n.term_id = $2 AND n.grade = o.grade AND n.class_no = o.class_no AND n.deleted_at IS NULL)
       RETURNING id`, [orgId, toId, fromId])).rows.length;
   const loads = (await c.query(
     `INSERT INTO teaching_load (org_id, term_id, membership_id, subject_id, classroom_id, weekly_hours, sync_progress, special_room_id, block, second_membership_id, second_hours, room_group_id, room_hours, gather_singles)
-     SELECT l.org_id, $2, l.membership_id, l.subject_id, nc.id, l.weekly_hours, l.sync_progress, l.special_room_id, l.block, l.second_membership_id, l.second_hours, l.room_group_id, l.room_hours, l.gather_singles
+     SELECT l.org_id, $2, l.membership_id, l.subject_id, nc.id, l.weekly_hours, l.sync_progress, l.special_room_id, l.block,
+            CASE WHEN ${memOk('m2')} THEN l.second_membership_id END, CASE WHEN ${memOk('m2')} THEN l.second_hours END, l.room_group_id, l.room_hours, l.gather_singles
        FROM teaching_load l LEFT JOIN classroom oc ON oc.id = l.classroom_id
+       LEFT JOIN membership m1 ON m1.id = l.membership_id LEFT JOIN membership m2 ON m2.id = l.second_membership_id
        LEFT JOIN classroom nc ON nc.org_id = l.org_id AND nc.term_id = $2 AND nc.grade = oc.grade AND nc.class_no = oc.class_no AND nc.deleted_at IS NULL
       WHERE l.org_id = $1 AND l.term_id = $3 AND l.deleted_at IS NULL AND (l.classroom_id IS NULL OR nc.id IS NOT NULL)
+        AND (l.membership_id IS NULL OR ${memOk('m1')})
         AND NOT EXISTS (SELECT 1 FROM teaching_load x WHERE x.org_id = l.org_id AND x.term_id = $2 AND x.deleted_at IS NULL
                           AND x.membership_id IS NOT DISTINCT FROM l.membership_id AND x.subject_id IS NOT DISTINCT FROM l.subject_id AND x.classroom_id IS NOT DISTINCT FROM nc.id)
       RETURNING id`, [orgId, toId, fromId])).rows.length;
@@ -143,12 +157,13 @@ async function copyTermData(c, orgId, fromId, toId) {
               CASE WHEN p.target_kind = '${PIN_TARGET.CLASS}' THEN nc.id ELSE p.target_id END AS tid
          FROM pin p LEFT JOIN classroom oc ON p.target_kind = '${PIN_TARGET.CLASS}' AND oc.id = p.target_id
          LEFT JOIN classroom nc ON nc.org_id = p.org_id AND nc.term_id = $2 AND nc.grade = oc.grade AND nc.class_no = oc.class_no AND nc.deleted_at IS NULL
-        WHERE p.org_id = $1 AND p.term_id = $3 AND p.deleted_at IS NULL) q
+         LEFT JOIN membership pm ON p.target_kind = '${PIN_TARGET.TEACHER}' AND pm.id = p.target_id
+        WHERE p.org_id = $1 AND p.term_id = $3 AND p.deleted_at IS NULL AND (p.target_kind <> '${PIN_TARGET.TEACHER}' OR ${memOk('pm')})) q
       WHERE q.tid IS NOT NULL
         AND NOT EXISTS (SELECT 1 FROM pin x WHERE x.org_id = q.org_id AND x.term_id = $2 AND x.deleted_at IS NULL AND x.target_kind = q.target_kind AND x.target_id = q.tid
                           AND x.weekday = q.weekday AND x.period = q.period AND x.kind = q.kind)
       RETURNING id`, [orgId, toId, fromId])).rows.length;
-  return { classrooms, loads, pins };
+  return { classrooms, loads, pins, skippedTeachers };
 }
 
 export function schoolRouter(pool) {
@@ -213,10 +228,10 @@ export function schoolRouter(pool) {
     const c = await pool.connect();
     try {
       await c.query('BEGIN');
-      const { classrooms: cls, loads, pins } = await copyTermData(c, req.orgId, prev.id, cur.id); // 지금 학기에 없는 것만 합친다
+      const { classrooms: cls, loads, pins, skippedTeachers } = await copyTermData(c, req.orgId, prev.id, cur.id); // 지금 학기에 없는 것만 합친다
       await c.query('COMMIT');
-      await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'term.import_previous', table: 'term', rowId: cur.id, after: { from: prev.id, classrooms: cls, loads, pins } });
-      res.json({ classrooms: cls, loads, pins });
+      await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'term.import_previous', table: 'term', rowId: cur.id, after: { from: prev.id, classrooms: cls, loads, pins, skippedTeachers } });
+      res.json({ classrooms: cls, loads, pins, skippedTeachers });
     } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
   }));
 
