@@ -34,6 +34,7 @@ export default {
     "group_title": "{낱말:특별실} 묶음",
     "group_lead": "「과학실 아무 곳」처럼 같은 종류 {낱말:특별실}(을/를) 한 묶음으로 만들면, 시수표 줄에서 {낱말:특별실} 하나 대신 묶음을 고를 수 있어요.",
     "group_none": "아직 묶음이 없어요.",
+    "name_gone": "(지워진 항목)",
     "group_name_label": "묶음 이름",
     "group_name_ph": "묶음 이름",
     "group_rooms_label": "묶음에 넣을 {낱말:특별실}",
