@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Badge, Button, Group, Stack, Table, Text } from '@mantine/core';
+import { Alert, Badge, Button, Group, Stack, Table, Text, UnstyledButton } from '@mantine/core';
 import { api } from '../api.js';
 import T, { t } from '../T.jsx';
 import { findById } from './pick.js';
@@ -14,14 +14,16 @@ export default function UnplacedList({ P, tid, d, classId, onPick }) {
   const [info, setInfo] = useState(null);
   const [lines, setLines] = useState(null);
   const [open, setOpen] = useState(true);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     let off = false;
-    setInfo(null); setLines(null);
-    api('GET', `${P}/timetables/${tid}/gen-info`).then((x) => { if (!off) setInfo(x); }).catch(() => {});
-    api('GET', `${P}/loads`).then((x) => { if (!off) setLines(x?.lines || null); }).catch(() => {});
+    setInfo(null); setLines(null); setFailed(false);
+    api('GET', `${P}/timetables/${tid}/gen-info`).then((x) => { if (!off) setInfo(x); }).catch(() => { if (!off) setFailed(true); });
+    api('GET', `${P}/loads`).then((x) => { if (!off) setLines(x?.lines || null); }).catch(() => { if (!off) setFailed(true); });
     return () => { off = true; };
   }, [P, tid]);
   const rows = useMemo(() => unplacedRows(info?.unplaced, d.cells, lines, d.classrooms), [info, d.cells, lines, d.classrooms]);
+  if (failed) return <Alert className="no-print" color="red" variant="light" p="xs" data-testid="unplaced-error"><Text size="sm">{t('grid.unplaced.load_failed')}</Text></Alert>;
   if (!rows.length) return null;
   const stale = rows.some((r) => r.stale);
   const nameOf = (list, id) => findById(list, id);
@@ -44,7 +46,7 @@ export default function UnplacedList({ P, tid, d, classId, onPick }) {
                   const who = teacherNames({ membership_id: r.membership_id, second_membership_id: r.second_membership_id }, d.teachers, d.inactive_teachers, t('grid.vacant.mark')).join(' · ');
                   return (
                     <Table.Tr key={r.key} data-testid="unplaced-row" title={t('grid.unplaced.go')} style={{ cursor: 'pointer', background: String(classId) === String(r.classroom_id) ? 'var(--mantine-color-red-1)' : undefined }} onClick={() => onPick(r.classroom_id)}>
-                      <Table.Td>{k ? `${k.grade}-${k.class_no}` : ''}</Table.Td>
+                      <Table.Td><UnstyledButton data-testid="unplaced-go" aria-label={t('grid.unplaced.go')} onClick={(e) => { e.stopPropagation(); onPick(r.classroom_id); }} style={{ fontSize: 'inherit' }}>{k ? `${k.grade}-${k.class_no}` : ''}</UnstyledButton></Table.Td>
                       <Table.Td>{s?.name || ''}</Table.Td>
                       <Table.Td>{who}</Table.Td>
                       <Table.Td>{t('grid.unplaced.hours', vHours(r.hours))}</Table.Td>
