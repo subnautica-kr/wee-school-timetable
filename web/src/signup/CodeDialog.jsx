@@ -8,7 +8,7 @@ import { digitsOnly, isBirth8, showBirth } from './birth.js';
 // auto 이면 열리자마자 initialCode 로 한 번 보낸다(코드 링크 → 로그인 뒤 그 코드가 바로 쓰인다).
 export default function CodeDialog({ initialCode = '', auto = false, onClose, onSession }) {
   const [code, setCode] = useState(initialCode);
-  const [step, setStep] = useState('input'); // input · recheck · move
+  const [step, setStep] = useState('input'); // input · recheck · move · done(코드는 됐는데 세션 읽기만 실패)
   const [recheck, setRecheck] = useState(null);
   const [move, setMove] = useState(null);
   const [fix, setFix] = useState(null); // 고칠게요 입력 중이면 { name, birth }
@@ -25,7 +25,10 @@ export default function CodeDialog({ initialCode = '', auto = false, onClose, on
       const r = await api('POST', '/signup/code', { code: c.trim(), ...sent.current });
       if (r.result === 'recheck') { setRecheck(r.recheck); setStep('recheck'); setFix(null); }
       else if (r.result === 'move') { setMove(r.move); setStep('move'); }
-      else { await onSession(); onClose(); } // linked · pending — 세션을 다시 읽으면 화면이 바뀐다
+      else {
+        // linked · pending — 서버는 이미 받았다. 세션 다시 읽기만 실패해도 입력 칸으로 되돌리지 않는다
+        try { await onSession(); onClose(); } catch { setStep('done'); } // 못 읽었으면 새로 고침 안내를 보인다
+      }
     } catch (err) {
       setError(err.message);
       setStep('input');
@@ -85,6 +88,14 @@ export default function CodeDialog({ initialCode = '', auto = false, onClose, on
                   onClick={() => (isBirth8(fix.birth) ? send({ confirm: 'fix', name: fix.name.trim(), birthDate: fix.birth }) : setError(t('signup.err.bad_input')))}
                 >{t('signup.code.recheck_send')}</Button>
               )}
+            </Group>
+          </Stack>
+        )}
+        {step === 'done' && (
+          <Stack>
+            <Alert color="yellow">{t('signup.code.session_fail')}</Alert>
+            <Group justify="flex-end">
+              <Button onClick={() => window.location.reload()}>{t('signup.code.reload')}</Button>
             </Group>
           </Stack>
         )}
