@@ -4,9 +4,10 @@ import { z } from 'zod';
 import { requireOrgAction } from '../guard.js';
 import { audit } from '../audit.js';
 import { inTx, removeWithCascade } from '../cascade.js';
+import { todayKST } from '../applied.js';
 import { forced } from '../lastAdmin.js';
 import { periodsMax } from '../../shared/periods.js';
-import { t } from '../../shared/text/index.js';
+import { t, t as tx } from '../../shared/text/index.js'; // tx: 지역 변수 t(학기)에 가려지는 자리용
 import { CEIL, dutyWarnings, firstPeriodsOf, semesterCount, limitWarnings, loadConfig, schoolYearOf, semesterOf, withWarnings } from '../orgConfig.js';
 import { fail, inputFailer } from '../fail.js';
 import { draftParams } from '../draftScope.js';
@@ -46,14 +47,17 @@ const removeRoute = (pool, kind) => guard(async (req, res) => {
   res.json({ ok: true, batchId: out.batchId });
 });
 
+// 시계 → 새로 만들 학기의 (학년도·학기). 날짜는 한국 시각 기준(서버가 UTC 여도 3월 1일 한국 0~9시에 새 학기) — 시계를 넣을 수 있게 순수하게 뺐다.
+export function termKeyOf(cfg, now = new Date()) {
+  const [y, m, d] = todayKST(now).split('-').map(Number);
+  return { year: schoolYearOf(cfg, new Date(y, m - 1, d)), semester: semesterOf(cfg, m) }; // 1~2월은 지난 해 학년도 · 학기 시작 달은 기관 설정(기본 3·9월)
+}
+
 // 지금 학기(없으면 만든다). 기관 경계: 항상 org_id 로만.
-export async function currentTerm(pool, orgId) {
+export async function currentTerm(pool, orgId, now = new Date()) {
   const { rows } = await pool.query(`SELECT id, year, semester FROM term WHERE org_id = $1 AND status = '${TERM_STATUS.ACTIVE}' AND deleted_at IS NULL ORDER BY year DESC, semester DESC LIMIT 1`, [orgId]);
   if (rows[0]) return rows[0];
-  const now = new Date();
-  const cfg = await loadConfig(pool, orgId);
-  const year = schoolYearOf(cfg, now); // 1~2월은 지난 해 학년도
-  const semester = semesterOf(cfg, now.getMonth() + 1); // 학기 시작 달은 기관 설정(기본 3·9월)
+  const { year, semester } = termKeyOf(await loadConfig(pool, orgId), now);
   const ins = await pool.query(
     `INSERT INTO term (org_id, year, semester) VALUES ($1, $2, $3) ON CONFLICT (org_id, year, semester) WHERE deleted_at IS NULL DO UPDATE SET year = EXCLUDED.year RETURNING id, year, semester, (xmax = 0) AS made`,
     [orgId, year, semester],
@@ -195,13 +199,18 @@ export function schoolRouter(pool) {
   r.post('/terms/new-semester', manage, guard(async (req, res) => {
     const p = z.object({ confirm: z.boolean().optional(), year: z.number().int().min(2000).max(2200).optional(), semester: z.number().int().min(1).max(12).optional(), copy: z.boolean().optional(), from: z.number().int().positive().optional() }).safeParse(req.body ?? {});
     if (!p.success) return bad(res);
+    if ((p.data.year == null) !== (p.data.semester == null)) return bad(res); // 연·학기는 둘 다 있거나 둘 다 없을 때만(한쪽만 오면 말없이 자동 값으로 가던 것)
     const cur = await currentTerm(pool, req.orgId);
     const semN = semesterCount(await loadConfig(pool, req.orgId)); // 학기 수는 기관 설정(학기 시작 달 개수)
+    if (p.data.semester != null && p.data.semester > semN) return fail(res, 400, 'school.err.semester_over', { 학기수: semN });
     const next = p.data.year && p.data.semester ? { year: p.data.year, semester: p.data.semester } : cur.semester < semN ? { year: cur.year, semester: cur.semester + 1 } : { year: cur.year + 1, semester: 1 };
     // 확인 요청이 되묻던 때의 지금 학기(from)를 싣고 왔는데 그새 다른 관리자가 넘겼으면 다시 묻는다(두 번 넘어감 막기). from 없는 옛 요청은 그대로 받는다.
     if (p.data.confirm && p.data.from != null && p.data.from !== cur.id) {
       return fail(res, 409, 'school.err.new_semester_moved', { 현재연도: cur.year, 현재학기: cur.semester }, { needConfirm: true, moved: true, current: cur, next });
     }
+    const dupQ = (q) => q.query(`SELECT 1 FROM term WHERE org_id = $1 AND year = $2 AND semester = $3 AND deleted_at IS NULL`, [req.orgId, next.year, next.semester]);
+    const dupFail = () => fail(res, 409, 'school.err.term_exists', { 연도: next.year, 학기: next.semester });
+    if (!p.data.confirm && (await dupQ(pool)).rows[0]) return dupFail(); // 되묻기 단계에서 미리 알린다(확인 단계는 아래 잠금 안에서 — 그새 넘어간 것과 가르려고)
     if (!p.data.confirm) {
       return fail(res, 409, 'school.err.new_semester_confirm', { 현재연도: cur.year, 현재학기: cur.semester, 다음연도: next.year, 다음학기: next.semester }, { needConfirm: true, current: cur, next });
     }
@@ -210,6 +219,14 @@ export function schoolRouter(pool) {
     let copied = null;
     try {
       await c.query('BEGIN');
+      // 위 from 대조는 트랜잭션 밖이라 동시 확인이 둘 다 통과한다 — 지금 학기 줄을 잠그고 다시 읽어 그새 넘어갔으면 409(T-1756)
+      const lock = (await c.query(`SELECT id FROM term WHERE org_id = $1 AND status = '${TERM_STATUS.ACTIVE}' AND deleted_at IS NULL ORDER BY year DESC, semester DESC LIMIT 1 FOR UPDATE`, [req.orgId])).rows[0];
+      if (!lock || lock.id !== cur.id) {
+        await c.query('ROLLBACK');
+        const now = await currentTerm(pool, req.orgId);
+        return fail(res, 409, 'school.err.new_semester_moved', { 현재연도: now.year, 현재학기: now.semester }, { needConfirm: true, moved: true, current: now, next });
+      }
+      if ((await dupQ(c)).rows[0]) { await c.query('ROLLBACK'); return dupFail(); }
       await c.query(`UPDATE term SET status = '${TERM_STATUS.ARCHIVED}' WHERE org_id = $1 AND status = '${TERM_STATUS.ACTIVE}' AND deleted_at IS NULL`, [req.orgId]);
       made = (await c.query(`INSERT INTO term (org_id, year, semester) VALUES ($1,$2,$3) RETURNING id, year, semester, status`, [req.orgId, next.year, next.semester])).rows[0];
       if (p.data.copy !== false) copied = await copyTermData(c, req.orgId, cur.id, made.id); // 반·시수·고정금지를 한 번에(끄려면 copy:false)
@@ -254,11 +271,18 @@ export function schoolRouter(pool) {
     const grades = Object.entries(p.data.classes ?? {}).filter(([, n]) => n > 0).map(([g, n]) => [Number(g), n]);
     const cfg = (await pool.query(`SELECT period_config FROM org WHERE id = $1`, [req.orgId])).rows[0]?.period_config ?? {};
     const pc = { ...cfg, grades: { ...(cfg.grades ?? {}) } };
+    const keptPeriods = []; // 상자에 적었는데 학교에 저장된 교시 수가 먼저라 버려진 학년
+    for (const [g] of grades) if (periodsMax(cfg, g, 0) > 0 && p.data.periods?.[g] != null && periodsMax(cfg, g, 0) !== p.data.periods[g]) keptPeriods.push(tx('school.err.quick_start_kept_item', { 학년: g, 교시: periodsMax(cfg, g, 0) }));
     for (const [g] of grades) pc.grades[g] = { ...(pc.grades[g] ?? {}), periods: pc.grades[g]?.periods ?? p.data.periods?.[g] ?? firstPeriodsOf(await loadConfig(pool, req.orgId), g) }; // 학교에 저장된 기본이 먼저 — 있는 값은 안 덮는다
     const c = await pool.connect();
     let tt;
     try {
       await c.query('BEGIN');
+      await c.query(`SELECT 1 FROM org WHERE id = $1 FOR UPDATE`, [req.orgId]); // 「시작」 두 번 누르기를 줄 세운다 — 아래 검사를 잠금 안에서 다시 한다(T-1756)
+      if (boxed && (await c.query(`SELECT 1 FROM classroom WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL LIMIT 1`, [req.orgId, t.id])).rows[0]) {
+        await c.query('ROLLBACK');
+        return fail(res, 409, 'school.err.quick_start_exists', undefined, { exists: true });
+      }
       for (const [g, n] of grades) for (let k = 1; k <= n; k++) await c.query(`INSERT INTO classroom (org_id, term_id, grade, class_no) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING`, [req.orgId, t.id, g, k]);
       await c.query(`UPDATE org SET period_config = $2 WHERE id = $1`, [req.orgId, JSON.stringify(pc)]);
       const me = (await c.query(`SELECT id FROM membership WHERE org_id = $1 AND user_id = $2 AND deleted_at IS NULL`, [req.orgId, req.session.userId])).rows[0];
@@ -268,7 +292,7 @@ export function schoolRouter(pool) {
       await c.query('COMMIT');
     } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
     await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'school.quick_start', table: 'timetable', rowId: tt.id, after: { classes: p.data.classes, periods: pc.grades } });
-    res.status(201).json({ timetable: tt, term: t });
+    res.status(201).json(withWarnings({ timetable: tt, term: t }, keptPeriods.length ? [{ key: 'periods', msg: tx('school.err.quick_start_periods_kept', { 목록: keptPeriods.join(', ') }) }] : []));
   }));
 
   // ── 학년별 교시·점심 ──
@@ -328,7 +352,7 @@ export function schoolRouter(pool) {
     if (!cid.success) return notFound(res);
     if (!p.success) return bad(res, p.error);
     if (p.data.homeroom_membership_id) {
-      const m = await pool.query(`SELECT 1 FROM membership WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [p.data.homeroom_membership_id, req.orgId]);
+      const m = await pool.query(`SELECT 1 FROM membership WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL AND status = ANY($3::text[])`, [p.data.homeroom_membership_id, req.orgId, MEMBER_STATUS_LOGIN]);
       if (!m.rows[0]) return notFound(res);
     }
     const sets = [];
