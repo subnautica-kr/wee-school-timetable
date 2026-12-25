@@ -1,6 +1,6 @@
-# 문구 전수 — rules (146줄)
+# 문구 전수 — rules (148줄)
 
-> 기계 추출(/tmp/T-1506/dump-text.mjs · 레포 밖). 「쓰는 곳」은 키 전체를 따옴표째 grep 한 결과 — 0건이면 키를 조립해 쓰는 곳(동적 키, 예: `guide.feature_${키}.name`)이거나 안 쓰는 문구다(가르지 않았다).
+> 기계 추출(/tmp/t1607/dump.mjs · 레포 밖 · T-1607 에서 다시 뽑음). 「쓰는 곳」은 키 전체를 따옴표째 grep 한 결과 — 0건이면 키를 조립해 쓰는 곳(동적 키, 예: `guide.feature_${키}.name`)이거나 안 쓰는 문구다(가르지 않았다).
 > 「자리(언제)」는 문구 파일의 `_자리` 주석(화면 › 무엇 › 언제)을 그대로 옮겼다. 빈칸은 그 묶음에 `_자리` 가 없는 것.
 > `{이름}` 은 그릴 때 채우는 값, `(을/를)` 은 받침 따라 고르는 조사, `{낱말:특별실}` 은 학교가 고른 낱말(우리 학교 낱말)로 바뀌는 자리, `[[낱말]]` 은 낱말 풀이 링크, `**굵게**` 는 굵은 글자다(shared/text/index.js:1-4).
 
@@ -141,14 +141,16 @@
 | `rules.check_rule.edit_confirmed` | 확정된 시간표 고치기 | 시간표·명단·근태 화면 › 규칙 수위 표·저장 뒤 알림 줄 › 규칙 이름을 보일 때 | shared/text/rules.js:173 | server/rules.js:26 |
 | `rules.check_rule.edit_closed_month` | 마감된 달 고치기 | 시간표·명단·근태 화면 › 규칙 수위 표·저장 뒤 알림 줄 › 규칙 이름을 보일 때 | shared/text/rules.js:174 | server/rules.js:27 |
 | `rules.check_rule.duty_unknown` | 명단 담당 구분이 기관 설정 목록 밖 | 시간표·명단·근태 화면 › 규칙 수위 표·저장 뒤 알림 줄 › 규칙 이름을 보일 때 | shared/text/rules.js:175 | server/rules.js:28 |
-| `rules.check_rule.hide_roster` | 명단 숨김 | 시간표·명단·근태 화면 › 규칙 수위 표·저장 뒤 알림 줄 › 규칙 이름을 보일 때 | shared/text/rules.js:176 | server/rules.js:29 |
-| `rules.violation.weekday_out` | 요일 {요일} — 학교 요일({요일수}일) 밖 칸 {수}개 | 시간표 화면 › 저장 뒤 알림 줄 › 위반 내용을 적을 때 | shared/text/rules.js:180 | server/violations.js:30 |
-| `rules.violation.other_org` | 선생님 겹침 — 다른 학교 수업과 ({요일}요일 {교시}교시) | 시간표 화면 › 저장 뒤 알림 줄 › 위반 내용을 적을 때 | shared/text/rules.js:181 | server/violations.js:48 |
-| `rules.violation.other_org_second` | 선생님 겹침(둘째 선생님) — 다른 학교 수업과 ({요일}요일 {교시}교시) | 시간표 화면 › 저장 뒤 알림 줄 › 위반 내용을 적을 때 | shared/text/rules.js:182 | server/violations.js:48 |
-| `rules.sub_reason.assistant` | 보조 인력은 담임·전담 구분이 없어 {낱말:보결} 후보에서 빠지는 분이에요 | 보결 화면 › 보결 후보 목록 › 후보에서 빼거나 경고를 달 때 | shared/text/rules.js:186 | server/candidates.js:12 |
-| `rules.sub_reason.held` | 보조 인력 수업이라 교실에 매여 있음 | 보결 화면 › 보결 후보 목록 › 후보에서 빼거나 경고를 달 때 | shared/text/rules.js:187 | server/candidates.js:13 |
-| `rules.sub_reason.lunch` | 급식지도 시간 | 보결 화면 › 보결 후보 목록 › 후보에서 빼거나 경고를 달 때 | shared/text/rules.js:188 | server/candidates.js:14 |
-| `rules.sub_reason.absent` | 이 시간에 본인 {낱말:보결}(을/를) 올림(결강) | 보결 화면 › 보결 후보 목록 › 후보에서 빼거나 경고를 달 때 | shared/text/rules.js:189 | server/candidates.js:15 |
-| `rules.sub_reason.fixed` | 고정일정(회의·출장 등) 금지 칸 | 보결 화면 › 보결 후보 목록 › 후보에서 빼거나 경고를 달 때 | shared/text/rules.js:190 | server/candidates.js:16 |
-| `rules.sub_reason.teaching` | 그 시간에 수업 중 | 보결 화면 › 보결 후보 목록 › 후보에서 빼거나 경고를 달 때 | shared/text/rules.js:191 | server/candidates.js:17 |
-| `rules.sub_reason.no_homeroom` | 반이 안 붙어 수업 중인지 모름 | 보결 화면 › 보결 후보 목록 › 후보에서 빼거나 경고를 달 때 | shared/text/rules.js:192 | server/candidates.js:18 |
+| `rules.check_rule.hide_roster` | 명단에서 퇴직으로 바꾸기 | 시간표·명단·근태 화면 › 규칙 수위 표·저장 뒤 알림 줄 › 규칙 이름을 보일 때 | shared/text/rules.js:176 | server/rules.js:29 |
+| `rules.violation.day_sat` | 토 | 시간표 화면 › 저장 뒤 알림 줄 › 위반 내용을 적을 때 | shared/text/rules.js:180 | shared/overlap.js:12 |
+| `rules.violation.day_sun` | 일 | 시간표 화면 › 저장 뒤 알림 줄 › 위반 내용을 적을 때 | shared/text/rules.js:181 | shared/overlap.js:12 |
+| `rules.violation.weekday_out` | {요일}요일 칸 {수}개가 학교 요일({요일수}일) 밖에 있어요 | 시간표 화면 › 저장 뒤 알림 줄 › 위반 내용을 적을 때 | shared/text/rules.js:182 | server/violations.js:30 |
+| `rules.violation.other_org` | 선생님 겹침 — 다른 학교 수업과 ({요일}요일 {교시}교시) | 시간표 화면 › 저장 뒤 알림 줄 › 위반 내용을 적을 때 | shared/text/rules.js:183 | server/violations.js:48 |
+| `rules.violation.other_org_second` | 선생님 겹침(둘째 선생님) — 다른 학교 수업과 ({요일}요일 {교시}교시) | 시간표 화면 › 저장 뒤 알림 줄 › 위반 내용을 적을 때 | shared/text/rules.js:184 | server/violations.js:48 |
+| `rules.sub_reason.assistant` | 보조 인력은 담임·전담 구분이 없어 {낱말:보결} 후보에서 빠지는 분이에요 | 보결 화면 › 보결 후보 목록 › 후보에서 빼거나 경고를 달 때 | shared/text/rules.js:188 | server/candidates.js:12 |
+| `rules.sub_reason.held` | 보조 인력 수업이라 교실에 매여 있음 | 보결 화면 › 보결 후보 목록 › 후보에서 빼거나 경고를 달 때 | shared/text/rules.js:189 | server/candidates.js:13 |
+| `rules.sub_reason.lunch` | 급식지도 시간 | 보결 화면 › 보결 후보 목록 › 후보에서 빼거나 경고를 달 때 | shared/text/rules.js:190 | server/candidates.js:14 |
+| `rules.sub_reason.absent` | 이 시간에 본인 {낱말:보결}(을/를) 올림(결강) | 보결 화면 › 보결 후보 목록 › 후보에서 빼거나 경고를 달 때 | shared/text/rules.js:191 | server/candidates.js:15 |
+| `rules.sub_reason.fixed` | 고정일정(회의·출장 등) 금지 칸 | 보결 화면 › 보결 후보 목록 › 후보에서 빼거나 경고를 달 때 | shared/text/rules.js:192 | server/candidates.js:16 |
+| `rules.sub_reason.teaching` | 그 시간에 수업 중 | 보결 화면 › 보결 후보 목록 › 후보에서 빼거나 경고를 달 때 | shared/text/rules.js:193 | server/candidates.js:17 |
+| `rules.sub_reason.no_homeroom` | 반이 안 붙어 수업 중인지 모름 | 보결 화면 › 보결 후보 목록 › 후보에서 빼거나 경고를 달 때 | shared/text/rules.js:194 | server/candidates.js:18 |

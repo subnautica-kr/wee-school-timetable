@@ -1,6 +1,6 @@
 # 문구 전수 — output (108줄)
 
-> 기계 추출(/tmp/T-1506/dump-text.mjs · 레포 밖). 「쓰는 곳」은 키 전체를 따옴표째 grep 한 결과 — 0건이면 키를 조립해 쓰는 곳(동적 키, 예: `guide.feature_${키}.name`)이거나 안 쓰는 문구다(가르지 않았다).
+> 기계 추출(/tmp/t1607/dump.mjs · 레포 밖 · T-1607 에서 다시 뽑음). 「쓰는 곳」은 키 전체를 따옴표째 grep 한 결과 — 0건이면 키를 조립해 쓰는 곳(동적 키, 예: `guide.feature_${키}.name`)이거나 안 쓰는 문구다(가르지 않았다).
 > 「자리(언제)」는 문구 파일의 `_자리` 주석(화면 › 무엇 › 언제)을 그대로 옮겼다. 빈칸은 그 묶음에 `_자리` 가 없는 것.
 > `{이름}` 은 그릴 때 채우는 값, `(을/를)` 은 받침 따라 고르는 조사, `{낱말:특별실}` 은 학교가 고른 낱말(우리 학교 낱말)로 바뀌는 자리, `[[낱말]]` 은 낱말 풀이 링크, `**굵게**` 는 굵은 글자다(shared/text/index.js:1-4).
 
@@ -20,7 +20,7 @@
 | `output.screen_down.view_teacher` | 선생님별 | 출력 화면 › 내려받기 탭 › 시간표를 고르고 받을 때 | shared/text/output.js:19 | web/src/export/Output.jsx:87 |
 | `output.screen_down.btn_xlsx` | 엑셀 | 출력 화면 › 내려받기 탭 › 시간표를 고르고 받을 때 | shared/text/output.js:20 | web/src/export/Output.jsx:90 |
 | `output.screen_down.btn_hwpx` | 한글(HWPX) | 출력 화면 › 내려받기 탭 › 시간표를 고르고 받을 때 | shared/text/output.js:21 | web/src/export/Output.jsx:90 |
-| `output.screen_down.color_note` | 창체는 파랑 · 전담은 빨강 · 과학실 칸은 회색(HWPX 는 음영 대신 굵은 밑줄). 색은 아래에서 바꿀 수 있어요. | 출력 화면 › 내려받기 탭 › 시간표를 고르고 받을 때 | shared/text/output.js:22 | web/src/export/Output.jsx:92 |
+| `output.screen_down.color_note` | 처음 색은 창체 파랑 · 전담 빨강 · 음영 낱말이 든 방 칸 회색이에요(HWPX 는 음영 대신 굵은 밑줄). 색은 아래에서 바꿀 수 있어요. | 출력 화면 › 내려받기 탭 › 시간표를 고르고 받을 때 | shared/text/output.js:22 | web/src/export/Output.jsx:92 |
 | `output.screen_setting.heading` | 출력 설정 | 출력 화면 › 출력 설정 칸 › 관리자가 색·낱말을 고칠 때 | shared/text/output.js:26 | web/src/export/Output.jsx:107 |
 | `output.screen_setting.changche_words` | 창체로 볼 {낱말:교과} 이름(쉼표) | 출력 화면 › 출력 설정 칸 › 관리자가 색·낱말을 고칠 때 | shared/text/output.js:27 | web/src/export/Output.jsx:104 |
 | `output.screen_setting.shade_words` | 음영 칠할 {낱말:특별실} 낱말(쉼표) | 출력 화면 › 출력 설정 칸 › 관리자가 색·낱말을 고칠 때 | shared/text/output.js:28 | web/src/export/Output.jsx:104 |

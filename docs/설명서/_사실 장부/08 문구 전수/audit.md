@@ -1,6 +1,6 @@
 # 문구 전수 — audit (166줄)
 
-> 기계 추출(/tmp/T-1506/dump-text.mjs · 레포 밖). 「쓰는 곳」은 키 전체를 따옴표째 grep 한 결과 — 0건이면 키를 조립해 쓰는 곳(동적 키, 예: `guide.feature_${키}.name`)이거나 안 쓰는 문구다(가르지 않았다).
+> 기계 추출(/tmp/t1607/dump.mjs · 레포 밖 · T-1607 에서 다시 뽑음). 「쓰는 곳」은 키 전체를 따옴표째 grep 한 결과 — 0건이면 키를 조립해 쓰는 곳(동적 키, 예: `guide.feature_${키}.name`)이거나 안 쓰는 문구다(가르지 않았다).
 > 「자리(언제)」는 문구 파일의 `_자리` 주석(화면 › 무엇 › 언제)을 그대로 옮겼다. 빈칸은 그 묶음에 `_자리` 가 없는 것.
 > `{이름}` 은 그릴 때 채우는 값, `(을/를)` 은 받침 따라 고르는 조사, `{낱말:특별실}` 은 학교가 고른 낱말(우리 학교 낱말)로 바뀌는 자리, `[[낱말]]` 은 낱말 풀이 링크, `**굵게**` 는 굵은 글자다(shared/text/index.js:1-4).
 
@@ -22,7 +22,7 @@
 | `audit.action.org_create` | 기관 만듦 | 기록 탭 › 동작 칸 › 서버가 남긴 동작 이름을 보일 때 | shared/text/audit.js:18 | (grep 0건) |
 | `audit.action.org_first_admin` | 첫 관리자 만듦 | 기록 탭 › 동작 칸 › 서버가 남긴 동작 이름을 보일 때 | shared/text/audit.js:19 | (grep 0건) |
 | `audit.action.org_switch` | 기관 전환 | 기록 탭 › 동작 칸 › 서버가 남긴 동작 이름을 보일 때 | shared/text/audit.js:20 | (grep 0건) |
-| `audit.action.org_update` | 기관 고침 | 기록 탭 › 동작 칸 › 서버가 남긴 동작 이름을 보일 때 | shared/text/audit.js:21 | (grep 0건) |
+| `audit.action.org_update` | 학교 정보 고침 | 기록 탭 › 동작 칸 › 서버가 남긴 동작 이름을 보일 때 | shared/text/audit.js:21 | (grep 0건) |
 | `audit.action.password_change` | 비밀번호 바꿈 | 기록 탭 › 동작 칸 › 서버가 남긴 동작 이름을 보일 때 | shared/text/audit.js:22 | (grep 0건) |
 | `audit.action.room_lock_create` | {낱말:특별실} 잠금 | 기록 탭 › 동작 칸 › 서버가 남긴 동작 이름을 보일 때 | shared/text/audit.js:23 | (grep 0건) |
 | `audit.action.room_lock_delete` | {낱말:특별실} 잠금 풂 | 기록 탭 › 동작 칸 › 서버가 남긴 동작 이름을 보일 때 | shared/text/audit.js:24 | (grep 0건) |
@@ -136,7 +136,7 @@
 | `audit.field.name` | 이름 | 기록 탭 › 대상 칸 요약 › 항목 이름을 보일 때 | shared/text/audit.js:138 | (grep 0건) |
 | `audit.field.hours` | 시간 | 기록 탭 › 대상 칸 요약 › 항목 이름을 보일 때 | shared/text/audit.js:139 | (grep 0건) |
 | `audit.field.ym` | 해당 월 | 기록 탭 › 대상 칸 요약 › 항목 이름을 보일 때 | shared/text/audit.js:140 | (grep 0건) |
-| `audit.field.role` | 역할 | 기록 탭 › 대상 칸 요약 › 항목 이름을 보일 때 | shared/text/audit.js:141 | (grep 0건) |
+| `audit.field.role` | 권한 | 기록 탭 › 대상 칸 요약 › 항목 이름을 보일 때 | shared/text/audit.js:141 | (grep 0건) |
 | `audit.field.status` | 상태 | 기록 탭 › 대상 칸 요약 › 항목 이름을 보일 때 | shared/text/audit.js:142 | (grep 0건) |
 | `audit.field.grade` | 등급 | 기록 탭 › 대상 칸 요약 › 항목 이름을 보일 때 | shared/text/audit.js:143 | (grep 0건) |
 | `audit.field.taken` | 맡은 사람 | 기록 탭 › 대상 칸 요약 › 항목 이름을 보일 때 | shared/text/audit.js:144 | (grep 0건) |

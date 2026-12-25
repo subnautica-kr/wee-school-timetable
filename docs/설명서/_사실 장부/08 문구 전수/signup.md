@@ -1,6 +1,6 @@
 # 문구 전수 — signup (65줄)
 
-> 기계 추출(/tmp/T-1506/dump-text.mjs · 레포 밖). 「쓰는 곳」은 키 전체를 따옴표째 grep 한 결과 — 0건이면 키를 조립해 쓰는 곳(동적 키, 예: `guide.feature_${키}.name`)이거나 안 쓰는 문구다(가르지 않았다).
+> 기계 추출(/tmp/t1607/dump.mjs · 레포 밖 · T-1607 에서 다시 뽑음). 「쓰는 곳」은 키 전체를 따옴표째 grep 한 결과 — 0건이면 키를 조립해 쓰는 곳(동적 키, 예: `guide.feature_${키}.name`)이거나 안 쓰는 문구다(가르지 않았다).
 > 「자리(언제)」는 문구 파일의 `_자리` 주석(화면 › 무엇 › 언제)을 그대로 옮겼다. 빈칸은 그 묶음에 `_자리` 가 없는 것.
 > `{이름}` 은 그릴 때 채우는 값, `(을/를)` 은 받침 따라 고르는 조사, `{낱말:특별실}` 은 학교가 고른 낱말(우리 학교 낱말)로 바뀌는 자리, `[[낱말]]` 은 낱말 풀이 링크, `**굵게**` 는 굵은 글자다(shared/text/index.js:1-4).
 
@@ -43,7 +43,7 @@
 | `signup.gate.have_account` | 계정이 있어요 — 로그인 | 가입 화면 › 코드 링크 첫 갈래 › 초대 코드가 든 주소로 들어왔을 때 | shared/text/signup.js:52 | web/src/signup/Signup.jsx:44 |
 | `signup.gate.new_account` | 처음이에요 — 가입 | 가입 화면 › 코드 링크 첫 갈래 › 초대 코드가 든 주소로 들어왔을 때 | shared/text/signup.js:53 | web/src/signup/Signup.jsx:45 |
 | `signup.login.pw_help` | 비밀번호를 잊었으면 학교의 기관 관리자(시간표 담당 선생님)에게 초기화를 부탁하세요. | 로그인 화면 › 비밀번호 칸 아래 · 가입 안내 › 로그인 화면을 열었을 때 | shared/text/signup.js:57 | web/src/App.jsx:55 |
-| `signup.pending.title` | 승인 대기 | 승인 대기 화면 › 안내 글 · 연락처 · 단추 › 소속 없는 계정으로 로그인했을 때 | shared/text/signup.js:61 | web/src/signup/Pending.jsx:49 |
+| `signup.pending.title` | 승인 대기 | 승인 대기 화면 › 안내 글 · 연락처 · 단추 › 소속 없는 계정으로 로그인했을 때 | shared/text/signup.js:31 | web/src/signup/Pending.jsx:49 |
 | `signup.pending.no_code` | 가입됐어요. 학교 명단에 연결되면 바로 쓸 수 있어요. 학교의 기관 관리자(시간표 담당 선생님)에게 아이디 **{아이디}** 를 알려 주세요. | 승인 대기 화면 › 안내 글 · 연락처 · 단추 › 소속 없는 계정으로 로그인했을 때 | shared/text/signup.js:62 | web/src/signup/Pending.jsx:70 |
 | `signup.pending.with_code` | 기관 관리자에게 승인 요청을 보냈어요. 승인되면 바로 쓸 수 있어요. | 승인 대기 화면 › 안내 글 · 연락처 · 단추 › 소속 없는 계정으로 로그인했을 때 | shared/text/signup.js:63 | web/src/signup/Pending.jsx:54 |
 | `signup.pending.school` | 요청한 학교: {학교} | 승인 대기 화면 › 안내 글 · 연락처 · 단추 › 소속 없는 계정으로 로그인했을 때 | shared/text/signup.js:64 | web/src/signup/Pending.jsx:55 |
@@ -58,13 +58,14 @@
 | `signup.copy.button` | 보낼 메시지 복사 | 승인 대기 화면 › 보낼 메시지 복사 단추 › 코드 없이 가입한 계정일 때 | shared/text/signup.js:76 | web/src/signup/Pending.jsx:71 |
 | `signup.copy.done` | 복사했어요 | 승인 대기 화면 › 보낼 메시지 복사 단추 › 코드 없이 가입한 계정일 때 | shared/text/signup.js:77 | web/src/signup/Pending.jsx:72 |
 | `signup.copy.fail` | 복사하지 못했어요. 아래 글을 직접 골라 복사해 주세요. | 승인 대기 화면 › 보낼 메시지 복사 단추 › 코드 없이 가입한 계정일 때 | shared/text/signup.js:78 | web/src/signup/Pending.jsx:73 |
-| `signup.copy.body` | 안녕하세요. 「우리학교 시간표」에 가입했습니다. 제 아이디는 {아이디} 입니다. 명단 탭에서 제 이름 줄의 「계정 연결」 → 「아이디로 연결」에 이 아이디를 넣어 주시면 제가 직접 제 시간표를 볼 수 있습니다. 감사합니다.⏎{주소} | 승인 대기 화면 › 보낼 메시지 복사 단추 › 코드 없이 가입한 계정일 때 | shared/text/signup.js:79 | web/src/signup/Pending.jsx:27 |
+| `signup.copy.body` | 안녕하세요. 「우리학교 시간표」에 가입했습니다. 제 아이디는 {아이디} 입니다. 명단 탭에서 제 이름 줄의 「계정 연결」 → 「아이디로 연결」에 이 아이디를 넣어 주시면 제가 직접 제 시간표를 볼 수 있습니다. 감사합니다.
+{주소} | 승인 대기 화면 › 보낼 메시지 복사 단추 › 코드 없이 가입한 계정일 때 | shared/text/signup.js:79 | web/src/signup/Pending.jsx:27 |
 | `signup.code.open` | 초대 코드 입력 | 승인 대기 화면 › 초대 코드 입력 창 · 확인 단계 › 로그인한 상태에서 코드를 넣을 때 | shared/text/signup.js:83 | web/src/signup/CodeDialog.jsx:45 · web/src/signup/Pending.jsx:79 |
 | `signup.code.label` | 초대 코드 | 승인 대기 화면 › 초대 코드 입력 창 · 확인 단계 › 로그인한 상태에서 코드를 넣을 때 | shared/text/signup.js:84 | web/src/signup/CodeDialog.jsx:50 |
-| `signup.code.submit` | 확인 | 승인 대기 화면 › 초대 코드 입력 창 · 확인 단계 › 로그인한 상태에서 코드를 넣을 때 | shared/text/signup.js:85 | web/src/signup/CodeDialog.jsx:54 |
+| `signup.code.submit` | 확인 | 승인 대기 화면 › 초대 코드 입력 창 · 확인 단계 › 로그인한 상태에서 코드를 넣을 때 | shared/text/signup.js:42 | web/src/signup/CodeDialog.jsx:54 |
 | `signup.code.cancel` | 그만두기 | 승인 대기 화면 › 초대 코드 입력 창 · 확인 단계 › 로그인한 상태에서 코드를 넣을 때 | shared/text/signup.js:86 | web/src/signup/CodeDialog.jsx:53 · web/src/signup/CodeDialog.jsx:96 |
 | `signup.code.linked` | {학교}에 연결됐어요. | 승인 대기 화면 › 초대 코드 입력 창 · 확인 단계 › 로그인한 상태에서 코드를 넣을 때 | shared/text/signup.js:87 | (grep 0건) |
-| `signup.code.pending` | 기관 관리자에게 승인 요청을 보냈어요. | 승인 대기 화면 › 초대 코드 입력 창 · 확인 단계 › 로그인한 상태에서 코드를 넣을 때 | shared/text/signup.js:88 | (grep 0건) |
+| `signup.code.pending` | 기관 관리자에게 승인 요청을 보냈어요. | 승인 대기 화면 › 초대 코드 입력 창 · 확인 단계 › 로그인한 상태에서 코드를 넣을 때 | shared/text/signup.js:59 | (grep 0건) |
 | `signup.code.recheck` | 이름과 생년월일을 한 번만 더 확인할게요. 이름 {이름} · 생년월일 {생년월일} — 맞으면 그대로 기관 관리자 승인으로 넘어가요. | 승인 대기 화면 › 초대 코드 입력 창 · 확인 단계 › 로그인한 상태에서 코드를 넣을 때 | shared/text/signup.js:89 | web/src/signup/CodeDialog.jsx:61 |
 | `signup.code.recheck_ok` | 맞아요 | 승인 대기 화면 › 초대 코드 입력 창 · 확인 단계 › 로그인한 상태에서 코드를 넣을 때 | shared/text/signup.js:90 | web/src/signup/CodeDialog.jsx:80 |
 | `signup.code.recheck_fix` | 고칠게요 | 승인 대기 화면 › 초대 코드 입력 창 · 확인 단계 › 로그인한 상태에서 코드를 넣을 때 | shared/text/signup.js:91 | web/src/signup/CodeDialog.jsx:79 |

@@ -1,12 +1,12 @@
-# 문구 전수 — grid (178줄)
+# 문구 전수 — grid (179줄)
 
-> 기계 추출(/tmp/T-1506/dump-text.mjs · 레포 밖). 「쓰는 곳」은 키 전체를 따옴표째 grep 한 결과 — 0건이면 키를 조립해 쓰는 곳(동적 키, 예: `guide.feature_${키}.name`)이거나 안 쓰는 문구다(가르지 않았다).
+> 기계 추출(/tmp/t1607/dump.mjs · 레포 밖 · T-1607 에서 다시 뽑음). 「쓰는 곳」은 키 전체를 따옴표째 grep 한 결과 — 0건이면 키를 조립해 쓰는 곳(동적 키, 예: `guide.feature_${키}.name`)이거나 안 쓰는 문구다(가르지 않았다).
 > 「자리(언제)」는 문구 파일의 `_자리` 주석(화면 › 무엇 › 언제)을 그대로 옮겼다. 빈칸은 그 묶음에 `_자리` 가 없는 것.
 > `{이름}` 은 그릴 때 채우는 값, `(을/를)` 은 받침 따라 고르는 조사, `{낱말:특별실}` 은 학교가 고른 낱말(우리 학교 낱말)로 바뀌는 자리, `[[낱말]]` 은 낱말 풀이 링크, `**굵게**` 는 굵은 글자다(shared/text/index.js:1-4).
 
 | 키 | 화면 글자 | 자리(언제) | 근거 | 쓰는 곳 |
 |---|---|---|---|---|
-| `grid.vacant.mark` | 담당 비었음 | 시간표 칸·시수표·자동 생성 › 재직이 아닌 선생님이 맡은 칸 › 이름 옆 | shared/text/grid.js:5 | web/src/generate/AutoGen.jsx:424 · web/src/grid/Grid.jsx:364 · web/src/grid/Grid.jsx:398 외 2 |
+| `grid.vacant.mark` | 담당 비었음 | 시간표 칸·시수표·자동 생성 › 재직이 아닌 선생님이 맡은 칸 › 이름 옆 | shared/text/grid.js:5 | web/src/generate/AutoGen.jsx:425 · web/src/grid/Grid.jsx:369 · web/src/grid/Grid.jsx:403 외 2 |
 | `grid.vacant.name_mark` | {이름} ({표시}) | 시간표 칸·시수표·자동 생성 › 재직이 아닌 선생님이 맡은 칸 › 이름 옆 | shared/text/grid.js:6 | web/src/grid/vacant.js:23 |
 | `grid.quick.school_hint` | 교시 수는 학교 기본에 저장된 값으로 채웠어요. 고쳐서 만들어도 돼요. | 시간표 화면 › 빠른 시작 상자 › 학교 기본 교시 수를 채웠을 때 | shared/text/grid.js:10 | web/src/grid/Grid.jsx:93 |
 | `grid.quick_school.only` | 학교 기본에 반이 이미 있어요. 그 반과 교시 수로 빈 시안을 만들어요. | 시간표 화면 › 빠른 시작 카드 › 학교 기본에 반이 있을 때 | shared/text/grid.js:14 | web/src/grid/Grid.jsx:70 |
@@ -77,110 +77,111 @@
 | `grid.empty.finger` | 학교 자료 메뉴에서 반을 먼저 만드세요 | 시간표 화면 › 반이 없을 때 안내 › 학교 기본에 반이 없을 때 | shared/text/grid.js:95 | web/src/grid/Grid.jsx:186 |
 | `grid.empty.title` | 반이 없어요 | 시간표 화면 › 반이 없을 때 안내 › 학교 기본에 반이 없을 때 | shared/text/grid.js:96 | web/src/grid/Grid.jsx:186 |
 | `grid.empty.body` | 「학교 자료」에서 학년별 반 수를 정하면 시간표 격자가 생겨요. | 시간표 화면 › 반이 없을 때 안내 › 학교 기본에 반이 없을 때 | shared/text/grid.js:97 | web/src/grid/Grid.jsx:186 |
-| `grid.empty.finger_cell` | 아무 칸이나 눌러 {낱말:교과}(과/와) 선생님을 넣어 보세요 | 시간표 화면 › 반이 없을 때 안내 › 학교 기본에 반이 없을 때 | shared/text/grid.js:98 | web/src/grid/Grid.jsx:328 |
-| `grid.confirm.edit_ask` | 확정된 시간표예요. 어떻게 고칠까요? | 시간표 화면 › 확정·확정 풀기·지우기 단추 › 누른 뒤 묻거나 알릴 때 | shared/text/grid.js:102 | web/src/grid/Grid.jsx:202 |
-| `grid.confirm.edit_unlock` | 확정 풀고 고치기 | 시간표 화면 › 확정·확정 풀기·지우기 단추 › 누른 뒤 묻거나 알릴 때 | shared/text/grid.js:103 | web/src/grid/Grid.jsx:202 |
-| `grid.confirm.edit_keep` | 확정본 그대로 고치기(기록에 남음) | 시간표 화면 › 확정·확정 풀기·지우기 단추 › 누른 뒤 묻거나 알릴 때 | shared/text/grid.js:104 | web/src/grid/Grid.jsx:202 |
-| `grid.confirm.no` | 취소 | 시간표 화면 › 확정·확정 풀기·지우기 단추 › 누른 뒤 묻거나 알릴 때 | shared/text/grid.js:105 | web/src/grid/Grid.jsx:202 |
-| `grid.confirm.saved` | 저장했어요. | 시간표 화면 › 확정·확정 풀기·지우기 단추 › 누른 뒤 묻거나 알릴 때 | shared/text/grid.js:106 | web/src/grid/Grid.jsx:211 |
-| `grid.confirm.yes` | 확정 | 시간표 화면 › 확정·확정 풀기·지우기 단추 › 누른 뒤 묻거나 알릴 때 | shared/text/grid.js:107 | web/src/grid/Grid.jsx:249 · web/src/grid/Grid.jsx:321 |
-| `grid.confirm.done` | 확정했어요. | 시간표 화면 › 확정·확정 풀기·지우기 단추 › 누른 뒤 묻거나 알릴 때 | shared/text/grid.js:108 | web/src/grid/Grid.jsx:251 |
-| `grid.confirm.unconfirm_ask` | 확정을 풀고 시안으로 돌릴까요? | 시간표 화면 › 확정·확정 풀기·지우기 단추 › 누른 뒤 묻거나 알릴 때 | shared/text/grid.js:109 | web/src/grid/Grid.jsx:255 |
-| `grid.confirm.unconfirm` | 확정 풀기 | 시간표 화면 › 확정·확정 풀기·지우기 단추 › 누른 뒤 묻거나 알릴 때 | shared/text/grid.js:110 | web/src/grid/Grid.jsx:255 · web/src/grid/Grid.jsx:320 |
-| `grid.confirm.delete_lead` | 이 시간표({상태})를 지워요. | 시간표 화면 › 확정·확정 풀기·지우기 단추 › 누른 뒤 묻거나 알릴 때 | shared/text/grid.js:111 | web/src/grid/Grid.jsx:259 |
-| `grid.confirm.delete_lead_confirmed` |  확정된 시간표라 선생님 화면에서도 사라져요. | 시간표 화면 › 확정·확정 풀기·지우기 단추 › 누른 뒤 묻거나 알릴 때 | shared/text/grid.js:112 | web/src/grid/Grid.jsx:259 |
-| `grid.bar.class_label` | 반 | 시간표 화면 › 반 고르기 줄·관리 단추 줄 › 시간표를 열었을 때 | shared/text/grid.js:116 | web/src/grid/Grid.jsx:309 |
-| `grid.bar.class_item` | {학년}학년 {반}반 | 시간표 화면 › 반 고르기 줄·관리 단추 줄 › 시간표를 열었을 때 | shared/text/grid.js:117 | web/src/grid/Grid.jsx:309 |
-| `grid.bar.clash` | 겹침 {수}곳 | 시간표 화면 › 반 고르기 줄·관리 단추 줄 › 시간표를 열었을 때 | shared/text/grid.js:118 | web/src/grid/Grid.jsx:311 |
-| `grid.bar.clash_go` | 누르면 겹친 칸으로 가요. 다시 누르면 다음 겹침으로 가요 | 시간표 화면 › 반 고르기 줄·관리 단추 줄 › 시간표를 열었을 때 | shared/text/grid.js:119 | web/src/grid/Grid.jsx:311 |
-| `grid.bar.warn` | 알림 있음 | 시간표 화면 › 반 고르기 줄·관리 단추 줄 › 시간표를 열었을 때 | shared/text/grid.js:120 | web/src/grid/Grid.jsx:312 |
-| `grid.bar.undo` | 되돌리기 ({수}) | 시간표 화면 › 반 고르기 줄·관리 단추 줄 › 시간표를 열었을 때 | shared/text/grid.js:121 | web/src/grid/Grid.jsx:313 |
-| `grid.bar.print` | 인쇄 | 시간표 화면 › 반 고르기 줄·관리 단추 줄 › 시간표를 열었을 때 | shared/text/grid.js:122 | web/src/grid/Grid.jsx:314 |
-| `grid.bar.confirmed` | 확정됨 | 시간표 화면 › 반 고르기 줄·관리 단추 줄 › 시간표를 열었을 때 | shared/text/grid.js:123 | web/src/grid/Grid.jsx:320 |
-| `grid.bar.since` |  · {날짜}부터 | 시간표 화면 › 반 고르기 줄·관리 단추 줄 › 시간표를 열었을 때 | shared/text/grid.js:124 | web/src/grid/Grid.jsx:320 |
-| `grid.bar.start_label` | 적용 시작일 | 시간표 화면 › 반 고르기 줄·관리 단추 줄 › 시간표를 열었을 때 | shared/text/grid.js:125 | web/src/grid/Grid.jsx:321 |
-| `grid.bar.delete` | 지우기 | 시간표 화면 › 반 고르기 줄·관리 단추 줄 › 시간표를 열었을 때 | shared/text/grid.js:126 | web/src/grid/Grid.jsx:323 |
-| `grid.bar.print_title` | {이름} — {학년}학년 {반}반 | 시간표 화면 › 반 고르기 줄·관리 단추 줄 › 시간표를 열었을 때 | shared/text/grid.js:127 | web/src/grid/Grid.jsx:327 |
-| `grid.day.prev` | 전날 | 시간표 화면 › 폰 요일 넘기기 줄 › 요일을 옮길 때 | shared/text/grid.js:131 | web/src/grid/Grid.jsx:335 |
-| `grid.day.name` | {요일}요일 | 시간표 화면 › 폰 요일 넘기기 줄 › 요일을 옮길 때 | shared/text/grid.js:132 | web/src/grid/Grid.jsx:336 |
-| `grid.day.next` | 다음날 | 시간표 화면 › 폰 요일 넘기기 줄 › 요일을 옮길 때 | shared/text/grid.js:133 | web/src/grid/Grid.jsx:337 |
-| `grid.cell.period` | 교시 | 시간표 화면 › 격자 칸·놓을 자리 미리보기 › 칸을 보거나 끌 때 | shared/text/grid.js:137 | web/src/grid/Grid.jsx:343 · web/src/grid/Grid.jsx:387 · web/src/grid/Mine.jsx:59 |
-| `grid.cell.off_period` | 교시 수 밖 | 시간표 화면 › 격자 칸·놓을 자리 미리보기 › 칸을 보거나 끌 때 | shared/text/grid.js:138 | web/src/grid/Grid.jsx:367 |
-| `grid.cell.off_day` | 수업 없음 | 시간표 화면 › 격자 칸·놓을 자리 미리보기 › 칸을 보거나 끌 때 | shared/text/grid.js:139 | web/src/grid/Grid.jsx:369 |
-| `grid.cell.other_class` | 다른 반 | 시간표 화면 › 격자 칸·놓을 자리 미리보기 › 칸을 보거나 끌 때 | shared/text/grid.js:140 | web/src/grid/Grid.jsx:264 |
+| `grid.empty.finger_cell` | 아무 칸이나 눌러 {낱말:교과}(과/와) 선생님을 넣어 보세요 | 시간표 화면 › 반이 없을 때 안내 › 학교 기본에 반이 없을 때 | shared/text/grid.js:98 | web/src/grid/Grid.jsx:333 |
+| `grid.confirm.edit_ask` | 확정된 시간표예요. 어떻게 고칠까요? | 시간표 화면 › 확정·확정 풀기·지우기 단추 › 누른 뒤 묻거나 알릴 때 | shared/text/grid.js:102 | web/src/grid/Grid.jsx:201 |
+| `grid.confirm.edit_unlock` | 확정 풀고 고치기 | 시간표 화면 › 확정·확정 풀기·지우기 단추 › 누른 뒤 묻거나 알릴 때 | shared/text/grid.js:103 | web/src/grid/Grid.jsx:201 |
+| `grid.confirm.edit_keep` | 확정본 그대로 고치기(기록에 남음) | 시간표 화면 › 확정·확정 풀기·지우기 단추 › 누른 뒤 묻거나 알릴 때 | shared/text/grid.js:104 | web/src/grid/Grid.jsx:201 |
+| `grid.confirm.no` | 취소 | 시간표 화면 › 확정·확정 풀기·지우기 단추 › 누른 뒤 묻거나 알릴 때 | shared/text/grid.js:105 | web/src/grid/Grid.jsx:201 |
+| `grid.confirm.saved` | 저장했어요. | 시간표 화면 › 확정·확정 풀기·지우기 단추 › 누른 뒤 묻거나 알릴 때 | shared/text/grid.js:106 | web/src/grid/Grid.jsx:210 |
+| `grid.confirm.yes` | 확정 | 시간표 화면 › 확정·확정 풀기·지우기 단추 › 누른 뒤 묻거나 알릴 때 | shared/text/grid.js:107 | web/src/grid/Grid.jsx:256 · web/src/grid/Grid.jsx:326 |
+| `grid.confirm.done` | 확정했어요. | 시간표 화면 › 확정·확정 풀기·지우기 단추 › 누른 뒤 묻거나 알릴 때 | shared/text/grid.js:108 | web/src/grid/Grid.jsx:258 |
+| `grid.confirm.unconfirm_ask` | 확정을 풀고 시안으로 돌릴까요? | 시간표 화면 › 확정·확정 풀기·지우기 단추 › 누른 뒤 묻거나 알릴 때 | shared/text/grid.js:109 | web/src/grid/Grid.jsx:262 |
+| `grid.confirm.unconfirm` | 확정 풀기 | 시간표 화면 › 확정·확정 풀기·지우기 단추 › 누른 뒤 묻거나 알릴 때 | shared/text/grid.js:110 | web/src/grid/Grid.jsx:262 · web/src/grid/Grid.jsx:325 |
+| `grid.confirm.delete_lead` | 이 시간표({상태})를 지워요. | 시간표 화면 › 확정·확정 풀기·지우기 단추 › 누른 뒤 묻거나 알릴 때 | shared/text/grid.js:111 | web/src/grid/Grid.jsx:266 |
+| `grid.confirm.delete_lead_confirmed` |  확정된 시간표라 선생님 화면에서도 사라져요. | 시간표 화면 › 확정·확정 풀기·지우기 단추 › 누른 뒤 묻거나 알릴 때 | shared/text/grid.js:112 | web/src/grid/Grid.jsx:266 |
+| `grid.bar.class_label` | 반 | 시간표 화면 › 반 고르기 줄·관리 단추 줄 › 시간표를 열었을 때 | shared/text/grid.js:116 | web/src/grid/Grid.jsx:314 |
+| `grid.bar.class_item` | {학년}학년 {반}반 | 시간표 화면 › 반 고르기 줄·관리 단추 줄 › 시간표를 열었을 때 | shared/text/grid.js:117 | web/src/grid/Grid.jsx:314 |
+| `grid.bar.clash` | 겹침 {수}곳 | 시간표 화면 › 반 고르기 줄·관리 단추 줄 › 시간표를 열었을 때 | shared/text/grid.js:118 | web/src/grid/Grid.jsx:316 |
+| `grid.bar.clash_go` | 누르면 겹친 칸으로 가요. 다시 누르면 다음 겹침으로 가요 | 시간표 화면 › 반 고르기 줄·관리 단추 줄 › 시간표를 열었을 때 | shared/text/grid.js:119 | web/src/grid/Grid.jsx:316 |
+| `grid.bar.warn` | 알림 있음 | 시간표 화면 › 반 고르기 줄·관리 단추 줄 › 시간표를 열었을 때 | shared/text/grid.js:120 | web/src/grid/Grid.jsx:317 |
+| `grid.bar.undo` | 되돌리기 ({수}) | 시간표 화면 › 반 고르기 줄·관리 단추 줄 › 시간표를 열었을 때 | shared/text/grid.js:121 | web/src/grid/Grid.jsx:318 |
+| `grid.bar.print` | 인쇄 | 시간표 화면 › 반 고르기 줄·관리 단추 줄 › 시간표를 열었을 때 | shared/text/grid.js:122 | web/src/grid/Grid.jsx:319 |
+| `grid.bar.confirmed` | 확정됨 | 시간표 화면 › 반 고르기 줄·관리 단추 줄 › 시간표를 열었을 때 | shared/text/grid.js:123 | web/src/grid/Grid.jsx:325 |
+| `grid.bar.since` |  · {날짜}부터 | 시간표 화면 › 반 고르기 줄·관리 단추 줄 › 시간표를 열었을 때 | shared/text/grid.js:124 | web/src/grid/Grid.jsx:325 |
+| `grid.bar.start_label` | 적용 시작일 | 시간표 화면 › 반 고르기 줄·관리 단추 줄 › 시간표를 열었을 때 | shared/text/grid.js:125 | web/src/grid/Grid.jsx:326 |
+| `grid.bar.delete` | 지우기 | 시간표 화면 › 반 고르기 줄·관리 단추 줄 › 시간표를 열었을 때 | shared/text/grid.js:126 | web/src/grid/Grid.jsx:328 |
+| `grid.bar.print_title` | {이름} — {학년}학년 {반}반 | 시간표 화면 › 반 고르기 줄·관리 단추 줄 › 시간표를 열었을 때 | shared/text/grid.js:127 | web/src/grid/Grid.jsx:332 |
+| `grid.day.prev` | 전날 | 시간표 화면 › 폰 요일 넘기기 줄 › 요일을 옮길 때 | shared/text/grid.js:131 | web/src/grid/Grid.jsx:340 |
+| `grid.day.name` | {요일}요일 | 시간표 화면 › 폰 요일 넘기기 줄 › 요일을 옮길 때 | shared/text/grid.js:132 | web/src/grid/Grid.jsx:341 |
+| `grid.day.next` | 다음날 | 시간표 화면 › 폰 요일 넘기기 줄 › 요일을 옮길 때 | shared/text/grid.js:133 | web/src/grid/Grid.jsx:342 |
+| `grid.cell.period` | 교시 | 시간표 화면 › 격자 칸·놓을 자리 미리보기 › 칸을 보거나 끌 때 | shared/text/grid.js:137 | web/src/grid/Grid.jsx:348 · web/src/grid/Grid.jsx:392 · web/src/grid/Mine.jsx:59 |
+| `grid.cell.off_period` | 교시 수 밖 | 시간표 화면 › 격자 칸·놓을 자리 미리보기 › 칸을 보거나 끌 때 | shared/text/grid.js:138 | web/src/grid/Grid.jsx:372 |
+| `grid.cell.off_day` | 수업 없음 | 시간표 화면 › 격자 칸·놓을 자리 미리보기 › 칸을 보거나 끌 때 | shared/text/grid.js:139 | web/src/grid/Grid.jsx:374 |
+| `grid.cell.other_class` | 다른 반 | 시간표 화면 › 격자 칸·놓을 자리 미리보기 › 칸을 보거나 끌 때 | shared/text/grid.js:140 | web/src/grid/Grid.jsx:271 |
 | `grid.cell.classroom` | 교실 | 시간표 화면 › 격자 칸·놓을 자리 미리보기 › 칸을 보거나 끌 때 | shared/text/grid.js:141 | server/export/gridExcel.js:101 · shared/sheetCalc.js:30 |
-| `grid.cell.drag_overlap` | 옮기면 {겹침} | 시간표 화면 › 격자 칸·놓을 자리 미리보기 › 칸을 보거나 끌 때 | shared/text/grid.js:142 | web/src/grid/Grid.jsx:370 |
-| `grid.cell.drag_ok` | 겹침 없음 | 시간표 화면 › 격자 칸·놓을 자리 미리보기 › 칸을 보거나 끌 때 | shared/text/grid.js:143 | web/src/grid/Grid.jsx:370 |
-| `grid.cell.drag_vacate` |  · 보낸 칸은 빈칸이 돼요 | 시간표 화면 › 격자 칸·놓을 자리 미리보기 › 칸을 보거나 끌 때 | shared/text/grid.js:144 | web/src/grid/Grid.jsx:370 |
-| `grid.cell.drag_swap` |  · 맞바꿈 | 시간표 화면 › 격자 칸·놓을 자리 미리보기 › 칸을 보거나 끌 때 | shared/text/grid.js:145 | web/src/grid/Grid.jsx:370 |
-| `grid.room_week.label` | {낱말:특별실} 주간 보기 | 시간표 화면 › 특별실 주간 보기 › 방을 고를 때 | shared/text/grid.js:149 | web/src/grid/Grid.jsx:380 |
-| `grid.room_week.ph` | {낱말:특별실}(을/를) 고르면 그 {낱말:특별실}(을/를) 쓰는 칸이 나와요 | 시간표 화면 › 특별실 주간 보기 › 방을 고를 때 | shared/text/grid.js:150 | web/src/grid/Grid.jsx:380 |
-| `grid.room_week.clash` | 겹침 | 시간표 화면 › 특별실 주간 보기 › 방을 고를 때 | shared/text/grid.js:151 | web/src/grid/Grid.jsx:400 |
-| `grid.modal.title` | {학년}-{반} {요일}요일 {교시}교시 | 시간표 화면 › 칸 편집 창 › 칸을 눌렀을 때 | shared/text/grid.js:155 | web/src/grid/Grid.jsx:411 |
-| `grid.modal.subject` | {낱말:교과} | 시간표 화면 › 칸 편집 창 › 칸을 눌렀을 때 | shared/text/grid.js:156 | web/src/grid/Grid.jsx:413 |
-| `grid.modal.subject_new` | 또는 {낱말:교과} 이름 직접 쓰기 | 시간표 화면 › 칸 편집 창 › 칸을 눌렀을 때 | shared/text/grid.js:157 | web/src/grid/Grid.jsx:414 |
-| `grid.modal.subject_new_ph` | 목록에 없으면 여기에 (예: 창체) | 시간표 화면 › 칸 편집 창 › 칸을 눌렀을 때 | shared/text/grid.js:158 | web/src/grid/Grid.jsx:414 |
-| `grid.modal.teacher` | 선생님(비워도 돼요) | 시간표 화면 › 칸 편집 창 › 칸을 눌렀을 때 | shared/text/grid.js:159 | web/src/grid/Grid.jsx:415 |
-| `grid.modal.teacher_new` | 또는 선생님 이름 직접 쓰기 | 시간표 화면 › 칸 편집 창 › 칸을 눌렀을 때 | shared/text/grid.js:160 | web/src/grid/Grid.jsx:416 |
-| `grid.modal.teacher_new_ph` | 명단에 없으면 여기에 — 쓰면 명단에도 올라가요 | 시간표 화면 › 칸 편집 창 › 칸을 눌렀을 때 | shared/text/grid.js:161 | web/src/grid/Grid.jsx:416 |
-| `grid.modal.teacher_similar` | 혹시 {이름}? | 시간표 화면 › 칸 편집 창 › 칸을 눌렀을 때 | shared/text/grid.js:162 | web/src/grid/Grid.jsx:417 |
-| `grid.modal.second` | 둘째 선생님(선택 — 한 수업에 선생님 둘일 때) | 시간표 화면 › 칸 편집 창 › 칸을 눌렀을 때 | shared/text/grid.js:163 | web/src/grid/Grid.jsx:418 |
-| `grid.modal.none` | 없음 | 시간표 화면 › 칸 편집 창 › 칸을 눌렀을 때 | shared/text/grid.js:164 | web/src/grid/Grid.jsx:418 · web/src/grid/Grid.jsx:420 |
-| `grid.modal.clash_note` | {알림} (막지 않아요) | 시간표 화면 › 칸 편집 창 › 칸을 눌렀을 때 | shared/text/grid.js:165 | web/src/grid/Grid.jsx:419 |
-| `grid.modal.room` | {낱말:특별실} | 시간표 화면 › 칸 편집 창 › 칸을 눌렀을 때 | shared/text/grid.js:166 | web/src/grid/Grid.jsx:420 |
-| `grid.modal.clear` | 칸 비우기 | 시간표 화면 › 칸 편집 창 › 칸을 눌렀을 때 | shared/text/grid.js:167 | web/src/grid/Grid.jsx:422 |
-| `grid.modal.put` | 넣기 | 시간표 화면 › 칸 편집 창 › 칸을 눌렀을 때 | shared/text/grid.js:168 | web/src/grid/Grid.jsx:423 |
+| `grid.cell.drag_overlap` | 옮기면 {겹침} | 시간표 화면 › 격자 칸·놓을 자리 미리보기 › 칸을 보거나 끌 때 | shared/text/grid.js:142 | web/src/grid/Grid.jsx:375 |
+| `grid.cell.drag_ok` | 겹침 없음 | 시간표 화면 › 격자 칸·놓을 자리 미리보기 › 칸을 보거나 끌 때 | shared/text/grid.js:143 | web/src/grid/Grid.jsx:375 |
+| `grid.cell.drag_vacate` |  · 보낸 칸은 빈칸이 돼요 | 시간표 화면 › 격자 칸·놓을 자리 미리보기 › 칸을 보거나 끌 때 | shared/text/grid.js:144 | web/src/grid/Grid.jsx:375 |
+| `grid.cell.drag_swap` |  · 맞바꿈 | 시간표 화면 › 격자 칸·놓을 자리 미리보기 › 칸을 보거나 끌 때 | shared/text/grid.js:145 | web/src/grid/Grid.jsx:375 |
+| `grid.room_week.label` | {낱말:특별실} 주간 보기 | 시간표 화면 › 특별실 주간 보기 › 방을 고를 때 | shared/text/grid.js:149 | web/src/grid/Grid.jsx:385 |
+| `grid.room_week.ph` | {낱말:특별실}(을/를) 고르면 그 {낱말:특별실}(을/를) 쓰는 칸이 나와요 | 시간표 화면 › 특별실 주간 보기 › 방을 고를 때 | shared/text/grid.js:150 | web/src/grid/Grid.jsx:385 |
+| `grid.room_week.clash` | 겹침 | 시간표 화면 › 특별실 주간 보기 › 방을 고를 때 | shared/text/grid.js:151 | web/src/grid/Grid.jsx:405 |
+| `grid.modal.title` | {학년}-{반} {요일}요일 {교시}교시 | 시간표 화면 › 칸 편집 창 › 칸을 눌렀을 때 | shared/text/grid.js:155 | web/src/grid/Grid.jsx:416 |
+| `grid.modal.subject` | {낱말:교과} | 시간표 화면 › 칸 편집 창 › 칸을 눌렀을 때 | shared/text/grid.js:156 | web/src/grid/Grid.jsx:418 |
+| `grid.modal.subject_new` | 또는 {낱말:교과} 이름 직접 쓰기 | 시간표 화면 › 칸 편집 창 › 칸을 눌렀을 때 | shared/text/grid.js:157 | web/src/grid/Grid.jsx:419 |
+| `grid.modal.subject_new_ph` | 목록에 없으면 여기에 (예: 창체) | 시간표 화면 › 칸 편집 창 › 칸을 눌렀을 때 | shared/text/grid.js:158 | web/src/grid/Grid.jsx:419 |
+| `grid.modal.teacher` | 선생님(비워도 돼요) | 시간표 화면 › 칸 편집 창 › 칸을 눌렀을 때 | shared/text/grid.js:159 | web/src/grid/Grid.jsx:420 |
+| `grid.modal.teacher_new` | 또는 선생님 이름 직접 쓰기 | 시간표 화면 › 칸 편집 창 › 칸을 눌렀을 때 | shared/text/grid.js:160 | web/src/grid/Grid.jsx:421 |
+| `grid.modal.teacher_new_ph` | 명단에 없으면 여기에 — 쓰면 명단에도 올라가요 | 시간표 화면 › 칸 편집 창 › 칸을 눌렀을 때 | shared/text/grid.js:161 | web/src/grid/Grid.jsx:421 |
+| `grid.modal.teacher_similar` | 혹시 {이름}? | 시간표 화면 › 칸 편집 창 › 칸을 눌렀을 때 | shared/text/grid.js:162 | web/src/grid/Grid.jsx:422 |
+| `grid.modal.second` | 둘째 선생님(선택 — 한 수업에 선생님 둘일 때) | 시간표 화면 › 칸 편집 창 › 칸을 눌렀을 때 | shared/text/grid.js:163 | web/src/grid/Grid.jsx:423 |
+| `grid.modal.none` | 없음 | 시간표 화면 › 칸 편집 창 › 칸을 눌렀을 때 | shared/text/grid.js:164 | web/src/grid/Grid.jsx:423 · web/src/grid/Grid.jsx:425 |
+| `grid.modal.clash_note` | {알림} (막지 않아요) | 시간표 화면 › 칸 편집 창 › 칸을 눌렀을 때 | shared/text/grid.js:165 | web/src/grid/Grid.jsx:424 |
+| `grid.modal.room` | {낱말:특별실} | 시간표 화면 › 칸 편집 창 › 칸을 눌렀을 때 | shared/text/grid.js:166 | web/src/grid/Grid.jsx:425 |
+| `grid.modal.clear` | 칸 비우기 | 시간표 화면 › 칸 편집 창 › 칸을 눌렀을 때 | shared/text/grid.js:167 | web/src/grid/Grid.jsx:427 |
+| `grid.modal.put` | 넣기 | 시간표 화면 › 칸 편집 창 › 칸을 눌렀을 때 | shared/text/grid.js:168 | web/src/grid/Grid.jsx:428 |
 | `grid.second.teacher` | 선생님 | 시간표 화면 › 칸 편집 창 › 고른 교사가 같은 시각 다른 반에 있을 때 | shared/text/grid.js:172 | web/src/grid/secondTeacher.js:32 |
 | `grid.second.clash` | {이름} 선생님은 같은 시각 {반}에 이미 들어 있어요 | 시간표 화면 › 칸 편집 창 › 고른 교사가 같은 시각 다른 반에 있을 때 | shared/text/grid.js:173 | web/src/grid/secondTeacher.js:32 |
 | `grid.mine.now` | {이름} (오늘 적용 중{시작}) | 내 시간표 화면 › 위쪽 줄·격자 › 교직원이 열었을 때 | shared/text/grid.js:177 | web/src/grid/Mine.jsx:47 |
-| `grid.mine.since` |  · {날짜} 시작 | 내 시간표 화면 › 위쪽 줄·격자 › 교직원이 열었을 때 | shared/text/grid.js:178 | web/src/grid/Mine.jsx:13 |
-| `grid.mine.none` | 적용 중인 시간표 없음 | 내 시간표 화면 › 위쪽 줄·격자 › 교직원이 열었을 때 | shared/text/grid.js:179 | web/src/grid/Mine.jsx:47 |
-| `grid.mine.print` | 인쇄 | 내 시간표 화면 › 위쪽 줄·격자 › 교직원이 열었을 때 | shared/text/grid.js:180 | web/src/grid/Mine.jsx:53 |
-| `grid.mine.second` | 둘째 | 내 시간표 화면 › 위쪽 줄·격자 › 교직원이 열었을 때 | shared/text/grid.js:181 | web/src/grid/Mine.jsx:68 |
-| `grid.mine.prev_week` | 이전 주 | 내 시간표 화면 › 위쪽 줄·격자 › 교직원이 열었을 때 | shared/text/grid.js:182 | web/src/grid/Mine.jsx:49 |
-| `grid.mine.next_week` | 다음 주 | 내 시간표 화면 › 위쪽 줄·격자 › 교직원이 열었을 때 | shared/text/grid.js:183 | web/src/grid/Mine.jsx:51 |
-| `grid.mine.this_week` | 이번 주 | 내 시간표 화면 › 위쪽 줄·격자 › 교직원이 열었을 때 | shared/text/grid.js:184 | web/src/grid/Mine.jsx:52 |
-| `grid.mine.week_range` | {시작} ~ {끝} | 내 시간표 화면 › 위쪽 줄·격자 › 교직원이 열었을 때 | shared/text/grid.js:185 | web/src/grid/Mine.jsx:50 |
-| `grid.mine_reason.from` | ({월}월 {일}일부터) | 내 시간표 화면 › 빈 화면 안내 › 내 칸이 하나도 없을 때 | shared/text/grid.js:189 | web/src/grid/mineReason.js:8 |
-| `grid.mine_reason.draft` | 시안 | 내 시간표 화면 › 빈 화면 안내 › 내 칸이 하나도 없을 때 | shared/text/grid.js:190 | web/src/grid/mineReason.js:9 |
-| `grid.mine_reason.none_title` | 내 수업 없음 | 내 시간표 화면 › 빈 화면 안내 › 내 칸이 하나도 없을 때 | shared/text/grid.js:191 | web/src/grid/mineReason.js:9 |
-| `grid.mine_reason.none_body` | 확정된 시간표: {이름}{시작}. 이 시간표에 내 이름으로 들어간 수업이 없어요. 선생님을 넣지 않고 만든 시간표라면 관리자는 「시간표 격자」 메뉴에서 반별로 볼 수 있어요. | 내 시간표 화면 › 빈 화면 안내 › 내 칸이 하나도 없을 때 | shared/text/grid.js:192 | web/src/grid/mineReason.js:9 |
-| `grid.mine_reason.before_title` | 아직 적용 전이에요 | 내 시간표 화면 › 빈 화면 안내 › 내 칸이 하나도 없을 때 | shared/text/grid.js:193 | web/src/grid/mineReason.js:11 |
-| `grid.mine_reason.before_body` | 확정된 시간표가 있지만 적용 시작일이 아직 오지 않았어요. 시작일이 되면 내 수업이 여기에 보여요. | 내 시간표 화면 › 빈 화면 안내 › 내 칸이 하나도 없을 때 | shared/text/grid.js:194 | web/src/grid/mineReason.js:11 |
-| `grid.mine_reason.draft_title` | 아직 확정본이 없어요(시안만 있음) | 내 시간표 화면 › 빈 화면 안내 › 내 칸이 하나도 없을 때 | shared/text/grid.js:195 | web/src/grid/mineReason.js:12 |
-| `grid.mine_reason.draft_body` | 관리자가 시안을 확정하면 내 수업이 여기에 보여요. | 내 시간표 화면 › 빈 화면 안내 › 내 칸이 하나도 없을 때 | shared/text/grid.js:196 | web/src/grid/mineReason.js:12 |
-| `grid.mine_reason.empty_title` | 아직 시간표가 없어요 | 내 시간표 화면 › 빈 화면 안내 › 내 칸이 하나도 없을 때 | shared/text/grid.js:197 | web/src/grid/mineReason.js:13 |
-| `grid.mine_reason.empty_body` | 관리자가 시간표를 만들면 내 수업이 여기에 보여요. | 내 시간표 화면 › 빈 화면 안내 › 내 칸이 하나도 없을 때 | shared/text/grid.js:198 | web/src/grid/mineReason.js:13 |
-| `grid.walk.title` | 따라 하기 | 도움말 창 › 따라 하기 › 단계를 켜고 해 볼 때 | shared/text/grid.js:202 | web/src/grid/Guide.jsx:64 |
-| `grid.walk.lead` | 하나씩 켜 보며 익혀요. 시간표를 빨리 얻으려면 2단계(시수표) → 3단계(자동 생성) 순서예요. 건너뛰어도 되고, 끈 기능에 넣은 자료는 지워지지 않아요. | 도움말 창 › 따라 하기 › 단계를 켜고 해 볼 때 | shared/text/grid.js:203 | web/src/grid/Guide.jsx:65 |
-| `grid.walk.confirm_on` | {단계}단계 기능을 켜요. 다른 단계는 그대로 둬요. 계속할까요? | 도움말 창 › 따라 하기 › 단계를 켜고 해 볼 때 | shared/text/grid.js:204 | web/src/grid/Guide.jsx:51 |
-| `grid.walk.turned_on` | {단계}단계 기능을 켰어요. 새로 생긴 메뉴로 옮겼어요. | 도움말 창 › 따라 하기 › 단계를 켜고 해 볼 때 | shared/text/grid.js:205 | web/src/grid/Guide.jsx:56 |
-| `grid.walk.save_fail` | 저장하지 못했어요: {사유} | 도움말 창 › 따라 하기 › 단계를 켜고 해 볼 때 | shared/text/grid.js:206 | web/src/grid/Guide.jsx:58 |
-| `grid.walk.done_label` | 해 봤어요 | 도움말 창 › 따라 하기 › 단계를 켜고 해 볼 때 | shared/text/grid.js:207 | web/src/grid/Guide.jsx:74 |
-| `grid.walk.go_menu` | 이 메뉴로 가기 | 도움말 창 › 따라 하기 › 단계를 켜고 해 볼 때 | shared/text/grid.js:208 | web/src/grid/Guide.jsx:77 |
-| `grid.walk.turn_on` | 이 단계 켜고 해 보기 | 도움말 창 › 따라 하기 › 단계를 켜고 해 볼 때 | shared/text/grid.js:209 | web/src/grid/Guide.jsx:77 |
-| `grid.glossary.title` | 낱말 풀이 | 도움말 창 › 낱말 풀이 › 낱말을 찾을 때 | shared/text/grid.js:213 | web/src/grid/Guide.jsx:90 |
-| `grid.glossary.search_ph` | 낱말 찾기 (예: 시수) | 도움말 창 › 낱말 풀이 › 낱말을 찾을 때 | shared/text/grid.js:214 | web/src/grid/Guide.jsx:91 |
-| `grid.glossary.none` | 찾는 낱말이 없어요. | 도움말 창 › 낱말 풀이 › 낱말을 찾을 때 | shared/text/grid.js:215 | web/src/grid/Guide.jsx:92 |
-| `grid.help.title` | 도움말 | 도움말 창 › 안내 글·단추 › 도움말을 열었을 때 | shared/text/grid.js:219 | web/src/grid/Guide.jsx:139 |
-| `grid.help.screens` | 화면별 소개 — 화면을 고르면 그 화면이 무엇인지 보여 줘요. | 도움말 창 › 안내 글·단추 › 도움말을 열었을 때 | shared/text/grid.js:220 | web/src/grid/Guide.jsx:120 |
-| `grid.help.order` | 시수표 → 자동 생성 → (필요하면) 명단·고정·금지 순서를 권해요. 어느 것부터 눌러도 돼요. | 도움말 창 › 안내 글·단추 › 도움말을 열었을 때 | shared/text/grid.js:221 | web/src/grid/Guide.jsx:143 |
-| `grid.help.grid` | 시간표 칸을 누르면 {낱말:교과}·선생님·{낱말:특별실}(을/를) 넣고 뺄 수 있어요. 같은 선생님이 같은 시각에 두 반에 있거나 {낱말:특별실}(이/가) 겹치면 빨강으로 보이지만 저장은 돼요. 「되돌리기」로 한 칸씩 돌려요. | 도움말 창 › 안내 글·단추 › 도움말을 열었을 때 | shared/text/grid.js:222 | web/src/grid/Guide.jsx:145 |
-| `grid.help.staff` | 「내 시간표」에서 내 수업만 모아 봐요. 폰에서는 옆으로 밀어 보세요. 「인쇄」 단추로 종이에 뽑을 수 있어요. | 도움말 창 › 안내 글·단추 › 도움말을 열었을 때 | shared/text/grid.js:223 | web/src/grid/Guide.jsx:148 |
-| `grid.help.again` | 안내 다시 보기 | 도움말 창 › 안내 글·단추 › 도움말을 열었을 때 | shared/text/grid.js:224 | web/src/grid/Guide.jsx:154 |
-| `grid.help.reset_done` | 첫 방문 안내를 다시 보이게 했어요(메뉴 안내 {곳}곳 + 순서 안내). | 도움말 창 › 안내 글·단추 › 도움말을 열었을 때 | shared/text/grid.js:225 | web/src/grid/Guide.jsx:136 |
-| `grid.unplaced.title` | 못 놓은 수업 | 시간표 화면 › 격자 위 못 놓은 수업 목록 › 자동 생성으로 만든 시안에 못 놓은 수업이 남았을 때 | shared/text/grid.js:229 | web/src/grid/UnplacedList.jsx:31 |
-| `grid.unplaced.count` | {개수}건 | 시간표 화면 › 격자 위 못 놓은 수업 목록 › 자동 생성으로 만든 시안에 못 놓은 수업이 남았을 때 | shared/text/grid.js:230 | web/src/grid/UnplacedList.jsx:31 |
-| `grid.unplaced.note` | 자동 생성 때 못 놓은 수업이에요. 지금 격자에 놓은 시수는 뺐어요. 줄을 누르면 그 반으로 가요. | 시간표 화면 › 격자 위 못 놓은 수업 목록 › 자동 생성으로 만든 시안에 못 놓은 수업이 남았을 때 | shared/text/grid.js:231 | web/src/grid/UnplacedList.jsx:36 |
-| `grid.unplaced.note_stale` | 자동 생성 때 못 놓은 수업이에요. 그 뒤에 손으로 놓은 것은 아직 못 빼서 낡았을 수 있어요. 줄을 누르면 그 반으로 가요. | 시간표 화면 › 격자 위 못 놓은 수업 목록 › 자동 생성으로 만든 시안에 못 놓은 수업이 남았을 때 | shared/text/grid.js:232 | web/src/grid/UnplacedList.jsx:36 |
-| `grid.unplaced.fold` | 접기 | 시간표 화면 › 격자 위 못 놓은 수업 목록 › 자동 생성으로 만든 시안에 못 놓은 수업이 남았을 때 | shared/text/grid.js:233 | web/src/grid/UnplacedList.jsx:32 |
-| `grid.unplaced.unfold` | 펼치기 | 시간표 화면 › 격자 위 못 놓은 수업 목록 › 자동 생성으로 만든 시안에 못 놓은 수업이 남았을 때 | shared/text/grid.js:234 | web/src/grid/UnplacedList.jsx:32 |
-| `grid.unplaced.col_class` | 반 | 시간표 화면 › 격자 위 못 놓은 수업 목록 › 자동 생성으로 만든 시안에 못 놓은 수업이 남았을 때 | shared/text/grid.js:235 | web/src/grid/UnplacedList.jsx:39 |
-| `grid.unplaced.col_subject` | {낱말:교과} | 시간표 화면 › 격자 위 못 놓은 수업 목록 › 자동 생성으로 만든 시안에 못 놓은 수업이 남았을 때 | shared/text/grid.js:236 | web/src/grid/UnplacedList.jsx:39 |
-| `grid.unplaced.col_teacher` | 선생님 | 시간표 화면 › 격자 위 못 놓은 수업 목록 › 자동 생성으로 만든 시안에 못 놓은 수업이 남았을 때 | shared/text/grid.js:237 | web/src/grid/UnplacedList.jsx:39 |
-| `grid.unplaced.col_hours` | 못 놓은 시수 | 시간표 화면 › 격자 위 못 놓은 수업 목록 › 자동 생성으로 만든 시안에 못 놓은 수업이 남았을 때 | shared/text/grid.js:238 | web/src/grid/UnplacedList.jsx:39 |
-| `grid.unplaced.hours` | {시수}시간 | 시간표 화면 › 격자 위 못 놓은 수업 목록 › 자동 생성으로 만든 시안에 못 놓은 수업이 남았을 때 | shared/text/grid.js:239 | web/src/grid/UnplacedList.jsx:50 |
-| `grid.unplaced.go` | 누르면 이 반 시간표로 가요 | 시간표 화면 › 격자 위 못 놓은 수업 목록 › 자동 생성으로 만든 시안에 못 놓은 수업이 남았을 때 | shared/text/grid.js:240 | web/src/grid/UnplacedList.jsx:46 |
-| `grid.welcome.title` | 환영해요 | 처음 로그인 환영 줄 › 안내 글 › 처음 로그인했을 때 | shared/text/grid.js:244 | web/src/grid/Guide.jsx:184 |
-| `grid.welcome.lead` | 시수표 한 장만 올리면 시간표가 나와요. 학교 자료 › 시수표 → 자동 생성 → (필요하면) 명단·고정·금지 순서예요. | 처음 로그인 환영 줄 › 안내 글 › 처음 로그인했을 때 | shared/text/grid.js:245 | web/src/grid/Guide.jsx:184 |
-| `grid.welcome.staff` | 「내 시간표」 메뉴에서 내 수업을 폰으로 볼 수 있어요. | 처음 로그인 환영 줄 › 안내 글 › 처음 로그인했을 때 | shared/text/grid.js:246 | web/src/grid/Guide.jsx:184 |
+| `grid.mine.that_week` | {이름} (이 주에 적용{시작}) | 내 시간표 화면 › 위쪽 줄·격자 › 교직원이 열었을 때 | shared/text/grid.js:178 | web/src/grid/Mine.jsx:47 |
+| `grid.mine.since` |  · {날짜} 시작 | 내 시간표 화면 › 위쪽 줄·격자 › 교직원이 열었을 때 | shared/text/grid.js:179 | web/src/grid/Mine.jsx:13 |
+| `grid.mine.none` | 적용 중인 시간표 없음 | 내 시간표 화면 › 위쪽 줄·격자 › 교직원이 열었을 때 | shared/text/grid.js:180 | web/src/grid/Mine.jsx:47 |
+| `grid.mine.print` | 인쇄 | 내 시간표 화면 › 위쪽 줄·격자 › 교직원이 열었을 때 | shared/text/grid.js:181 | web/src/grid/Mine.jsx:53 |
+| `grid.mine.second` | 둘째 | 내 시간표 화면 › 위쪽 줄·격자 › 교직원이 열었을 때 | shared/text/grid.js:182 | web/src/grid/Mine.jsx:68 |
+| `grid.mine.prev_week` | 이전 주 | 내 시간표 화면 › 위쪽 줄·격자 › 교직원이 열었을 때 | shared/text/grid.js:183 | web/src/grid/Mine.jsx:49 |
+| `grid.mine.next_week` | 다음 주 | 내 시간표 화면 › 위쪽 줄·격자 › 교직원이 열었을 때 | shared/text/grid.js:184 | web/src/grid/Mine.jsx:51 |
+| `grid.mine.this_week` | 이번 주 | 내 시간표 화면 › 위쪽 줄·격자 › 교직원이 열었을 때 | shared/text/grid.js:185 | web/src/grid/Mine.jsx:52 |
+| `grid.mine.week_range` | {시작} ~ {끝} | 내 시간표 화면 › 위쪽 줄·격자 › 교직원이 열었을 때 | shared/text/grid.js:186 | web/src/grid/Mine.jsx:50 |
+| `grid.mine_reason.from` | ({월}월 {일}일부터) | 내 시간표 화면 › 빈 화면 안내 › 내 칸이 하나도 없을 때 | shared/text/grid.js:190 | web/src/grid/mineReason.js:8 |
+| `grid.mine_reason.draft` | 시안 | 내 시간표 화면 › 빈 화면 안내 › 내 칸이 하나도 없을 때 | shared/text/grid.js:191 | web/src/grid/mineReason.js:9 |
+| `grid.mine_reason.none_title` | 내 수업 없음 | 내 시간표 화면 › 빈 화면 안내 › 내 칸이 하나도 없을 때 | shared/text/grid.js:192 | web/src/grid/mineReason.js:9 |
+| `grid.mine_reason.none_body` | 확정된 시간표: {이름}{시작}. 이 시간표에 내 이름으로 들어간 수업이 없어요. 선생님을 넣지 않고 만든 시간표라면 관리자는 「시간표 격자」 메뉴에서 반별로 볼 수 있어요. | 내 시간표 화면 › 빈 화면 안내 › 내 칸이 하나도 없을 때 | shared/text/grid.js:193 | web/src/grid/mineReason.js:9 |
+| `grid.mine_reason.before_title` | 아직 적용 전이에요 | 내 시간표 화면 › 빈 화면 안내 › 내 칸이 하나도 없을 때 | shared/text/grid.js:194 | web/src/grid/mineReason.js:11 |
+| `grid.mine_reason.before_body` | 확정된 시간표가 있지만 적용 시작일이 아직 오지 않았어요. 시작일이 되면 내 수업이 여기에 보여요. | 내 시간표 화면 › 빈 화면 안내 › 내 칸이 하나도 없을 때 | shared/text/grid.js:195 | web/src/grid/mineReason.js:11 |
+| `grid.mine_reason.draft_title` | 아직 확정본이 없어요(시안만 있음) | 내 시간표 화면 › 빈 화면 안내 › 내 칸이 하나도 없을 때 | shared/text/grid.js:196 | web/src/grid/mineReason.js:12 |
+| `grid.mine_reason.draft_body` | 관리자가 시안을 확정하면 내 수업이 여기에 보여요. | 내 시간표 화면 › 빈 화면 안내 › 내 칸이 하나도 없을 때 | shared/text/grid.js:197 | web/src/grid/mineReason.js:12 |
+| `grid.mine_reason.empty_title` | 아직 시간표가 없어요 | 내 시간표 화면 › 빈 화면 안내 › 내 칸이 하나도 없을 때 | shared/text/grid.js:198 | web/src/grid/mineReason.js:13 |
+| `grid.mine_reason.empty_body` | 관리자가 시간표를 만들면 내 수업이 여기에 보여요. | 내 시간표 화면 › 빈 화면 안내 › 내 칸이 하나도 없을 때 | shared/text/grid.js:199 | web/src/grid/mineReason.js:13 |
+| `grid.walk.title` | 따라 하기 | 도움말 창 › 따라 하기 › 단계를 켜고 해 볼 때 | shared/text/grid.js:203 | web/src/grid/Guide.jsx:64 |
+| `grid.walk.lead` | 하나씩 켜 보며 익혀요. 시간표를 빨리 얻으려면 2단계(시수표) → 3단계(자동 생성) 순서예요. 건너뛰어도 되고, 끈 기능에 넣은 자료는 지워지지 않아요. | 도움말 창 › 따라 하기 › 단계를 켜고 해 볼 때 | shared/text/grid.js:204 | web/src/grid/Guide.jsx:65 |
+| `grid.walk.confirm_on` | {단계}단계 기능을 켜요. 다른 단계는 그대로 둬요. 계속할까요? | 도움말 창 › 따라 하기 › 단계를 켜고 해 볼 때 | shared/text/grid.js:205 | web/src/grid/Guide.jsx:51 |
+| `grid.walk.turned_on` | {단계}단계 기능을 켰어요. 새로 생긴 메뉴로 옮겼어요. | 도움말 창 › 따라 하기 › 단계를 켜고 해 볼 때 | shared/text/grid.js:206 | web/src/grid/Guide.jsx:56 |
+| `grid.walk.save_fail` | 저장하지 못했어요: {사유} | 도움말 창 › 따라 하기 › 단계를 켜고 해 볼 때 | shared/text/grid.js:207 | web/src/grid/Guide.jsx:58 |
+| `grid.walk.done_label` | 해 봤어요 | 도움말 창 › 따라 하기 › 단계를 켜고 해 볼 때 | shared/text/grid.js:208 | web/src/grid/Guide.jsx:74 |
+| `grid.walk.go_menu` | 이 메뉴로 가기 | 도움말 창 › 따라 하기 › 단계를 켜고 해 볼 때 | shared/text/grid.js:209 | web/src/grid/Guide.jsx:77 |
+| `grid.walk.turn_on` | 이 단계 켜고 해 보기 | 도움말 창 › 따라 하기 › 단계를 켜고 해 볼 때 | shared/text/grid.js:210 | web/src/grid/Guide.jsx:77 |
+| `grid.glossary.title` | 낱말 풀이 | 도움말 창 › 낱말 풀이 › 낱말을 찾을 때 | shared/text/grid.js:214 | web/src/grid/Guide.jsx:90 |
+| `grid.glossary.search_ph` | 낱말 찾기 (예: 시수) | 도움말 창 › 낱말 풀이 › 낱말을 찾을 때 | shared/text/grid.js:215 | web/src/grid/Guide.jsx:91 |
+| `grid.glossary.none` | 찾는 낱말이 없어요. | 도움말 창 › 낱말 풀이 › 낱말을 찾을 때 | shared/text/grid.js:216 | web/src/grid/Guide.jsx:92 |
+| `grid.help.title` | 도움말 | 도움말 창 › 안내 글·단추 › 도움말을 열었을 때 | shared/text/grid.js:220 | web/src/grid/Guide.jsx:139 |
+| `grid.help.screens` | 화면별 소개 — 화면을 고르면 그 화면이 무엇인지 보여 줘요. | 도움말 창 › 안내 글·단추 › 도움말을 열었을 때 | shared/text/grid.js:221 | web/src/grid/Guide.jsx:120 |
+| `grid.help.order` | 시수표 → 자동 생성 → (필요하면) 명단·고정·금지 순서를 권해요. 어느 것부터 눌러도 돼요. | 도움말 창 › 안내 글·단추 › 도움말을 열었을 때 | shared/text/grid.js:222 | web/src/grid/Guide.jsx:143 |
+| `grid.help.grid` | 시간표 칸을 누르면 {낱말:교과}·선생님·{낱말:특별실}(을/를) 넣고 뺄 수 있어요. 같은 선생님이 같은 시각에 두 반에 있거나 {낱말:특별실}(이/가) 겹치면 빨강으로 보이지만 저장은 돼요. 「되돌리기」로 한 칸씩 돌려요. | 도움말 창 › 안내 글·단추 › 도움말을 열었을 때 | shared/text/grid.js:223 | web/src/grid/Guide.jsx:145 |
+| `grid.help.staff` | 「내 시간표」에서 내 수업만 모아 봐요. 폰에서는 옆으로 밀어 보세요. 「인쇄」 단추로 종이에 뽑을 수 있어요. | 도움말 창 › 안내 글·단추 › 도움말을 열었을 때 | shared/text/grid.js:224 | web/src/grid/Guide.jsx:148 |
+| `grid.help.again` | 안내 다시 보기 | 도움말 창 › 안내 글·단추 › 도움말을 열었을 때 | shared/text/grid.js:225 | web/src/grid/Guide.jsx:154 |
+| `grid.help.reset_done` | 첫 방문 안내를 다시 보이게 했어요(메뉴 안내 {곳}곳 + 순서 안내). | 도움말 창 › 안내 글·단추 › 도움말을 열었을 때 | shared/text/grid.js:226 | web/src/grid/Guide.jsx:136 |
+| `grid.unplaced.title` | 못 놓은 수업 | 시간표 화면 › 격자 위 못 놓은 수업 목록 › 자동 생성으로 만든 시안에 못 놓은 수업이 남았을 때 | shared/text/grid.js:230 | web/src/grid/UnplacedList.jsx:31 |
+| `grid.unplaced.count` | {개수}건 | 시간표 화면 › 격자 위 못 놓은 수업 목록 › 자동 생성으로 만든 시안에 못 놓은 수업이 남았을 때 | shared/text/grid.js:231 | web/src/grid/UnplacedList.jsx:31 |
+| `grid.unplaced.note` | 자동 생성 때 못 놓은 수업이에요. 지금 격자에 놓은 시수는 뺐어요. 줄을 누르면 그 반으로 가요. | 시간표 화면 › 격자 위 못 놓은 수업 목록 › 자동 생성으로 만든 시안에 못 놓은 수업이 남았을 때 | shared/text/grid.js:232 | web/src/grid/UnplacedList.jsx:36 |
+| `grid.unplaced.note_stale` | 자동 생성 때 못 놓은 수업이에요. 그 뒤에 손으로 놓은 것은 아직 못 빼서 낡았을 수 있어요. 줄을 누르면 그 반으로 가요. | 시간표 화면 › 격자 위 못 놓은 수업 목록 › 자동 생성으로 만든 시안에 못 놓은 수업이 남았을 때 | shared/text/grid.js:233 | web/src/grid/UnplacedList.jsx:36 |
+| `grid.unplaced.fold` | 접기 | 시간표 화면 › 격자 위 못 놓은 수업 목록 › 자동 생성으로 만든 시안에 못 놓은 수업이 남았을 때 | shared/text/grid.js:234 | web/src/grid/UnplacedList.jsx:32 |
+| `grid.unplaced.unfold` | 펼치기 | 시간표 화면 › 격자 위 못 놓은 수업 목록 › 자동 생성으로 만든 시안에 못 놓은 수업이 남았을 때 | shared/text/grid.js:235 | web/src/grid/UnplacedList.jsx:32 |
+| `grid.unplaced.col_class` | 반 | 시간표 화면 › 격자 위 못 놓은 수업 목록 › 자동 생성으로 만든 시안에 못 놓은 수업이 남았을 때 | shared/text/grid.js:236 | web/src/grid/UnplacedList.jsx:39 |
+| `grid.unplaced.col_subject` | {낱말:교과} | 시간표 화면 › 격자 위 못 놓은 수업 목록 › 자동 생성으로 만든 시안에 못 놓은 수업이 남았을 때 | shared/text/grid.js:237 | web/src/grid/UnplacedList.jsx:39 |
+| `grid.unplaced.col_teacher` | 선생님 | 시간표 화면 › 격자 위 못 놓은 수업 목록 › 자동 생성으로 만든 시안에 못 놓은 수업이 남았을 때 | shared/text/grid.js:238 | web/src/grid/UnplacedList.jsx:39 |
+| `grid.unplaced.col_hours` | 못 놓은 시수 | 시간표 화면 › 격자 위 못 놓은 수업 목록 › 자동 생성으로 만든 시안에 못 놓은 수업이 남았을 때 | shared/text/grid.js:239 | web/src/grid/UnplacedList.jsx:39 |
+| `grid.unplaced.hours` | {시수}시간 | 시간표 화면 › 격자 위 못 놓은 수업 목록 › 자동 생성으로 만든 시안에 못 놓은 수업이 남았을 때 | shared/text/grid.js:240 | web/src/grid/UnplacedList.jsx:50 |
+| `grid.unplaced.go` | 누르면 이 반 시간표로 가요 | 시간표 화면 › 격자 위 못 놓은 수업 목록 › 자동 생성으로 만든 시안에 못 놓은 수업이 남았을 때 | shared/text/grid.js:241 | web/src/grid/UnplacedList.jsx:46 |
+| `grid.welcome.title` | 환영해요 | 처음 로그인 환영 줄 › 안내 글 › 처음 로그인했을 때 | shared/text/grid.js:245 | web/src/grid/Guide.jsx:184 |
+| `grid.welcome.lead` | 시수표 한 장만 올리면 시간표가 나와요. 학교 자료 › 시수표 → 자동 생성 → (필요하면) 명단·고정·금지 순서예요. | 처음 로그인 환영 줄 › 안내 글 › 처음 로그인했을 때 | shared/text/grid.js:246 | web/src/grid/Guide.jsx:184 |
+| `grid.welcome.staff` | 「내 시간표」 메뉴에서 내 수업을 폰으로 볼 수 있어요. | 처음 로그인 환영 줄 › 안내 글 › 처음 로그인했을 때 | shared/text/grid.js:247 | web/src/grid/Guide.jsx:184 |

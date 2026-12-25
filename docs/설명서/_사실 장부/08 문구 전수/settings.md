@@ -1,6 +1,6 @@
 # 문구 전수 — settings (99줄)
 
-> 기계 추출(/tmp/T-1506/dump-text.mjs · 레포 밖). 「쓰는 곳」은 키 전체를 따옴표째 grep 한 결과 — 0건이면 키를 조립해 쓰는 곳(동적 키, 예: `guide.feature_${키}.name`)이거나 안 쓰는 문구다(가르지 않았다).
+> 기계 추출(/tmp/t1607/dump.mjs · 레포 밖 · T-1607 에서 다시 뽑음). 「쓰는 곳」은 키 전체를 따옴표째 grep 한 결과 — 0건이면 키를 조립해 쓰는 곳(동적 키, 예: `guide.feature_${키}.name`)이거나 안 쓰는 문구다(가르지 않았다).
 > 「자리(언제)」는 문구 파일의 `_자리` 주석(화면 › 무엇 › 언제)을 그대로 옮겼다. 빈칸은 그 묶음에 `_자리` 가 없는 것.
 > `{이름}` 은 그릴 때 채우는 값, `(을/를)` 은 받침 따라 고르는 조사, `{낱말:특별실}` 은 학교가 고른 낱말(우리 학교 낱말)로 바뀌는 자리, `[[낱말]]` 은 낱말 풀이 링크, `**굵게**` 는 굵은 글자다(shared/text/index.js:1-4).
 
@@ -8,9 +8,9 @@
 |---|---|---|---|---|
 | `settings.danger_levels.timetable_name` | 시간표만 | 기관 설정 화면 › 위험 구역 라디오 › 비울 단계를 고를 때 | shared/text/settings.js:5 | web/src/settings/DangerZone.jsx:9 |
 | `settings.danger_levels.timetable_desc` | 이번 학기의 시간표(시안·확정)와 그 칸이 지워져요. 시수표·고정·금지·반·명단은 그대로예요. 시간표만 처음부터 다시 짜고 싶을 때 골라요. | 기관 설정 화면 › 위험 구역 라디오 › 비울 단계를 고를 때 | shared/text/settings.js:6 | web/src/settings/DangerZone.jsx:9 |
-| `settings.danger_levels.hours_name` | 시간표 + 시수표·고정 | 기관 설정 화면 › 위험 구역 라디오 › 비울 단계를 고를 때 | shared/text/settings.js:7 | web/src/settings/DangerZone.jsx:10 |
+| `settings.danger_levels.hours_name` | 시간표·시수표·고정 | 기관 설정 화면 › 위험 구역 라디오 › 비울 단계를 고를 때 | shared/text/settings.js:7 | web/src/settings/DangerZone.jsx:10 |
 | `settings.danger_levels.hours_desc` | 위에 더해 시수표(누가 어느 반에 무엇을 가르치는지)와 고정·금지 칸, {낱말:보결}·{낱말:근태} 기록이 지워져요. 반과 명단은 그대로예요. 시수 입력부터 다시 하고 싶을 때 골라요. | 기관 설정 화면 › 위험 구역 라디오 › 비울 단계를 고를 때 | shared/text/settings.js:8 | web/src/settings/DangerZone.jsx:10 |
-| `settings.danger_levels.classes_name` | 반까지 전부 | 기관 설정 화면 › 위험 구역 라디오 › 비울 단계를 고를 때 | shared/text/settings.js:9 | web/src/settings/DangerZone.jsx:11 |
+| `settings.danger_levels.classes_name` | 시간표·시수표·고정·반까지 | 기관 설정 화면 › 위험 구역 라디오 › 비울 단계를 고를 때 | shared/text/settings.js:9 | web/src/settings/DangerZone.jsx:11 |
 | `settings.danger_levels.classes_desc` | 위에 더해 이번 학기의 반(과 담임 지정)까지 지워져요. 명단·{낱말:교과}·{낱말:특별실}(은/는) 그대로예요. 학기를 거의 빈 채로 되돌릴 때 골라요. | 기관 설정 화면 › 위험 구역 라디오 › 비울 단계를 고를 때 | shared/text/settings.js:10 | web/src/settings/DangerZone.jsx:11 |
 | `settings.danger_clear.button` | 이번 학기 비우기… | 기관 설정 화면 › 이번 학기 비우기 단추 › 확인 창을 열 때 | shared/text/settings.js:14 | web/src/settings/DangerZone.jsx:21 |
 | `settings.danger_clear.term_name` | {연}년 {학기}학기 | 기관 설정 화면 › 이번 학기 비우기 단추 › 확인 창을 열 때 | shared/text/settings.js:15 | web/src/settings/DangerZone.jsx:13 |
@@ -18,7 +18,7 @@
 | `settings.danger_clear.type_label` | 학기 이름 | 기관 설정 화면 › 이번 학기 비우기 단추 › 확인 창을 열 때 | shared/text/settings.js:17 | web/src/settings/DangerZone.jsx:31 |
 | `settings.danger_clear.yes` | 비우기 | 기관 설정 화면 › 이번 학기 비우기 단추 › 확인 창을 열 때 | shared/text/settings.js:18 | web/src/settings/DangerZone.jsx:31 |
 | `settings.danger_clear.lead` | 「{이름}」에서 아래 단계까지 비워요. 학기 자체는 남아요. | 기관 설정 화면 › 이번 학기 비우기 단추 › 확인 창을 열 때 | shared/text/settings.js:19 | web/src/settings/DangerZone.jsx:15 |
-| `settings.danger_clear.done` | {이름}을 비웠어요. | 기관 설정 화면 › 이번 학기 비우기 단추 › 확인 창을 열 때 | shared/text/settings.js:20 | web/src/settings/DangerZone.jsx:16 |
+| `settings.danger_clear.done` | {이름}(을/를) 비웠어요. | 기관 설정 화면 › 이번 학기 비우기 단추 › 확인 창을 열 때 | shared/text/settings.js:20 | web/src/settings/DangerZone.jsx:16 |
 | `settings.danger_zone.title` | 위험 구역 | 기관 설정 화면 › 위험 구역 › 맨 아래 칸을 볼 때 | shared/text/settings.js:24 | web/src/settings/DangerZone.jsx:55 |
 | `settings.danger_zone.lead` | 한꺼번에 많이 지우는 일이에요. 지운 것은 「내 정보 → 지운 것 보관함」에서 되살릴 수 있고, 변경 기록(감사 기록)과 지난 학기 보관본은 어느 쪽도 지워지지 않아요. | 기관 설정 화면 › 위험 구역 › 맨 아래 칸을 볼 때 | shared/text/settings.js:25 | web/src/settings/DangerZone.jsx:56 |
 | `settings.danger_zone.clear_heading` | 이번 학기 비우기 | 기관 설정 화면 › 위험 구역 › 맨 아래 칸을 볼 때 | shared/text/settings.js:26 | web/src/settings/DangerZone.jsx:58 |

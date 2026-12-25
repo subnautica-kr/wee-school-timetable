@@ -1,6 +1,6 @@
-# 문구 전수 — roster (436줄)
+# 문구 전수 — roster (433줄)
 
-> 기계 추출(/tmp/T-1506/dump-text.mjs · 레포 밖). 「쓰는 곳」은 키 전체를 따옴표째 grep 한 결과 — 0건이면 키를 조립해 쓰는 곳(동적 키, 예: `guide.feature_${키}.name`)이거나 안 쓰는 문구다(가르지 않았다).
+> 기계 추출(/tmp/t1607/dump.mjs · 레포 밖 · T-1607 에서 다시 뽑음). 「쓰는 곳」은 키 전체를 따옴표째 grep 한 결과 — 0건이면 키를 조립해 쓰는 곳(동적 키, 예: `guide.feature_${키}.name`)이거나 안 쓰는 문구다(가르지 않았다).
 > 「자리(언제)」는 문구 파일의 `_자리` 주석(화면 › 무엇 › 언제)을 그대로 옮겼다. 빈칸은 그 묶음에 `_자리` 가 없는 것.
 > `{이름}` 은 그릴 때 채우는 값, `(을/를)` 은 받침 따라 고르는 조사, `{낱말:특별실}` 은 학교가 고른 낱말(우리 학교 낱말)로 바뀌는 자리, `[[낱말]]` 은 낱말 풀이 링크, `**굵게**` 는 굵은 글자다(shared/text/index.js:1-4).
 
@@ -50,7 +50,7 @@
 | `roster.temp.login` | 아이디 {아이디} | 명단 탭 › 임시 비밀번호 창 › 계정을 만들거나 초기화한 직후 | shared/text/roster.js:67 | web/src/admin/Roster.jsx:324 |
 | `roster.temp.pw` | 임시 비밀번호 {비밀번호} | 명단 탭 › 임시 비밀번호 창 › 계정을 만들거나 초기화한 직후 | shared/text/roster.js:68 | web/src/admin/Roster.jsx:325 |
 | `roster.temp.warn` | 닫으면 다시 볼 수 없어요. 선생님께 전한 뒤 닫으세요. 처음 로그인할 때 비밀번호를 바꿔요. | 명단 탭 › 임시 비밀번호 창 › 계정을 만들거나 초기화한 직후 | shared/text/roster.js:69 | web/src/admin/Roster.jsx:326 |
-| `roster.temp.download` | 이번 목록 내려받기(엑셀/CSV) | 명단 탭 › 임시 비밀번호 창 › 계정을 만들거나 초기화한 직후 | shared/text/roster.js:70 | web/src/admin/Roster.jsx:327 · web/src/admin/Roster.jsx:369 |
+| `roster.temp.download` | 이번 목록 내려받기(CSV · 엑셀로 열려요) | 명단 탭 › 임시 비밀번호 창 › 계정을 만들거나 초기화한 직후 | shared/text/roster.js:70 | web/src/admin/Roster.jsx:327 · web/src/admin/Roster.jsx:369 |
 | `roster.temp.file` | 아이디·임시 비밀번호.csv | 명단 탭 › 임시 비밀번호 창 › 계정을 만들거나 초기화한 직후 | shared/text/roster.js:71 | web/src/admin/Roster.jsx:327 · web/src/admin/Roster.jsx:369 |
 | `roster.temp.close` | 닫기 | 명단 탭 › 임시 비밀번호 창 › 계정을 만들거나 초기화한 직후 | shared/text/roster.js:72 | web/src/admin/Roster.jsx:328 |
 | `roster.account.col` | 계정 | 명단 탭 › 표 머리의 계정 열 › 계정을 하나 이상 연결한 학교 | shared/text/roster.js:76 | web/src/admin/Roster.jsx:275 · web/src/admin/Roster.jsx:282 |
@@ -235,210 +235,207 @@
 | `roster.err.pending_not_found` | 승인을 기다리는 계정이 아니에요. 화면을 새로 고쳐 주세요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:294 | server/routes/roster.js:614 · server/routes/roster.js:619 · server/routes/roster.js:721 |
 | `roster.err.line_taken_pick` | 명단의 {이름} 선생님은 그사이 다른 계정에 연결됐어요. 연결할 명단 줄을 다시 골라 주세요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:295 | server/routes/roster.js:617 · server/routes/roster.js:724 |
 | `roster.err.other_not_found` | 같은 사람으로 보이는 계정 목록에 없는 계정이에요. 화면을 새로 고쳐 주세요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:296 | server/routes/roster.js:728 |
-| `roster.err.other_active` | 그 계정은 다른 학교에 재직 중이에요. 전출 요청으로 데려와야 해요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:297 | web/src/admin/Approve.jsx:87 |
-| `roster.err.leave_no_org` | 나갈 학교가 없어요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:298 | server/routes/me.js:22 · server/routes/me.js:27 |
-| `roster.err.transfer_not_found` | 기다리는 전출 요청이 아니에요. 화면을 새로 고쳐 주세요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:299 | server/routes/transfer.js:77 · server/routes/transfer.js:83 · server/routes/transfer.js:218 |
-| `roster.err.transfer_expired` | 7일이 지나 끝난 전출 요청이에요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:300 | server/routes/transfer.js:78 · server/routes/transfer.js:219 |
-| `roster.err.transfer_line_gone` | 요청한 학교의 명단 줄이 그사이 지워졌거나 다른 계정에 연결됐어요. 승인할 수 없어요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:301 | server/routes/transfer.js:81 |
-| `roster.err.shared_account` | 다른 학교에도 소속된 계정이에요. 비밀번호·잠금·아이디·이름은 총괄관리자에게 부탁해 주세요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:302 | server/routes/roster.js:217 · server/routes/roster.js:770 |
-| `roster.err.bad_login_chars` | 입력을 확인해 주세요(아이디에는 공백·따옴표·슬래시를 쓸 수 없어요) | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:303 | (grep 0건) |
-| `roster.err.cannot_bring` | 데려올 수 없어요. 아이디를 확인해 주세요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:304 | (grep 0건) |
-| `roster.err.login_in_use` | 이미 쓰고 있는 아이디예요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:305 | server/routes/roster.js:221 |
-| `roster.err.self_leave` | 내 소속은 뗄 수 없어요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:306 | server/routes/roster.js:281 |
-| `roster.err.self_password` | 내 비밀번호는 「내 정보」에서 바꿔 주세요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:307 | server/routes/roster.js:769 |
-| `roster.err.legacy_empty_file` | 파일이 비어 있어요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:308 | server/routes/roster.js:948 |
-| `roster.err.legacy_unreadable` | 엑셀(.xlsx) 파일을 읽지 못했어요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:309 | server/routes/roster.js:953 |
-| `roster.err.legacy_no_sheet` | 시트가 없어요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:310 | server/routes/roster.js:956 |
-| `roster.err.legacy_no_rows` | 머리 줄 아래에 사람 줄이 없어요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:311 | server/routes/roster.js:969 |
-| `roster.err.transfer_last_admin` | 이분이 나가면 우리 학교에 로그인할 수 있는 기관 관리자가 없어요 — 그래도 보낼까요? 이후에는 총괄관리자가 새 관리자를 세워 줘야 해요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:312 | server/routes/transfer.js:69 · server/routes/transfer.js:84 |
-| `roster.err.fresh_transfer_password` | 전출로 막 옮겨 온 계정이에요. 선생님이 우리 학교에서 한 번 로그인한 뒤에 비밀번호를 초기화할 수 있어요. 급하면 총괄관리자에게 부탁해 주세요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:313 | server/routes/roster.js:771 |
-| `roster.err.link_request_limit` | 한 시간에 보낼 수 있는 연결 요청을 다 썼어요. 잠시 뒤에 다시 해 주세요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:314 | server/linkRequest.js:42 |
-| `roster.err.link_request_not_found` | 연결 요청을 찾지 못했어요. 이미 답했거나 학교가 거둔 요청이에요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:315 | server/linkRequest.js:72 · server/linkRequest.js:80 · server/linkRequest.js:111 외 2 |
-| `roster.transfer.request` | {학교}에서 {이름} 선생님({생년월일} · 아이디 {아이디})의 전출을 요청했어요. 승인하면 계정만 {학교}(으로/로) 옮겨 가고, 우리 명단 줄과 시간표는 그대로 남아요. 명단에선 「전출」로 바뀌고 맡은 담임·수업 {건수}건은 담당이 비어요. | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:319 | server/routes/transfer.js:173 |
-| `roster.transfer.request_none` | {학교}에서 {이름} 선생님({생년월일} · 아이디 {아이디})의 전출을 요청했어요. 승인하면 계정만 {학교}(으로/로) 옮겨 가고, 우리 명단 줄과 시간표는 그대로 남아요. 명단에선 「전출」로 바뀌어요. | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:320 | server/routes/transfer.js:173 |
-| `roster.transfer.auto_setting` | 다른 학교가 우리 학교 선생님의 전출을 요청하면 묻지 않고 그 자리에서 받아들여요. | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:321 | web/src/admin/Transfers.jsx:119 |
-| `roster.transfer.head` | 받은 전출 요청 {수} | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:322 | web/src/admin/Transfers.jsx:52 |
-| `roster.transfer.approve` | 전출 승인 | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:323 | web/src/admin/Transfers.jsx:65 |
-| `roster.transfer.reject` | 거절 | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:324 | web/src/admin/Transfers.jsx:64 |
-| `roster.transfer.auto_link` | 앞으로 이런 요청은 자동 승인 | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:325 | web/src/admin/Transfers.jsx:62 |
-| `roster.transfer.since` | {날짜}에 받았어요 | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:326 | web/src/admin/Transfers.jsx:59 |
-| `roster.transfer.stale` | 오래됨 · 답을 기다려요 | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:327 | web/src/admin/Transfers.jsx:59 |
-| `roster.transfer.approved_done` | {이름} 선생님 전출을 승인했어요. 계정이 {학교}(으로/로) 옮겨 갔어요. | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:328 | web/src/admin/Transfers.jsx:35 |
-| `roster.transfer.rejected_done` | {이름} 선생님 전출 요청을 거절했어요. | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:329 | web/src/admin/Transfers.jsx:35 |
-| `roster.transfer.auto_label` | 다른 학교의 전출 요청 자동 승인 | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:330 | web/src/admin/Transfers.jsx:119 |
-| `roster.transfer.auto_on` | 자동 승인을 켰어요 | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:331 | web/src/admin/Transfers.jsx:45 · web/src/admin/Transfers.jsx:114 |
-| `roster.transfer.auto_off` | 자동 승인을 껐어요 | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:332 | web/src/admin/Transfers.jsx:114 |
-| `roster.transfer.auto_safe` | 이름이 맞고 경고 없는 요청만 자동으로 받아요. 이름이 다르거나 경고를 넘기고 보낸 요청, 마지막 기관 관리자의 전출은 직접 승인해 주세요. | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:333 | web/src/admin/Transfers.jsx:45 · web/src/admin/Transfers.jsx:119 |
-| `roster.transfer.held_note` | 자동 승인을 켜 두었지만 이 요청은 직접 확인해야 해요(이름이 다르거나 경고를 넘겼거나 마지막 기관 관리자예요). | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:334 | web/src/admin/Transfers.jsx:60 |
-| `roster.transfer_sent.title` | 학교 옮기기 | 명단 탭 › 학교 옮기기 확인창 › 아이디로 연결한 계정이 다른 학교에 재직 중일 때 | shared/text/roster.js:338 | web/src/admin/Transfers.jsx:93 |
-| `roster.transfer_sent.requested` | {아이디} 계정은 다른 학교에 재직 중이에요. 그 학교 기관 관리자에게 전출 요청을 보냈어요. 승인하면 계정이 우리 학교로 옮겨 와요. {날짜}까지 기다려요. 답이 없으면 선생님께 초대 코드를 주세요. | 명단 탭 › 학교 옮기기 확인창 › 아이디로 연결한 계정이 다른 학교에 재직 중일 때 | shared/text/roster.js:339 | web/src/admin/Transfers.jsx:90 |
-| `roster.transfer_sent.requested_nodate` | {아이디} 계정은 다른 학교에 재직 중이에요. 그 학교 기관 관리자에게 전출 요청을 보냈어요. 승인하면 계정이 우리 학교로 옮겨 와요. | 명단 탭 › 학교 옮기기 확인창 › 아이디로 연결한 계정이 다른 학교에 재직 중일 때 | shared/text/roster.js:340 | web/src/admin/Transfers.jsx:91 |
-| `roster.transfer_sent.auto` | {아이디} 계정은 다른 학교가 자동 승인을 켜 두어 그 자리에서 우리 학교로 옮겨 왔어요. | 명단 탭 › 학교 옮기기 확인창 › 아이디로 연결한 계정이 다른 학교에 재직 중일 때 | shared/text/roster.js:341 | web/src/admin/Transfers.jsx:89 |
-| `roster.transfer_sent.ok` | 확인 | 명단 탭 › 학교 옮기기 확인창 › 아이디로 연결한 계정이 다른 학교에 재직 중일 때 | shared/text/roster.js:342 | web/src/admin/Transfers.jsx:97 |
-| `roster.last_admin.title` | 기관 관리자가 없게 돼요 | 명단·계정 화면 › 마지막 기관 관리자 확인창 › 마지막 기관 관리자의 권한·상태·연결을 바꾸거나 지울 때 | shared/text/roster.js:346 | web/src/admin/LastAdminAsk.jsx:18 · web/src/admin/Transfers.jsx:71 |
-| `roster.last_admin.yes` | 그래도 진행 | 명단·계정 화면 › 마지막 기관 관리자 확인창 › 마지막 기관 관리자의 권한·상태·연결을 바꾸거나 지울 때 | shared/text/roster.js:347 | web/src/admin/LastAdminAsk.jsx:25 · web/src/admin/Transfers.jsx:77 |
-| `roster.last_admin.no` | 그만두기 | 명단·계정 화면 › 마지막 기관 관리자 확인창 › 마지막 기관 관리자의 권한·상태·연결을 바꾸거나 지울 때 | shared/text/roster.js:348 | web/src/admin/LastAdminAsk.jsx:24 · web/src/admin/Transfers.jsx:76 |
-| `roster.last_admin.rows` | 멈춘 줄: {이름} | 명단·계정 화면 › 마지막 기관 관리자 확인창 › 마지막 기관 관리자의 권한·상태·연결을 바꾸거나 지울 때 | shared/text/roster.js:349 | web/src/admin/LastAdminAsk.jsx:22 |
-| `roster.concurrent_notice.linked` | {이름} 선생님이 {학교}와 겸임으로 연결됐어요. 겸임 기한은 {기한}까지예요. | 소식 › 학교 소식 한 줄 › 겸임으로 연결됐거나 기간이 바뀌었거나 끝나기 30일 전·끝났을 때 | shared/text/roster.js:353 | (grep 0건) |
-| `roster.concurrent_notice.extended` | {이름} 선생님의 {학교} 겸임 기한이 {기한}까지로 바뀌었어요. | 소식 › 학교 소식 한 줄 › 겸임으로 연결됐거나 기간이 바뀌었거나 끝나기 30일 전·끝났을 때 | shared/text/roster.js:354 | (grep 0건) |
-| `roster.concurrent_notice.warn` | {이름} 선생님의 {학교} 겸임이 {기한}에 끝나요. 이어 가려면 명단에서 기한을 늘려 주세요. | 소식 › 학교 소식 한 줄 › 겸임으로 연결됐거나 기간이 바뀌었거나 끝나기 30일 전·끝났을 때 | shared/text/roster.js:355 | (grep 0건) |
-| `roster.concurrent_notice.ended` | {이름} 선생님의 {학교} 겸임 기한이 지나 겸임 연결이 끝났어요. | 소식 › 학교 소식 한 줄 › 겸임으로 연결됐거나 기간이 바뀌었거나 끝나기 30일 전·끝났을 때 | shared/text/roster.js:356 | (grep 0건) |
-| `roster.transfer_notice.approved` | {학교}(이/가) {이름} 선생님 전출 요청을 승인했어요. 우리 명단 줄에 계정이 연결됐어요. | 소식 › 학교 소식 한 줄 › 전출 요청이 승인·거절·만료됐거나 자동 승인됐을 때 | shared/text/roster.js:360 | server/routes/transfer.js:100 |
-| `roster.transfer_notice.auto_approved` | {학교}의 전출 요청을 자동 승인했어요. {이름} 선생님 계정이 {학교}(으로/로) 옮겨 갔어요. | 소식 › 학교 소식 한 줄 › 전출 요청이 승인·거절·만료됐거나 자동 승인됐을 때 | shared/text/roster.js:361 | server/routes/transfer.js:101 |
-| `roster.transfer_notice.rejected` | {학교}(이/가) {이름} 선생님 전출 요청을 거절했어요. | 소식 › 학교 소식 한 줄 › 전출 요청이 승인·거절·만료됐거나 자동 승인됐을 때 | shared/text/roster.js:362 | server/routes/transfer.js:224 |
-| `roster.transfer_notice.expired` | {학교}(이/가) 7일 동안 답하지 않아 {이름} 선생님 전출 요청이 끝났어요. 선생님께 초대 코드를 주면 승인 없이 바로 옮겨져요. | 소식 › 학교 소식 한 줄 › 전출 요청이 승인·거절·만료됐거나 자동 승인됐을 때 | shared/text/roster.js:363 | server/routes/transfer.js:141 |
-| `roster.approve.tab` | 가입 승인 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:367 | web/src/admin/Screens.jsx:91 |
-| `roster.approve.lead` | 가입한 계정이 우리 학교 선생님이 맞는지 확인하고 명단에 연결해 주세요. | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:368 | web/src/admin/Approve.jsx:111 · web/src/admin/Screens.jsx:91 |
-| `roster.approve.account` | 계정 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:369 | web/src/admin/Approve.jsx:140 |
-| `roster.approve.line` | 명단 줄 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:370 | web/src/admin/Approve.jsx:147 |
-| `roster.approve.signed_up` | 가입일 {날짜} | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:371 | web/src/admin/Approve.jsx:143 |
-| `roster.approve.orgs` | 지금 소속: {학교} | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:372 | web/src/admin/Approve.jsx:144 |
-| `roster.approve.orgs_none` | 지금 소속: 없음 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:373 | web/src/admin/Approve.jsx:144 |
-| `roster.approve.duty` | 담당 {담당} | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:374 | web/src/admin/Approve.jsx:150 |
-| `roster.approve.birth_unknown` | 생년월일 모름 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:375 | server/routes/roster.js:595 · server/routes/transfer.js:170 · web/src/admin/Approve.jsx:142 외 1 |
-| `roster.approve.approve` | 승인 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:376 | web/src/admin/Approve.jsx:174 |
-| `roster.approve.use_other` | 이 계정으로 연결 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:377 | web/src/admin/Approve.jsx:169 |
-| `roster.approve.repick` | 줄 고르기 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:378 | web/src/admin/Approve.jsx:160 · web/src/admin/Approve.jsx:173 |
-| `roster.approve.repick_label` | 연결할 명단 줄 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:379 | web/src/admin/Approve.jsx:160 |
-| `roster.approve.fix_line` | 명단 고치기 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:380 | (grep 0건) |
-| `roster.approve.fix_hint` | 명단 탭에서 줄을 고친 뒤 이 탭을 다시 열면 경고가 다시 대조돼요. | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:381 | (grep 0건) |
-| `roster.approve.bulk` | 경고 없는 {수}건 한꺼번에 승인 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:382 | (grep 0건) |
-| `roster.approve.bulk_done` | {수}건 승인했어요 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:383 | web/src/admin/Approve.jsx:99 |
-| `roster.approve.bulk_skipped` | 확인 필요 {수}건은 빠졌어요. 한 건씩 승인해 주세요 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:384 | web/src/admin/Approve.jsx:100 |
-| `roster.approve.birth_only` | 명단에 생년월일이 없어 이름만 대조했어요. | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:385 | web/src/admin/Approve.jsx:151 |
-| `roster.approve.move_in` | 승인하면 {학교} 명단에선 「전출」로 바뀌어요. | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:386 | web/src/admin/Approve.jsx:155 |
-| `roster.approve.done` | {이름} 선생님을 승인했어요. | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:387 | web/src/admin/Approve.jsx:64 · web/src/admin/Approve.jsx:83 |
-| `roster.approve.empty` | 승인을 기다리는 계정이 없어요. | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:388 | web/src/admin/Approve.jsx:121 |
-| `roster.approve.force` | 그래도 승인 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:389 | web/src/admin/Approve.jsx:187 |
-| `roster.approve.cancel` | 그만두기 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:390 | web/src/admin/Approve.jsx:186 |
-| `roster.approve.concurrent` | 겸임으로 들어와요. 다른 학교 소속은 그대로 남아요. | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:391 | web/src/admin/Approve.jsx:156 |
-| `roster.approve.pick_taken` | 그 줄은 방금 다른 계정이 연결됐어요 — 다시 골라 주세요 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:392 | web/src/admin/Approve.jsx:53 |
-| `roster.approve.pick_no_line` | 고를 수 있는 빈 줄이 없어요 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:393 | web/src/admin/Approve.jsx:160 |
-| `roster.approve.pick_apply` | 이 줄로 승인 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:394 | web/src/admin/Approve.jsx:162 |
-| `roster.approve.other_active_hint` | 그 계정은 다른 학교에 재직 중이에요. 전출 요청으로 데려오는 길은 아직 없어요. | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:395 | web/src/admin/Approve.jsx:87 |
-| `roster.approve.other_pick` | 같은 사람의 계정 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:396 | web/src/admin/Approve.jsx:167 |
-| `roster.approve.other_none_pick` | 연결할 계정을 골라 주세요 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:397 | web/src/admin/Approve.jsx:167 |
-| `roster.approve.confirm_title` | 확인하고 승인할까요? | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:398 | web/src/admin/Approve.jsx:180 |
-| `roster.approve.confirm_lead` | 아래 경고를 확인했으면 승인해 주세요. | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:399 | web/src/admin/Approve.jsx:183 |
-| `roster.approve.pick_all` | 전체 고르기 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:400 | web/src/admin/Approve.jsx:124 · web/src/admin/Approve.jsx:137 |
-| `roster.approve.skip_reason` | {이름} — {사유} | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:401 | web/src/admin/Approve.jsx:118 |
-| `roster.approve.bulk_run` | 고른 {수}건 승인 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:402 | web/src/admin/Approve.jsx:126 |
-| `roster.approve.bulk_none` | 고른 건이 없어요 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:403 | web/src/admin/Approve.jsx:93 |
-| `roster.approve_warn.name` | 이름이 서로 달라요(계정 {계정} · 명단 {명단}). 다른 사람이거나 둘 중 한쪽이 잘못 적혔을 수 있어요. 확인한 뒤 승인하세요. | 가입 승인 탭 › 건 카드 맨 위 경고 › 계정과 명단 줄이 다르거나 같은 사람 계정이 또 있을 때 | shared/text/roster.js:407 | server/routes/roster.js:585 |
-| `roster.approve_warn.birth` | 생년월일이 서로 달라요(계정 {계정} · 명단 {명단}). 다른 사람이거나 둘 중 한쪽이 잘못 적혔을 수 있어요. 확인한 뒤 승인하세요. | 가입 승인 탭 › 건 카드 맨 위 경고 › 계정과 명단 줄이 다르거나 같은 사람 계정이 또 있을 때 | shared/text/roster.js:408 | server/routes/roster.js:586 |
-| `roster.approve_warn.other` | {이름}({생년월일}) 님 이름으로 {학교}에 계정(아이디 {아이디})이 하나 더 있어요. 같은 분이면 그 계정으로 연결하세요. | 가입 승인 탭 › 건 카드 맨 위 경고 › 계정과 명단 줄이 다르거나 같은 사람 계정이 또 있을 때 | shared/text/roster.js:409 | server/routes/roster.js:597 |
-| `roster.approve_warn.other_none` | {이름}({생년월일}) 님 이름으로 소속 없는 계정(아이디 {아이디})이 하나 더 있어요. 같은 분이면 그 계정으로 연결하세요. | 가입 승인 탭 › 건 카드 맨 위 경고 › 계정과 명단 줄이 다르거나 같은 사람 계정이 또 있을 때 | shared/text/roster.js:410 | server/routes/roster.js:597 |
-| `roster.approve_notice.in` | {학교}에 들어왔어요. | 소식 › 개인 소식 한 줄 › 가입 승인으로 학교 명단에 연결됐을 때 | shared/text/roster.js:414 | server/routes/roster.js:631 · server/routes/roster.js:743 · server/routes/transfer.js:106 |
-| `roster.leave.button` | 이 학교에서 나가기 | 내 정보 › 「이 학교에서 나가기」 단추·확인창 › 학교 소속을 스스로 끊을 때 | shared/text/roster.js:418 | web/src/admin/MyOrg.jsx:31 |
-| `roster.leave.title` | {학교}에서 나가기 | 내 정보 › 「이 학교에서 나가기」 단추·확인창 › 학교 소속을 스스로 끊을 때 | shared/text/roster.js:419 | web/src/admin/MyOrg.jsx:35 |
-| `roster.leave.lead` | 나가면 {학교} 시간표를 못 봐요. 명단 줄과 시간표는 그대로 남고, 계정은 지워지지 않아요. | 내 정보 › 「이 학교에서 나가기」 단추·확인창 › 학교 소속을 스스로 끊을 때 | shared/text/roster.js:420 | web/src/admin/MyOrg.jsx:43 |
-| `roster.leave.back` | 전입 코드로 옮겨 온 뒤 나가도 앞 학교로 저절로 돌아가지 않아요. 앞 학교 기관 관리자에게 「아이디로 연결」을 부탁하세요. | 내 정보 › 「이 학교에서 나가기」 단추·확인창 › 학교 소속을 스스로 끊을 때 | shared/text/roster.js:421 | web/src/admin/MyOrg.jsx:44 |
-| `roster.leave.yes` | 나가기 | 내 정보 › 「이 학교에서 나가기」 단추·확인창 › 학교 소속을 스스로 끊을 때 | shared/text/roster.js:422 | web/src/admin/MyOrg.jsx:48 |
-| `roster.leave.no` | 그만두기 | 내 정보 › 「이 학교에서 나가기」 단추·확인창 › 학교 소속을 스스로 끊을 때 | shared/text/roster.js:423 | web/src/admin/MyOrg.jsx:47 |
-| `roster.leave.relogin` | 나갔어요. 다시 로그인해 주세요. | 내 정보 › 「이 학교에서 나가기」 단추·확인창 › 학교 소속을 스스로 끊을 때 | shared/text/roster.js:424 | web/src/admin/MyOrg.jsx:38 |
-| `roster.leave.ok` | 확인 | 내 정보 › 「이 학교에서 나가기」 단추·확인창 › 학교 소속을 스스로 끊을 때 | shared/text/roster.js:425 | web/src/admin/MyOrg.jsx:39 |
-| `roster.leave.school` | 이 학교 | 내 정보 › 「이 학교에서 나가기」 단추·확인창 › 학교 소속을 스스로 끊을 때 | shared/text/roster.js:426 | web/src/admin/MyOrg.jsx:18 |
-| `roster.leave_notice.left` | {이름} 선생님이 「이 학교에서 나가기」로 학교를 나갔어요. 명단 줄은 그대로 남아요. | 소식 › 학교 소식 한 줄 › 선생님이 「이 학교에서 나가기」를 했을 때 | shared/text/roster.js:430 | server/routes/me.js:33 |
-| `roster.me_code.lead` | 다른 학교에서 받은 초대 코드가 있으면 여기에 넣어요. | 내 정보 › 초대 코드 입력 한 줄 › 늘 | shared/text/roster.js:434 | web/src/admin/MyOrg.jsx:28 |
-| `roster.me_code.button` | 초대 코드 입력 | 내 정보 › 초대 코드 입력 한 줄 › 늘 | shared/text/roster.js:435 | web/src/admin/MyOrg.jsx:30 |
-| `roster.link_warn.name` | 계정 이름이 명단 줄 이름과 달라요 | 명단 탭 › 계정 연결 창 › 아이디로 연결·명단에 연결에서 「그래도 연결」 전에 | shared/text/roster.js:439 | server/routes/roster.js:323 |
-| `roster.link_warn.birth` | 계정의 생년월일이 명단 줄과 달라요 | 명단 탭 › 계정 연결 창 › 아이디로 연결·명단에 연결에서 「그래도 연결」 전에 | shared/text/roster.js:440 | server/routes/roster.js:324 |
-| `roster.link_warn.other` | 같은 사람으로 보이는 다른 계정이 있어요: {아이디} | 명단 탭 › 계정 연결 창 › 아이디로 연결·명단에 연결에서 「그래도 연결」 전에 | shared/text/roster.js:441 | server/routes/roster.js:329 |
-| `roster.state.none` | 계정 없음 | 명단 탭 › 줄의 계정 칸 › 계정이 연결되지 않은 줄 | shared/text/roster.js:445 | server/routes/roster.js:110 |
-| `roster.notice.vacated` | {이름} 선생님이 {상태}(으로/로) 바뀌어 담임 {담임}건·수업 {수업}건의 담당이 비었어요 | 소식 › 학교 소식 한 줄 › 명단에서 재직 상태를 바꿔 담임·수업 담당이 비었을 때 | shared/text/roster.js:449 | server/routes/roster.js:197 · server/routes/transfer.js:104 |
-| `roster.notice.vacated_many` | {명}명의 재직 상태가 바뀌어 담임 {담임}건·수업 {수업}건의 담당이 비었어요 | 소식 › 학교 소식 한 줄 › 명단에서 재직 상태를 바꿔 담임·수업 담당이 비었을 때 | shared/text/roster.js:450 | server/routes/roster.js:198 |
-| `roster.notice_unlinked.released` | 연결 안 된 계정 {이름}(을/를) 30일이 지나 학교에서 내보냈어요. 아이디로 다시 연결할 수 있어요 | 소식 › 학교 소식 한 줄 › 「연결 안 된 계정」에 30일 동안 그대로 있던 계정을 저절로 내보냈을 때 | shared/text/roster.js:454 | server/accounts.js:132 |
-| `roster.excel_link.linked` | 이 계정을 줄에 연결해요 | 명단 탭 › 엑셀 올리기 › 반영 미리 보기의 아이디 칸 결과 | shared/text/roster.js:458 | (grep 0건) |
-| `roster.excel_link.pending` | 다른 학교 재직 계정이에요. 반영하면 그 학교로 전출 요청을 보내요(승인 대기) | 명단 탭 › 엑셀 올리기 › 반영 미리 보기의 아이디 칸 결과 | shared/text/roster.js:459 | (grep 0건) |
-| `roster.excel_link.check` | 계정의 이름·생년월일이 줄과 달라요. 줄 메뉴 「계정 연결」에서 하나씩 확인해 주세요 | 명단 탭 › 엑셀 올리기 › 반영 미리 보기의 아이디 칸 결과 | shared/text/roster.js:460 | (grep 0건) |
-| `roster.excel_link.missing` | 이 아이디의 계정이 없어요. 줄만 넣고 연결은 하지 않아요 | 명단 탭 › 엑셀 올리기 › 반영 미리 보기의 아이디 칸 결과 | shared/text/roster.js:461 | (grep 0건) |
-| `roster.excel_link.taken` | 이 줄에는 다른 계정이 이미 연결되어 있어요. 연결 해제는 줄 메뉴에서만 해요 | 명단 탭 › 엑셀 올리기 › 반영 미리 보기의 아이디 칸 결과 | shared/text/roster.js:462 | (grep 0건) |
-| `roster.excel_link.in_org` | 이 계정은 이 학교 명단의 다른 줄에 이미 연결되어 있어요 | 명단 탭 › 엑셀 올리기 › 반영 미리 보기의 아이디 칸 결과 | shared/text/roster.js:463 | (grep 0건) |
-| `roster.bulk_link.linked` | 연결했어요 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:467 | server/routes/roster.js:1079 |
-| `roster.bulk_link.pending` | 다른 학교 재직 계정이에요. 그 학교로 전출 요청을 보냈어요(승인 대기) | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:468 | server/routes/roster.js:1080 · web/src/admin/Approve.jsx:83 |
-| `roster.bulk_link.bad_input` | 이름(또는 줄 번호)과 아이디를 확인해 주세요 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:469 | (grep 0건) |
-| `roster.bulk_link.line_not_found` | 계정이 연결되지 않은 명단 줄에서 이 이름을 찾지 못했어요 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:470 | (grep 0건) |
-| `roster.bulk_link.line_ambiguous` | 같은 이름의 줄이 여럿이라 정하지 못했어요. 줄 메뉴 「계정 연결」에서 하나씩 연결해 주세요 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:471 | (grep 0건) |
-| `roster.bulk_link.account_not_found` | 이 아이디의 계정이 없어요 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:472 | (grep 0건) |
-| `roster.bulk_link.already_linked` | 이 줄에는 이미 이 계정이 연결되어 있어요 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:473 | (grep 0건) |
-| `roster.bulk_link.line_taken` | 이 줄에는 다른 계정이 이미 연결되어 있어요. 연결 해제는 줄 메뉴에서만 해요 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:474 | (grep 0건) |
-| `roster.bulk_link.account_in_org` | 이 계정은 이 학교 명단의 다른 줄에 이미 연결되어 있어요 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:475 | (grep 0건) |
-| `roster.bulk_link.name` | 계정의 이름이 명단 줄 이름과 달라요. 줄 메뉴 「계정 연결」에서 하나씩 확인해 주세요 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:476 | (grep 0건) |
-| `roster.bulk_link.birth` | 계정의 생년월일이 명단 줄과 달라요. 줄 메뉴 「계정 연결」에서 하나씩 확인해 주세요 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:477 | (grep 0건) |
-| `roster.bulk_link.other` | 같은 사람으로 보이는 다른 계정이 있어요. 줄 메뉴 「계정 연결」에서 하나씩 확인해 주세요 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:478 | (grep 0건) |
-| `roster.bulk_link.transfer_failed` | 전출 요청을 보내지 못했어요. 줄 메뉴 「계정 연결」에서 다시 해 주세요 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:479 | (grep 0건) |
-| `roster.bulk_link.link_failed` | 연결하지 못했어요. 줄 메뉴 「계정 연결」에서 다시 해 주세요 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:480 | (grep 0건) |
-| `roster.bulk_link.requested` | 이 아이디로 연결 요청을 보냈어요. 계정 주인이 승낙하면 연결돼요 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:481 | server/routes/roster.js:1089 · web/src/admin/BulkLink.jsx:119 |
-| `roster.bulk_link.limit` | 한 시간에 보낼 수 있는 연결 요청을 다 썼어요. 잠시 뒤에 다시 해 주세요 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:482 | (grep 0건) |
-| `roster.bulk_link.open` | 계정 일괄 연결 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:483 | web/src/admin/Roster.jsx:240 |
-| `roster.bulk_link.title` | 계정 일괄 연결 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:484 | web/src/admin/BulkLink.jsx:49 |
-| `roster.bulk_link.lead` | 계정이 없는 명단 줄마다 선생님이 가입할 때 정한 아이디를 적어 주세요. 아이디를 적은 줄만 연결해요. | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:485 | web/src/admin/BulkLink.jsx:84 |
-| `roster.bulk_link.id_label` | 아이디 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:486 | web/src/admin/BulkLink.jsx:91 |
-| `roster.bulk_link.concurrent` | 겸임으로 연결 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:487 | web/src/admin/BulkLink.jsx:97 |
-| `roster.bulk_link.run` | {수}줄 연결 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:488 | web/src/admin/BulkLink.jsx:100 |
-| `roster.bulk_link.none_filled` | 아이디를 적은 줄이 없어요 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:489 | web/src/admin/BulkLink.jsx:35 |
-| `roster.bulk_link.no_line` | 계정이 없는 명단 줄이 없어요 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:490 | web/src/admin/BulkLink.jsx:56 · web/src/admin/BulkLink.jsx:85 |
-| `roster.bulk_link.group_linked` | 연결됨 {수} | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:491 | web/src/admin/BulkLink.jsx:107 |
-| `roster.bulk_link.group_pending` | 승인 대기 {수} | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:492 | web/src/admin/BulkLink.jsx:108 |
-| `roster.bulk_link.group_check` | 확인 필요 {수} | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:493 | web/src/admin/BulkLink.jsx:109 |
-| `roster.bulk_link.expires` | {날짜}까지 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:494 | web/src/admin/BulkLink.jsx:119 |
-| `roster.bulk_link.close` | 닫기 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:495 | web/src/admin/BulkLink.jsx:58 · web/src/admin/BulkLink.jsx:78 · web/src/admin/BulkLink.jsx:99 외 1 |
-| `roster.bulk_link.again` | 다시 적기 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:496 | web/src/admin/BulkLink.jsx:131 |
-| `roster.bulk_link.mode_ids` | 아이디 적기 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:497 | web/src/admin/BulkLink.jsx:52 |
-| `roster.bulk_link.mode_invite` | 초대 코드 일괄 발급 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:498 | web/src/admin/BulkLink.jsx:52 |
-| `roster.invite_bulk.sheet` | 초대 코드 | 명단 탭 › 계정 일괄 연결 › 초대 코드 일괄 발급 · 결과 표와 엑셀 | shared/text/roster.js:502 | server/routes/roster.js:1135 |
-| `roster.invite_bulk.col_name` | 이름 | 명단 탭 › 계정 일괄 연결 › 초대 코드 일괄 발급 · 결과 표와 엑셀 | shared/text/roster.js:503 | server/routes/roster.js:1136 · web/src/admin/BulkLink.jsx:68 |
-| `roster.invite_bulk.col_code` | 초대 코드 | 명단 탭 › 계정 일괄 연결 › 초대 코드 일괄 발급 · 결과 표와 엑셀 | shared/text/roster.js:504 | server/routes/roster.js:1136 · web/src/admin/BulkLink.jsx:68 |
-| `roster.invite_bulk.col_expires` | 만료일 | 명단 탭 › 계정 일괄 연결 › 초대 코드 일괄 발급 · 결과 표와 엑셀 | shared/text/roster.js:505 | server/routes/roster.js:1136 · web/src/admin/BulkLink.jsx:68 |
-| `roster.invite_bulk.file` | 초대 코드.xlsx | 명단 탭 › 계정 일괄 연결 › 초대 코드 일괄 발급 · 결과 표와 엑셀 | shared/text/roster.js:506 | server/routes/roster.js:1140 |
-| `roster.invite_bulk.lead` | 계정이 없는 명단 줄마다 초대 코드를 한 번에 만들어요. 이미 쓸 수 있는 코드가 있는 줄은 그 코드를 그대로 보여 줘요. 선생님께 이름과 코드를 나눠 주세요. | 명단 탭 › 계정 일괄 연결 › 초대 코드 일괄 발급 · 결과 표와 엑셀 | shared/text/roster.js:507 | web/src/admin/BulkLink.jsx:55 |
-| `roster.invite_bulk.run` | {수}줄 코드 발급 | 명단 탭 › 계정 일괄 연결 › 초대 코드 일괄 발급 · 결과 표와 엑셀 | shared/text/roster.js:508 | web/src/admin/BulkLink.jsx:59 |
-| `roster.invite_bulk.done` | {수}줄의 코드를 만들었어요 | 명단 탭 › 계정 일괄 연결 › 초대 코드 일괄 발급 · 결과 표와 엑셀 | shared/text/roster.js:509 | web/src/admin/BulkLink.jsx:65 |
-| `roster.invite_bulk.download` | 엑셀 내려받기 | 명단 탭 › 계정 일괄 연결 › 초대 코드 일괄 발급 · 결과 표와 엑셀 | shared/text/roster.js:510 | web/src/admin/BulkLink.jsx:77 |
-| `roster.import_ui.template_failed` | 양식을 받지 못했어요 | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:514 | web/src/admin/Roster.jsx:94 |
-| `roster.import_ui.template_file` | 명단 양식.xlsx | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:515 | web/src/admin/Roster.jsx:97 |
-| `roster.import_ui.field_name` | 이름 | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:516 | web/src/admin/Roster.jsx:27 |
-| `roster.import_ui.field_login` | 아이디 | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:517 | web/src/admin/Roster.jsx:27 |
-| `roster.import_ui.field_role` | 역할 | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:518 | web/src/admin/Roster.jsx:27 |
-| `roster.import_ui.field_duty` | 담임/전담 | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:519 | web/src/admin/Roster.jsx:27 |
-| `roster.import_ui.bad_name` | 이름 없음 | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:520 | web/src/admin/Roster.jsx:162 |
-| `roster.import_ui.bad_role` | 역할 모름 | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:521 | web/src/admin/Roster.jsx:162 |
-| `roster.import_ui.odd_duty` | 담당 구분 목록 밖 | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:522 | web/src/admin/Roster.jsx:163 |
-| `roster.import_ui.map_title` | 열 맞추기 | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:523 | web/src/admin/Roster.jsx:332 |
-| `roster.import_ui.map_lead` | 엑셀의 어느 열이 무엇인지 맞춰 주세요. 못 읽은 줄은 빨갛게 표시되고, 나머지는 그대로 만들어져요. | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:524 | web/src/admin/Roster.jsx:335 |
-| `roster.import_ui.truncated` |  (1000줄까지만 읽었어요) | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:525 | web/src/admin/Roster.jsx:335 |
-| `roster.import_ui.col_none` | (없음) | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:526 | web/src/admin/Roster.jsx:338 |
-| `roster.import_ui.col_n` | 열 {번호} | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:527 | web/src/admin/Roster.jsx:28 |
-| `roster.import_ui.line_head` | 줄 | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:528 | web/src/admin/Roster.jsx:343 |
-| `roster.import_ui.odd_title` | 담당 구분이 기관 설정 목록 밖인 줄이 있어요 — 그래도 올릴까요? | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:529 | web/src/admin/Roster.jsx:354 |
-| `roster.import_ui.odd_row` | {줄}줄 {이름} — 「{담당}」 | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:530 | web/src/admin/Roster.jsx:29 |
-| `roster.import_ui.odd_list` | 기관 설정 목록: {목록} | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:531 | web/src/admin/Roster.jsx:30 |
-| `roster.import_ui.odd_go` | 그래도 올리기 | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:532 | web/src/admin/Roster.jsx:357 |
-| `roster.import_ui.go` | {수}줄 올리기 | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:533 | web/src/admin/Roster.jsx:32 |
-| `roster.import_ui.result_title` | 올린 결과 — 만듦 {만듦} · 못 읽음 {못읽음} | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:534 | web/src/admin/Roster.jsx:33 |
-| `roster.import_ui.result_warn` | 임시 비밀번호는 저장되지 않아요. 지금 「아이디·임시 비밀번호 목록」을 내려받으세요. 창을 닫으면 다시 볼 수 없어요. | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:535 | web/src/admin/Roster.jsx:368 |
-| `roster.import_ui.made` | 만듦 | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:536 | web/src/admin/Roster.jsx:34 |
-| `roster.import_ui.made_warn` | 만듦 — {경고} | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:537 | web/src/admin/Roster.jsx:34 |
-| `roster.row_err.no_name` | 이름이 비었어요 | 명단 탭 › 옛 엑셀 올리기 › 줄별 오류 글 | shared/text/roster.js:541 | server/routes/roster.js:1009 |
-| `roster.row_err.bad_login` | 아이디에 쓸 수 없는 글자가 있어요 | 명단 탭 › 옛 엑셀 올리기 › 줄별 오류 글 | shared/text/roster.js:542 | server/routes/roster.js:1009 |
-| `roster.row_err.bad_role` | 역할을 알 수 없어요({목록}) | 명단 탭 › 옛 엑셀 올리기 › 줄별 오류 글 | shared/text/roster.js:543 | server/routes/roster.js:1009 |
-| `roster.row_err.bad_duty` | 담임/전담 칸을 알 수 없어요 | 명단 탭 › 옛 엑셀 올리기 › 줄별 오류 글 | shared/text/roster.js:544 | server/routes/roster.js:1009 |
-| `roster.legacy_sheet.sheet` | 명단 | 명단 탭 › 옛 엑셀 양식 내려받기 › 받은 파일의 시트·머리·예시 줄 | shared/text/roster.js:548 | server/routes/roster.js:931 |
-| `roster.legacy_sheet.file` | 명단 양식.xlsx | 명단 탭 › 옛 엑셀 양식 내려받기 › 받은 파일의 시트·머리·예시 줄 | shared/text/roster.js:549 | server/routes/roster.js:938 |
-| `roster.legacy_sheet.h_name` | 이름 | 명단 탭 › 옛 엑셀 양식 내려받기 › 받은 파일의 시트·머리·예시 줄 | shared/text/roster.js:550 | server/routes/roster.js:932 · server/routes/roster.js:977 |
-| `roster.legacy_sheet.h_id` | ID | 명단 탭 › 옛 엑셀 양식 내려받기 › 받은 파일의 시트·머리·예시 줄 | shared/text/roster.js:551 | server/routes/roster.js:932 · server/routes/roster.js:977 |
-| `roster.legacy_sheet.h_role` | 역할 | 명단 탭 › 옛 엑셀 양식 내려받기 › 받은 파일의 시트·머리·예시 줄 | shared/text/roster.js:552 | server/routes/roster.js:932 · server/routes/roster.js:977 |
-| `roster.legacy_sheet.h_duty` | 담임/전담 | 명단 탭 › 옛 엑셀 양식 내려받기 › 받은 파일의 시트·머리·예시 줄 | shared/text/roster.js:553 | server/routes/roster.js:932 |
-| `roster.legacy_sheet.h_class` | 반 | 명단 탭 › 옛 엑셀 양식 내려받기 › 받은 파일의 시트·머리·예시 줄 | shared/text/roster.js:554 | server/routes/roster.js:932 · server/routes/roster.js:977 |
-| `roster.legacy_sheet.read_name_alt` | 성명 | 명단 탭 › 옛 엑셀 양식 내려받기 › 받은 파일의 시트·머리·예시 줄 | shared/text/roster.js:555 | server/routes/roster.js:977 |
-| `roster.legacy_sheet.read_id_lower` | id | 명단 탭 › 옛 엑셀 양식 내려받기 › 받은 파일의 시트·머리·예시 줄 | shared/text/roster.js:556 | server/routes/roster.js:977 |
-| `roster.legacy_sheet.read_id_alt` | 아이디 | 명단 탭 › 옛 엑셀 양식 내려받기 › 받은 파일의 시트·머리·예시 줄 | shared/text/roster.js:557 | server/routes/roster.js:977 |
-| `roster.legacy_sheet.read_duty_a` | 담임 | 명단 탭 › 옛 엑셀 양식 내려받기 › 받은 파일의 시트·머리·예시 줄 | shared/text/roster.js:558 | server/routes/roster.js:977 |
-| `roster.legacy_sheet.read_duty_b` | 전담 | 명단 탭 › 옛 엑셀 양식 내려받기 › 받은 파일의 시트·머리·예시 줄 | shared/text/roster.js:559 | server/routes/roster.js:977 |
-| `roster.legacy_sheet.ex_name` | 홍길동 | 명단 탭 › 옛 엑셀 양식 내려받기 › 받은 파일의 시트·머리·예시 줄 | shared/text/roster.js:560 | server/routes/roster.js:933 |
-| `roster.legacy_sheet.ex_role` | 교직원 | 명단 탭 › 옛 엑셀 양식 내려받기 › 받은 파일의 시트·머리·예시 줄 | shared/text/roster.js:561 | server/routes/roster.js:933 |
-| `roster.legacy_sheet.ex_duty` | 담임 | 명단 탭 › 옛 엑셀 양식 내려받기 › 받은 파일의 시트·머리·예시 줄 | shared/text/roster.js:562 | server/routes/roster.js:933 |
-| `roster.legacy_sheet.note` | (예시 줄은 지우고 채우세요. 역할: 기관관리자·교직원·보기만 / 담임·전담·비교과는 비워도 됩니다. ID 를 비우면 이름이 ID 가 됩니다. 「반」은 선택 — 3-1 꼴로 적으면 그 반 담임으로 붙고, 비워도 됩니다) | 명단 탭 › 옛 엑셀 양식 내려받기 › 받은 파일의 시트·머리·예시 줄 | shared/text/roster.js:563 | server/routes/roster.js:934 |
-| `roster.link_request.sent` | 연결 요청을 보냈어요. 계정 주인이 승낙하면 연결돼요 | 명단 탭 › 아이디로 연결·겸임 데려오기·일괄 연결 › 바로 잇지 않고 계정 주인에게 보낸 연결 요청(T-1440) · 첫 화면 위 › 받은 연결 요청(T-1441) | shared/text/roster.js:567 | (grep 0건) |
-| `roster.link_request.notice` | {학교}에서 연결 요청을 보냈어요. 첫 화면 위 알림에서 받아들이거나 거절해 주세요 | 명단 탭 › 아이디로 연결·겸임 데려오기·일괄 연결 › 바로 잇지 않고 계정 주인에게 보낸 연결 요청(T-1440) · 첫 화면 위 › 받은 연결 요청(T-1441) | shared/text/roster.js:568 | server/linkRequest.js:51 |
-| `roster.link_request.accepted` | {아이디} 계정 주인이 연결 요청을 승낙했어요 | 명단 탭 › 아이디로 연결·겸임 데려오기·일괄 연결 › 바로 잇지 않고 계정 주인에게 보낸 연결 요청(T-1440) · 첫 화면 위 › 받은 연결 요청(T-1441) | shared/text/roster.js:569 | server/linkRequest.js:102 |
+| `roster.err.leave_no_org` | 나갈 학교가 없어요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:297 | server/routes/me.js:22 · server/routes/me.js:27 |
+| `roster.err.transfer_not_found` | 기다리는 전출 요청이 아니에요. 화면을 새로 고쳐 주세요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:298 | server/routes/transfer.js:77 · server/routes/transfer.js:83 · server/routes/transfer.js:218 |
+| `roster.err.transfer_expired` | 7일이 지나 끝난 전출 요청이에요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:299 | server/routes/transfer.js:78 · server/routes/transfer.js:219 |
+| `roster.err.transfer_line_gone` | 요청한 학교의 명단 줄이 그사이 지워졌거나 다른 계정에 연결됐어요. 승인할 수 없어요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:300 | server/routes/transfer.js:81 |
+| `roster.err.shared_account` | 다른 학교에도 소속된 계정이에요. 비밀번호·잠금·아이디·이름은 총괄관리자에게 부탁해 주세요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:301 | server/routes/roster.js:217 · server/routes/roster.js:770 |
+| `roster.err.login_in_use` | 이미 쓰고 있는 아이디예요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:302 | server/routes/roster.js:221 |
+| `roster.err.self_leave` | 내 소속은 뗄 수 없어요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:303 | server/routes/roster.js:281 |
+| `roster.err.self_password` | 내 비밀번호는 「내 정보」에서 바꿔 주세요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:304 | server/routes/roster.js:769 |
+| `roster.err.legacy_empty_file` | 파일이 비어 있어요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:305 | server/routes/roster.js:948 |
+| `roster.err.legacy_unreadable` | 엑셀(.xlsx) 파일을 읽지 못했어요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:306 | server/routes/roster.js:953 |
+| `roster.err.legacy_no_sheet` | 시트가 없어요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:307 | server/routes/roster.js:956 |
+| `roster.err.legacy_no_rows` | 머리 줄 아래에 사람 줄이 없어요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:308 | server/routes/roster.js:969 |
+| `roster.err.transfer_last_admin` | 이분이 나가면 우리 학교에 로그인할 수 있는 기관 관리자가 없어요 — 그래도 보낼까요? 이후에는 총괄관리자가 새 관리자를 세워 줘야 해요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:309 | server/routes/transfer.js:69 · server/routes/transfer.js:84 |
+| `roster.err.fresh_transfer_password` | 전출로 막 옮겨 온 계정이에요. 선생님이 우리 학교에서 한 번 로그인한 뒤에 비밀번호를 초기화할 수 있어요. 급하면 총괄관리자에게 부탁해 주세요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:310 | server/routes/roster.js:771 |
+| `roster.err.link_request_limit` | 한 시간에 보낼 수 있는 연결 요청을 다 썼어요. 잠시 뒤에 다시 해 주세요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:311 | server/linkRequest.js:42 |
+| `roster.err.link_request_not_found` | 연결 요청을 찾지 못했어요. 이미 답했거나 학교가 거둔 요청이에요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:312 | server/linkRequest.js:72 · server/linkRequest.js:80 · server/linkRequest.js:111 외 2 |
+| `roster.transfer.request` | {학교}에서 {이름} 선생님({생년월일} · 아이디 {아이디})의 전출을 요청했어요. 승인하면 계정만 {학교}(으로/로) 옮겨 가고, 우리 명단 줄과 시간표는 그대로 남아요. 명단에선 「전출」로 바뀌고 맡은 담임·수업 {건수}건은 담당이 비어요. | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:316 | server/routes/transfer.js:173 |
+| `roster.transfer.request_none` | {학교}에서 {이름} 선생님({생년월일} · 아이디 {아이디})의 전출을 요청했어요. 승인하면 계정만 {학교}(으로/로) 옮겨 가고, 우리 명단 줄과 시간표는 그대로 남아요. 명단에선 「전출」로 바뀌어요. | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:317 | server/routes/transfer.js:173 |
+| `roster.transfer.auto_setting` | 다른 학교가 우리 학교 선생님의 전출을 요청하면 묻지 않고 그 자리에서 받아들여요. | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:318 | web/src/admin/Transfers.jsx:119 |
+| `roster.transfer.head` | 받은 전출 요청 {수} | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:319 | web/src/admin/Transfers.jsx:52 |
+| `roster.transfer.approve` | 전출 승인 | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:320 | web/src/admin/Transfers.jsx:65 |
+| `roster.transfer.reject` | 거절 | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:321 | web/src/admin/Transfers.jsx:64 |
+| `roster.transfer.auto_link` | 앞으로 이런 요청은 자동 승인 | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:322 | web/src/admin/Transfers.jsx:62 |
+| `roster.transfer.since` | {날짜}에 받았어요 | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:323 | web/src/admin/Transfers.jsx:59 |
+| `roster.transfer.stale` | 오래됨 · 답을 기다려요 | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:324 | web/src/admin/Transfers.jsx:59 |
+| `roster.transfer.approved_done` | {이름} 선생님 전출을 승인했어요. 계정이 {학교}(으로/로) 옮겨 갔어요. | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:325 | web/src/admin/Transfers.jsx:35 |
+| `roster.transfer.rejected_done` | {이름} 선생님 전출 요청을 거절했어요. | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:326 | web/src/admin/Transfers.jsx:35 |
+| `roster.transfer.auto_label` | 다른 학교의 전출 요청 자동 승인 | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:327 | web/src/admin/Transfers.jsx:119 |
+| `roster.transfer.auto_on` | 자동 승인을 켰어요 | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:328 | web/src/admin/Transfers.jsx:45 · web/src/admin/Transfers.jsx:114 |
+| `roster.transfer.auto_off` | 자동 승인을 껐어요 | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:329 | web/src/admin/Transfers.jsx:114 |
+| `roster.transfer.auto_safe` | 이름이 맞고 경고 없는 요청만 자동으로 받아요. 이름이 다르거나 경고를 넘기고 보낸 요청, 마지막 기관 관리자의 전출은 직접 승인해 주세요. | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:330 | web/src/admin/Transfers.jsx:45 · web/src/admin/Transfers.jsx:119 |
+| `roster.transfer.held_note` | 자동 승인을 켜 두었지만 이 요청은 직접 확인해야 해요(이름이 다르거나 경고를 넘겼거나 마지막 기관 관리자예요). | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:331 | web/src/admin/Transfers.jsx:60 |
+| `roster.transfer_sent.title` | 학교 옮기기 | 명단 탭 › 학교 옮기기 확인창 › 아이디로 연결한 계정이 다른 학교에 재직 중일 때 | shared/text/roster.js:335 | web/src/admin/Transfers.jsx:93 |
+| `roster.transfer_sent.requested` | {아이디} 계정은 다른 학교에 재직 중이에요. 그 학교 기관 관리자에게 전출 요청을 보냈어요. 승인하면 계정이 우리 학교로 옮겨 와요. {날짜}까지 기다려요. 답이 없으면 선생님께 초대 코드를 주세요. | 명단 탭 › 학교 옮기기 확인창 › 아이디로 연결한 계정이 다른 학교에 재직 중일 때 | shared/text/roster.js:336 | web/src/admin/Transfers.jsx:90 |
+| `roster.transfer_sent.requested_nodate` | {아이디} 계정은 다른 학교에 재직 중이에요. 그 학교 기관 관리자에게 전출 요청을 보냈어요. 승인하면 계정이 우리 학교로 옮겨 와요. | 명단 탭 › 학교 옮기기 확인창 › 아이디로 연결한 계정이 다른 학교에 재직 중일 때 | shared/text/roster.js:337 | web/src/admin/Transfers.jsx:91 |
+| `roster.transfer_sent.auto` | {아이디} 계정은 다른 학교가 자동 승인을 켜 두어 그 자리에서 우리 학교로 옮겨 왔어요. | 명단 탭 › 학교 옮기기 확인창 › 아이디로 연결한 계정이 다른 학교에 재직 중일 때 | shared/text/roster.js:338 | web/src/admin/Transfers.jsx:89 |
+| `roster.transfer_sent.ok` | 확인 | 명단 탭 › 학교 옮기기 확인창 › 아이디로 연결한 계정이 다른 학교에 재직 중일 때 | shared/text/roster.js:339 | web/src/admin/Transfers.jsx:97 |
+| `roster.last_admin.title` | 기관 관리자가 없게 돼요 | 명단·계정 화면 › 마지막 기관 관리자 확인창 › 마지막 기관 관리자의 권한·상태·연결을 바꾸거나 지울 때 | shared/text/roster.js:343 | web/src/admin/LastAdminAsk.jsx:18 · web/src/admin/Transfers.jsx:71 |
+| `roster.last_admin.yes` | 그래도 진행 | 명단·계정 화면 › 마지막 기관 관리자 확인창 › 마지막 기관 관리자의 권한·상태·연결을 바꾸거나 지울 때 | shared/text/roster.js:344 | web/src/admin/LastAdminAsk.jsx:25 · web/src/admin/Transfers.jsx:77 |
+| `roster.last_admin.no` | 그만두기 | 명단·계정 화면 › 마지막 기관 관리자 확인창 › 마지막 기관 관리자의 권한·상태·연결을 바꾸거나 지울 때 | shared/text/roster.js:345 | web/src/admin/LastAdminAsk.jsx:24 · web/src/admin/Transfers.jsx:76 |
+| `roster.last_admin.rows` | 멈춘 줄: {이름} | 명단·계정 화면 › 마지막 기관 관리자 확인창 › 마지막 기관 관리자의 권한·상태·연결을 바꾸거나 지울 때 | shared/text/roster.js:346 | web/src/admin/LastAdminAsk.jsx:22 |
+| `roster.concurrent_notice.linked` | {이름} 선생님이 {학교}와 겸임으로 연결됐어요. 겸임 기한은 {기한}까지예요. | 소식 › 학교 소식 한 줄 › 겸임으로 연결됐거나 기간이 바뀌었거나 끝나기 30일 전·끝났을 때 | shared/text/roster.js:350 | (grep 0건) |
+| `roster.concurrent_notice.extended` | {이름} 선생님의 {학교} 겸임 기한이 {기한}까지로 바뀌었어요. | 소식 › 학교 소식 한 줄 › 겸임으로 연결됐거나 기간이 바뀌었거나 끝나기 30일 전·끝났을 때 | shared/text/roster.js:351 | (grep 0건) |
+| `roster.concurrent_notice.warn` | {이름} 선생님의 {학교} 겸임이 {기한}에 끝나요. 이어 가려면 명단에서 기한을 늘려 주세요. | 소식 › 학교 소식 한 줄 › 겸임으로 연결됐거나 기간이 바뀌었거나 끝나기 30일 전·끝났을 때 | shared/text/roster.js:352 | (grep 0건) |
+| `roster.concurrent_notice.ended` | {이름} 선생님의 {학교} 겸임 기한이 지나 겸임 연결이 끝났어요. | 소식 › 학교 소식 한 줄 › 겸임으로 연결됐거나 기간이 바뀌었거나 끝나기 30일 전·끝났을 때 | shared/text/roster.js:353 | (grep 0건) |
+| `roster.transfer_notice.approved` | {학교}(이/가) {이름} 선생님 전출 요청을 승인했어요. 우리 명단 줄에 계정이 연결됐어요. | 소식 › 학교 소식 한 줄 › 전출 요청이 승인·거절·만료됐거나 자동 승인됐을 때 | shared/text/roster.js:357 | server/routes/transfer.js:100 |
+| `roster.transfer_notice.auto_approved` | {학교}의 전출 요청을 자동 승인했어요. {이름} 선생님 계정이 {학교}(으로/로) 옮겨 갔어요. | 소식 › 학교 소식 한 줄 › 전출 요청이 승인·거절·만료됐거나 자동 승인됐을 때 | shared/text/roster.js:358 | server/routes/transfer.js:101 |
+| `roster.transfer_notice.rejected` | {학교}(이/가) {이름} 선생님 전출 요청을 거절했어요. | 소식 › 학교 소식 한 줄 › 전출 요청이 승인·거절·만료됐거나 자동 승인됐을 때 | shared/text/roster.js:359 | server/routes/transfer.js:224 |
+| `roster.transfer_notice.expired` | {학교}(이/가) 7일 동안 답하지 않아 {이름} 선생님 전출 요청이 끝났어요. 선생님께 초대 코드를 주면 승인 없이 바로 옮겨져요. | 소식 › 학교 소식 한 줄 › 전출 요청이 승인·거절·만료됐거나 자동 승인됐을 때 | shared/text/roster.js:360 | server/routes/transfer.js:141 |
+| `roster.approve.tab` | 가입 승인 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:364 | web/src/admin/Screens.jsx:91 |
+| `roster.approve.lead` | 가입한 계정이 우리 학교 선생님이 맞는지 확인하고 명단에 연결해 주세요. | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:365 | web/src/admin/Approve.jsx:110 · web/src/admin/Screens.jsx:91 |
+| `roster.approve.account` | 계정 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:366 | web/src/admin/Approve.jsx:139 |
+| `roster.approve.line` | 명단 줄 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:367 | web/src/admin/Approve.jsx:146 |
+| `roster.approve.signed_up` | 가입일 {날짜} | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:368 | web/src/admin/Approve.jsx:142 |
+| `roster.approve.orgs` | 지금 소속: {학교} | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:369 | web/src/admin/Approve.jsx:143 |
+| `roster.approve.orgs_none` | 지금 소속: 없음 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:370 | web/src/admin/Approve.jsx:143 |
+| `roster.approve.duty` | 담당 {담당} | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:371 | web/src/admin/Approve.jsx:149 |
+| `roster.approve.birth_unknown` | 생년월일 모름 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:372 | server/routes/roster.js:595 · server/routes/transfer.js:170 · web/src/admin/Approve.jsx:141 외 1 |
+| `roster.approve.approve` | 승인 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:362 | web/src/admin/Approve.jsx:173 |
+| `roster.approve.use_other` | 이 계정으로 연결 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:374 | web/src/admin/Approve.jsx:168 |
+| `roster.approve.repick` | 줄 고르기 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:375 | web/src/admin/Approve.jsx:159 · web/src/admin/Approve.jsx:172 |
+| `roster.approve.repick_label` | 연결할 명단 줄 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:376 | web/src/admin/Approve.jsx:159 |
+| `roster.approve.fix_line` | 명단 고치기 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:377 | (grep 0건) |
+| `roster.approve.fix_hint` | 명단 탭에서 줄을 고친 뒤 이 탭을 다시 열면 경고가 다시 대조돼요. | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:378 | (grep 0건) |
+| `roster.approve.bulk` | 경고 없는 {수}건 한꺼번에 승인 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:379 | (grep 0건) |
+| `roster.approve.bulk_done` | {수}건 승인했어요 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:380 | web/src/admin/Approve.jsx:98 |
+| `roster.approve.bulk_skipped` | 확인 필요 {수}건은 빠졌어요. 한 건씩 승인해 주세요 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:381 | web/src/admin/Approve.jsx:99 |
+| `roster.approve.birth_only` | 명단에 생년월일이 없어 이름만 대조했어요. | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:382 | web/src/admin/Approve.jsx:150 |
+| `roster.approve.move_in` | 승인하면 {학교} 명단에선 「전출」로 바뀌어요. | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:383 | web/src/admin/Approve.jsx:154 |
+| `roster.approve.done` | {이름} 선생님을 승인했어요. | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:384 | web/src/admin/Approve.jsx:64 · web/src/admin/Approve.jsx:83 |
+| `roster.approve.empty` | 승인을 기다리는 계정이 없어요. | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:385 | web/src/admin/Approve.jsx:120 |
+| `roster.approve.force` | 그래도 승인 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:386 | web/src/admin/Approve.jsx:186 |
+| `roster.approve.cancel` | 그만두기 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:387 | web/src/admin/Approve.jsx:185 |
+| `roster.approve.concurrent` | 겸임으로 들어와요. 다른 학교 소속은 그대로 남아요. | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:388 | web/src/admin/Approve.jsx:155 |
+| `roster.approve.pick_taken` | 그 줄은 방금 다른 계정이 연결됐어요 — 다시 골라 주세요 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:389 | web/src/admin/Approve.jsx:53 |
+| `roster.approve.pick_no_line` | 고를 수 있는 빈 줄이 없어요 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:390 | web/src/admin/Approve.jsx:159 |
+| `roster.approve.pick_apply` | 이 줄로 승인 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:391 | web/src/admin/Approve.jsx:161 |
+| `roster.approve.other_pick` | 같은 사람의 계정 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:392 | web/src/admin/Approve.jsx:166 |
+| `roster.approve.other_none_pick` | 연결할 계정을 골라 주세요 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:393 | web/src/admin/Approve.jsx:166 |
+| `roster.approve.confirm_title` | 확인하고 승인할까요? | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:394 | web/src/admin/Approve.jsx:179 |
+| `roster.approve.confirm_lead` | 아래 경고를 확인했으면 승인해 주세요. | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:395 | web/src/admin/Approve.jsx:182 |
+| `roster.approve.pick_all` | 전체 고르기 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:396 | web/src/admin/Approve.jsx:123 · web/src/admin/Approve.jsx:136 |
+| `roster.approve.skip_reason` | {이름} — {사유} | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:397 | web/src/admin/Approve.jsx:117 |
+| `roster.approve.bulk_run` | 고른 {수}건 승인 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:398 | web/src/admin/Approve.jsx:125 |
+| `roster.approve.bulk_none` | 고른 건이 없어요 | 가입 승인 탭 › 건마다 카드 · 일괄 단추 › 승인을 기다리는 계정이 있을 때 | shared/text/roster.js:399 | web/src/admin/Approve.jsx:92 |
+| `roster.approve_warn.name` | 이름이 서로 달라요(계정 {계정} · 명단 {명단}). 다른 사람이거나 둘 중 한쪽이 잘못 적혔을 수 있어요. 확인한 뒤 승인하세요. | 가입 승인 탭 › 건 카드 맨 위 경고 › 계정과 명단 줄이 다르거나 같은 사람 계정이 또 있을 때 | shared/text/roster.js:403 | server/routes/roster.js:585 |
+| `roster.approve_warn.birth` | 생년월일이 서로 달라요(계정 {계정} · 명단 {명단}). 다른 사람이거나 둘 중 한쪽이 잘못 적혔을 수 있어요. 확인한 뒤 승인하세요. | 가입 승인 탭 › 건 카드 맨 위 경고 › 계정과 명단 줄이 다르거나 같은 사람 계정이 또 있을 때 | shared/text/roster.js:404 | server/routes/roster.js:586 |
+| `roster.approve_warn.other` | {이름}({생년월일}) 님 이름으로 {학교}에 계정(아이디 {아이디})이 하나 더 있어요. 같은 분이면 그 계정으로 연결하세요. | 가입 승인 탭 › 건 카드 맨 위 경고 › 계정과 명단 줄이 다르거나 같은 사람 계정이 또 있을 때 | shared/text/roster.js:405 | server/routes/roster.js:597 |
+| `roster.approve_warn.other_none` | {이름}({생년월일}) 님 이름으로 소속 없는 계정(아이디 {아이디})이 하나 더 있어요. 같은 분이면 그 계정으로 연결하세요. | 가입 승인 탭 › 건 카드 맨 위 경고 › 계정과 명단 줄이 다르거나 같은 사람 계정이 또 있을 때 | shared/text/roster.js:406 | server/routes/roster.js:597 |
+| `roster.approve_notice.in` | {학교}에 들어왔어요. | 소식 › 개인 소식 한 줄 › 가입 승인으로 학교 명단에 연결됐을 때 | shared/text/roster.js:410 | server/routes/roster.js:631 · server/routes/roster.js:743 · server/routes/transfer.js:106 |
+| `roster.leave.button` | 이 학교에서 나가기 | 내 정보 › 「이 학교에서 나가기」 단추·확인창 › 학교 소속을 스스로 끊을 때 | shared/text/roster.js:414 | web/src/admin/MyOrg.jsx:31 |
+| `roster.leave.title` | {학교}에서 나가기 | 내 정보 › 「이 학교에서 나가기」 단추·확인창 › 학교 소속을 스스로 끊을 때 | shared/text/roster.js:415 | web/src/admin/MyOrg.jsx:35 |
+| `roster.leave.lead` | 나가면 {학교} 시간표를 못 봐요. 명단 줄과 시간표는 그대로 남고, 계정은 지워지지 않아요. | 내 정보 › 「이 학교에서 나가기」 단추·확인창 › 학교 소속을 스스로 끊을 때 | shared/text/roster.js:416 | web/src/admin/MyOrg.jsx:43 |
+| `roster.leave.back` | 전입 코드로 옮겨 온 뒤 나가도 앞 학교로 저절로 돌아가지 않아요. 앞 학교 기관 관리자에게 「아이디로 연결」을 부탁하세요. | 내 정보 › 「이 학교에서 나가기」 단추·확인창 › 학교 소속을 스스로 끊을 때 | shared/text/roster.js:417 | web/src/admin/MyOrg.jsx:44 |
+| `roster.leave.yes` | 나가기 | 내 정보 › 「이 학교에서 나가기」 단추·확인창 › 학교 소속을 스스로 끊을 때 | shared/text/roster.js:418 | web/src/admin/MyOrg.jsx:48 |
+| `roster.leave.no` | 그만두기 | 내 정보 › 「이 학교에서 나가기」 단추·확인창 › 학교 소속을 스스로 끊을 때 | shared/text/roster.js:419 | web/src/admin/MyOrg.jsx:47 |
+| `roster.leave.relogin` | 나갔어요. 다시 로그인해 주세요. | 내 정보 › 「이 학교에서 나가기」 단추·확인창 › 학교 소속을 스스로 끊을 때 | shared/text/roster.js:420 | web/src/admin/MyOrg.jsx:38 |
+| `roster.leave.ok` | 확인 | 내 정보 › 「이 학교에서 나가기」 단추·확인창 › 학교 소속을 스스로 끊을 때 | shared/text/roster.js:421 | web/src/admin/MyOrg.jsx:39 |
+| `roster.leave.school` | 이 학교 | 내 정보 › 「이 학교에서 나가기」 단추·확인창 › 학교 소속을 스스로 끊을 때 | shared/text/roster.js:422 | web/src/admin/MyOrg.jsx:18 |
+| `roster.leave_notice.left` | {이름} 선생님이 「이 학교에서 나가기」로 학교를 나갔어요. 명단 줄은 그대로 남아요. | 소식 › 학교 소식 한 줄 › 선생님이 「이 학교에서 나가기」를 했을 때 | shared/text/roster.js:426 | server/routes/me.js:33 |
+| `roster.me_code.lead` | 다른 학교에서 받은 초대 코드가 있으면 여기에 넣어요. | 내 정보 › 초대 코드 입력 한 줄 › 늘 | shared/text/roster.js:430 | web/src/admin/MyOrg.jsx:28 |
+| `roster.me_code.button` | 초대 코드 입력 | 내 정보 › 초대 코드 입력 한 줄 › 늘 | shared/text/roster.js:431 | web/src/admin/MyOrg.jsx:30 |
+| `roster.link_warn.name` | 계정 이름이 명단 줄 이름과 달라요 | 명단 탭 › 계정 연결 창 › 아이디로 연결·명단에 연결에서 「그래도 연결」 전에 | shared/text/roster.js:435 | server/routes/roster.js:323 |
+| `roster.link_warn.birth` | 계정의 생년월일이 명단 줄과 달라요 | 명단 탭 › 계정 연결 창 › 아이디로 연결·명단에 연결에서 「그래도 연결」 전에 | shared/text/roster.js:436 | server/routes/roster.js:324 |
+| `roster.link_warn.other` | 같은 사람으로 보이는 다른 계정이 있어요: {아이디} | 명단 탭 › 계정 연결 창 › 아이디로 연결·명단에 연결에서 「그래도 연결」 전에 | shared/text/roster.js:437 | server/routes/roster.js:329 |
+| `roster.state.none` | 계정 없음 | 명단 탭 › 줄의 계정 칸 › 계정이 연결되지 않은 줄 | shared/text/roster.js:441 | server/routes/roster.js:110 |
+| `roster.notice.vacated` | {이름} 선생님이 {상태}(으로/로) 바뀌어 담임 {담임}건·수업 {수업}건의 담당이 비었어요 | 소식 › 학교 소식 한 줄 › 명단에서 재직 상태를 바꿔 담임·수업 담당이 비었을 때 | shared/text/roster.js:445 | server/routes/roster.js:197 · server/routes/transfer.js:104 |
+| `roster.notice.vacated_many` | {명}명의 재직 상태가 바뀌어 담임 {담임}건·수업 {수업}건의 담당이 비었어요 | 소식 › 학교 소식 한 줄 › 명단에서 재직 상태를 바꿔 담임·수업 담당이 비었을 때 | shared/text/roster.js:446 | server/routes/roster.js:198 |
+| `roster.notice_unlinked.released` | 연결 안 된 계정 {이름}(을/를) 30일이 지나 학교에서 내보냈어요. 아이디로 다시 연결할 수 있어요 | 소식 › 학교 소식 한 줄 › 「연결 안 된 계정」에 30일 동안 그대로 있던 계정을 저절로 내보냈을 때 | shared/text/roster.js:450 | server/accounts.js:132 |
+| `roster.excel_link.linked` | 이 계정을 줄에 연결해요 | 명단 탭 › 엑셀 올리기 › 반영 미리 보기의 아이디 칸 결과 | shared/text/roster.js:454 | (grep 0건) |
+| `roster.excel_link.pending` | 다른 학교 재직 계정이에요. 반영하면 그 학교로 전출 요청을 보내요(승인 대기) | 명단 탭 › 엑셀 올리기 › 반영 미리 보기의 아이디 칸 결과 | shared/text/roster.js:455 | (grep 0건) |
+| `roster.excel_link.check` | 계정의 이름·생년월일이 줄과 달라요. 줄 메뉴 「계정 연결」에서 하나씩 확인해 주세요 | 명단 탭 › 엑셀 올리기 › 반영 미리 보기의 아이디 칸 결과 | shared/text/roster.js:456 | (grep 0건) |
+| `roster.excel_link.missing` | 이 아이디의 계정이 없어요. 줄만 넣고 연결은 하지 않아요 | 명단 탭 › 엑셀 올리기 › 반영 미리 보기의 아이디 칸 결과 | shared/text/roster.js:457 | (grep 0건) |
+| `roster.excel_link.taken` | 이 줄에는 다른 계정이 이미 연결되어 있어요. 연결 해제는 줄 메뉴에서만 해요 | 명단 탭 › 엑셀 올리기 › 반영 미리 보기의 아이디 칸 결과 | shared/text/roster.js:458 | (grep 0건) |
+| `roster.excel_link.in_org` | 이 계정은 이 학교 명단의 다른 줄에 이미 연결되어 있어요 | 명단 탭 › 엑셀 올리기 › 반영 미리 보기의 아이디 칸 결과 | shared/text/roster.js:459 | (grep 0건) |
+| `roster.bulk_link.linked` | 연결했어요 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:463 | server/routes/roster.js:1079 |
+| `roster.bulk_link.pending` | 다른 학교 재직 계정이에요. 그 학교로 전출 요청을 보냈어요(승인 대기) | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:464 | server/routes/roster.js:1080 · web/src/admin/Approve.jsx:83 |
+| `roster.bulk_link.bad_input` | 이름(또는 줄 번호)과 아이디를 확인해 주세요 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:465 | (grep 0건) |
+| `roster.bulk_link.line_not_found` | 계정이 연결되지 않은 명단 줄에서 이 이름을 찾지 못했어요 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:466 | (grep 0건) |
+| `roster.bulk_link.line_ambiguous` | 같은 이름의 줄이 여럿이라 정하지 못했어요. 줄 메뉴 「계정 연결」에서 하나씩 연결해 주세요 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:467 | (grep 0건) |
+| `roster.bulk_link.account_not_found` | 이 아이디의 계정이 없어요 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:468 | (grep 0건) |
+| `roster.bulk_link.already_linked` | 이 줄에는 이미 이 계정이 연결되어 있어요 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:469 | (grep 0건) |
+| `roster.bulk_link.line_taken` | 이 줄에는 다른 계정이 이미 연결되어 있어요. 연결 해제는 줄 메뉴에서만 해요 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:470 | (grep 0건) |
+| `roster.bulk_link.account_in_org` | 이 계정은 이 학교 명단의 다른 줄에 이미 연결되어 있어요 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:471 | (grep 0건) |
+| `roster.bulk_link.name` | 계정의 이름이 명단 줄 이름과 달라요. 줄 메뉴 「계정 연결」에서 하나씩 확인해 주세요 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:472 | (grep 0건) |
+| `roster.bulk_link.birth` | 계정의 생년월일이 명단 줄과 달라요. 줄 메뉴 「계정 연결」에서 하나씩 확인해 주세요 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:473 | (grep 0건) |
+| `roster.bulk_link.other` | 같은 사람으로 보이는 다른 계정이 있어요. 줄 메뉴 「계정 연결」에서 하나씩 확인해 주세요 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:474 | (grep 0건) |
+| `roster.bulk_link.transfer_failed` | 전출 요청을 보내지 못했어요. 줄 메뉴 「계정 연결」에서 다시 해 주세요 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:475 | (grep 0건) |
+| `roster.bulk_link.link_failed` | 연결하지 못했어요. 줄 메뉴 「계정 연결」에서 다시 해 주세요 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:476 | (grep 0건) |
+| `roster.bulk_link.requested` | 이 아이디로 연결 요청을 보냈어요. 계정 주인이 승낙하면 연결돼요 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:477 | server/routes/roster.js:1089 · web/src/admin/BulkLink.jsx:119 |
+| `roster.bulk_link.limit` | 한 시간에 보낼 수 있는 연결 요청을 다 썼어요. 잠시 뒤에 다시 해 주세요 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:478 | (grep 0건) |
+| `roster.bulk_link.open` | 계정 일괄 연결 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:479 | web/src/admin/Roster.jsx:240 |
+| `roster.bulk_link.title` | 계정 일괄 연결 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:480 | web/src/admin/BulkLink.jsx:49 |
+| `roster.bulk_link.lead` | 계정이 없는 명단 줄마다 선생님이 가입할 때 정한 아이디를 적어 주세요. 아이디를 적은 줄만 연결해요. | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:481 | web/src/admin/BulkLink.jsx:84 |
+| `roster.bulk_link.id_label` | 아이디 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:482 | web/src/admin/BulkLink.jsx:91 |
+| `roster.bulk_link.concurrent` | 겸임으로 연결 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:483 | web/src/admin/BulkLink.jsx:97 |
+| `roster.bulk_link.run` | {수}줄 연결 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:484 | web/src/admin/BulkLink.jsx:100 |
+| `roster.bulk_link.none_filled` | 아이디를 적은 줄이 없어요 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:485 | web/src/admin/BulkLink.jsx:35 |
+| `roster.bulk_link.no_line` | 계정이 없는 명단 줄이 없어요 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:486 | web/src/admin/BulkLink.jsx:56 · web/src/admin/BulkLink.jsx:85 |
+| `roster.bulk_link.group_linked` | 연결됨 {수} | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:487 | web/src/admin/BulkLink.jsx:107 |
+| `roster.bulk_link.group_pending` | 승인 대기 {수} | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:488 | web/src/admin/BulkLink.jsx:108 |
+| `roster.bulk_link.group_check` | 확인 필요 {수} | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:489 | web/src/admin/BulkLink.jsx:109 |
+| `roster.bulk_link.expires` | {날짜}까지 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:490 | web/src/admin/BulkLink.jsx:119 |
+| `roster.bulk_link.close` | 닫기 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:491 | web/src/admin/BulkLink.jsx:58 · web/src/admin/BulkLink.jsx:78 · web/src/admin/BulkLink.jsx:99 외 1 |
+| `roster.bulk_link.again` | 다시 적기 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:492 | web/src/admin/BulkLink.jsx:131 |
+| `roster.bulk_link.mode_ids` | 아이디 적기 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:493 | web/src/admin/BulkLink.jsx:52 |
+| `roster.bulk_link.mode_invite` | 초대 코드 일괄 발급 | 명단 탭 › 계정 일괄 연결 › 줄마다 결과(연결됨·승인 대기·확인 필요) | shared/text/roster.js:494 | web/src/admin/BulkLink.jsx:52 |
+| `roster.invite_bulk.sheet` | 초대 코드 | 명단 탭 › 계정 일괄 연결 › 초대 코드 일괄 발급 · 결과 표와 엑셀 | shared/text/roster.js:498 | server/routes/roster.js:1135 |
+| `roster.invite_bulk.col_name` | 이름 | 명단 탭 › 계정 일괄 연결 › 초대 코드 일괄 발급 · 결과 표와 엑셀 | shared/text/roster.js:499 | server/routes/roster.js:1136 · web/src/admin/BulkLink.jsx:68 |
+| `roster.invite_bulk.col_code` | 초대 코드 | 명단 탭 › 계정 일괄 연결 › 초대 코드 일괄 발급 · 결과 표와 엑셀 | shared/text/roster.js:500 | server/routes/roster.js:1136 · web/src/admin/BulkLink.jsx:68 |
+| `roster.invite_bulk.col_expires` | 만료일 | 명단 탭 › 계정 일괄 연결 › 초대 코드 일괄 발급 · 결과 표와 엑셀 | shared/text/roster.js:501 | server/routes/roster.js:1136 · web/src/admin/BulkLink.jsx:68 |
+| `roster.invite_bulk.file` | 초대 코드.xlsx | 명단 탭 › 계정 일괄 연결 › 초대 코드 일괄 발급 · 결과 표와 엑셀 | shared/text/roster.js:502 | server/routes/roster.js:1140 |
+| `roster.invite_bulk.lead` | 계정이 없는 명단 줄마다 초대 코드를 한 번에 만들어요. 이미 쓸 수 있는 코드가 있는 줄은 그 코드를 그대로 보여 줘요. 선생님께 이름과 코드를 나눠 주세요. | 명단 탭 › 계정 일괄 연결 › 초대 코드 일괄 발급 · 결과 표와 엑셀 | shared/text/roster.js:503 | web/src/admin/BulkLink.jsx:55 |
+| `roster.invite_bulk.run` | {수}줄 코드 발급 | 명단 탭 › 계정 일괄 연결 › 초대 코드 일괄 발급 · 결과 표와 엑셀 | shared/text/roster.js:504 | web/src/admin/BulkLink.jsx:59 |
+| `roster.invite_bulk.done` | {수}줄의 코드를 만들었어요 | 명단 탭 › 계정 일괄 연결 › 초대 코드 일괄 발급 · 결과 표와 엑셀 | shared/text/roster.js:505 | web/src/admin/BulkLink.jsx:65 |
+| `roster.invite_bulk.download` | 엑셀 내려받기 | 명단 탭 › 계정 일괄 연결 › 초대 코드 일괄 발급 · 결과 표와 엑셀 | shared/text/roster.js:506 | web/src/admin/BulkLink.jsx:77 |
+| `roster.import_ui.template_failed` | 양식을 받지 못했어요 | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:510 | web/src/admin/Roster.jsx:94 |
+| `roster.import_ui.template_file` | 명단 양식.xlsx | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:511 | web/src/admin/Roster.jsx:97 |
+| `roster.import_ui.field_name` | 이름 | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:512 | web/src/admin/Roster.jsx:27 |
+| `roster.import_ui.field_login` | 아이디 | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:513 | web/src/admin/Roster.jsx:27 |
+| `roster.import_ui.field_role` | 권한 | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:514 | web/src/admin/Roster.jsx:27 |
+| `roster.import_ui.field_duty` | 담임/전담 | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:515 | web/src/admin/Roster.jsx:27 |
+| `roster.import_ui.bad_name` | 이름 없음 | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:516 | web/src/admin/Roster.jsx:162 |
+| `roster.import_ui.bad_role` | 권한 모름 | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:517 | web/src/admin/Roster.jsx:162 |
+| `roster.import_ui.odd_duty` | 담당 구분 목록 밖 | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:518 | web/src/admin/Roster.jsx:163 |
+| `roster.import_ui.map_title` | 열 맞추기 | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:519 | web/src/admin/Roster.jsx:332 |
+| `roster.import_ui.map_lead` | 엑셀의 어느 열이 무엇인지 맞춰 주세요. 못 읽은 줄은 빨갛게 표시되고, 나머지는 그대로 만들어져요. | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:520 | web/src/admin/Roster.jsx:335 |
+| `roster.import_ui.truncated` |  (1000줄까지만 읽었어요) | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:521 | web/src/admin/Roster.jsx:335 |
+| `roster.import_ui.col_none` | (없음) | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:522 | web/src/admin/Roster.jsx:338 |
+| `roster.import_ui.col_n` | 열 {번호} | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:523 | web/src/admin/Roster.jsx:28 |
+| `roster.import_ui.line_head` | 줄 | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:524 | web/src/admin/Roster.jsx:343 |
+| `roster.import_ui.odd_title` | 담당 구분이 기관 설정 목록 밖인 줄이 있어요 — 그래도 올릴까요? | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:525 | web/src/admin/Roster.jsx:354 |
+| `roster.import_ui.odd_row` | {줄}줄 {이름} — 「{담당}」 | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:526 | web/src/admin/Roster.jsx:29 |
+| `roster.import_ui.odd_list` | 기관 설정 목록: {목록} | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:527 | web/src/admin/Roster.jsx:30 |
+| `roster.import_ui.odd_go` | 그래도 올리기 | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:528 | web/src/admin/Roster.jsx:357 |
+| `roster.import_ui.go` | {수}줄 올리기 | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:529 | web/src/admin/Roster.jsx:32 |
+| `roster.import_ui.result_title` | 올린 결과 — 만듦 {만듦} · 못 읽음 {못읽음} | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:530 | web/src/admin/Roster.jsx:33 |
+| `roster.import_ui.result_warn` | 임시 비밀번호는 저장되지 않아요. 지금 「아이디·임시 비밀번호 목록」을 내려받으세요. 창을 닫으면 다시 볼 수 없어요. | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:531 | web/src/admin/Roster.jsx:368 |
+| `roster.import_ui.made` | 만듦 | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:532 | web/src/admin/Roster.jsx:34 |
+| `roster.import_ui.made_warn` | 만듦 — {경고} | 명단 탭 › 다른 꼴 엑셀 올리기 › 열 맞추기 창 → 올린 결과 창 | shared/text/roster.js:533 | web/src/admin/Roster.jsx:34 |
+| `roster.row_err.no_name` | 이름이 비었어요 | 명단 탭 › 옛 엑셀 올리기 › 줄별 오류 글 | shared/text/roster.js:537 | server/routes/roster.js:1009 |
+| `roster.row_err.bad_login` | 아이디에 쓸 수 없는 글자가 있어요 | 명단 탭 › 옛 엑셀 올리기 › 줄별 오류 글 | shared/text/roster.js:538 | server/routes/roster.js:1009 |
+| `roster.row_err.bad_role` | 권한을 알 수 없어요({목록}) | 명단 탭 › 옛 엑셀 올리기 › 줄별 오류 글 | shared/text/roster.js:539 | server/routes/roster.js:1009 |
+| `roster.row_err.bad_duty` | 담임/전담 칸을 알 수 없어요 | 명단 탭 › 옛 엑셀 올리기 › 줄별 오류 글 | shared/text/roster.js:540 | server/routes/roster.js:1009 |
+| `roster.legacy_sheet.sheet` | 명단 | 명단 탭 › 옛 엑셀 양식 내려받기 › 받은 파일의 시트·머리·예시 줄 | shared/text/roster.js:544 | server/routes/roster.js:931 |
+| `roster.legacy_sheet.file` | 명단 양식.xlsx | 명단 탭 › 옛 엑셀 양식 내려받기 › 받은 파일의 시트·머리·예시 줄 | shared/text/roster.js:545 | server/routes/roster.js:938 |
+| `roster.legacy_sheet.h_name` | 이름 | 명단 탭 › 옛 엑셀 양식 내려받기 › 받은 파일의 시트·머리·예시 줄 | shared/text/roster.js:546 | server/routes/roster.js:932 · server/routes/roster.js:977 |
+| `roster.legacy_sheet.h_id` | ID | 명단 탭 › 옛 엑셀 양식 내려받기 › 받은 파일의 시트·머리·예시 줄 | shared/text/roster.js:547 | server/routes/roster.js:932 · server/routes/roster.js:977 |
+| `roster.legacy_sheet.h_role` | 권한 | 명단 탭 › 옛 엑셀 양식 내려받기 › 받은 파일의 시트·머리·예시 줄 | shared/text/roster.js:548 | server/routes/roster.js:932 · server/routes/roster.js:977 |
+| `roster.legacy_sheet.read_role_old` | 역할 | 명단 탭 › 옛 엑셀 양식 내려받기 › 받은 파일의 시트·머리·예시 줄 | shared/text/roster.js:549 | server/routes/roster.js:977 |
+| `roster.legacy_sheet.h_duty` | 담임/전담 | 명단 탭 › 옛 엑셀 양식 내려받기 › 받은 파일의 시트·머리·예시 줄 | shared/text/roster.js:550 | server/routes/roster.js:932 |
+| `roster.legacy_sheet.h_class` | 반 | 명단 탭 › 옛 엑셀 양식 내려받기 › 받은 파일의 시트·머리·예시 줄 | shared/text/roster.js:551 | server/routes/roster.js:932 · server/routes/roster.js:977 |
+| `roster.legacy_sheet.read_name_alt` | 성명 | 명단 탭 › 옛 엑셀 양식 내려받기 › 받은 파일의 시트·머리·예시 줄 | shared/text/roster.js:552 | server/routes/roster.js:977 |
+| `roster.legacy_sheet.read_id_lower` | id | 명단 탭 › 옛 엑셀 양식 내려받기 › 받은 파일의 시트·머리·예시 줄 | shared/text/roster.js:553 | server/routes/roster.js:977 |
+| `roster.legacy_sheet.read_id_alt` | 아이디 | 명단 탭 › 옛 엑셀 양식 내려받기 › 받은 파일의 시트·머리·예시 줄 | shared/text/roster.js:554 | server/routes/roster.js:977 |
+| `roster.legacy_sheet.read_duty_a` | 담임 | 명단 탭 › 옛 엑셀 양식 내려받기 › 받은 파일의 시트·머리·예시 줄 | shared/text/roster.js:555 | server/routes/roster.js:977 |
+| `roster.legacy_sheet.read_duty_b` | 전담 | 명단 탭 › 옛 엑셀 양식 내려받기 › 받은 파일의 시트·머리·예시 줄 | shared/text/roster.js:556 | server/routes/roster.js:977 |
+| `roster.legacy_sheet.ex_name` | 홍길동 | 명단 탭 › 옛 엑셀 양식 내려받기 › 받은 파일의 시트·머리·예시 줄 | shared/text/roster.js:557 | server/routes/roster.js:933 |
+| `roster.legacy_sheet.ex_role` | 교직원 | 명단 탭 › 옛 엑셀 양식 내려받기 › 받은 파일의 시트·머리·예시 줄 | shared/text/roster.js:558 | server/routes/roster.js:933 |
+| `roster.legacy_sheet.ex_duty` | 담임 | 명단 탭 › 옛 엑셀 양식 내려받기 › 받은 파일의 시트·머리·예시 줄 | shared/text/roster.js:559 | server/routes/roster.js:933 |
+| `roster.legacy_sheet.note` | (예시 줄은 지우고 채우세요. 권한: 기관관리자·교직원·보기만 / 담임·전담·비교과는 비워도 됩니다. ID 를 비우면 이름이 ID 가 됩니다. 「반」은 선택 — 3-1 꼴로 적으면 그 반 담임으로 붙고, 비워도 됩니다) | 명단 탭 › 옛 엑셀 양식 내려받기 › 받은 파일의 시트·머리·예시 줄 | shared/text/roster.js:560 | server/routes/roster.js:934 |
+| `roster.link_request.sent` | 연결 요청을 보냈어요. 계정 주인이 승낙하면 연결돼요 | 명단 탭 › 아이디로 연결·겸임 데려오기·일괄 연결 › 바로 잇지 않고 계정 주인에게 보낸 연결 요청(T-1440) · 첫 화면 위 › 받은 연결 요청(T-1441) | shared/text/roster.js:564 | (grep 0건) |
+| `roster.link_request.notice` | {학교}에서 연결 요청을 보냈어요. 첫 화면 위 알림에서 받아들이거나 거절해 주세요 | 명단 탭 › 아이디로 연결·겸임 데려오기·일괄 연결 › 바로 잇지 않고 계정 주인에게 보낸 연결 요청(T-1440) · 첫 화면 위 › 받은 연결 요청(T-1441) | shared/text/roster.js:565 | server/linkRequest.js:51 |
+| `roster.link_request.accepted` | {아이디} 계정 주인이 연결 요청을 승낙했어요 | 명단 탭 › 아이디로 연결·겸임 데려오기·일괄 연결 › 바로 잇지 않고 계정 주인에게 보낸 연결 요청(T-1440) · 첫 화면 위 › 받은 연결 요청(T-1441) | shared/text/roster.js:566 | server/linkRequest.js:102 |
