@@ -270,9 +270,12 @@ export function signupRouter(pool, opts = {}) {
       let orgId = row?.org_id ?? null;
       let unlinkedFrom = null; // 연결 해제 화면용 — 본인이 해제된 그 학교 이름만
       if (orgId == null && noOrg === 'unlinked') {
-        orgId = (await pool.query(
-          `SELECT org_id FROM unlinked_account WHERE user_id = $1 AND reason = 'unlinked' AND resolved_at IS NULL AND expires_at > now() ORDER BY id DESC LIMIT 1`, [uid])).rows[0]?.org_id ?? null;
-        if (orgId != null) unlinkedFrom = { orgName: (await pool.query(`SELECT name FROM org WHERE id = $1`, [orgId])).rows[0]?.name ?? null };
+        const ul = (await pool.query(
+          `SELECT x.org_id, o.name FROM unlinked_account x JOIN org o ON o.id = x.org_id AND o.deleted_at IS NULL
+            WHERE x.user_id = $1 AND x.reason = 'unlinked' AND x.resolved_at IS NULL AND x.expires_at > now() ORDER BY x.id DESC LIMIT 1`, [uid])).rows[0];
+        orgId = ul?.org_id ?? null;
+        if (ul) unlinkedFrom = { orgName: ul.name };
+        else noOrg = 'none'; // 끊긴 줄은 있는데 그 학교가 지워졌으면(세션 값은 로그인 때 계산) 코드 없이 가입하는 화면으로
       }
       const orgC = await orgContact(pool, orgId);
       res.json({

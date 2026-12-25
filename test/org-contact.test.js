@@ -110,6 +110,35 @@ test('지워진 학교: 승인 대기 화면이 그 학교 이름·연락처를 
   assert.ok(!JSON.stringify(p).includes(f.tag), '지워진 학교 이름이 안 샌다');
 });
 
+test('지워진 학교: 연결 해제 화면도 그 학교 이름·연락처를 안 보이고 코드 없는 가입 쪽으로 돌려준다', { skip: !HAS_DB && 'DB 없음 — 건너뜀' }, async (t) => {
+  const f = await boot(t);
+  const A = await f.mkOrg('가', { contact: '내선 111' });
+  await f.setSuper(null);
+  const c = await f.waiting(A, 'unlinked');
+  assert.equal((await c.call('GET', '/api/signup/pending')).json.unlinkedFrom.orgName, `${f.tag}-가`, '지우기 전엔 보인다');
+  await f.pool.query(`UPDATE org SET deleted_at = now() WHERE id = $1`, [A]);
+  const p = (await c.call('GET', '/api/signup/pending')).json;
+  assert.equal(p.noOrg, 'none');
+  assert.equal(p.unlinkedFrom, null);
+  assert.deepEqual(p.contacts, {});
+  assert.ok(!JSON.stringify(p).includes(f.tag), '지워진 학교 이름이 안 샌다');
+});
+
+test('지워진 학교에 신청한 계정은 로그인 때 noOrg 가 none 이다(승인 대기 아님)', { skip: !HAS_DB && 'DB 없음 — 건너뜀' }, async (t) => {
+  const f = await boot(t);
+  const A = await f.mkOrg('가');
+  const u = await f.user(`대기${f.tag}x`);
+  const mid = await f.line(A, `줄${f.tag}x`);
+  await f.pool.query(`INSERT INTO unlinked_account (org_id, user_id, reason, membership_id, expires_at) VALUES ($1,$2,'pending_approval',$3, now() + interval '7 days')`, [A, u.id, mid]);
+  await f.pool.query(`UPDATE org SET deleted_at = now() WHERE id = $1`, [A]);
+  const { noOrgKind } = await import('../server/routes/auth.js');
+  assert.equal(await noOrgKind(f.pool, { id: u.id, dormant_at: null }), 'none');
+  const c = await f.login(u);
+  const p = (await c.call('GET', '/api/signup/pending')).json;
+  assert.equal(p.noOrg, 'none');
+  assert.equal(p.pending, null);
+});
+
 test('연락처 칸: 기관 관리자가 적고 고친다 · 100자 넘으면 400 · 권유 표시 기록은 밖에서 못 쓴다', { skip: !HAS_DB && 'DB 없음 — 건너뜀' }, async (t) => {
   const f = await boot(t);
   const A = await f.mkOrg('가');
