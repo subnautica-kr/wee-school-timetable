@@ -191,7 +191,7 @@
 | `grid.unplaced.col_hours` | 못 놓은 시수 | 시간표 화면 › 격자 위 못 놓은 수업 목록 › 자동 생성으로 만든 시안에 못 놓은 수업이 남았을 때 | shared/text/grid.js:248 | web/src/grid/UnplacedList.jsx:41 |
 | `grid.unplaced.hours` | {시수}시간 | 시간표 화면 › 격자 위 못 놓은 수업 목록 › 자동 생성으로 만든 시안에 못 놓은 수업이 남았을 때 | shared/text/grid.js:249 | web/src/grid/UnplacedList.jsx:52 |
 | `grid.unplaced.go` | 누르면 이 반 시간표로 가요 | 시간표 화면 › 격자 위 못 놓은 수업 목록 › 자동 생성으로 만든 시안에 못 놓은 수업이 남았을 때 | shared/text/grid.js:250 | web/src/grid/UnplacedList.jsx:48 · web/src/grid/UnplacedList.jsx:49 |
-| `grid.unplaced.load_failed` | 못 놓은 수업 목록을 못 읽었어요. | 시간표 화면 › 격자 위 못 놓은 수업 목록 › 자동 생성으로 만든 시안에 못 놓은 수업이 남았을 때 | shared/text/grid.js:251 | web/src/grid/UnplacedList.jsx:26 |
+| `grid.unplaced.load_failed` | 못 놓은 수업 목록을 못 읽었어요. | 시간표 화면 › 격자 위 못 놓은 수업 목록 › 자동 생성으로 만든 시안에 못 놓은 수업이 남았을 때 | shared/text/grid.js:265 | web/src/grid/UnplacedList.jsx:26 |
 | `grid.welcome.title` | 환영해요 | 처음 로그인 환영 줄 › 안내 글 › 처음 로그인했을 때 | shared/text/grid.js:255 | web/src/grid/Guide.jsx:184 |
 | `grid.welcome.lead` | 시수표 한 장만 올리면 시간표가 나와요. 학교 자료 › 시수표 → 자동 생성 → (필요하면) 명단 → 고정·금지·피하기 순서예요. | 처음 로그인 환영 줄 › 안내 글 › 처음 로그인했을 때 | shared/text/grid.js:256 | web/src/grid/Guide.jsx:184 |
 | `grid.welcome.staff` | 「내 시간표」 메뉴에서 내 수업을 폰으로 볼 수 있어요. | 처음 로그인 환영 줄 › 안내 글 › 처음 로그인했을 때 | shared/text/grid.js:257 | web/src/grid/Guide.jsx:184 |

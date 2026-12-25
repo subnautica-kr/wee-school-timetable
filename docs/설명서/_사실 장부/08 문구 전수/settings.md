@@ -57,7 +57,7 @@
 | `settings.feature_board.stage_up_to_5` | 날마다 쓰기까지 켜기 | 기능 고르기 › 화면 위쪽 안내 · 단계 단추 › 화면을 열고 단계를 고를 때 | shared/text/settings.js:71 | (grep 0건) |
 | `settings.feature_board.stage_up_to_6` | 전부 켜기 | 기능 고르기 › 화면 위쪽 안내 · 단계 단추 › 화면을 열고 단계를 고를 때 | shared/text/settings.js:72 | (grep 0건) |
 | `settings.feature_board.stage_head` | {단계}단계 | 기능 고르기 › 화면 위쪽 안내 · 단계 단추 › 화면을 열고 단계를 고를 때 | shared/text/settings.js:73 | web/src/settings/FeatureBoard.jsx:108 |
-| `settings.feature_notice.load_fail` | 기능 설정을 못 불러왔어요. 켜고 끄는 단추는 잠가 두었어요. 「다시 불러오기」를 눌러 주세요. | 기능 고르기 › 알림 줄 · 확인 창 › 저장하거나 단계를 바꿀 때 | shared/text/settings.js:77 | web/src/settings/FeatureBoard.jsx:61 |
+| `settings.feature_notice.load_fail` | 기능 설정을 못 불러왔어요. 켜고 끄는 단추는 잠가 두었어요. 「다시 불러오기」를 눌러 주세요. | 기능 고르기 › 알림 줄 · 확인 창 › 저장하거나 단계를 바꿀 때 | shared/text/settings.js:78 | web/src/settings/FeatureBoard.jsx:61 |
 | `settings.feature_notice.no_change` | 바뀔 것이 없어요. | 기능 고르기 › 알림 줄 · 확인 창 › 저장하거나 단계를 바꿀 때 | shared/text/settings.js:78 | web/src/settings/FeatureBoard.jsx:65 |
 | `settings.feature_notice.save_fail` | 저장하지 못했어요: {이유} | 기능 고르기 › 알림 줄 · 확인 창 › 저장하거나 단계를 바꿀 때 | shared/text/settings.js:79 | web/src/settings/FeatureBoard.jsx:13 |
 | `settings.feature_notice.confirm_zero` | 모든 기능을 꺼요. 끈 기능에 넣어 둔 자료는 지워지지 않고, 다시 켜면 그대로 나와요. 계속할까요? | 기능 고르기 › 알림 줄 · 확인 창 › 저장하거나 단계를 바꿀 때 | shared/text/settings.js:80 | web/src/settings/FeatureBoard.jsx:82 |
