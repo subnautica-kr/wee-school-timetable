@@ -17,6 +17,8 @@ export default function AdminAccounts() {
   const [watch, setWatch] = useState(null);
   const [contact, setContact] = useState('');
   const [err, setErr] = useState('');
+  const [okMsg, setOkMsg] = useState('');
+  const [busy, setBusy] = useState(false); // 두 번 누르기 잠금
   const [ask, askBox] = useConfirm();
 
   const load = () => Promise.all([
@@ -26,9 +28,11 @@ export default function AdminAccounts() {
     api('GET', '/admin/contact').then((r) => setContact(r.contact)),
   ]).catch((e) => setErr(e.message));
   useEffect(() => { load(); }, []);
-  const run = async (fn) => {
-    setErr('');
-    try { await fn(); await load(); } catch (e) { setErr(e.message); }
+  const run = async (fn, okText = '') => {
+    if (busy) return;
+    setBusy(true); setErr(''); setOkMsg('');
+    try { await fn(); await load(); if (okText) setOkMsg(okText); } catch (e) { setErr(e.message); }
+    setBusy(false);
   };
 
   const lockVars = (u) => ({ 아이디: u.loginId }); // 문구-예외: 문구 변수 이름
@@ -38,13 +42,14 @@ export default function AdminAccounts() {
     run(() => api('POST', `/admin/users/${u.userId}/${locked ? 'unlock' : 'lock'}`));
   };
   const setCaptcha = (on) => run(() => api('PUT', '/admin/signup-captcha', { on }));
-  const saveContact = (e) => { e.preventDefault(); run(() => api('PUT', '/admin/contact', { contact })); };
+  const saveContact = (e) => { e.preventDefault(); run(() => api('PUT', '/admin/contact', { contact }), t('admin.accounts.contact_saved')); };
 
   return (
     <Stack mt="lg">
       {askBox}
       <Title order={4}>{t('admin.accounts.title')}</Title>
-      {err && <Alert color="red">{err}</Alert>}
+      {err && <Alert color="red" withCloseButton onClose={() => setErr('')}>{err}</Alert>}
+      {okMsg && <Alert color="green" withCloseButton onClose={() => setOkMsg('')}>{okMsg}</Alert>}
 
       <Title order={5}>{t('admin.accounts.unlinked_title')}</Title>
       {unlinked.length === 0 ? <Text c="dimmed">{t('admin.accounts.unlinked_none')}</Text> : (
@@ -63,7 +68,7 @@ export default function AdminAccounts() {
                   <Table.Td>{when(u.signedUpAt)}</Table.Td>
                   <Table.Td>{u.cleanupAt ? when(u.cleanupAt) : t('admin.accounts.cleanup_none')}</Table.Td>
                   <Table.Td><Badge color={u.status === USER_STATUS.LOCKED ? 'red' : 'green'}>{u.status === USER_STATUS.LOCKED ? t('admin.accounts.status_locked') : t('admin.accounts.status_use')}</Badge></Table.Td>
-                  <Table.Td><Button size="xs" variant="default" onClick={() => toggleLock(u)}>{u.status === USER_STATUS.LOCKED ? t('admin.accounts.unlock') : t('admin.accounts.lock')}</Button></Table.Td>
+                  <Table.Td><Button size="xs" variant="default" loading={busy} onClick={() => toggleLock(u)}>{u.status === USER_STATUS.LOCKED ? t('admin.accounts.unlock') : t('admin.accounts.lock')}</Button></Table.Td>
                 </Table.Tr>
               ))}
             </Table.Tbody>
@@ -88,7 +93,7 @@ export default function AdminAccounts() {
         <Stack gap="xs">
           <Text>{t('admin.accounts.watch_suspicious', suspVars(watch))}</Text>
           <Text size="sm" c="dimmed">{t('admin.accounts.watch_detail', detailVars(watch))}</Text>
-          <Switch label={t('admin.accounts.captcha_label')} description={t('admin.accounts.captcha_note')} checked={!!watch.captcha} onChange={(e) => setCaptcha(e.currentTarget.checked)} />
+          <Switch label={t('admin.accounts.captcha_label')} description={t('admin.accounts.captcha_note')} checked={!!watch.captcha} disabled={busy} onChange={(e) => setCaptcha(e.currentTarget.checked)} />
         </Stack>
       )}
 
@@ -96,7 +101,7 @@ export default function AdminAccounts() {
       <form onSubmit={saveContact}>
         <Group align="flex-end">
           <TextInput label={t('admin.accounts.contact_label')} description={t('admin.accounts.contact_hint')} value={contact} maxLength={100} onChange={(e) => setContact(e.currentTarget.value)} w={360} />
-          <Button type="submit">{t('admin.accounts.contact_save')}</Button>
+          <Button type="submit" loading={busy}>{t('admin.accounts.contact_save')}</Button>
         </Group>
       </form>
     </Stack>
