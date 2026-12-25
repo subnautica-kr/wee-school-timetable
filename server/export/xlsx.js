@@ -10,9 +10,11 @@ export async function makeXlsx(sheets, st, docTitle) {
   wb.title = docTitle;
   const used = new Set();
   for (const sh of sheets.length ? sheets : [{ title: docTitle, header: [], rows: [] }]) {
-    let name = sh.title.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31) || t('output.file.sheet_fallback');
-    while (used.has(name)) name = `${name.slice(0, 28)}_${used.size}`;
-    used.add(name);
+    let name = sh.title.replace(/[\\/?*[\]:]/g, ' ').replace(/^'+|'+$/g, '').slice(0, 31).replace(/^'+|'+$/g, '') || t('output.file.sheet_fallback');
+    if (name.toLowerCase() === 'history') name = `${name}_`; // exceljs 예약 이름
+    // 엑셀은 대소문자를 가리지 않고 겹침으로 본다
+    while (used.has(name.toLowerCase())) name = `${name.slice(0, 28)}_${used.size}`;
+    used.add(name.toLowerCase());
     const ws = wb.addWorksheet(name, { pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
     ws.getColumn(1).width = 8;
     for (let c = 2; c <= Math.max(2, sh.header.length); c++) ws.getColumn(c).width = 16;

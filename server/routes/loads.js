@@ -5,7 +5,7 @@ import { can } from '../../shared/permissions.js';
 import { applyLevels, getRuleLevels } from '../rules.js';
 import { currentTerm } from './school.js';
 import { CEIL, limitWarnings, loadConfig, withWarnings } from '../orgConfig.js';
-import { addNames, loadsSpec, makeLoadTemplate, nameText, newNames, parseLoadRows, rowNames, similarMade, similarText } from '../export/loadsImport.js';
+import { lockLoadTerm, addNames, loadsSpec, makeLoadTemplate, nameText, newNames, parseLoadRows, rowNames, similarMade, similarText } from '../export/loadsImport.js';
 import { isWideRows, wideErrorFile } from '../export/loadsWide.js';
 import { makeLoadsWide } from '../export/loadsWideTemplate.js';
 import { audit } from '../audit.js';
@@ -148,7 +148,7 @@ export function roomWarnings(row, d = row) {
 
 // 재직 아닌 소속(전출·휴직·퇴직) — 이름·상태를 딴 칸으로 내려 준다. 기존 teachers 목록(재직만)은 그대로 둔다.
 // 시수 줄 넣기·고치기를 학기 하나씩 줄 세운다(거래 끝에 풀림) — 「보고 넣기」가 동시에 두 번 통과하지 않게(T-1769)
-const lockTerm = (c, termId) => c.query(`SELECT pg_advisory_xact_lock(hashtext('teaching_load:' || $1::text))`, [termId]);
+const lockTerm = lockLoadTerm; // 열쇠는 loadsImport.js 한 곳(T-1797)
 // 같은 학기·반·교과·선생님·방·블록·둘째 교사 산 줄(selfId 는 뺀다)
 const dupLine = async (c, orgId, termId, d, selfId) => (await c.query(
   `SELECT 1 FROM teaching_load WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL AND membership_id IS NOT DISTINCT FROM $3 AND subject_id IS NOT DISTINCT FROM $4 AND classroom_id IS NOT DISTINCT FROM $5 AND special_room_id IS NOT DISTINCT FROM $6 AND block = $7 AND second_membership_id IS NOT DISTINCT FROM $8 AND ($9::bigint IS NULL OR id <> $9) LIMIT 1`,
@@ -383,7 +383,7 @@ export function loadsRouter(pool) {
     second_hours: z.number().int().min(0).max(CEIL.loadPerWeek).nullable().optional(),
     subject_id: id,
     classroom_ids: z.array(id).max(CEIL.classNo).nullable(),
-    hours: z.number().int().min(1).max(CEIL.loadPerWeek),
+    hours: z.number().int().min(0).max(CEIL.loadPerWeek),
     block: z.number().int().min(1).max(CEIL.block).default(1),
   })).max(APPLY_MAX) });
   // 반영 두 꼴: JSON { rows }(id 로 고른 줄) · 파일 그대로(application/octet-stream — 화면이 쓰는 길)
