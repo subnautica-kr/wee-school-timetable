@@ -4,13 +4,15 @@
 
 import { ROLE, MEMBER_STATUS_LOGIN } from '../shared/codes.js';
 import { t } from '../shared/text/index.js';
+import { todayKST } from './applied.js';
 // 저장 값 — 보결 상태(맡음 → 열림) · 고정·금지 대상 종류
 const SUB_TAKEN = '맡음'; // 문구-예외: 저장 값
 const SUB_OPEN = '열림'; // 문구-예외: 저장 값
 const PIN_CLASS = `target_kind = '반'`; // 문구-예외: 저장 값
 const PIN_TEACHER = `target_kind = '교사'`; // 문구-예외: 저장 값
 const PIN_ROOM = `target_kind = '특별실'`; // 문구-예외: 저장 값
-const FUTURE = `on_date >= CURRENT_DATE`;
+// 앞날 = 앱의 오늘(한국 시각) 이후. DB 시계(CURRENT_DATE)는 UTC 일 수 있어 안 쓴다 — 자리표 {TODAY} 는 whereOf 가 `$n` 으로 바꾸고 todayArgs 가 값을 붙인다(T-1677)
+export const FUTURE = `on_date >= {TODAY}::date`;
 // 보관 학기 자료는 건드리지 않는다 — 학기 딸린 표는 term_id 로, 칸은 시간표의 학기로 거른다($2 = 기관)
 const LIVE_TERM = `term_id NOT IN (SELECT id FROM term WHERE org_id = $2 AND status = '보관')`; // 문구-예외: 저장 값
 const LIVE_TT = `timetable_id NOT IN (SELECT tt.id FROM timetable tt JOIN term t ON t.id = tt.term_id WHERE tt.org_id = $2 AND t.status = '보관')`; // 문구-예외: 저장 값
@@ -24,8 +26,8 @@ export const RELATIONS = {
     { table: 'teaching_load', col: 'classroom_id', how: 'delete', get label() { return t('admin.cascade_rel.load_row'); } },
     { table: 'cell', col: 'classroom_id', how: 'delete', get label() { return t('admin.cascade_rel.cell'); } },
     { table: 'pin', col: 'target_id', extra: PIN_CLASS, how: 'delete', get label() { return t('admin.cascade_rel.pin'); } },
-    { table: 'substitute', col: 'classroom_id', how: 'delete', get label() { return t('admin.cascade_rel.substitute'); } },
-    { table: 'booking', col: 'classroom_id', how: 'delete', get label() { return t('admin.cascade_rel.booking'); } },
+    { table: 'substitute', col: 'classroom_id', extra: FUTURE, how: 'delete', get label() { return t('admin.cascade_rel.substitute'); } },
+    { table: 'booking', col: 'classroom_id', extra: FUTURE, how: 'delete', get label() { return t('admin.cascade_rel.booking'); } },
   ],
   membership: [
     { table: 'teaching_load', col: 'membership_id', how: 'null', get label() { return t('admin.cascade_rel.load_teacher'); } },
@@ -95,7 +97,9 @@ export function httpError(status, message) {
 }
 
 // scoped=false: 지난 학기를 확인받고 비울 때만 — 보관 학기 자료도 대상에 넣는다(T-1371)
-const whereOf = (rel, scoped = true) => [rel.match ?? [rel.col, '= $1'].join(' '), `org_id = $2`, `deleted_at IS NULL`, rel.extra, scoped ? SCOPE[rel.table] : null].filter(Boolean).join(' AND ');
+export const whereOf = (rel, scoped = true, nArgs = 2) => [rel.match ?? [rel.col, '= $1'].join(' '), `org_id = $2`, `deleted_at IS NULL`, rel.extra?.replace('{TODAY}', `$${nArgs + 1}`), scoped ? SCOPE[rel.table] : null].filter(Boolean).join(' AND ');
+// 그 줄이 앞날 조건을 쓰면 오늘 값을 인자 끝에 붙인다(안 쓰는 줄에 붙이면 pg 가 자리 없는 인자를 거부한다)
+const todayArgs = (rel) => (rel.extra?.includes('{TODAY}') ? [todayKST()] : []);
 
 // 지운 시각 = 묶음 시각($3 = 묶음 번호). 되살리기는 이 시각과 같은 것만 푼다.
 const STAMP = `(SELECT created_at FROM delete_batch WHERE id = $3)`;
@@ -142,7 +146,7 @@ export async function preview(db, orgId, kind, id) {
   for (const rel of RELATIONS[kind]) {
     const { table } = rel;
     const where = whereOf(rel);
-    const n = (await db.query(`SELECT count(*)::int AS n FROM ${table} WHERE ${where}`, [id, orgId])).rows[0].n;
+    const n = (await db.query(`SELECT count(*)::int AS n FROM ${table} WHERE ${where}`, [id, orgId, ...todayArgs(rel)])).rows[0].n;
     if (n) effects.push({ table: rel.table, label: rel.label, count: n, action: rel.how });
   }
   const warnings = [];
@@ -167,14 +171,14 @@ async function applyRelations(client, orgId, rels, id, batchId, scoped = true) {
   for (const rel of rels) {
     let items;
     const { table } = rel;
-    const where = whereOf(rel, scoped);
+    const where = whereOf(rel, scoped, rel.how === 'delete' ? 3 : 2);
     if (rel.how === 'delete') {
-      const { rows } = await client.query(`UPDATE ${table} SET deleted_at = ${STAMP} WHERE ${where} RETURNING id`, [id, orgId, batchId]);
+      const { rows } = await client.query(`UPDATE ${table} SET deleted_at = ${STAMP} WHERE ${where} RETURNING id`, [id, orgId, batchId, ...todayArgs(rel)]);
       items = rows.map((r) => ({ id: r.id }));
     } else {
       const also = Object.entries(rel.also ?? {});
       const pickCols = also.map(([c]) => ', ' + c).join('');
-      const { rows } = await client.query(`SELECT id${pickCols} FROM ${table} WHERE ${where} FOR UPDATE`, [id, orgId]);
+      const { rows } = await client.query(`SELECT id${pickCols} FROM ${table} WHERE ${where} FOR UPDATE`, [id, orgId, ...todayArgs(rel)]);
       if (rows.length) {
         const sets = [`${rel.col} = NULL`, ...also.map(([c, [from, to]]) => `${c} = CASE WHEN ${c} = '${from}' THEN '${to}' ELSE ${c} END`)];
         await client.query(`UPDATE ${table} SET ${sets.join(', ')} WHERE id = ANY($1::bigint[]) AND org_id = $2`, [rows.map((r) => r.id), orgId]);
@@ -330,7 +334,7 @@ export async function previewClear(db, orgId, termId, level) {
   for (const rel of CLEAR_RELATIONS[level]) {
     const { table } = rel;
     const where = whereOf(rel, !tg.archived);
-    const n = (await db.query(`SELECT count(*)::int AS n FROM ${table} WHERE ${where}`, [termId, orgId])).rows[0].n;
+    const n = (await db.query(`SELECT count(*)::int AS n FROM ${table} WHERE ${where}`, [termId, orgId, ...todayArgs(rel)])).rows[0].n;
     if (n) effects.push({ table: rel.table, label: rel.label, count: n, action: rel.how });
   }
   const warnings = [];
@@ -369,7 +373,7 @@ export async function undoNewSemesterCheck(db, orgId, { lock = false } = {}) {
   const prev = (await db.query(`SELECT id, year, semester FROM term WHERE id = $1 AND org_id = $2 AND status = '보관' AND deleted_at IS NULL`, [log.before.id, orgId])).rows[0]; // 문구-예외: 저장 값
   if (!prev) return no(t('admin.undo_term.prev_gone'));
   const used = (await db.query(
-    `SELECT EXISTS (SELECT 1 FROM timetable WHERE term_id = $1 AND org_id = $2 AND status = '확정') AS confirmed, EXISTS (SELECT 1 FROM substitute WHERE term_id = $1 AND org_id = $2) AS sub, EXISTS (SELECT 1 FROM attendance WHERE term_id = $1 AND org_id = $2) AS att`, // 문구-예외: 저장 값
+    `SELECT EXISTS (SELECT 1 FROM timetable WHERE term_id = $1 AND org_id = $2 AND status = '확정' AND deleted_at IS NULL) AS confirmed, EXISTS (SELECT 1 FROM substitute WHERE term_id = $1 AND org_id = $2 AND deleted_at IS NULL) AS sub, EXISTS (SELECT 1 FROM attendance WHERE term_id = $1 AND org_id = $2 AND deleted_at IS NULL) AS att`, // 문구-예외: 저장 값
     [cur.id, orgId],
   )).rows[0];
   if (used.confirmed) return no(t('admin.undo_term.has_confirmed'));
