@@ -194,7 +194,7 @@
 | POST | `/api/orgs/:orgId/timetables/generated` | `edit` = requireOrgAction('timetable.edit') | 생성 결과를 새 시안으로 저장 | generate.js:222 |
 | POST | `/api/orgs/:orgId/timetables/:tid/copy` | `edit` = requireOrgAction('timetable.edit') | 시안 복제(확정본을 복제해도 새것은 시안) | generate.js:253 |
 | DELETE | `/api/orgs/:orgId/timetables/:tid` | `edit` = requireOrgAction('timetable.edit') | 시안 지우기(표시 삭제 · 휴지통 묶음) | generate.js:266 |
-| POST | `/api/orgs/:orgId/timetables/:tid/confirm` | `edit` = requireOrgAction('timetable.edit') | 확정 — 적용 시작일과 함께 | generate.js:278 |
+| POST | `/api/orgs/:orgId/timetables/:tid/confirm` | `edit` = requireOrgAction('timetable.edit') | 확정 — 적용 시작일·끝나는 날(비우면 끝 없음)과 함께 | generate.js:285 |
 | POST | `/api/orgs/:orgId/timetables/:tid/unconfirm` | `edit` = requireOrgAction('timetable.edit') | 확정 풀기(다시 시안) | generate.js:299 |
 | PATCH | `/api/orgs/:orgId/timetables/:tid` | `edit` = requireOrgAction('timetable.edit') | 시간표 이름 바꾸기 | generate.js:309 |
 | GET | `/api/orgs/:orgId/timetables/:tid/gen-info` | `view` = requireOrgAction('timetable.view') | 생성 정보(순위·못 놓은 시수 등) 읽기 | generate.js:321 |

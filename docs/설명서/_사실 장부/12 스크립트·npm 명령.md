@@ -13,7 +13,7 @@
 
 | 이름 | 하는 일 | 쓰는 법 | 위험과 안전줄 | 근거 |
 |---|---|---|---|---|
-| `start` | 스키마·마이그레이션 적용 후 서버 시작 | `npm start` | 뜰 때마다 `schema.sql`+28개 마이그레이션을 전부 다시 돈다(멱등). 마이그레이션 실패면 서버가 안 뜬다(`&&`) | `package.json:11` · Docker `CMD` `Dockerfile:23` · Render `render.yaml:7` |
+| `start` | 스키마·마이그레이션 적용 후 서버 시작 | `npm start` | 뜰 때마다 `schema.sql`+29개 마이그레이션을 전부 다시 돈다(멱등). 마이그레이션 실패면 서버가 안 뜬다(`&&`) | `package.json:11` · Docker `CMD` `Dockerfile:23` · Render `render.yaml:7` |
 | `migrate` | 스키마·마이그레이션만 적용 | `npm run migrate` | DB 에 쓴다(표·칸 만들기). 1.5초 간격 최대 20번 재시도 | `package.json:12` · `server/migrate.js:34-52` |
 | `seed:admin` | 첫 시스템 관리자 심기 → 아래 `seed-admin.js` | `ADMIN_LOGIN_ID=admin ADMIN_NAME=관리자 npm run seed:admin` | 아래 표 | `package.json:13` · `README.md:63,74` |
 | `check` | 문법 검사만 | `npm run check` | `node --check server/index.js` · `server/app.js` 둘뿐 — 실행 안 함 | `package.json:14` |
