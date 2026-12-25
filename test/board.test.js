@@ -163,6 +163,7 @@ test('답글: 총괄관리자 · 우리 학교 기관 관리자(볼 수 있는 �
   assert.equal((await reply(who.sys, pub, '  ')).status, 400);
   const cs = (await who.author.call('GET', `/api/board/posts/${pub}`)).json.comments;
   assert.deepEqual(cs.map((c) => c.bySysadmin), [false, true, false]);
+  assert.deepEqual(cs.map((c) => c.byAdmin), [true, false, false]); // 기관 관리자 답글 꼬리표(T-1626)
   const n = await f.pool.query(`SELECT 1 FROM notification WHERE kind = 'board.reply' AND link = $1 AND user_id = $2`, [`board:${pub}`, f.users.staffA.uid]);
   assert.equal(n.rowCount, 2);
 });

@@ -179,16 +179,24 @@ function Write({ onDone, prefill }) {
   );
 }
 
-function Detail({ id, onBack }) {
+function Detail({ id, onBack, onOpen }) {
   const [d, setD] = useState(null);
   const [err, setErr] = useState('');
   const [reply, setReply] = useState('');
   const [tags, setTags] = useState('');
+  const [heads, setHeads] = useState(null);
+  const [pick, setPick] = useState(null);
   const load = useCallback(() => api('GET', `/board/posts/${id}`).then((r) => { setD(r); setTags((r.post.tags || []).join(', ')); }).catch((e) => setErr(msg(e))), [id]);
   useEffect(() => { load(); }, [load]);
   const act = (method, path, body) => api(method, `/board/posts/${id}${path}`, body).then(() => { setErr(''); return load(); }).catch((e) => setErr(msg(e)));
+  const canManage = d?.post.canManage;
+  useEffect(() => {
+    if (!canManage) return;
+    api('GET', '/board/posts?limit=200').then((r) => setHeads(r.items || [])).catch(() => setHeads([]));
+  }, [canManage, id]);
   if (!d) return <Stack><Button variant="subtle" onClick={onBack} w="fit-content">{t('board.detail.back')}</Button>{err ? <Alert color="red">{err}</Alert> : <Text size="sm" c="dimmed">{t('board.detail.loading')}</Text>}</Stack>;
-  const { post, comments, attachments = [] } = d;
+  const { post, comments, attachments = [], grouped = [] } = d;
+  const headChoices = (heads || []).filter((x) => x.groupId == null && x.id !== post.id).map((x) => ({ value: String(x.id), label: `#${x.id} ${x.title}` }));
   return (
     <Stack gap="sm" data-testid="board-detail">
       <Button variant="subtle" onClick={onBack} w="fit-content">{t('board.detail.back')}</Button>
@@ -205,11 +213,25 @@ function Detail({ id, onBack }) {
         </Stack>
       )}
       {post.groupCount > 0 && <Text size="xs" c="dimmed">{countText('board.detail.group_in', post.groupCount)}</Text>}
+      {grouped.length > 0 && (
+        <Stack gap={2} data-testid="board-grouped">
+          {grouped.map((k) => (
+            <UnstyledButton key={k.id} onClick={() => onOpen && onOpen(k.id)}><Text size="sm" c="blue">{t('board.detail.group_open', { 제목: k.title })}</Text></UnstyledButton>
+          ))}
+        </Stack>
+      )}
       {post.canStage && <Select label={t('board.detail.stage')} value={post.stage} onChange={(v) => v && act('PATCH', '/stage', { stage: v })} allowDeselect={false} data={STAGES.map((s) => ({ value: s, label: stageName(s) }))} w={200} />}
       {post.canManage && (
         <Stack gap="xs">
           <Select label={t('board.detail.kind')} value={post.kind} onChange={(v) => v && act('PATCH', '/kind', { kind: v })} allowDeselect={false} data={KINDS.map((k) => ({ value: k, label: kindName(k) }))} w={200} />
           <Group align="end"><TextInput label={t('board.detail.tags')} value={tags} onChange={(e) => setTags(e.currentTarget.value)} w={260} /><Button variant="default" onClick={() => act('PUT', '/tags', { tags: tags.split(',').map((x) => x.trim()).filter(Boolean) })}>{t('board.detail.tags_save')}</Button></Group>
+          {post.groupId != null && <Group data-testid="board-group-undo"><Text size="sm" c="dimmed">{t('board.detail.group_is_child')}</Text><Button variant="default" onClick={() => act('PUT', '/group', { groupId: null })}>{t('board.detail.group_undo')}</Button></Group>}
+          {post.groupId == null && post.groupCount === 0 && (
+            <Group align="end" data-testid="board-group-pick">
+              <Select label={t('board.detail.group_pick')} placeholder={t('board.detail.group_pick_ph')} nothingFoundMessage={t('board.detail.group_pick_none')} searchable value={pick} onChange={setPick} data={headChoices} w={320} />
+              <Button variant="default" disabled={!pick} onClick={() => { const g = Number(pick); setPick(null); act('PUT', '/group', { groupId: g }); }}>{t('board.detail.group_do')}</Button>
+            </Group>
+          )}
           {post.visibility === 'org_admins' && <Group><Button variant="default" onClick={() => act('POST', '/raise')}>{t('board.detail.raise')}</Button></Group>}
         </Stack>
       )}
@@ -217,7 +239,7 @@ function Detail({ id, onBack }) {
       {comments.length === 0 && <Text size="sm" c="dimmed">{t('board.detail.no_comments')}</Text>}
       {comments.map((c) => (
         <Stack key={c.id} gap={0}>
-          <Text size="xs" c="dimmed">{c.bySysadmin ? t('board.detail.by_sysadmin') : c.mine ? t('board.detail.mine') : ''} {when(c.createdAt)}</Text>
+          <Text size="xs" c="dimmed">{c.bySysadmin ? t('board.detail.by_sysadmin') : c.byAdmin ? t('board.detail.by_admin') : c.mine ? t('board.detail.mine') : ''} {when(c.createdAt)}</Text>
           <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>{c.body}</Text>
         </Stack>
       ))}
@@ -261,7 +283,7 @@ export default function BoardModal({ opened, onClose, openId, prefill, user }) {
           <Tabs.Tab value="write">{t('board.win.tab_write')}</Tabs.Tab>
           <Tabs.Tab value="guide">{t('board.win.tab_guide')}</Tabs.Tab>
         </Tabs.List>
-        <Tabs.Panel value="list">{postId ? <Detail id={postId} onBack={() => { setPostId(null); setRev((r) => r + 1); }} /> : <List key={rev} onOpen={setPostId} />}</Tabs.Panel>
+        <Tabs.Panel value="list">{postId ? <Detail id={postId} onOpen={setPostId} onBack={() => { setPostId(null); setRev((r) => r + 1); }} /> : <List key={rev} onOpen={setPostId} />}</Tabs.Panel>
         <Tabs.Panel value="write">{writeBlock === null ? <Write onDone={open} prefill={prefill} /> : <Text size="sm" c="dimmed" data-testid="board-write-blocked">{t(writeBlock === 'sysadmin' ? 'board.err.sysadmin_no_write' : 'board.err.no_school')}</Text>}</Tabs.Panel>
         <Tabs.Panel value="guide"><Guide /></Tabs.Panel>
       </Tabs>
