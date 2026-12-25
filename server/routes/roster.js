@@ -180,9 +180,10 @@ export function rosterRouter(pool) {
     const base = { id: Number(ln.id), name: ln.name, before: ln.m_status, status };
     // 지금 학기 줄만 센다(소식 링크가 가는 「담당 빈」 목록과 같은 학기 · 둘째 교사 포함) — 학기를 새로 만들지 않게 읽기만
     const counts = async () => {
-      const term = `(SELECT id FROM term WHERE org_id = $1 AND status = '${TERM_STATUS.ACTIVE}' AND deleted_at IS NULL ORDER BY year DESC, semester DESC LIMIT 1)`;
-      const h = (await c.query(`SELECT count(*)::int AS n FROM classroom WHERE org_id = $1 AND homeroom_membership_id = $2 AND deleted_at IS NULL AND term_id = ${term}`, [orgId, ln.id])).rows[0].n;
-      const l = (await c.query(`SELECT count(*)::int AS n FROM teaching_load WHERE org_id = $1 AND (membership_id = $2 OR second_membership_id = $2) AND deleted_at IS NULL AND term_id = ${term}`, [orgId, ln.id])).rows[0].n;
+      const term = (await c.query(`SELECT id FROM term WHERE org_id = $1 AND status = $2 AND deleted_at IS NULL ORDER BY year DESC, semester DESC LIMIT 1`, [orgId, TERM_STATUS.ACTIVE])).rows[0]?.id ?? null;
+      if (term == null) return { homeroom: 0, classes: 0 };
+      const h = (await c.query(`SELECT count(*)::int AS n FROM classroom WHERE org_id = $1 AND homeroom_membership_id = $2 AND deleted_at IS NULL AND term_id = $3`, [orgId, ln.id, term])).rows[0].n;
+      const l = (await c.query(`SELECT count(*)::int AS n FROM teaching_load WHERE org_id = $1 AND (membership_id = $2 OR second_membership_id = $2) AND deleted_at IS NULL AND term_id = $3`, [orgId, ln.id, term])).rows[0].n;
       return { homeroom: h, classes: l };
     };
     if (ln.m_status === status) return { ...base, ...(await counts()), unlinked: false, same: true };
