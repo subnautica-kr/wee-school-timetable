@@ -11,6 +11,7 @@ import { notify } from '../notify.js';
 import { withOrgWords } from '../words.js';
 import { registerCleanup } from '../cleanup.js';
 import { loadConfig } from '../orgConfig.js';
+import { currentTerm } from './school.js';
 import { matchPerson } from '../match.js';
 import { isLastAdmin, forced } from '../lastAdmin.js';
 import { STALE_DAYS } from '../staleDays.js';
@@ -43,11 +44,12 @@ const homeLines = async (db, userId, orgId) => (await db.query(
       AND status = ANY($3::text[]) AND NOT is_concurrent AND role <> $4 ORDER BY id FOR UPDATE`,
   [userId, orgId, MEMBER_STATUS_LOGIN, ROLE.SYSADMIN])).rows;
 
-// 줄들이 맡은 담임·수업 수(자료는 안 지운다 — 담당 비었음 표시용)
+// 줄들이 맡은 담임·수업 수 — 지금 학기 것만(자료는 안 지운다 — 담당 비었음 표시용)
 async function vacancy(db, orgId, mids) {
   if (!mids.length) return { homeroom: 0, classes: 0 };
-  const h = (await db.query(`SELECT count(*)::int AS n FROM classroom WHERE org_id = $1 AND homeroom_membership_id = ANY($2::bigint[]) AND deleted_at IS NULL`, [orgId, mids])).rows[0].n;
-  const l = (await db.query(`SELECT count(*)::int AS n FROM teaching_load WHERE org_id = $1 AND (membership_id = ANY($2::bigint[]) OR second_membership_id = ANY($2::bigint[])) AND deleted_at IS NULL`, [orgId, mids])).rows[0].n;
+  const term = await currentTerm(db, orgId);
+  const h = (await db.query(`SELECT count(*)::int AS n FROM classroom WHERE org_id = $1 AND term_id = $3 AND homeroom_membership_id = ANY($2::bigint[]) AND deleted_at IS NULL`, [orgId, mids, term.id])).rows[0].n;
+  const l = (await db.query(`SELECT count(*)::int AS n FROM teaching_load WHERE org_id = $1 AND term_id = $3 AND (membership_id = ANY($2::bigint[]) OR second_membership_id = ANY($2::bigint[])) AND deleted_at IS NULL`, [orgId, mids, term.id])).rows[0].n;
   return { homeroom: h, classes: l };
 }
 
