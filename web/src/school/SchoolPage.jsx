@@ -42,17 +42,30 @@ function useLoad(path) {
   useEffect(() => { reload(); }, [path]); // eslint-disable-line
   return [data, reload, err];
 }
+// 누르는 중 잠금(T-1767) — 같은 단추를 두 번 눌러도 요청은 한 번. ref 로 바로 잠가 같은 틱의 두 번째 누름도 막는다
+function useOnce() {
+  const [busy, setBusy] = useState(false);
+  const lock = useRef(false);
+  const once = (fn) => async (...a) => {
+    if (lock.current) return undefined;
+    lock.current = true; setBusy(true);
+    try { return await fn(...a); } finally { lock.current = false; setBusy(false); }
+  };
+  return [busy, once];
+}
 // 점심 칸 — blur 때나 잠깐(0.8초) 쉬면 저장한다. 형식은 HH:MM
 function LunchInput({ value, disabled, onSave, label }) {
   const [v, setV] = useState(value ?? '');
   const last = useRef(value ?? '');
+  const ok = v === '' || /^\d\d:\d\d$/.test(v); // 빈 칸 = 점심 시각 지움(T-1767 12번)
+  const save = () => { last.current = v; onSave(v === '' ? null : v); };
   useEffect(() => {
-    if (!/^\d\d:\d\d$/.test(v) || v === last.current) return undefined;
-    const t = setTimeout(() => { last.current = v; onSave(v); }, 800);
+    if (!ok || v === last.current) return undefined;
+    const t = setTimeout(save, 800);
     return () => clearTimeout(t);
   }, [v]); // eslint-disable-line
-  const flush = () => { if (/^\d\d:\d\d$/.test(v) && v !== last.current) { last.current = v; onSave(v); } };
-  return <TextInput aria-label={label} disabled={disabled} placeholder={t('school.period_ui.lunch_ph')} value={v} onChange={(e) => setV(e.currentTarget.value)} onBlur={flush} w={110} />;
+  const flush = () => { if (ok && v !== last.current) save(); };
+  return <TextInput aria-label={label} disabled={disabled} placeholder={t('school.period_ui.lunch_ph')} value={v} onChange={(e) => setV(e.currentTarget.value)} onBlur={flush} error={ok ? undefined : `${t('school.period_ui.lunch_bad')}${t('school.period_ui.unsaved')}`} w={110} />;
 }
 // 교시 시각 표 — 두 칸이 다 09:00 꼴이면 0.8초 쉴 때나 blur 때 저장한다(점심 칸과 같은 꼴). 틀린 칸은 이유를 적는다.
 function TimesTable({ n, times, disabled, onSave }) {
@@ -130,6 +143,7 @@ function Subjects({ P, admin }) {
   const run = (fn) => async () => { setError(''); setNote(''); try { await fn(); reload(); } catch (e) { setError(e.message); setFailN((n) => n + 1); reload(); } };
   const shown = (rows || []).filter((s) => !s.hidden);
   const hidden = (rows || []).filter((s) => s.hidden);
+  const [adding, addOnce] = useOnce();
   const patch = (s, body) => run(() => api('PATCH', `${P}/subjects/${s.id}`, body))();
   const [del, delBox] = useDelete();
   return (
@@ -142,7 +156,7 @@ function Subjects({ P, admin }) {
         <Table.ScrollContainer minWidth={0} type="native"><Table><Table.Tbody>
           {shown.map((s) => (
             <Table.Tr key={s.id}>
-              <Table.Td><TextInput key={`${s.id}:n:${failN}`} defaultValue={s.name} onBlur={(e) => e.currentTarget.value.trim() && e.currentTarget.value !== s.name && patch(s, { name: e.currentTarget.value })} w={{ base: 140, sm: 190 }} /></Table.Td>
+              <Table.Td><TextInput key={`${s.id}:n:${failN}`} defaultValue={s.name} onBlur={(e) => { const nm = e.currentTarget.value.trim(); if (!nm) setFailN((n) => n + 1); else if (nm !== s.name) patch(s, { name: nm }); }} w={{ base: 140, sm: 190 }} /></Table.Td>
               <Table.Td><TextInput key={`${s.id}:s:${failN}`} defaultValue={s.short_name ?? ''} placeholder={t('school.subjects.short_ph')} onBlur={(e) => e.currentTarget.value !== (s.short_name ?? '') && patch(s, { short_name: e.currentTarget.value })} w={80} /></Table.Td>
               <Table.Td><Group gap={4} wrap="nowrap"><Button size="xs" variant="default" onClick={() => patch(s, { hidden: true })}>{t('school.subjects.hide')}</Button><Button size="xs" variant="subtle" color="red" onClick={() => del(cascadeOpts(P, 'subject', s.id, s.name, `${P}/subjects/${s.id}`, { lead: t('school.subjects.delete_lead'), onDone: reload }))}>{t('school.page_common.delete')}</Button></Group></Table.Td>
             </Table.Tr>
@@ -153,7 +167,7 @@ function Subjects({ P, admin }) {
         <Group>
           <TextInput placeholder={t('school.subjects.new_ph')} value={nw.name} onChange={(e) => setNw({ ...nw, name: e.currentTarget.value })} />
           <TextInput placeholder={t('school.subjects.short_ph')} value={nw.short_name} onChange={(e) => setNw({ ...nw, short_name: e.currentTarget.value })} w={80} />
-          <Button onClick={run(async () => { await api('POST', `${P}/subjects`, { name: nw.name, short_name: nw.short_name || null }); setNw({ name: '', short_name: '' }); })}>{t('school.subjects.add')}</Button>
+          <Button loading={adding} onClick={addOnce(run(async () => { await api('POST', `${P}/subjects`, { name: nw.name, short_name: nw.short_name || null }); setNw({ name: '', short_name: '' }); }))}>{t('school.subjects.add')}</Button>
           <Button variant="default" onClick={run(async () => {
             const r = await api('POST', `${P}/subjects/preset-reload`);
             setNote(r.added.length ? t('school.subjects.preset_added', { 목록: r.added.join(' · ') }) : t('school.subjects.preset_none'));
@@ -183,7 +197,8 @@ function Semester({ P, admin, term, classes, onDone }) {
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState(''); // 지난 학기 가져오기 결과 알림
   const [ask, confirmBox] = useConfirm();
-  const start = async () => {
+  const [busy, once] = useOnce(); // 새 학기 시작·지난 학기 가져오기가 함께 잠긴다
+  const start = once(async () => {
     setErr('');
     let need = null;
     try {
@@ -200,7 +215,12 @@ function Semester({ P, admin, term, classes, onDone }) {
         if (e2.status === 409 && e2.body?.needConfirm) need = e2; else { setErr(e2.message); need = null; }
       }
     }
-  };
+  });
+  const importPrev = once(async () => {
+    setErr(''); setMsg('');
+    if (!(await ask(t('school.semester.import_ask'), { yes: t('school.semester.import_yes') }))) return;
+    try { const r = await api('POST', `${P}/terms/import-previous`, {}); const n = (r?.classrooms || 0) + (r?.loads || 0) + (r?.pins || 0); setMsg((n ? t('school.semester.import_done', { 반: r.classrooms || 0, 시수: r.loads || 0, 고정: r.pins || 0 }) : t('school.semester.import_none')) + skipNote(r?.skippedTeachers)); onDone(); } catch (e) { setErr(e.message); }
+  });
   const view = (v) => { setErr(''); setOv(null); if (v) api('GET', `${P}/terms/${v}/overview`).then(setOv).catch((e) => setErr(e.message)); };
   return (
     <Stack gap="xs">
@@ -208,8 +228,8 @@ function Semester({ P, admin, term, classes, onDone }) {
       <Err e={err || termsErr} />
       {msg && <Alert color="blue" withCloseButton onClose={() => setMsg('')} data-testid="import-prev-msg">{msg}</Alert>}
       <Group>
-        {admin && <Button color="gray" variant="default" onClick={start}>{t('school.semester.start')}</Button>}
-        {admin && (terms || []).length > 1 && <Button variant="default" onClick={async () => { setErr(''); setMsg(''); try { const r = await api('POST', `${P}/terms/import-previous`, {}); const n = (r?.classrooms || 0) + (r?.loads || 0) + (r?.pins || 0); setMsg((n ? t('school.semester.import_done', { 반: r.classrooms || 0, 시수: r.loads || 0, 고정: r.pins || 0 }) : t('school.semester.import_none')) + skipNote(r?.skippedTeachers)); onDone(); } catch (e) { setErr(e.message); } }}>{t('school.semester.import_prev')}</Button>}
+        {admin && <Button color="gray" variant="default" loading={busy} onClick={start}>{t('school.semester.start')}</Button>}
+        {admin && (terms || []).length > 1 && <Button variant="default" loading={busy} onClick={importPrev}>{t('school.semester.import_prev')}</Button>}
         <Select placeholder={t('school.semester.view_ph')} clearable w={200} onChange={view}
           data={(terms || []).filter((tm) => tm.id !== term?.id).map((tm) => ({ value: String(tm.id), label: t('school.semester.term_label', { 년: tm.year, 학기: tm.semester, 상태: termStatus(tm) }) }))} />
       </Group>
@@ -246,7 +266,10 @@ function ClassTable({ P, admin, classes, reload, setError, loadErr }) {
       if (!mid) return;
       const blank = ((await api('GET', `${P}/loads`)).lines || []).filter((l) => l.classroom_id === c.id && !l.membership_id);
       if (blank.length && (await ask(t('school.class_table.fill_ask', { 반: `${c.grade}-${c.class_no}`, 개수: blank.length, 이름: nameOf(mid) ?? t('school.class_table.group_home') }), { yes: t('school.class_table.fill_yes'), no: t('school.class_table.fill_no') }))) {
-        for (const l of blank) await api('PATCH', `${P}/loads/${l.id}`, { membership_id: mid });
+        let done = 0;
+        try { for (const l of blank) { await api('PATCH', `${P}/loads/${l.id}`, { membership_id: mid }); done += 1; } } catch (e2) {
+          return setError(t('school.class_table.fill_partial', { 전체: blank.length, 완료: done, 오류: e2.message }));
+        }
       }
     } catch (e) { setError(e.message); }
   };
@@ -289,6 +312,7 @@ function Basics({ P, admin, seed }) {
     del(cascadeOpts(P, 'classroom', last.id, `${last.grade}-${last.class_no}반`, `${P}/classrooms/${last.id}`, { lead: t('school.class.shrink_lead'), onDone: reloadC })); // 문구-예외: 반 이름 꼴(236줄과 같다)
   };
   const run = (fn) => async () => { setError(''); try { await fn(); } catch (e) { setError(e.message); } };
+  const [making, makeOnce] = useOnce();
   const countBad = intOutOfRange(count, 1, CLASS_NO_CEIL); // 입력 단계 검사 — 서버 400 은 그대로 뒤에 있다
   const grades = cfg?.grades || {};
   const [saved, setSaved] = useState('');
@@ -312,7 +336,7 @@ function Basics({ P, admin, seed }) {
         <Group>
           <NumberInput label={t('school.basics.grade_label')} description={t('school.basics.org_limit', { 값: org.limits.grades })} min={1} value={grade} onChange={setGrade} w={80} />
           <NumberInput label={t('school.basics.count_label')} description={t('school.basics.class_no_hint', { 상한: org.limits.classNo })} error={countBad ? t('school.basics.count_range', { 하한: 1, 상한: CLASS_NO_CEIL }) : undefined} min={1} max={CLASS_NO_CEIL} step={1} clampBehavior="none" value={count} onChange={(v) => { setCount(v); setError(''); }} w={80} />
-          <Button mt={24} disabled={countBad} onClick={run(async () => { await api('POST', `${P}/classrooms/bulk`, { grade, count }); reloadC(); })}>{t('school.basics.make_button')}</Button>
+          <Button mt={24} disabled={countBad} loading={making} onClick={makeOnce(run(async () => { await api('POST', `${P}/classrooms/bulk`, { grade, count }); reloadC(); }))}>{t('school.basics.make_button')}</Button>
           <Button mt={24} variant="default" color="red" onClick={shrink}>{t('school.class.shrink_button', gradeVar)}</Button>
         </Group>
       )}
@@ -321,7 +345,7 @@ function Basics({ P, admin, seed }) {
         {gradeList.map((g) => (
           <Table.Tr key={g}>
             <Table.Td>{t('school.basics.grade_n', { 학년: g })}</Table.Td>
-            <Table.Td><NumberInput aria-label={t('school.basics.periods_aria', { 학년: g })} disabled={locked} min={1} description={t('school.basics.org_limit', { 값: org.limits.periods })} value={grades[g]?.periods ?? ''} onChange={(v) => v && run(() => setG(g, { periods: v }))()} w={80} suffix={t('school.basics.suffix_period')} /></Table.Td>
+            <Table.Td><NumberInput aria-label={t('school.basics.periods_aria', { 학년: g })} disabled={locked} min={1} description={t('school.basics.org_limit', { 값: org.limits.periods })} key={`${g}:p:${grades[g]?.periods ?? ''}`} defaultValue={grades[g]?.periods ?? ''} onBlur={(e) => { const n = numOfText(e.currentTarget.value); if (n && n !== grades[g]?.periods) run(() => setG(g, { periods: n }))(); }} w={80} suffix={t('school.basics.suffix_period')} /></Table.Td>
             <Table.Td><LunchInput key={`${g}:${grades[g]?.lunch ?? ''}`} label={t('school.basics.lunch_aria', { 학년: g })} disabled={locked} value={grades[g]?.lunch ?? ''} onSave={(v) => run(() => setG(g, { lunch: v }))()} /></Table.Td>
             <Table.Td><NumberInput aria-label={t('school.basics.lunch_after_aria', { 학년: g })} disabled={locked} min={0} max={org.limits.periods} allowDecimal={false} placeholder={t('school.basics.lunch_after_ph')} key={`${g}:la:${grades[g]?.lunchAfter ?? ''}`} defaultValue={grades[g]?.lunchAfter ?? ''} onBlur={(e) => { const n = numOfText(e.currentTarget.value); const v = n === null ? undefined : n; if (v !== grades[g]?.lunchAfter) run(() => setG(g, { lunchAfter: v }))(); }} w={110} suffix={t('school.basics.suffix_after')} /></Table.Td>
             <Table.Td><ByDay label={t('school.basics.grade_n', { 학년: g })} days={org.weekdays} base={grades[g]?.periods || 5} byDay={grades[g]?.byDay} disabled={locked} onSave={(b) => run(() => setG(g, { byDay: b }))()} /></Table.Td>
@@ -568,7 +592,8 @@ function Pins({ P, admin, kind }) {
   const [error, setError] = useState('');
   const [gridOpen, setGridOpen] = useState(false);
   const [ask, box] = useConfirm();
-  const add = () => api('POST', `${P}/pins`, { target_kind: kind, target_id: Number(f.t), weekday: Number(f.weekday), period: f.period, kind: f.kind, subject_id: kind === PIN.CLASS && f.kind === PIN.FIX && f.s ? Number(f.s) : null }).then(reload).catch((e) => setError(e.message));
+  const [adding, addOnce] = useOnce();
+  const add = () => { setError(''); return api('POST', `${P}/pins`, { target_kind: kind, target_id: Number(f.t), weekday: Number(f.weekday), period: f.period, kind: f.kind, subject_id: kind === PIN.CLASS && f.kind === PIN.FIX && f.s ? Number(f.s) : null }).then(reload).catch((e) => setError(e.message)); };
   const nameOfTarget = (id) => (kind === PIN.TEACHER ? (people || []).find((x) => String(x.membership_id) === String(id))?.name : null); // 고르기 목록은 수업 없는 사람을 숨기니 이름은 전체에서(T-1671)
   const label = (id) => nameOfTarget(id) ?? targets.find((x) => x.value === String(id))?.label ?? id;
   const delAsk = (p) => t('school.pin.delete_ask', { 종류: p.kind, 대상: label(p.target_id), 요일: DAYS[p.weekday - 1], 교시: p.period }); // 문구-예외: 문구 변수 이름
@@ -583,7 +608,7 @@ function Pins({ P, admin, kind }) {
         <Group key={p.id}>
           <Badge color={p.kind === PIN.FIX ? 'blue' : 'gray'}>{valueName('pin.kind', p.kind)}</Badge>
           <Text size="sm">{label(p.target_id)} · {DAYS[p.weekday - 1]} {t('school.period_ui.row_label', { 교시: p.period })}{p.subject_id ? ` · ${(subjects || []).find((x) => x.id === p.subject_id)?.name ?? ''}` : (kind === PIN.CLASS && p.kind === PIN.FIX ? t('school.pin.no_subject') : '')}</Text>
-          {admin && <Button size="xs" variant="subtle" color="red" onClick={async () => { if (!(await ask(delAsk(p), { yes: t('school.pin.delete_yes') }))) return; api('DELETE', `${P}/pins/${p.id}`).then(reload).catch((e) => setError(e.message)); }}>{t('school.page_common.delete')}</Button>}
+          {admin && <Button size="xs" variant="subtle" color="red" onClick={async () => { if (!(await ask(delAsk(p), { yes: t('school.pin.delete_yes') }))) return; setError(''); api('DELETE', `${P}/pins/${p.id}`).then(reload).catch((e) => setError(e.message)); }}>{t('school.page_common.delete')}</Button>}
         </Group>
       ))}
       {admin && (
@@ -595,7 +620,7 @@ function Pins({ P, admin, kind }) {
           <NumberInput min={1} description={t('school.pin.org_limit', { 값: org.limits.periods })} value={f.period} onChange={(v) => setF({ ...f, period: v })} w={80} suffix={t('school.basics.suffix_period')} />
           <Select data={[PIN.FIX, PIN.BAN].map((k) => ({ value: k, label: valueName('pin.kind', k) }))} value={f.kind} onChange={(v) => setF({ ...f, kind: v })} w={90} />
           {kind === PIN.CLASS && f.kind === PIN.FIX && <Select placeholder={t('school.pin.subject_ph')} description={t('school.pin.subject_hint')} clearable data={(subjects || []).map((x) => ({ value: String(x.id), label: x.name }))} value={f.s ?? null} onChange={(v) => setF({ ...f, s: v })} w={130} />}
-          <Button disabled={!f.t} onClick={add}>{t('school.pin.add_button')}</Button>
+          <Button disabled={!f.t} loading={adding} onClick={addOnce(add)}>{t('school.pin.add_button')}</Button>
         </Group>
       )}
       {admin && kind === PIN.CLASS && <Text size="xs" c="dimmed">{t('school.pin.class_note')}</Text>}
@@ -615,7 +640,7 @@ function Rules({ P, admin }) {
         <Group key={k} justify="space-between">
           <Text size="sm">{r.label}</Text>
           <Select disabled={!admin} data={d.choices} value={d.levels[k]} allowDeselect={false} w={110}
-            onChange={(v) => api('PUT', `${P}/rules`, { levels: { [k]: v } }).then(reload).catch((e) => setError(e.message))} />
+            onChange={(v) => { setError(''); return api('PUT', `${P}/rules`, { levels: { [k]: v } }).then(reload).catch((e) => setError(e.message)); }} />
         </Group>
       ))}
     </Stack>
@@ -645,7 +670,7 @@ export default function SchoolPage({ user, goTab, focus, setupGo }) {
   const [go, setGo] = useState(setupGo || null); // {k, n} — 옛 올리기 자리에서 단계 화면으로 가라는 말
   useEffect(() => { if (setupGo) { setGo(setupGo); setTab('setup', { replace: true }); } }, [setupGo]); // eslint-disable-line react-hooks/exhaustive-deps
   const goSetup = admin ? (k) => { setGo({ k, n: Date.now() }); setTab('setup'); } : undefined;
-  const cur = tab && (tab === 'setup' || has(tab)) ? tab : on[0];
+  const cur = tab && ((tab === 'setup' && admin) || has(tab)) ? tab : on[0]; // 비관리자가 #/school/setup 로 와도 첫 탭으로(T-1767 14번)
   // 7단계 화면의 「직접 고치는 화면」 링크 — 학교 자료 안 탭은 여기서 옮기고, 바깥 탭(명단·자동 생성)은 윗줄 탭을 바꾸는 goTab 으로 옮긴다
   // 특별실 단계는 방 등록 칸(학교 기본 탭 안 SpecialRooms)으로 — 윗줄 「rooms」 는 예약 메뉴라 그리로 보내면 안 된다
   const INNER = { school: 'basic', rooms: 'basic', loads: 'loads', pins: 'pins' };
