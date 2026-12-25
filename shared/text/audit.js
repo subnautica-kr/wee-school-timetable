@@ -90,6 +90,7 @@ export default {
     "substitute_release": "{낱말:보결} 풂",
     "substitute_take": "{낱말:보결} 맡음",
     "classroom_delete": "반 지움",
+    "teaching_load_delete": "시수 줄 지움",
     "special_room_delete": "{낱말:특별실} 지움",
     "subject_delete": "{낱말:교과} 지움",
     "trash_restore": "지운 것 되살림",
@@ -119,6 +120,7 @@ export default {
   "table": {
     "_자리": "기록 탭 › 대상 칸 › 어느 표를 고쳤는지 보일 때",
     "special_room_group": "{낱말:특별실} 묶음",
+    "teaching_load": "시수 줄",
     "special_room_rule": "{낱말:특별실} 규칙",
     "app_user": "계정",
     "attendance": "{낱말:근태}",

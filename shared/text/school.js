@@ -526,6 +526,8 @@ export default {
     "skip_why_subject": "{낱말:교과}를 찾을 수 없어요",
     "skip_why_teacher": "선생님을 찾을 수 없어요",
     "skip_why_class": "반을 찾을 수 없어요",
+    "over_max": "{읽음}줄 중 앞 {상한}줄만 넣었어요 — 이 줄부터 {개수}줄은 안 들어갔으니 나눠서 다시 올려 주세요",
+    "homeroom_sheet": "담임 {낱말:교과} 취합본",
     "not_taken": " · 못 넣은 줄: {목록}",
     "not_taken_item": "{줄}줄({이유})",
     "not_taken_more": " 외",

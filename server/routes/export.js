@@ -11,6 +11,10 @@ import { makeXlsx } from '../export/xlsx.js';
 import { makeHwpx } from '../export/hwpx.js';
 import { makeTemplate, parseRows, readTable } from '../export/import.js';
 import { fail } from '../fail.js';
+import { audit } from '../audit.js';
+import { inTx } from '../cascade.js';
+import { saveBatch, writeRows } from './loads.js';
+import { t as tx } from '../../shared/text/index.js';
 import { seesDrafts, draftParams } from '../draftScope.js';
 import { TIMETABLE_STATUS } from '../../shared/codes.js';
 
@@ -119,21 +123,18 @@ export function exportRouter(pool) {
     const p = z.object({ rows: z.array(z.object({ classroom_id: id, subject_id: id, hours: z.number().int().min(1).max(CEIL.loadPerWeek) })).max(500) }).safeParse(req.body);
     if (!p.success) return fail(res, 400, 'common.err.bad_input');
     const t = await currentTerm(pool, req.orgId);
-    let done = 0; let skipped = 0;
-    for (const x of p.data.rows) {
-      const cl = (await pool.query(`SELECT homeroom_membership_id FROM classroom WHERE id = $1 AND org_id = $2 AND term_id = $3 AND deleted_at IS NULL`, [x.classroom_id, req.orgId, t.id])).rows[0];
-      const sb = (await pool.query(`SELECT 1 FROM subject WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [x.subject_id, req.orgId])).rows[0];
-      if (!cl || !sb) { skipped++; continue; }
-      const mem = cl.homeroom_membership_id ?? null;
-      const up = await pool.query(
-        `UPDATE teaching_load SET weekly_hours = $6 WHERE org_id = $1 AND term_id = $2 AND classroom_id = $3 AND subject_id = $4 AND membership_id IS NOT DISTINCT FROM $5::bigint AND deleted_at IS NULL`,
-        [req.orgId, t.id, x.classroom_id, x.subject_id, mem, x.hours]);
-      if (!up.rowCount) {
-        await pool.query(`INSERT INTO teaching_load (org_id, term_id, membership_id, subject_id, classroom_id, weekly_hours) VALUES ($1,$2,$3,$4,$5,$6)`, [req.orgId, t.id, mem, x.subject_id, x.classroom_id, x.hours]);
-      }
-      done++;
-    }
-    res.json(withWarnings({ applied: done, skipped }, limitWarnings(await loadConfig(pool, req.orgId), { loadPerWeek: Math.max(0, ...p.data.rows.map((x) => x.hours)) })));
+    // 시수표 올리기와 같은 길(T-1665) — 한 거래 안에서 넣고, 넣은 줄·고친 칸을 되돌리기 묶음(kind 'excel')에 실어 /school-setup/undo 로 걷는다 · 기록 한 줄
+    // 담임 = 반의 담임 · 연강(block)은 안 실어 있던 줄의 연강을 그대로 둔다
+    const out = await inTx(pool, async (c) => {
+      const home = new Map((await c.query(`SELECT id, homeroom_membership_id FROM classroom WHERE id = ANY($1::bigint[]) AND org_id = $2 AND term_id = $3 AND deleted_at IS NULL`, [p.data.rows.map((x) => x.classroom_id), req.orgId, t.id])).rows.map((r) => [Number(r.id), r.homeroom_membership_id ?? null]));
+      const rows = p.data.rows.map((x, i) => ({ line: i + 1, membership_id: home.get(x.classroom_id) ?? null, subject_id: x.subject_id, classroom_ids: [x.classroom_id], hours: x.hours, block: null }));
+      const rec = [];
+      const done = await writeRows(c, req.orgId, t.id, rows, rec);
+      const batchId = await saveBatch(c, req.orgId, req.session.userId, [], rec, done, tx('school.load_upload.homeroom_sheet'));
+      return { ...done, batchId };
+    });
+    if (out.batchId) await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'school-setup.loads', table: 'delete_batch', rowId: out.batchId, after: { added: out.created, changed: out.updated, removed: 0, failed: out.skipped } });
+    res.json(withWarnings({ applied: out.created + out.updated, skipped: out.skipped, batchId: out.batchId, ...(out.skippedRows.length && { notTaken: out.skippedRows.slice(0, 50) }) }, limitWarnings(await loadConfig(pool, req.orgId), { loadPerWeek: Math.max(0, ...p.data.rows.map((x) => x.hours)) })));
   }));
   return r;
 }

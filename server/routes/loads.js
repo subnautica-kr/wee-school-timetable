@@ -8,7 +8,8 @@ import { addNames, loadsSpec, makeLoadTemplate, nameText, newNames, parseLoadRow
 import { isWideRows, wideErrorFile } from '../export/loadsWide.js';
 import { makeLoadsWide } from '../export/loadsWideTemplate.js';
 import { audit } from '../audit.js';
-import { inTx } from '../cascade.js';
+import { inTx, removeWithCascade } from '../cascade.js';
+import { forced } from '../lastAdmin.js';
 import { readTable, readWorkbook } from '../export/import.js';
 import { t } from '../../shared/text/index.js';
 import { teachersOf } from '../../shared/cellTeachers.js';
@@ -165,6 +166,63 @@ export async function vacantOf(db, orgId, termId) {
   return { homerooms, loads, count: loads.length };
 }
 
+// 한 번에 넣는 시수 줄 수(파일·JSON 반영 둘 다) — 넘는 뒤쪽은 못 넣은 줄로 알린다(T-1665)
+export const APPLY_MAX = 500;
+const overText = (read, cut) => t('school.load_upload.over_max', { 읽음: read, 상한: APPLY_MAX, 개수: cut }); // 반영 처리기 안엔 학기 변수 t 가 있어 밖에서 만든다
+// 읽힌 줄을 넣는다. 교사·교과·반(학년)이 같은 줄이 이미 있으면 시수·연강만 고친다(같은 파일을 또 올려도 두 배가 되지 않음).
+// x.block 이 null 이면(담임 과목 취합본 길) 있던 줄의 연강은 그대로 · 새 줄은 1(T-1665)
+// rec: 되돌리기 기록 거리를 모으는 배열(탭 반영 길 · T-1378w) — { id, col|null, old, now } · 없으면 기록하지 않는다
+export async function writeRows(db, orgId, termId, rows, rec = null) {
+  const okCls = new Set((await db.query(`SELECT id FROM classroom WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL`, [orgId, termId])).rows.map((x) => Number(x.id)));
+  let created = 0; let updated = 0; let skipped = 0;
+  const skippedRows = []; // 못 넣은 줄의 줄 번호·이유(개수만 알려 주지 않는다 · T-1411w)
+  for (const [ri, x] of rows.entries()) {
+    const mem = x.membership_id ?? null;
+    const sb = (await db.query(`SELECT 1 FROM subject WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [x.subject_id, orgId])).rows[0];
+    const mm = mem ? (await db.query(`SELECT 1 FROM membership WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [mem, orgId])).rows[0] : true;
+    const sec = x.second_membership_id ?? null;
+    const m2 = sec ? (await db.query(`SELECT 1 FROM membership WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [sec, orgId])).rows[0] : true;
+    const h2 = sec ? (x.second_hours ?? null) : null;
+    const targets = x.classroom_ids ?? [null];
+    const why = !sb ? 'subject' : !mm || !m2 ? 'teacher' : !targets.length || targets.some((c) => c !== null && !okCls.has(c)) ? 'class' : null;
+    if (why) { skipped++; skippedRows.push({ line: x.line ?? ri + 1, reason: t(`school.load_upload.skip_why_${why}`) }); continue; }
+    for (const c of targets) {
+      const where = `WHERE org_id = $1 AND term_id = $2 AND classroom_id IS NOT DISTINCT FROM $3::bigint AND subject_id = $4 AND membership_id IS NOT DISTINCT FROM $5::bigint AND deleted_at IS NULL`;
+      const key = [orgId, termId, c, x.subject_id, mem];
+      const CH = ['weekly_hours', 'block', 'second_membership_id', 'second_hours'];
+      const was = rec ? (await db.query(`SELECT id, weekly_hours::text AS weekly_hours, block::text AS block, second_membership_id::text AS second_membership_id, second_hours::text AS second_hours FROM teaching_load ${where}`, key)).rows : [];
+      const up = await db.query(
+        `UPDATE teaching_load SET weekly_hours = $6, block = COALESCE($7::int, block),
+                second_membership_id = COALESCE($8::bigint, second_membership_id), second_hours = CASE WHEN $8::bigint IS NULL THEN second_hours ELSE $9::int END
+          ${where} RETURNING id, weekly_hours::text AS weekly_hours, block::text AS block, second_membership_id::text AS second_membership_id, second_hours::text AS second_hours`,
+        [...key, x.hours, x.block, sec, h2]);
+      if (up.rowCount) {
+        updated++;
+        for (const n of up.rows) {
+          const o = was.find((w) => w.id === n.id);
+          if (o) for (const col of CH) if (o[col] !== n[col]) rec.push({ id: Number(n.id), col, old: o[col], now: n[col] });
+        }
+        continue;
+      }
+      const ins = (await db.query(`INSERT INTO teaching_load (org_id, term_id, membership_id, subject_id, classroom_id, weekly_hours, block, second_membership_id, second_hours) VALUES ($1,$2,$3,$4,$5,$6,COALESCE($7::int, 1),$8,$9) RETURNING id, membership_id::text AS membership_id, subject_id::text AS subject_id, classroom_id::text AS classroom_id, weekly_hours::text AS weekly_hours, block::text AS block, second_membership_id::text AS second_membership_id, second_hours::text AS second_hours`, [orgId, termId, mem, x.subject_id, c, x.hours, x.block, sec, h2])).rows[0];
+      created++;
+      if (rec) { const { id: nid, ...now } = ins; rec.push({ id: Number(nid), col: null, old: null, now }); }
+    }
+  }
+  return { created, updated, skipped, skippedRows };
+}
+// 탭 길도 학교 자료 넣기와 같은 되돌리기 묶음(delete_batch · kind 'excel')을 남긴다(T-1378w) — 만든 이름·넣은 줄·고친 칸. school-setup/undo 가 그대로 걷는다.
+const J = (v) => JSON.stringify(v ?? null);
+export async function saveBatch(c, orgId, userId, made, rec, done, sheet = loadsSpec.sheet) {
+  if (!made.length && !rec.length) return null;
+  const summary = [{ table: loadsSpec.table, label: sheet, add: done.created, change: done.updated, remove: 0 }];
+  const batchId = Number((await c.query(`INSERT INTO delete_batch (org_id, kind, target_id, label, summary, created_by) VALUES ($1, 'excel', 0, $2, $3, $4) RETURNING id`, [orgId, t('school.excel.batch_label', { 시트: sheet }), JSON.stringify(summary), userId ?? null])).rows[0].id);
+  const item = (table, rowId, col, oldV, newV) => c.query(`INSERT INTO delete_batch_item (batch_id, table_name, row_id, column_name, old_value, new_value) VALUES ($1,$2,$3,$4,$5,$6)`, [batchId, table, rowId, col, oldV, newV]);
+  for (const m of made) await item(m.table, m.id, null, null, J(m.now)); // 만든 이름이 먼저 — 되돌릴 땐 거꾸로라 줄이 먼저 걷히고 이름이 나중에 걷힌다
+  for (const x of rec) await item('teaching_load', x.id, x.col, x.col ? J(x.old) : null, J(x.now));
+  return batchId;
+}
+
 export function loadsRouter(pool) {
   const r = express.Router({ mergeParams: true });
   const view = requireOrgAction('timetable.view');
@@ -285,58 +343,6 @@ export function loadsRouter(pool) {
       });
     } catch (e) { next(e); }
   });
-  // 읽힌 줄을 넣는다. 교사·교과·반(학년)이 같은 줄이 이미 있으면 시수·연강만 고친다(같은 파일을 또 올려도 두 배가 되지 않음).
-  // rec: 되돌리기 기록 거리를 모으는 배열(탭 반영 길 · T-1378w) — { id, col|null, old, now } · 없으면 기록하지 않는다
-  async function writeRows(db, orgId, termId, rows, rec = null) {
-    const okCls = new Set((await db.query(`SELECT id FROM classroom WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL`, [orgId, termId])).rows.map((x) => Number(x.id)));
-    let created = 0; let updated = 0; let skipped = 0;
-    const skippedRows = []; // 못 넣은 줄의 줄 번호·이유(개수만 알려 주지 않는다 · T-1411w)
-    for (const [ri, x] of rows.entries()) {
-      const mem = x.membership_id ?? null;
-      const sb = (await db.query(`SELECT 1 FROM subject WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [x.subject_id, orgId])).rows[0];
-      const mm = mem ? (await db.query(`SELECT 1 FROM membership WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [mem, orgId])).rows[0] : true;
-      const sec = x.second_membership_id ?? null;
-      const m2 = sec ? (await db.query(`SELECT 1 FROM membership WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [sec, orgId])).rows[0] : true;
-      const h2 = sec ? (x.second_hours ?? null) : null;
-      const targets = x.classroom_ids ?? [null];
-      const why = !sb ? 'subject' : !mm || !m2 ? 'teacher' : !targets.length || targets.some((c) => c !== null && !okCls.has(c)) ? 'class' : null;
-      if (why) { skipped++; skippedRows.push({ line: x.line ?? ri + 1, reason: t(`school.load_upload.skip_why_${why}`) }); continue; }
-      for (const c of targets) {
-        const where = `WHERE org_id = $1 AND term_id = $2 AND classroom_id IS NOT DISTINCT FROM $3::bigint AND subject_id = $4 AND membership_id IS NOT DISTINCT FROM $5::bigint AND deleted_at IS NULL`;
-        const key = [orgId, termId, c, x.subject_id, mem];
-        const CH = ['weekly_hours', 'block', 'second_membership_id', 'second_hours'];
-        const was = rec ? (await db.query(`SELECT id, weekly_hours::text AS weekly_hours, block::text AS block, second_membership_id::text AS second_membership_id, second_hours::text AS second_hours FROM teaching_load ${where}`, key)).rows : [];
-        const up = await db.query(
-          `UPDATE teaching_load SET weekly_hours = $6, block = $7,
-                  second_membership_id = COALESCE($8::bigint, second_membership_id), second_hours = CASE WHEN $8::bigint IS NULL THEN second_hours ELSE $9::int END
-            ${where} RETURNING id, weekly_hours::text AS weekly_hours, block::text AS block, second_membership_id::text AS second_membership_id, second_hours::text AS second_hours`,
-          [...key, x.hours, x.block, sec, h2]);
-        if (up.rowCount) {
-          updated++;
-          for (const n of up.rows) {
-            const o = was.find((w) => w.id === n.id);
-            if (o) for (const col of CH) if (o[col] !== n[col]) rec.push({ id: Number(n.id), col, old: o[col], now: n[col] });
-          }
-          continue;
-        }
-        const ins = (await db.query(`INSERT INTO teaching_load (org_id, term_id, membership_id, subject_id, classroom_id, weekly_hours, block, second_membership_id, second_hours) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id, membership_id::text AS membership_id, subject_id::text AS subject_id, classroom_id::text AS classroom_id, weekly_hours::text AS weekly_hours, block::text AS block, second_membership_id::text AS second_membership_id, second_hours::text AS second_hours`, [orgId, termId, mem, x.subject_id, c, x.hours, x.block, sec, h2])).rows[0];
-        created++;
-        if (rec) { const { id: nid, ...now } = ins; rec.push({ id: Number(nid), col: null, old: null, now }); }
-      }
-    }
-    return { created, updated, skipped, skippedRows };
-  }
-  // 탭 길도 학교 자료 넣기와 같은 되돌리기 묶음(delete_batch · kind 'excel')을 남긴다(T-1378w) — 만든 이름·넣은 줄·고친 칸. school-setup/undo 가 그대로 걷는다.
-  const J = (v) => JSON.stringify(v ?? null);
-  async function saveBatch(c, orgId, userId, made, rec, done) {
-    if (!made.length && !rec.length) return null;
-    const summary = [{ table: loadsSpec.table, label: loadsSpec.sheet, add: done.created, change: done.updated, remove: 0 }];
-    const batchId = Number((await c.query(`INSERT INTO delete_batch (org_id, kind, target_id, label, summary, created_by) VALUES ($1, 'excel', 0, $2, $3, $4) RETURNING id`, [orgId, t('school.excel.batch_label', { 시트: loadsSpec.sheet }), JSON.stringify(summary), userId ?? null])).rows[0].id);
-    const item = (table, rowId, col, oldV, newV) => c.query(`INSERT INTO delete_batch_item (batch_id, table_name, row_id, column_name, old_value, new_value) VALUES ($1,$2,$3,$4,$5,$6)`, [batchId, table, rowId, col, oldV, newV]);
-    for (const m of made) await item(m.table, m.id, null, null, J(m.now)); // 만든 이름이 먼저 — 되돌릴 땐 거꾸로라 줄이 먼저 걷히고 이름이 나중에 걷힌다
-    for (const x of rec) await item('teaching_load', x.id, x.col, x.col ? J(x.old) : null, J(x.now));
-    return batchId;
-  }
   const warnOf = async (orgId, rows) => limitWarnings(await loadConfig(pool, orgId), { loadPerWeek: Math.max(0, ...rows.map((x) => x.hours)), block: Math.max(0, ...rows.map((x) => x.block)) });
   // membership_id 가 null 인 줄은 「교사 빈 줄」 — 화면이 「교사 빈 줄로 받기」를 켰을 때만 보낸다.
   const applyBody = z.object({ rows: z.array(z.object({
@@ -347,7 +353,7 @@ export function loadsRouter(pool) {
     classroom_ids: z.array(id).max(CEIL.classNo).nullable(),
     hours: z.number().int().min(1).max(CEIL.loadPerWeek),
     block: z.number().int().min(1).max(CEIL.block).default(1),
-  })).max(500) });
+  })).max(APPLY_MAX) });
   // 반영 두 꼴: JSON { rows }(id 로 고른 줄) · 파일 그대로(application/octet-stream — 화면이 쓰는 길)
   // 파일 꼴은 처음 보는 선생님·교과·반을 만들어 넣는다(T-1373) — 학교 자료 넣기와 같은 newNames·addNames.
   //   그 종류가 비었으면 묻지 않고 만든다 · 이미 있으면 409 needNames 로 한 번 묻는다 → ?names=add(만들고 반영) | skip(그 줄만 빼고 반영)
@@ -367,13 +373,16 @@ export function loadsRouter(pool) {
           if (fresh?.ask.length && !pick) { ask = fresh; return null; }
           const { made, created: madeNames } = await addNames(c, req.orgId, fresh, pick === 'add');
           if (made.length) rows = parseLoadRows(table, await listsOf(c, req.orgId, term.id)); // 만든 이름으로 다시 읽는다
-          const take = rows.filter((x) => x.ok || (blank && x.blank_teacher_ok)).slice(0, 500)
-            .map((x) => ({ ...x, membership_id: x.ok ? x.membership_id : null }));
+          const fit = rows.filter((x) => x.ok || (blank && x.blank_teacher_ok));
+          const take = fit.slice(0, APPLY_MAX).map((x) => ({ ...x, membership_id: x.ok ? x.membership_id : null }));
+          // 한 번에 넣는 줄 수를 넘은 뒤쪽 — 말없이 버리지 않고 못 넣은 줄 맨 앞에 까닭을 싣는다(T-1665 · 화면은 앞 5개만 보인다)
+          const cut = fit.slice(APPLY_MAX);
+          const over = cut.length ? [{ line: cut[0].line, reason: overText(fit.length, cut.length) }] : [];
           const rec = [];
           const done = await writeRows(c, req.orgId, term.id, take, rec);
           const batchId = await saveBatch(c, req.orgId, req.session.userId, made, rec, done);
-          const notTaken = [...rows.filter((x) => !(x.ok || (blank && x.blank_teacher_ok))).map((x) => ({ line: x.line, reason: x.reason })), ...done.skippedRows].slice(0, 50);
-          return { ...done, take, made: madeNames, batchId, similar: similarMade(fresh, madeNames), unread: rows.length - take.length, notTaken };
+          const notTaken = [...over, ...rows.filter((x) => !(x.ok || (blank && x.blank_teacher_ok))).map((x) => ({ line: x.line, reason: x.reason })), ...done.skippedRows].slice(0, 50);
+          return { ...done, take, made: madeNames, batchId, similar: similarMade(fresh, madeNames), unread: rows.length - take.length, over: cut.length, notTaken };
         });
         if (ask) {
           const names = nameText(Object.fromEntries(ask.ask.map((k) => [k, ask.list[k]])));
@@ -437,9 +446,12 @@ export function loadsRouter(pool) {
     try {
       const lid = id.safeParse(req.params.id);
       if (!lid.success) return notFound(res);
-      const { rowCount } = await pool.query(`UPDATE teaching_load SET deleted_at = now() WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`, [lid.data, req.orgId]);
-      rowCount ? res.json({ ok: true }) : notFound(res);
-    } catch (e) { next(e); }
+      // 반·교과 지우기와 같은 길 — 묶음(delete_batch)에 적어 휴지통에서 되살리고, 기록에 한 줄(T-1665)
+      const out = await inTx(pool, (c) => removeWithCascade(c, req.orgId, 'teaching_load', lid.data, req.session.userId, forced(req)));
+      if (!out) return notFound(res);
+      await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'teaching_load.delete', table: 'teaching_load', rowId: lid.data, after: { name: out.label, batch: out.batchId, ...(forced(req) && { force: true }) } });
+      res.json({ ok: true, batchId: out.batchId });
+    } catch (e) { if (e.expose) return res.status(e.status).json({ error: e.message, ...e.extra }); next(e); }
   });
   return r;
 }
