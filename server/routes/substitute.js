@@ -271,9 +271,11 @@ export function substituteRouter(pool, opts = {}) {
   }
 
   r.post('/substitutes/:sid/take', own, async (req, res, next) => {
-    const m = await me(req);
-    if (!m) return notFound(res);
-    return claim(req, res, next, { membershipId: Number(m.id) });
+    try {
+      const m = await me(req);
+      if (!m) return notFound(res);
+      return claim(req, res, next, { membershipId: Number(m.id) });
+    } catch (e) { next(e); }
   });
 
   // 관리자 강제 지정(명단 사람 또는 명단 밖 이름 · 이미 맡은 건도 바꾼다)

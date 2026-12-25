@@ -370,4 +370,15 @@ test('경로: 동시 맡기 20건 중 1건만 성공 · 후보 등급 · 형평�
     assert.equal((await wk(lastWeek, new Date(Date.parse(`${NEXT_MON}T00:00:00Z`) - 86400000).toISOString().slice(0, 10))).json.substitutes.length, 0);
     assert.equal((await freeC('GET', `${P}/timetables/applied/mine?weekFrom=가나다`)).json.substitutes.length, 1);
   });
+
+  await t.test('맡기 처리기: 내 자리 찾는 DB 질의가 터져도 500 으로 닫힌다(매달리지 않는다)', async () => {
+    const freeC = await client(org, free.login);
+    const orig = pool.query.bind(pool);
+    pool.query = (sql, ...rest) => (/FROM membership WHERE org_id = \$1 AND user_id = \$2 AND deleted_at IS NULL/.test(String(sql)) ? Promise.reject(new Error('가짜 DB 오류')) : orig(sql, ...rest));
+    try {
+      const r = await Promise.race([freeC('POST', `${P}/substitutes/${sid}/take`), new Promise((res) => setTimeout(() => res({ status: 'timeout' }), 5000))]);
+      assert.equal(r.status, 500);
+      if (r.json?.reportId) await pool.query(`DELETE FROM error_report WHERE id = $1`, [r.json.reportId]); // 오류 기록이 계정을 물고 있어 청소가 막힌다
+    } finally { pool.query = orig; }
+  });
 });
