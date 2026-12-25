@@ -101,6 +101,8 @@ export default {
     "board_raise": "도움·요청 글을 총괄관리자에게 올림",
     "board_attach": "도움·요청 첨부 올림",
     "timetable_confirm": "시간표 확정",
+    "timetable_unconfirm": "시간표 확정 풂",
+    "timetable_rename": "시간표 이름 고침",
     "timetable_edit_confirmed": "확정본 직접 고침",
     "timetable_save": "시안 저장",
     "timetable_delete": "시간표 지움",
