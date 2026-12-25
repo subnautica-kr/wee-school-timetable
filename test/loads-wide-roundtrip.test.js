@@ -127,4 +127,51 @@ test('반 고르기 양식 왕복 · 옛 파일', { skip: !HAS_DB && 'DATABASE_U
     assert.deepEqual(total(w), total(v));
     assert.deepEqual(total(w), [before.length, before.reduce((a, r) => a + r.weekly_hours, 0)]);
   });
+
+  // ⑤ 진도 맞춤 칸(T-1619) — 낱개 모으기와 같은 규칙: ○ = 그 가로줄 모두 켬 · 비움 = 모두 끔 · 「일부」 = 손 안 댐 · 열 없는 옛 파일 = 손 안 댐
+  const syncOf = async () => new Map((await pool.query(`SELECT id, sync_progress FROM teaching_load WHERE org_id = $1 AND deleted_at IS NULL`, [orgId])).rows.map((r) => [Number(r.id), r.sync_progress]));
+  const lineOf = (rows, w, s, g) => rows.findIndex((r, i) => i && r[0] === w && r[1] === s && String(r[2]) === String(g));
+  await tt.test('(마) 진도 맞춤 왕복 — 내려받은 값이 ○·일부·비움으로 나오고, 고쳐 올리면 그 값이 들어간다', async () => {
+    const g2 = (await pool.query(`SELECT id FROM teaching_load WHERE org_id = $1 AND membership_id = $2 AND subject_id = $3 AND classroom_id = ANY($4) AND deleted_at IS NULL`, [orgId, env.who['가나다'], env.sub['별보기'], [env.cls['2-1'], env.cls['2-2']]])).rows.map((r) => Number(r.id));
+    await pool.query(`UPDATE teaching_load SET sync_progress = true WHERE id = ANY($1)`, [[...g2, env.ids.a11]]); // 2학년 모두 켬 · 1학년은 1반만
+    const rows = (await wideRows(pool, orgId)).map((r) => r.slice());
+    const sc = rows[0].indexOf(H('sync_head'));
+    assert.ok(sc > 0, '진도 맞춤 칸이 있다');
+    const i1 = lineOf(rows, '가나다', '별보기', 1); const i2 = lineOf(rows, '가나다', '별보기', 2); const ir = lineOf(rows, '라마바', '노래', 1);
+    assert.deepEqual([rows[i2][sc], rows[i1][sc], rows[ir][sc]], ['○', H('some_mark'), '']);
+    // 그대로 올림 = 바뀜 0
+    assert.deepEqual(zero(await planWide(pool, orgId, rows)), [[], 0, 0, 0, 0]);
+    // 2학년 줄 비움(끔) · 라마바 노래 1학년 ○(켬) · 「일부」 줄은 그대로
+    rows[i2][sc] = ''; rows[ir][sc] = '○';
+    const p = await planWide(pool, orgId, rows);
+    assert.deepEqual(p.errors, []);
+    assert.equal(p.change.length, 5, JSON.stringify(p.change));
+    assert.ok(p.change.every((x) => Object.keys(x.set).join() === 'sync_progress'), JSON.stringify(p.change));
+    await tx(pool, (c) => applyWide(c, orgId, null, p));
+    const after = await syncOf();
+    assert.deepEqual(g2.map((id) => after.get(id)), [false, false]);
+    assert.deepEqual([env.ids.a11, env.ids.a12, env.ids.a13].map((id) => after.get(id)), [true, false, false], '「일부」 줄은 반마다 그대로');
+    const ra = (await pool.query(`SELECT sync_progress FROM teaching_load WHERE org_id = $1 AND membership_id = $2 AND subject_id = $3 AND deleted_at IS NULL`, [orgId, env.who['라마바'], env.sub['노래']])).rows.map((r) => r.sync_progress);
+    assert.deepEqual(ra, [true, true, true]);
+    // 못 읽는 글자 = 그 칸만 오류
+    rows[ir][sc] = '켬';
+    const bad = await planWide(pool, orgId, rows);
+    assert.ok(bad.errors.some((e) => e.key === 'sync' && e.col === sc + 1), JSON.stringify(bad.errors));
+  });
+
+  await tt.test('(바) 진도 맞춤 칸이 없는 옛 양식 — 깨지지 않고 진도 맞춤 값은 안 건드린다', async () => {
+    const was = await syncOf();
+    const full = await wideRows(pool, orgId);
+    const sc = full[0].indexOf(H('sync_head'));
+    const rows = full.map((r) => r.filter((_, k) => k !== sc)); // 칸만 뺀 옛 꼴
+    assert.ok(!rows[0].includes(H('sync_head')));
+    assert.deepEqual(zero(await planWide(pool, orgId, rows)), [[], 0, 0, 0, 0], '그대로 올림 = 바뀜 0');
+    const i = lineOf(rows, '라마바', '노래', 1);
+    rows[i][3] = '3'; // 시수만 고침
+    const p = await planWide(pool, orgId, rows);
+    assert.deepEqual(p.errors, []);
+    assert.ok(p.change.length > 0 && p.change.every((x) => !('sync_progress' in x.set)), JSON.stringify(p.change));
+    await tx(pool, (c) => applyWide(c, orgId, null, p));
+    assert.deepEqual(await syncOf(), was, '진도 맞춤 값 그대로');
+  });
 });

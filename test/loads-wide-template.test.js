@@ -25,7 +25,7 @@ test('가로표 내려받기', { skip: !HAS_DB && 'DATABASE_URL 없음' }, async
     assert.equal(Object.keys(book)[0], t('school.excel.help_sheet'), '도움말 시트가 맨 앞');
     assert.ok(book[t('school.excel.help_sheet')].length >= 5);
     const rows = book[H('sheet')];
-    assert.deepEqual(rows[0], [H('teacher_head'), H('subject_head'), H('grade_head'), H('hours_head'), H('block_head'), H('gather_head'), H('room_head'), H('room_hours_head'),
+    assert.deepEqual(rows[0], [H('teacher_head'), H('subject_head'), H('grade_head'), H('hours_head'), H('block_head'), H('gather_head'), H('sync_head'), H('room_head'), H('room_hours_head'),
       C(1), C(2), C(3), C(4), H('second_head'), H('second_hours_head'), H('all_head')], '원문 열 차례(빈 학교는 반 4개)');
     assert.equal(rows.length, 3);
     assert.ok(rows.slice(1).every((r) => /^예\)/.test(r[0])), '보기 줄 둘');
@@ -66,23 +66,23 @@ test('가로표 내려받기', { skip: !HAS_DB && 'DATABASE_URL 없음' }, async
 
   await tt.test('(나) 같은 시수 → ○ · 다른 시수 → 숫자 · 주당 시수 = 가장 많은 반의 값 · 같으면 작은 값', async () => {
     const rows = await sheetRows();
-    assert.deepEqual(rows[0].slice(8), [C(1), C(2), C(3), H('second_head'), H('second_hours_head'), H('all_head')]);
+    assert.deepEqual(rows[0].slice(9), [C(1), C(2), C(3), H('second_head'), H('second_hours_head'), H('all_head')]);
     const same = find(rows, '사아자', '별보기', 1); // 같은 값 두 줄이 한 칸으로 · 한 반만
-    assert.deepEqual([same[3], same[8], same[9]], ['2', '○', '']);
+    assert.deepEqual([same[3], same[9], same[10]], ['2', '○', '']);
     const mix = find(rows, '라마바', '노래', 1); // 2·2·3
-    assert.deepEqual([mix[3], mix[8], mix[9], mix[10]], ['2', '○', '○', '3']);
+    assert.deepEqual([mix[3], mix[9], mix[10], mix[11]], ['2', '○', '○', '3']);
     const tie = find(rows, '가나다', '별보기', 1); // 2·3 동수 → 작은 값 2
-    assert.deepEqual([tie[3], tie[8], tie[9]], ['2', '○', '3']);
+    assert.deepEqual([tie[3], tie[9], tie[10]], ['2', '○', '3']);
     const one = find(rows, '라마바', '물놀이', 2); // 시수 0 인 한 반 — 0 이 그 줄 값
-    assert.deepEqual([one[3], one[9]], ['0', '○']);
+    assert.deepEqual([one[3], one[10]], ['0', '○']);
   });
 
   await tt.test('(나2) 전체 시수 = 보기용(합) · 학교 전체 줄은 그 줄 시수', async () => {
     const rows = await sheetRows();
-    assert.equal(find(rows, '라마바', '노래', 1)[13], '7');
-    assert.equal(find(rows, '가나다', '별보기', 1)[13], '5');
+    assert.equal(find(rows, '라마바', '노래', 1)[14], '7');
+    assert.equal(find(rows, '가나다', '별보기', 1)[14], '5');
     const all = rows.find((r, i) => i && r[0] === '가나다' && r[1] === '물놀이');
-    assert.deepEqual([all[3], all[13]], ['1', '1']);
+    assert.deepEqual([all[3], all[14]], ['1', '1']);
   });
 
   await tt.test('(나3) 낱개 모으기 — 모두 켬 ○ · 모두 끔 비움 · 섞임 「일부」', async () => {
@@ -116,19 +116,19 @@ test('가로표 내려받기', { skip: !HAS_DB && 'DATABASE_URL 없음' }, async
     const rows = (await readWorkbook(buf))[H('sheet')];
     const at = rows.findIndex((r, i) => i && r[0] === '가나다' && r[1] === '별보기' && String(r[2]) === '2') + 1; // 엑셀 줄 번호
     assert.ok(at > 1);
-    assert.equal(await grayAt(buf, H('sheet'), at, 9), false, '2-1 은 있는 반');
-    assert.equal(await grayAt(buf, H('sheet'), at, 11), true, '2학년엔 3반이 없다');
-    assert.equal(rows[at - 1][8], '○', '칸 = ○(그 줄 주당 시수와 같음)');
-    assert.deepEqual([rows[at - 1][3], rows[at - 1][4], rows[at - 1][6], rows[at - 1][11]], ['1', '2', '달방', '라마바']);
+    assert.equal(await grayAt(buf, H('sheet'), at, 10), false, '2-1 은 있는 반');
+    assert.equal(await grayAt(buf, H('sheet'), at, 12), true, '2학년엔 3반이 없다');
+    assert.equal(rows[at - 1][9], '○', '칸 = ○(그 줄 주당 시수와 같음)');
+    assert.deepEqual([rows[at - 1][3], rows[at - 1][4], rows[at - 1][7], rows[at - 1][12]], ['1', '2', '달방', '라마바']);
     const all = rows.findIndex((r, i) => i && r[0] === '가나다' && r[1] === '물놀이') + 1;
-    assert.deepEqual([await grayAt(buf, H('sheet'), all, 9), await grayAt(buf, H('sheet'), all, 11)], [true, true]);
-    assert.equal(rows[all - 1][13], '1', '전체 시수 칸');
+    assert.deepEqual([await grayAt(buf, H('sheet'), all, 10), await grayAt(buf, H('sheet'), all, 12)], [true, true]);
+    assert.equal(rows[all - 1][14], '1', '전체 시수 칸');
   });
 
   await tt.test('(라) 반 칸에만 숫자 — 다른 반만 숫자로 나온다', async () => {
     const rows = await sheetRows();
     const r = find(rows, '라마바', '노래', 1);
-    assert.deepEqual(r.slice(8, 11), ['○', '○', '3']);
+    assert.deepEqual(r.slice(9, 12), ['○', '○', '3']);
   });
 
   await tt.test('(마) 빈 양식(blank) — 자료가 있어도 안 싣고 보기 줄만', async () => {

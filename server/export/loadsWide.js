@@ -30,6 +30,7 @@ const HEADS = () => ({
   second: words(`${W}.second_head`, `${L}.second_head`, `${L}.second`, `${O}.teacher2`),
   second_hours: words(`${W}.second_hours_head`, `${L}.second_hours_head`, `${L}.second_hours`, `${O}.hours2`),
   gather: words(`${W}.gather_head`, `${L}.gather_head`, `${L}.gather`),
+  sync: words(`${W}.sync_head`),
   room: words(`${W}.room_head`),
   room_hours: words(`${W}.room_hours_head`),
   all: words(`${W}.all_head`),
@@ -85,7 +86,7 @@ const pickSpecial = (ctx, s) => {
   return g ? { set: { special_room_id: null, room_group_id: Number(g.id) } } : { error: t('school.excel_err.not_found', { 값: s }) };
 };
 
-const DBCOLS = ['membership_id', 'subject_id', 'classroom_id', 'weekly_hours', 'block', 'second_membership_id', 'second_hours', 'special_room_id', 'room_group_id', 'room_hours', 'gather_singles'];
+const DBCOLS = ['membership_id', 'subject_id', 'classroom_id', 'weekly_hours', 'block', 'second_membership_id', 'second_hours', 'special_room_id', 'room_group_id', 'room_hours', 'gather_singles', 'sync_progress'];
 const DBCOLS_SQL = DBCOLS.join(', '); // SQL 에 끼우는 코드 상수(열 이름 고정 목록)
 const DBMARKS_SQL = DBCOLS.map((_, i) => `$${i + 3}`).join(', '); // 자리표 $3.. 상수
 const ATTRS = DBCOLS.slice(4); // 줄(선생님·교과·학년)에 딸려 그 줄의 칸 모두에 같이 들어가는 값
@@ -107,7 +108,7 @@ export const wideSpec = {
     if (!ctx.term) throw err(409, 'school.excel_err.no_term');
     return Number((await db.query(
       `INSERT INTO teaching_load (org_id, term_id, ${DBCOLS_SQL}) VALUES ($1, $2, ${DBMARKS_SQL}) RETURNING id`,
-      [orgId, ctx.term.id, ...DBCOLS.map((c) => set[c] ?? (c === 'block' ? 1 : c === 'weekly_hours' ? 0 : c === 'gather_singles' ? false : null))],
+      [orgId, ctx.term.id, ...DBCOLS.map((c) => set[c] ?? (c === 'block' ? 1 : c === 'weekly_hours' ? 0 : c === 'gather_singles' || c === 'sync_progress' ? false : null))],
     )).rows[0].id);
   },
 };
@@ -120,7 +121,7 @@ export async function planWide(db, orgId, rows) {
   const ctx = await wideSpec.context(db, orgId);
   const { cols: ci, classCols, wide } = wideCols(rows[hi]);
   const cur = (await db.query(
-    `SELECT id, membership_id, subject_id, classroom_id, weekly_hours, block, second_membership_id, second_hours, special_room_id, room_group_id, room_hours, gather_singles FROM teaching_load WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL ORDER BY id`,
+    `SELECT id, membership_id, subject_id, classroom_id, weekly_hours, block, second_membership_id, second_hours, special_room_id, room_group_id, room_hours, gather_singles, sync_progress FROM teaching_load WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL ORDER BY id`,
     [orgId, ctx.term?.id ?? 0],
   )).rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v == null || typeof v === 'boolean' ? v : Number(v)])));
   const byKey = new Map();
@@ -173,6 +174,8 @@ export async function planWide(db, orgId, rows) {
     attr('room', (s) => pickSpecial(ctx, s));
     // 낱개 모으기(T-1446 · 가로표만) — ○ = 그 가로줄의 반 줄 모두 켬 · 비움 = 모두 끔 · 「일부」 = 손 안 댐 · 그 밖은 그 칸만 오류(시수는 들인다)
     if (wide) attr('gather', (s) => (!s ? { set: { gather_singles: false } } : MARK.test(s) ? { set: { gather_singles: true } } : s === t(`${W}.some_mark`) ? { set: {} } : { error: t(`${W}.gather_bad`, { 값: s }) }));
+    // 진도 맞춤(T-1619 · 가로표만) — 낱개 모으기와 같은 규칙 · 열이 없는 옛 파일은 손 안 댐
+    if (wide) attr('sync', (s) => (!s ? { set: { sync_progress: false } } : MARK.test(s) ? { set: { sync_progress: true } } : s === t(`${W}.some_mark`) ? { set: {} } : { error: t(`${W}.sync_bad`, { 값: s }) }));
     attr('room_hours', (s) => { if (!s) return { set: { room_hours: null } }; const n = numIn(s, head('room_hours'), 0, CEIL.loadPerWeek); return n.error ? n : { set: { room_hours: n.value } }; });
     const hoursOf = (s, at, hd) => { const n = numIn(s, hd, 0, CEIL.loadPerWeek); if (n.error) bad(line, at, 'hours', n.error); return n.error ? null : n.value; };
     const gradeText = cellOf(r, ci.grade);

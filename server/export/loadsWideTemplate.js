@@ -19,7 +19,7 @@ const LIST_ROWS = 1000; // 목록을 거는 줄 수(머리 아래) — makeWorkb
 const INLINE_MAX = 250; // 엑셀 목록 글자 한도(255) 안쪽
 const BLANK_CLASSES = 4; // 반이 하나도 없는 학교의 빈 양식 반 열 수
 const DB = ['weekly_hours', 'block', 'second_membership_id', 'second_hours', 'special_room_id', 'room_group_id', 'room_hours'];
-const SAME = [...DB, 'gather_singles']; // 같은 칸이 여러 줄이면 이 값이 모두 같아야 한 칸
+const SAME = [...DB, 'gather_singles', 'sync_progress']; // 같은 칸이 여러 줄이면 이 값이 모두 같아야 한 칸
 const inRange = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
 
 // 이 줄을 가로표 한 칸으로 옮겨도 다시 읽으면 같은 줄로 돌아오는가(이름 → 번호가 한 사람·한 교과·한 방으로 떨어지는가)
@@ -63,7 +63,7 @@ export async function makeLoadsWide(db, orgId, { blank = false } = {}) {
 }
 
 // 도움말 줄(공통 줄 빼고) — 한 파일(wholeFile)은 이 줄들을 자기 도움말 시트에 잇는다
-export const wideHelpLines = () => ['help_what', 'help_hours', 'help_gather', 'help_all', 'help_example'].map((k) => t(`${W}.${k}`));
+export const wideHelpLines = () => ['help_what', 'help_hours', 'help_gather', 'help_sync', 'help_all', 'help_example'].map((k) => t(`${W}.${k}`));
 
 // 통합문서 wb 에 가로표 시트(+둘째 참고 시트·고르기 목록)를 단다. help=false 면 도움말 시트는 안 단다(한 파일이 이미 가짐).
 // 목록 시트 이름은 한 파일의 다른 목록 시트와 안 겹치게 따로 둔다(listSheet).
@@ -74,7 +74,7 @@ export async function fillLoadsWide(wb, db, orgId, { blank = false, help: withHe
   const maxNo = Math.max(0, ...[...roomOf.values()].map((c) => c.no));
   const nos = Array.from({ length: maxNo || BLANK_CLASSES }, (_, i) => i + 1);
   const cur = blank || !ctx.term ? [] : (await db.query(
-    `SELECT id, membership_id, subject_id, classroom_id, weekly_hours, block, gather_singles, second_membership_id, second_hours, special_room_id, room_group_id, room_hours FROM teaching_load WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL ORDER BY id`,
+    `SELECT id, membership_id, subject_id, classroom_id, weekly_hours, block, gather_singles, sync_progress, second_membership_id, second_hours, special_room_id, room_group_id, room_hours FROM teaching_load WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL ORDER BY id`,
     [orgId, ctx.term.id],
   )).rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v == null ? null : Number(v)])));
 
@@ -92,8 +92,8 @@ export async function fillLoadsWide(wb, db, orgId, { blank = false, help: withHe
     if (rows.some((x) => SAME.some((c) => x.r[c] !== rows[0].r[c]))) { for (const x of rows) spill.push({ r: x.r, why: 'ref_why_dup' }); continue; }
     const { r, p } = rows[0];
     const lk = [r.membership_id, r.subject_id, p.grade ?? '-', ...DB.filter((c) => c !== 'weekly_hours').map((c) => r[c] ?? '')].join('|');
-    const ln = lines.get(lk) ?? { p, r, cells: new Map(), all: null, allG: 0 };
-    if (p.no == null) { ln.all = r.weekly_hours; ln.allG = r.gather_singles; } else ln.cells.set(p.no, { h: r.weekly_hours, g: r.gather_singles });
+    const ln = lines.get(lk) ?? { p, r, cells: new Map(), all: null, allG: 0, allS: 0 };
+    if (p.no == null) { ln.all = r.weekly_hours; ln.allG = r.gather_singles; ln.allS = r.sync_progress; } else ln.cells.set(p.no, { h: r.weekly_hours, g: r.gather_singles, s: r.sync_progress });
     lines.set(lk, ln);
   }
 
@@ -107,7 +107,7 @@ export async function fillLoadsWide(wb, db, orgId, { blank = false, help: withHe
   const ws = wb.addWorksheet(t(`${W}.sheet`));
   const heads = [
     ['teacher', hd('teacher_head')], ['subject', hd('subject_head')], ['grade', hd('grade_head')], ['hours', hd('hours_head')], ['block', hd('block_head')],
-    ['gather', hd('gather_head')], ['room', hd('room_head')], ['room_hours', hd('room_hours_head')],
+    ['gather', hd('gather_head')], ['sync', hd('sync_head')], ['room', hd('room_head')], ['room_hours', hd('room_hours_head')],
     ...nos.map((n) => ['class', t(`${W}.class_head`, { 반: n })]),
     ['second', hd('second_head')], ['second_hours', hd('second_hours_head')], ['all', hd('all_head')],
   ];
@@ -138,6 +138,7 @@ export async function fillLoadsWide(wb, db, orgId, { blank = false, help: withHe
   dropdown(at.subject, uniq(ctx.subjects.map((x) => x.name)));
   dropdown(at.room, uniq([...ctx.special.map((x) => x.name), ...(ctx.groups ?? []).map((x) => x.name)]));
   dropdown(at.gather, [yes]);
+  dropdown(at.sync, [yes]);
   nos.forEach((_, i) => dropdown(firstClass + i, [yes]));
 
   const put = (ln) => {
@@ -150,11 +151,12 @@ export async function fillLoadsWide(wb, db, orgId, { blank = false, help: withHe
       for (const v of vals) cnt.set(v, (cnt.get(v) ?? 0) + 1);
       base = [...cnt.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0];
     }
-    const gs = vals.length ? [...cells.values()].map((c) => c.g) : [ln.allG];
-    const gather = gs.every(Boolean) ? yes : gs.some(Boolean) ? hd('some_mark') : '';
+    const markOf = (xs) => (xs.every(Boolean) ? yes : xs.some(Boolean) ? hd('some_mark') : ''); // 모두 켬 ○ · 섞임 「일부」 · 모두 끔 비움
+    const gather = markOf(vals.length ? [...cells.values()].map((c) => c.g) : [ln.allG]);
+    const sync = markOf(vals.length ? [...cells.values()].map((c) => c.s) : [ln.allS]);
     const sum = vals.length ? vals.reduce((a, b) => a + b, 0) : ln.all; // 전체 시수 — 보기용
     const row = ws.addRow([
-      p.who, p.sub, p.grade ?? '', base ?? '', r.block > 1 ? r.block : '', gather, p.room, r.room_hours ?? '',
+      p.who, p.sub, p.grade ?? '', base ?? '', r.block > 1 ? r.block : '', gather, sync, p.room, r.room_hours ?? '',
       ...nos.map((n) => { const c = cells.get(n); return c == null ? '' : (c.h === base ? yes : c.h); }),
       p.second, r.second_hours ?? '', sum ?? '',
     ]);
@@ -165,7 +167,7 @@ export async function fillLoadsWide(wb, db, orgId, { blank = false, help: withHe
   if (!sorted.length) { // 보기 줄 둘(「예)」 — 올릴 때 건너뛴다)
     const o = (k) => t(`output.load_head.${k}`);
     const ex = (grade, who, sub, base, block, second, secondHours, marks, gather = '') => {
-      const row = ws.addRow([who, sub, grade, base, block, gather, '', '', ...nos.map((n) => marks(n) ?? ''), second, secondHours, '']);
+      const row = ws.addRow([who, sub, grade, base, block, gather, '', '', '', ...nos.map((n) => marks(n) ?? ''), second, secondHours, '']);
       nos.forEach((n, i) => { if (!has.has(`${grade}-${n}`)) row.getCell(firstClass + i).fill = GRAY; });
     };
     ex(1, o('ex_teacher_a'), o('ex_subject_a'), 2, '', '', '', (n) => (n <= 2 ? yes : ''), yes);
