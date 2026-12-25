@@ -45,7 +45,8 @@ export default {
     "contact_title": "총괄관리자 연락처",
     "contact_label": "연락처",
     "contact_hint": "승인을 기다리는 선생님 화면에 보여요. 비워 두면 안 보여요.",
-    "contact_save": "저장"
+    "contact_save": "저장",
+    "contact_saved": "연락처를 저장했어요."
   },
   "audit": {
     "_자리": "기록 탭 › 감사 로그 목록·찾기 칸 › 기록을 찾아 볼 때",

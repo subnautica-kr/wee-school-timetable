@@ -27,14 +27,17 @@ export default function Mine({ P }) {
   const [error, setError] = useState('');
   const [off, setOff] = useState(0); // 보는 주: 0 이번 주 · 다른 주로 넘기면 그 주의 보결과 그 주에 적용 중인 확정본
   const [tick, setTick] = useState(0); // 「다시 불러오기」를 누를 때마다 올라 불러오기를 다시 건다
+  const [listFailed, setListFailed] = useState(false);
   const wk = weekOf(off);
 
   // 보는 주에 적용 중인 확정본의 내 칸(적용 시작일이 아직 안 온 확정본은 서버가 걸러 준다)
   useEffect(() => {
-    api('GET', appliedMinePath(P, { from: wk.from, to: wk.to, date: off ? wk.from : undefined })).then((d) => { setError(''); setData(d); })
-      .catch((e) => { setData(null); setError(e.message); }); // 낡은 주 칸이 새 주 아래 남지 않게 비운다
+    let live = true; // 주를 빨리 넘길 때 늦게 온 옛 응답을 버린다
+    api('GET', appliedMinePath(P, { from: wk.from, to: wk.to, date: off ? wk.from : undefined })).then((d) => { if (live) { setError(''); setData(d); } })
+      .catch((e) => { if (live) { setData(null); setError(e.message); } }); // 낡은 주 칸이 새 주 아래 남지 않게 비운다
+    return () => { live = false; };
   }, [P, wk.from, wk.to, off, tick]);
-  useEffect(() => { api('GET', `${P}/timetables`).then(setList).catch(() => setList([])); }, [P]);
+  useEffect(() => { api('GET', `${P}/timetables`).then((l) => { setList(l); setListFailed(false); }).catch(() => { setList([]); setListFailed(true); }); }, [P, tick]);
 
   const retry = <Button variant="default" size="xs" onClick={() => setTick(tick + 1)}>{t('grid.mine.reload')}</Button>;
   const weekNav = (
@@ -48,7 +51,7 @@ export default function Mine({ P }) {
   if (!data && error) return <Stack><Alert color="red">{error}</Alert><Group gap="xs">{retry}{weekNav}</Group></Stack>; // 오류여도 주 넘기기는 남긴다
   if (!data) return null;
   const cells = data?.cells || [];
-  const max = Math.max(5, ...cells.map((c) => c.period));
+  const max = Math.max(5, ...cells.map((c) => c.period), ...(data.substitutes || []).map((x) => x.period));
   const at = (w, p) => cells.filter((c) => c.weekday === w && c.period === p);
   const subs = data.substitutes || [];
   const subAt = (w, p) => subs.filter((x) => x.on_date === dateOfWeekday(wk.mon, w) && x.period === p); // 보는 주 그 요일·교시에 맡은 보결
@@ -61,7 +64,8 @@ export default function Mine({ P }) {
           <Button variant="default" onClick={() => window.print()}>{t('grid.mine.print')}</Button>
         </Group>
       </Group>
-      {!cells.length && (() => { const r = emptyReason(data.timetable, list); return <EmptyHint title={r.title} body={r.body} />; })()}
+      {!cells.length && listFailed && <Alert color="red" data-testid="mine-list-fail">{t('grid.mine.list_fail')}<Group mt="xs">{retry}</Group></Alert>}
+      {!cells.length && !listFailed && (() => { const r = emptyReason(data.timetable, list); return <EmptyHint title={r.title} body={r.body} />; })()}
       <div className="grid-scroll">
         <Table withTableBorder withColumnBorders className="tt-grid">
           <Table.Thead><Table.Tr><Table.Th w={50}>{t('grid.cell.period')}</Table.Th>{DAYS.map((x) => <Table.Th key={x} ta="center">{x}</Table.Th>)}</Table.Tr></Table.Thead>
