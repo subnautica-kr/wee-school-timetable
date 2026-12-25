@@ -42,7 +42,7 @@
 | `admin.accounts.watch_suspicious` | 의심스러운 가입 수: 최근 하루 {수}건 | 총괄관리자 화면 › 학교 관리 탭 › 계정 관리 영역(소속 없는 계정 · 학교 · 가입 감시 · 연락처) | shared/text/admin.js:41 | web/src/admin/AdminAccounts.jsx:86 |
 | `admin.accounts.watch_detail` | 한 곳에서 {횟수}번 이상 시도한 곳 {곳}군데 · 가입 시도 전체 {전체}건 | 총괄관리자 화면 › 학교 관리 탭 › 계정 관리 영역(소속 없는 계정 · 학교 · 가입 감시 · 연락처) | shared/text/admin.js:42 | web/src/admin/AdminAccounts.jsx:87 |
 | `admin.accounts.captcha_label` | 가입 때 캡차(사람 확인) 요구 | 총괄관리자 화면 › 학교 관리 탭 › 계정 관리 영역(소속 없는 계정 · 학교 · 가입 감시 · 연락처) | shared/text/admin.js:43 | web/src/admin/AdminAccounts.jsx:88 |
-| `admin.accounts.captcha_note` | 켜면 캡차 값이 없는 가입을 막아요. 캡차 확인 창은 가입 화면 쪽에 자리만 있으니, 켜기 전에 그쪽 준비를 먼저 확인해 주세요. | 총괄관리자 화면 › 학교 관리 탭 › 계정 관리 영역(소속 없는 계정 · 학교 · 가입 감시 · 연락처) | shared/text/admin.js:44 | web/src/admin/AdminAccounts.jsx:88 |
+| `admin.accounts.captcha_note` | 켜면 가입 화면에 간단한 셈 문제가 나와요 | 총괄관리자 화면 › 학교 관리 탭 › 계정 관리 영역(소속 없는 계정 · 학교 · 가입 감시 · 연락처) | shared/text/admin.js:44 | web/src/admin/AdminAccounts.jsx:88 |
 | `admin.accounts.contact_title` | 총괄관리자 연락처 | 총괄관리자 화면 › 학교 관리 탭 › 계정 관리 영역(소속 없는 계정 · 학교 · 가입 감시 · 연락처) | shared/text/admin.js:45 | web/src/admin/AdminAccounts.jsx:92 |
 | `admin.accounts.contact_label` | 연락처 | 총괄관리자 화면 › 학교 관리 탭 › 계정 관리 영역(소속 없는 계정 · 학교 · 가입 감시 · 연락처) | shared/text/admin.js:46 | web/src/admin/AdminAccounts.jsx:95 |
 | `admin.accounts.contact_hint` | 승인을 기다리는 선생님 화면에 보여요. 비워 두면 안 보여요. | 총괄관리자 화면 › 학교 관리 탭 › 계정 관리 영역(소속 없는 계정 · 학교 · 가입 감시 · 연락처) | shared/text/admin.js:47 | web/src/admin/AdminAccounts.jsx:95 |
