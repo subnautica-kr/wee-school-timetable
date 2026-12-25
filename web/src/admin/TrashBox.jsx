@@ -11,12 +11,13 @@ export default function TrashBox({ orgId }) {
   const [rows, setRows] = useState(null);
   const [msg, setMsg] = useState(null);
   const [busyId, setBusyId] = useState(null);
+  const [partialIds, setPartialIds] = useState([]); // 서버가 partial 을 준 묶음 — 마저 되살릴 때까지 배지
   const load = () => api('GET', `${P}/trash`).then(setRows).catch((e) => { setRows(null); setMsg({ color: 'red', text: e.message }); });
   useEffect(() => { load(); }, [orgId]); // eslint-disable-line
   const restore = async (b) => {
     if (busyId != null) return;
     setBusyId(b.id); setMsg(null);
-    try { const r = await api('POST', `${P}/trash/${b.id}/restore`); setMsg(r.skipped ? { color: 'yellow', text: [restoredText(b), r.notice].filter(Boolean).join(' ') } : { color: 'green', text: restoredText(b) }); } catch (e) { setMsg({ color: 'red', text: e.message }); }
+    try { const r = await api('POST', `${P}/trash/${b.id}/restore`); setPartialIds((p) => (r.partial ? [...new Set([...p, b.id])] : p.filter((x) => x !== b.id))); setMsg(r.skipped || r.notice ? { color: 'yellow', text: [restoredText(b), r.notice].filter(Boolean).join(' ') } : { color: 'green', text: restoredText(b) }); } catch (e) { setMsg({ color: 'red', text: e.message }); }
     await load();
     setBusyId(null);
   };
@@ -37,7 +38,7 @@ export default function TrashBox({ orgId }) {
                     <Table.Td>{new Date(b.created_at).toLocaleString('ko-KR')}{b.created_by_name && <Text size="xs" c="dimmed">{b.created_by_name}</Text>}</Table.Td>
                     <Table.Td>{b.label} <Text span size="xs" c="dimmed">{kindTag(b.label, b.kind)}</Text></Table.Td>
                     <Table.Td><Text size="xs">{effectLines({ effects: b.effects || [] }).join(' · ') || '-'}</Text></Table.Td>
-                    <Table.Td>{b.restored_at ? <Badge color="gray">{t('admin.trash.restored_badge')}</Badge> : <Button size="xs" variant="default" onClick={() => restore(b)} loading={busyId === b.id} disabled={busyId != null && busyId !== b.id}>{t('admin.trash.restore')}</Button>}</Table.Td>
+                    <Table.Td>{b.restored_at ? <Badge color="gray">{t('admin.trash.restored_badge')}</Badge> : <>{partialIds.includes(b.id) && <Badge color="yellow" mb={4} data-testid="trash-partial">{t('admin.trash.partial_badge')}</Badge>}<Button size="xs" variant="default" onClick={() => restore(b)} loading={busyId === b.id} disabled={busyId != null && busyId !== b.id}>{t('admin.trash.restore')}</Button></>}</Table.Td>
                   </Table.Tr>
                 ))}
               </Table.Tbody>

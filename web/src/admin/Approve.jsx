@@ -6,12 +6,14 @@ import { dateText, freeLineOptions, needsConfirm, warningLines } from './linkVie
 import { showBirth } from '../signup/birth.js';
 import ContactNudge from './ContactNudge.jsx';
 import Transfers from './Transfers.jsx';
+import { useConfirm } from '../Confirm.jsx';
 
 const skipV = (s) => ({ 이름: s.name, 사유: s.text }); // 문구-예외: 문구 변수 이름
 const orgsV = (a) => ({ 학교: a.join(', ') }); // 문구-예외: 문구 변수 이름
 const dutyV = (d) => ({ 담당: d }); // 문구-예외: 문구 변수 이름
 const countV = (n) => ({ 수: n }); // 문구-예외: 문구 변수 이름
 const dateV = (iso) => ({ 날짜: dateText(iso) }); // 문구-예외: 문구 변수 이름
+const whoV = (it) => ({ 이름: it.account.name ?? '', 아이디: it.account.loginId ?? '' }); // 문구-예외: 문구 변수 이름
 
 // 「가입 승인」 탭 — 승인을 기다리는 건마다 계정과 연결될 명단 줄을 나란히 보여 주고 승인한다(T-1322a③)
 // onCount(n): 기다리는 건 수를 위로 알린다(0 이면 탭이 사라진다)
@@ -32,18 +34,21 @@ export default function Approve({ orgId, onCount, onChanged }) {
   const [nudge, setNudge] = useState(false);
   const asked = useRef(false);
   const [tn, setTn] = useState(0); // 받은 전출 요청 수 — 탭 표시에 더한다
+  const nTr = useRef(0); // load 가 붙잡은 tn 은 처음 그릴 때 값이라 지금 값은 ref 로 읽는다(T-1781)
   const nItems = useRef(0);
-  const tell = (a, b) => { nItems.current = a; onCount?.(a + b); };
+  const tell = (a, b) => { nItems.current = a; nTr.current = b; onCount?.(a + b); };
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [askReject, rejectBox] = useConfirm();
 
   const load = async () => {
     try {
       const [a, r] = await Promise.all([api('GET', `${base}/approvals`), api('GET', base)]);
-      setItems(a); setRows(r); tell(a.length, tn);
+      setItems(a); setRows(r); setLoadFailed(false); tell(a.length, nTr.current);
       if (a.length > 0 && !asked.current) { // 첫 승인 대기가 보일 때 한 번 — 보일 차례인지는 서버가 정한다(권유는 학교에서 한 번뿐)
         asked.current = true;
         api('POST', `${base}/contact-nudge`).then((n) => { if (n.show) setNudge(true); }).catch(() => {});
       }
-    } catch (e) { setErr(e.message); setItems((x) => x ?? []); }
+    } catch (e) { setErr(e.message); setLoadFailed(true); setItems((x) => x ?? []); }
   };
   useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -87,6 +92,16 @@ export default function Approve({ orgId, onCount, onChanged }) {
       else setErr(e.message);
     } finally { setBusy(false); }
   };
+  // 가입 거절 — 계정은 남고 이 학교 승인 대기에서만 빠진다(서버가 본인에게 소식 한 줄)
+  const reject = async (it) => {
+    if (busy || !(await askReject(t('roster.approve.reject_ask', whoV(it)), { yes: t('roster.approve.reject_yes') }))) return;
+    setErr(''); setMsg(''); setBusy(true);
+    try {
+      await api('POST', `${base}/approvals/${it.userId}/reject`);
+      setMsg(t('roster.approve.reject_done', whoV(it)));
+      await after();
+    } catch (e) { setErr(e.message); } finally { setBusy(false); }
+  };
   const bulk = async () => {
     const userIds = Object.keys(sel).filter((k) => sel[k]).map(Number);
     if (!userIds.length) { setErr(t('roster.approve.bulk_none')); return; }
@@ -117,7 +132,9 @@ export default function Approve({ orgId, onCount, onChanged }) {
           {skipped.map((s) => <Text key={s.userId} size="sm">{t('roster.approve.skip_reason', skipV(s))}</Text>)}
         </Alert>
       )}
-      {items.length === 0 && tn === 0 && <Text c="dimmed">{t('roster.approve.empty')}</Text>}
+      {rejectBox}
+      {loadFailed && <Group><Button size="xs" variant="default" onClick={load} data-testid="approve-reload">{t('roster.approve.reload')}</Button></Group>}
+      {!loadFailed && items.length === 0 && tn === 0 && <Text c="dimmed">{t('roster.approve.empty')}</Text>}
       {items.length > 0 && (
         <Group>
           <Checkbox label={t('roster.approve.pick_all')} checked={items.every((x) => sel[x.userId])}
@@ -169,6 +186,7 @@ export default function Approve({ orgId, onCount, onChanged }) {
                 </Group>
               )}
               <Group justify="flex-end">
+                <Button size="xs" variant="subtle" color="red" loading={busy} onClick={() => reject(it)} data-testid="approve-reject">{t('roster.approve.reject')}</Button>
                 <Button size="xs" variant="subtle" onClick={() => setOne(pickOpen, setPickOpen, it.userId, !pickOpen[it.userId])}>{t('roster.approve.repick')}</Button>
                 <Button size="xs" loading={busy} disabled={it.lineGone} onClick={() => clickApprove(it)}>{t('roster.approve.approve')}</Button>
               </Group>

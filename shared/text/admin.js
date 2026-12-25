@@ -145,6 +145,7 @@ export default {
     "col_what": "무엇",
     "col_effects": "함께 사라진 것",
     "restored_badge": "되살림",
+    "partial_badge": "일부 되살림 — 다시 누르면 마저 살아나요",
     "restore": "되살리기"
   },
   "version": {

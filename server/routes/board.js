@@ -19,6 +19,13 @@ import { BOARD_KIND, BOARD_VISIBILITY, BOARD_STAGE } from '../../shared/codes.js
 const KINDS = Object.values(BOARD_KIND);
 const VISIBILITIES = Object.values(BOARD_VISIBILITY);
 const STAGES = Object.values(BOARD_STAGE);
+// 공개 범위 좁히기 — 지금 범위에서 「보는 쪽이 줄기만 하는」 범위들(넓히기는 글쓴이 고치기로 못 한다 · 올리기는 따로)
+const NARROW = {
+  [BOARD_VISIBILITY.PUBLIC]: [BOARD_VISIBILITY.ORG_AND_SYSADMIN, BOARD_VISIBILITY.ORG_ADMINS, BOARD_VISIBILITY.SYSADMIN],
+  [BOARD_VISIBILITY.ORG_AND_SYSADMIN]: [BOARD_VISIBILITY.ORG_ADMINS, BOARD_VISIBILITY.SYSADMIN],
+  [BOARD_VISIBILITY.ORG_ADMINS]: [],
+  [BOARD_VISIBILITY.SYSADMIN]: [],
+};
 const SYS = ROLES[0]; // 시스템관리자
 const ADMIN = ROLES[1]; // 기관관리자
 
@@ -161,7 +168,7 @@ function sniffOk(ext, b) {
 const mb = (n) => `${(n / 1048576).toFixed(1)}MB`;
 const cleanName = (s) => String(s).replace(/[\\/\u0000-\u001f]/g, '_').replace(/^\.+/, '').slice(0, 120);
 
-// 90일이 지나면 파일 바이트만 비운다(글·첨부 줄은 남는다 — 글에 「보관 기간이 지났어요」)
+// 90일이 지나면 파일 바이트만 비운다(글·첨부 줄은 남는다 — 글에 「보관 기간이 지났어요」) · 글·첨부를 내릴 때도 같은 꼴로 바로 비운다(T-1786)
 registerCleanup('board-attachment-90d', async (db, now) => {
   const r = await db.query(`UPDATE board_attachment SET bytes = NULL WHERE bytes IS NOT NULL AND purge_after < $1::timestamptz`, [now]);
   return r.rowCount;
@@ -260,7 +267,7 @@ export function boardRouter(pool) {
     const { orgId, authorId, ...head } = show(post);
     res.json({
       post: { ...head, canManage: mayManage(w, post), canStage: w.sys || (mayManage(w, post) && post.visibility === BOARD_VISIBILITY.ORG_ADMINS), canReply: mayReply(w, post),
-        canEdit: isAuthor(w, authorId), canTakeDown: mayTakeDown(w, post, authorId) },
+        canEdit: isAuthor(w, authorId), narrowTo: isAuthor(w, authorId) ? NARROW[post.visibility] : [], canTakeDown: mayTakeDown(w, post, authorId) },
       comments: cm.rows.map((c) => ({ ...c, id: Number(c.id), canEdit: c.mine, canTakeDown: c.mine || mayManage(w, post) })),
       grouped: kids.rows.map((k) => ({ ...k, id: Number(k.id) })),
       attachments: att.rows.map((a) => ({ ...a, id: Number(a.id) })),
@@ -318,21 +325,24 @@ export function boardRouter(pool) {
     res.status(201).json({ id: Number(ins.rows[0].id) });
   }));
 
-  // 글 고치기 — 글쓴이 본인만. 제목·본문(잘못 적은 개인 정보를 지우는 길). 기록엔 글을 싣지 않는다(지운 내용이 기록에 남지 않게)
+  // 글 고치기 — 글쓴이 본인만. 제목·본문(잘못 적은 개인 정보를 지우는 길) · 공개 범위는 좁히기만(T-1786). 기록엔 글을 싣지 않는다(지운 내용이 기록에 남지 않게)
   r.patch('/posts/:id', guard(async (req, res) => {
     const pid = id.safeParse(req.params.id);
-    const p = z.object({ title: postIn.shape.title.optional(), body: z.string().max(20000).optional() })
-      .refine((x) => x.title !== undefined || x.body !== undefined).safeParse(req.body);
+    const p = z.object({ title: postIn.shape.title.optional(), body: z.string().max(20000).optional(), visibility: z.enum(VISIBILITIES).optional() })
+      .refine((x) => x.title !== undefined || x.body !== undefined || x.visibility !== undefined).safeParse(req.body);
     if (!pid.success) return missing(res);
     if (!p.success) return bad(res);
     const w = who(req);
     const post = await findVisible(pool, w, pid.data);
     if (!post) return missing(res);
     if (!isAuthor(w, post.authorId)) return fail(res, 403, 'board.err.edit_not_yours');
+    const vis = p.data.visibility ?? post.visibility;
+    if (vis !== post.visibility && !NARROW[post.visibility].includes(vis)) return fail(res, 409, 'board.err.widen_forbidden');
     const title = p.data.title ?? post.title;
     const body = p.data.body ?? post.body;
-    await pool.query(`UPDATE board_post SET title = $2, body = $3, edited_at = now(), updated_at = now() WHERE id = $1 AND deleted_at IS NULL`, [pid.data, title, body]);
-    await after(() => audit(pool, { orgId: post.orgId, userId: w.uid, action: 'board.edit', table: 'board_post', rowId: pid.data }));
+    await pool.query(`UPDATE board_post SET title = $2, body = $3, visibility = $4, edited_at = now(), updated_at = now() WHERE id = $1 AND deleted_at IS NULL`, [pid.data, title, body, vis]);
+    const narrowed = vis !== post.visibility ? { before: { visibility: post.visibility }, after: { visibility: vis } } : {};
+    await after(() => audit(pool, { orgId: post.orgId, userId: w.uid, action: 'board.edit', table: 'board_post', rowId: pid.data, ...narrowed }));
     res.json({ ok: true });
   }));
 
@@ -348,7 +358,7 @@ export function boardRouter(pool) {
       const r1 = await c.query(`UPDATE board_post SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL`, [pid.data]);
       if (!r1.rowCount) return { error: 'board.err.not_found' };
       const cm = await c.query(`UPDATE board_comment SET deleted_at = now() WHERE post_id = $1 AND deleted_at IS NULL`, [pid.data]);
-      const at = await c.query(`UPDATE board_attachment SET deleted_at = now() WHERE post_id = $1 AND deleted_at IS NULL`, [pid.data]);
+      const at = await c.query(`UPDATE board_attachment SET deleted_at = now(), bytes = NULL WHERE post_id = $1 AND deleted_at IS NULL`, [pid.data]);
       const kids = await c.query(`UPDATE board_post SET group_id = NULL, updated_at = now() WHERE group_id = $1 AND deleted_at IS NULL`, [pid.data]);
       return { comments: cm.rowCount, attachments: at.rowCount, ungrouped: kids.rowCount };
     });
@@ -523,7 +533,7 @@ export function boardRouter(pool) {
     const post = await findVisible(pool, w, a.post_id);
     if (!post) return missing(res);
     if (!mayTakeDown(w, post, post.authorId)) return fail(res, 403, 'board.err.take_down_forbidden');
-    await pool.query(`UPDATE board_attachment SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL`, [aid.data]);
+    await pool.query(`UPDATE board_attachment SET deleted_at = now(), bytes = NULL WHERE id = $1 AND deleted_at IS NULL`, [aid.data]);
     await after(() => audit(pool, { orgId: post.orgId, userId: w.uid, action: 'board.attach-take-down', table: 'board_post', rowId: Number(a.post_id), after: { by: isAuthor(w, post.authorId) ? 'author' : 'manager' } }));
     return res.json({ ok: true });
   }));

@@ -151,30 +151,38 @@ export function transferRouter(pool) {
   const nf = (res) => res.status(404).json({ error: t('admin.err.not_found') });
   const send = (res, out) => (out.status === 404 ? nf(res) : fail(res, out.status ?? 409, out.error, undefined, out.extra));
 
-  // 목록 — { received:[{ id, toOrg, membershipId, name, birthDate, loginId, vacant:{homeroom,classes}, createdAt, expiresAt, text }],
+  // 목록 — { received:[{ id, toOrg, membershipId, name, birthDate, loginId, vacant:{homeroom,classes}, gone, createdAt, expiresAt, text }],
   //          sent:[{ id, fromOrg, membershipId, name, status, createdAt, expiresAt, decidedAt }], autoApprove }
+  //   ?only=received 면 sent 를 안 읽는다(가입 승인 화면은 받은 것만 쓴다 · T-1784)
+  //   gone: 우리 학교에 그 계정의 재직·휴직 본 소속 줄이 없다(그사이 지움·겸임 줄뿐) — 승인은 409 라 화면은 거절만 보인다
   r.get('/transfers', gate, async (req, res, next) => {
     try {
+      // 계정 값과 줄 값은 따로 읽는다(name-source) — 계정·받는 학교 이름은 JOIN 한 번으로
       const recv = (await pool.query(
-        `SELECT id, to_org, user_id, created_at, expires_at, created_at < now() - make_interval(days => $3) AS stale FROM transfer_request
-          WHERE from_org = $1 AND status = $2 AND (expires_at IS NULL OR expires_at > now()) ORDER BY id`, [req.orgId, TRANSFER_STATUS.WAITING, STALE_DAYS])).rows;
+        `SELECT r.id, r.user_id, r.created_at, r.expires_at, r.created_at < now() - make_interval(days => $3) AS stale,
+                o.name AS to_name, u.login_id, u.birth_date, u.name AS user_name
+           FROM transfer_request r LEFT JOIN org o ON o.id = r.to_org LEFT JOIN app_user u ON u.id = r.user_id
+          WHERE r.from_org = $1 AND r.status = $2 AND (r.expires_at IS NULL OR r.expires_at > now()) ORDER BY r.id`, [req.orgId, TRANSFER_STATUS.WAITING, STALE_DAYS])).rows;
       const received = [];
       for (const x of recv) {
-        // 계정 값과 줄 값은 따로 읽는다(name-source)
-        const u = (await pool.query(`SELECT login_id, birth_date FROM app_user WHERE id = $1`, [x.user_id])).rows[0];
+        // 승인이 옮기는 줄과 같은 거름(homeLines) — 다르면 이름은 보이는데 승인이 409 로 떨어진다
         const ln = (await pool.query(
-          `SELECT id, name FROM membership WHERE user_id = $1 AND org_id = $2 AND deleted_at IS NULL AND NOT is_concurrent ORDER BY id LIMIT 1`,
-          [x.user_id, req.orgId])).rows[0];
+          `SELECT id, name FROM membership WHERE user_id = $1 AND org_id = $2 AND deleted_at IS NULL
+              AND status = ANY($3::text[]) AND NOT is_concurrent AND role <> $4 ORDER BY id LIMIT 1`,
+          [x.user_id, req.orgId, MEMBER_STATUS_LOGIN, ROLE.SYSADMIN])).rows[0];
         const vacant = await vacancy(pool, req.orgId, ln ? [Number(ln.id)] : []);
-        const 학교 = await orgName(pool, x.to_org);
-        const birthDate = birthText(u?.birth_date) || null;
+        const 학교 = x.to_name ?? '';
+        const birthDate = birthText(x.birth_date) || null;
         const 건수 = vacant.homeroom + vacant.classes;
-        const vars = { 학교, 이름: ln?.name ?? '', 생년월일: birthDate ?? t('roster.approve.birth_unknown'), 아이디: u?.login_id ?? '', 건수 };
+        const vars = { 학교, 이름: ln?.name ?? x.user_name ?? '', 생년월일: birthDate ?? t('roster.approve.birth_unknown'), 아이디: x.login_id ?? '', 건수 };
+        const key = !ln ? 'roster.transfer.request_gone' : 건수 ? 'roster.transfer.request' : 'roster.transfer.request_none';
         received.push({
-          id: Number(x.id), toOrg: 학교, membershipId: ln ? Number(ln.id) : null, name: ln?.name ?? null, birthDate, loginId: u?.login_id ?? null,
-          vacant, createdAt: x.created_at, expiresAt: x.expires_at, stale: x.stale, text: t(건수 ? 'roster.transfer.request' : 'roster.transfer.request_none', vars),
+          id: Number(x.id), toOrg: 학교, membershipId: ln ? Number(ln.id) : null, name: ln?.name ?? null, birthDate, loginId: x.login_id ?? null,
+          vacant, gone: !ln, createdAt: x.created_at, expiresAt: x.expires_at, stale: x.stale, text: t(key, vars),
         });
       }
+      const autoApprove = (await loadConfig(pool, req.orgId)).transferAutoApprove === true;
+      if (req.query.only === 'received') return res.json({ received, autoApprove });
       const sentRows = (await pool.query(
         `SELECT id, from_org, to_membership_id, CASE WHEN status = $2 AND expires_at IS NOT NULL AND expires_at <= now() THEN $3 ELSE status END AS status,
                 created_at, expires_at, decided_at,
@@ -188,7 +196,7 @@ export function transferRouter(pool) {
           createdAt: x.created_at, expiresAt: x.expires_at, stale: x.stale, decidedAt: x.decided_at,
         });
       }
-      res.json({ received, sent, autoApprove: (await loadConfig(pool, req.orgId)).transferAutoApprove === true });
+      res.json({ received, sent, autoApprove });
     } catch (e) {
       next(e);
     }
@@ -208,11 +216,16 @@ export function transferRouter(pool) {
     }
   });
 
-  // 거절 — 줄은 그대로 · 요청한 학교에 소식 → { ok, requestId }
+  // 거절 { reason? } — 줄은 그대로 · 요청한 학교에 소식(사유가 있으면 같이) → { ok, requestId }
+  //   되돌리기는 없다 — 요청한 학교가 「아이디로 연결」을 다시 하면 새 요청이 선다(requestTransfer 는 기다리는 요청만 되돌려준다)
+  const rejectBody = z.object({ reason: z.string().trim().max(200).optional() }).passthrough();
   r.post('/transfers/:id/reject', gate, async (req, res, next) => {
     try {
       const p = idParam.safeParse(req.params.id);
       if (!p.success) return nf(res);
+      const b = rejectBody.safeParse(req.body ?? {});
+      if (!b.success) return fail(res, 400, 'roster.err.bad_input');
+      const 사유 = b.data.reason || '';
       const out = await withTx(pool, async (c) => {
         const rq = (await c.query(
           `SELECT id, to_org, to_membership_id, (expires_at IS NOT NULL AND expires_at <= now()) AS expired FROM transfer_request
@@ -220,10 +233,10 @@ export function transferRouter(pool) {
         if (!rq) return { error: 'roster.err.transfer_not_found', status: 404 };
         if (rq.expired) return { error: 'roster.err.transfer_expired', status: 409 };
         await c.query(`UPDATE transfer_request SET status = $2, decided_at = now(), decided_by = $3 WHERE id = $1`, [rq.id, TRANSFER_STATUS.REJECTED, req.session.userId]);
-        await audit(c, { orgId: req.orgId, userId: req.session.userId, action: 'transfer.reject', table: 'transfer_request', rowId: rq.id });
+        await audit(c, { orgId: req.orgId, userId: req.session.userId, action: 'transfer.reject', table: 'transfer_request', rowId: rq.id, ...(사유 ? { after: { reason: 사유 } } : {}) });
         const 학교 = await orgName(c, req.orgId);
         const 이름 = rq.to_membership_id ? await lineName(c, rq.to_membership_id) : '';
-        await withOrgWords(c, rq.to_org, () => notify(c, { orgId: rq.to_org, kind: 'transfer.rejected', text: t('roster.transfer_notice.rejected', { 학교, 이름 }) }));
+        await withOrgWords(c, rq.to_org, () => notify(c, { orgId: rq.to_org, kind: 'transfer.rejected', text: 사유 ? t('roster.transfer_notice.rejected_why', { 학교, 이름, 사유 }) : t('roster.transfer_notice.rejected', { 학교, 이름 }) }));
         return { ok: true, requestId: Number(rq.id) };
       });
       if (out.error) return send(res, out);

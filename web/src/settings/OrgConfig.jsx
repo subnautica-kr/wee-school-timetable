@@ -91,7 +91,7 @@ export default function OrgConfig({ P }) {
         ))}
       </SimpleGrid>
       <TextInput label={t('roster.contact.label')} description={t('roster.contact.setting_hint')} value={c.contact || ''} maxLength={100} onChange={(e) => set('contact', e.currentTarget.value)} w={360} />
-      <TransferAutoSwitch P={P} value={c.transferAutoApprove} />
+      <TransferAutoSwitch P={P} value={c.transferAutoApprove} disabled={loadFailed} />
       <NumberInput label={t('settings.org_page.cap_label')} min={0} value={c.attendanceMonthlyCap ?? ''} onChange={(v) => set('attendanceMonthlyCap', v === '' ? null : Number(v))} w={220} />
       {loadFailed && <Group><Button variant="light" onClick={() => setTick(tick + 1)} data-testid="org-reload">{t('settings.org_page.reload')}</Button></Group>}
       <Group><Button onClick={save} disabled={loadFailed} data-testid="org-save">{t('settings.org_page.save')}</Button><Button variant="default" onClick={() => setC(DEFAULTS)}>{t('settings.org_page.reset')}</Button></Group>
