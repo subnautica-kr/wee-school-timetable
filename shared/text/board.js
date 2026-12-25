@@ -122,7 +122,7 @@ export default {
     "group_pick_ph": "묶을 맨 위 글을 골라 주세요",
     "group_pick_none": "묶을 수 있는 글이 없어요",
     "group_do": "묶기",
-    "group_undo": "묶기 풀기",
+    "group_undo": "묶음에서 빼기",
     "group_is_child": "이 글은 다른 글에 묶여 있어요",
     "loading": "글을 불러오는 중이에요",
     "attachments": "첨부",
