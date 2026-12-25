@@ -10,12 +10,15 @@ export default function TrashBox({ orgId }) {
   const P = `/orgs/${orgId}`;
   const [rows, setRows] = useState(null);
   const [msg, setMsg] = useState(null);
-  const load = () => api('GET', `${P}/trash`).then(setRows).catch((e) => { setRows([]); setMsg({ color: 'red', text: e.message }); });
+  const [busyId, setBusyId] = useState(null);
+  const load = () => api('GET', `${P}/trash`).then(setRows).catch((e) => { setRows(null); setMsg({ color: 'red', text: e.message }); });
   useEffect(() => { load(); }, [orgId]); // eslint-disable-line
   const restore = async (b) => {
-    setMsg(null);
+    if (busyId != null) return;
+    setBusyId(b.id); setMsg(null);
     try { const r = await api('POST', `${P}/trash/${b.id}/restore`); setMsg(r.skipped ? { color: 'yellow', text: [restoredText(b), r.notice].filter(Boolean).join(' ') } : { color: 'green', text: restoredText(b) }); } catch (e) { setMsg({ color: 'red', text: e.message }); }
-    load();
+    await load();
+    setBusyId(null);
   };
   return (
     <Paper withBorder p="md" mt="md" data-testid="trash-box">
@@ -34,7 +37,7 @@ export default function TrashBox({ orgId }) {
                     <Table.Td>{new Date(b.created_at).toLocaleString('ko-KR')}{b.created_by_name && <Text size="xs" c="dimmed">{b.created_by_name}</Text>}</Table.Td>
                     <Table.Td>{b.label} <Text span size="xs" c="dimmed">{kindTag(b.label, b.kind)}</Text></Table.Td>
                     <Table.Td><Text size="xs">{effectLines({ effects: b.effects || [] }).join(' · ') || '-'}</Text></Table.Td>
-                    <Table.Td>{b.restored_at ? <Badge color="gray">{t('admin.trash.restored_badge')}</Badge> : <Button size="xs" variant="default" onClick={() => restore(b)}>{t('admin.trash.restore')}</Button>}</Table.Td>
+                    <Table.Td>{b.restored_at ? <Badge color="gray">{t('admin.trash.restored_badge')}</Badge> : <Button size="xs" variant="default" onClick={() => restore(b)} loading={busyId === b.id} disabled={busyId != null && busyId !== b.id}>{t('admin.trash.restore')}</Button>}</Table.Td>
                   </Table.Tr>
                 ))}
               </Table.Tbody>

@@ -140,7 +140,8 @@ export default {
     "app_setting": "앱 설정",
     "transfer_request": "전출 요청",
     "board_post": "도움·요청 글",
-    "pin": "고정·금지·피하기 칸"
+    "pin": "고정·금지·피하기 칸",
+    "link_request": "계정 연결 요청"
   },
   "field": {
     "_자리": "기록 탭 › 대상 칸 요약 › 항목 이름을 보일 때",
