@@ -18,6 +18,8 @@ export default {
     "attach_bad_type": "올릴 수 없는 파일이에요. png·jpg·xlsx·hwpx·pdf·txt 만 올릴 수 있어요. 파일 이름 끝(확장자)과 내용이 맞는지도 확인해 주세요",
     "attach_too_many": "첨부는 글 하나에 {개수}개까지 올릴 수 있어요",
     "attach_not_yours": "내가 쓴 글에만 파일을 붙일 수 있어요",
+    "edit_not_yours": "내가 쓴 글·답글만 고칠 수 있어요",
+    "take_down_forbidden": "내가 쓴 글이거나 우리 학교 글일 때만 내릴 수 있어요",
     "attach_purged": "첨부 보관 기간(90일)이 지났어요",
     "errlog_limit": "오류 기록을 너무 자주 보내고 있어요. 잠시 뒤에 다시 시도해 주세요"
   },
@@ -66,7 +68,8 @@ export default {
     "comments": "답글 {개수}",
     "grouped": "비슷한 글 {개수}",
     "mine_badge": "내 글",
-    "open": "열기"
+    "open": "열기",
+    "more": "더 보기"
   },
   "stage_group": {
     "_자리": "도움·요청 창 › 글 목록 탭 › 처리 상태별 세로 묶음 머리글",
@@ -127,7 +130,16 @@ export default {
     "loading": "글을 불러오는 중이에요",
     "attachments": "첨부",
     "attach_download": "내려받기",
-    "attach_purged": "첨부 보관 기간(90일)이 지났어요"
+    "attach_purged": "첨부 보관 기간(90일)이 지났어요",
+    "edited": "고침",
+    "edit": "고치기",
+    "edit_save": "고친 내용 저장",
+    "edit_cancel": "그만두기",
+    "take_down": "내리기",
+    "take_down_ask": "이 글을 내릴까요? 답글과 첨부도 함께 내려가 아무도 볼 수 없게 돼요",
+    "reply_take_down_ask": "이 답글을 내릴까요? 아무도 볼 수 없게 돼요",
+    "attach_take_down_ask": "첨부 「{이름}」(을/를) 내릴까요? 아무도 내려받을 수 없게 돼요",
+    "taken_down": "글을 내렸어요"
   },
   "guide": {
     "_자리": "도움·요청 창 › 사용 설명·자주 묻는 질문·공지 탭 › 안내를 읽을 때",
