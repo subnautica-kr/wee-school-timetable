@@ -118,6 +118,10 @@ test('특별실 규칙 라우트: 넣기·목록·고치기·빼기·권한·남
   assert.equal(c2.status, 201);
   assert.deepEqual([c2.json.grade, c2.json.classes, c2.json.hours], [null, null, null]);
 
+  // 시수 0 은 막는다(T-1744) — 생성기는 0 을 「방 0시간 = 방 안 씀」으로 읽어 규칙이 헛돈다
+  assert.equal((await a.call('POST', `${o}/special-room-rules`, { special_room_id: room, subject_id: subj, hours: 0 })).status, 400);
+  assert.equal((await a.call('PATCH', `${o}/special-room-rules/${c1.json.id}`, { hours: 0 })).status, 400);
+
   // 목록 — 방으로 거르기
   let list = await a.call('GET', `${o}/special-room-rules`);
   assert.equal(list.status, 200);

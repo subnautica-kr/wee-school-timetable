@@ -46,6 +46,13 @@ test('특별실 정원·묶음·시수표 줄·세기·예약 한 바퀴', { ski
   assert.deepEqual(g.json.room_ids, [Number(r1.id), Number(r2.id)]);
   assert.ok(g.json.warnings.some((w) => w.key === 'group_missing'));
   assert.equal((await a.call('POST', `${o}/special-room-groups`, { name: '과학실 아무 방', room_ids: [] })).status, 409);
+  // 같은 방을 두 번 보내도 거짓 「못 찾은 방」 경고가 없다(T-1744) — 중복은 한 번으로 센다
+  const dup = await a.call('POST', `${o}/special-room-groups`, { name: '중복 묶음', room_ids: [r1.id, r1.id, r2.id] });
+  assert.equal(dup.status, 201, JSON.stringify(dup.json));
+  assert.ok(!dup.json.warnings?.some((w) => w.key === 'group_missing' || w.key === 'group_one'), JSON.stringify(dup.json.warnings));
+  const dupOne = await a.call('PATCH', `${o}/special-room-groups/${dup.json.id}`, { room_ids: [r1.id, r1.id] });
+  assert.ok(!dupOne.json.warnings.some((w) => w.key === 'group_missing') && dupOne.json.warnings.some((w) => w.key === 'group_one'));
+  await a.call('DELETE', `${o}/special-room-groups/${dup.json.id}`);
   const one = await a.call('PATCH', `${o}/special-room-groups/${g.json.id}`, { room_ids: [r1.id] });
   assert.ok(one.json.warnings.some((w) => w.key === 'group_one'));
   await a.call('PATCH', `${o}/special-room-groups/${g.json.id}`, { room_ids: [r1.id, r2.id] });
