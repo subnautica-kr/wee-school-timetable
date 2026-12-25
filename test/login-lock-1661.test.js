@@ -22,7 +22,7 @@ test('판단: 잠긴 동안 비밀번호가 맞을 때만 잠김 글', () => {
 });
 
 test('판단: 실패 SQL 은 풀린 잠금이면 1 로 다시 센다', () => {
-  assert.match(FAIL_SQL, /locked_until < now\(\) THEN 1 ELSE failed_count \+ 1/);
+  assert.match(FAIL_SQL, /locked_until < now\(\)\) THEN 1 ELSE failed_count \+ 1/);
 });
 
 test('로그인 잠금 흐름', { skip: !HAS_DB && 'DB 없음 — 건너뜀' }, async (tt) => {
