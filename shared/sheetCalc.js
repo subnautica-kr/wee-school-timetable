@@ -8,7 +8,18 @@ import { t } from './text/index.js';
 export const DEFAULT_WEEKDAYS = ['월', '화', '수', '목', '금']; // 문구-예외: 출력 표 기존 글자 그대로(서버 출력과 같은 계산)
 export const SHEET_DEFAULTS = { changcheNames: ['창의적체험활동', '창체'], shadeRoomKeywords: ['과학'] }; // 문구-예외: 출력 표 기존 글자 그대로(서버 출력과 같은 계산)
 
-const daysOf = (d) => d.weekdays ?? DEFAULT_WEEKDAYS;
+const EXTRA_DAYS = ['토', '일']; // 문구-예외: 설정에 없는 요일 칸을 머리에 붙일 때 글자
+// 요일 머리 = 설정 요일과 칸에 든 가장 큰 weekday 중 긴 쪽(요일을 줄인 뒤에도 옛 칸이 말없이 안 사라진다 · T-1758)
+export function sheetWeekdays(cfgDays, cells) {
+  const days = [...(cfgDays ?? DEFAULT_WEEKDAYS)];
+  const max = (cells || []).reduce((m, c) => Math.max(m, Number(c.weekday) || 0), 0);
+  while (days.length < max) days.push(EXTRA_DAYS[days.length - 5] ?? String(days.length + 1));
+  return days;
+}
+export const sheetDays = (d) => sheetWeekdays(d.weekdays, d.cells);
+const daysOf = sheetDays;
+// 표 줄 수 = 설정 교시 수와 칸에 든 가장 큰 교시 중 긴 쪽(교시 수를 줄여도 있는 칸은 그대로 찍는다 · T-1758)
+const withCells = (n, own) => own.reduce((m, c) => Math.max(m, Number(c.period) || 0), n);
 const FALLBACK_PERIODS = 6; // 학교 기본에 교시 수가 하나도 없을 때만
 
 // 그 학년의 가장 긴 날 교시 수 — 없으면 다른 학년 가운데 가장 큰 값 — 그래도 없으면 fallback
@@ -59,8 +70,8 @@ const head = (d) => [{ text: '' }, ...daysOf(d).map((x) => ({ text: x }))];
 // 반 하나의 시트
 export function classSheet(d, st, classroom) {
   const ix = index(d);
-  const n = maxPeriods(d.periodConfig, [classroom.grade]);
   const own = d.cells.filter((c) => Number(c.classroom_id) === Number(classroom.id));
+  const n = withCells(maxPeriods(d.periodConfig, [classroom.grade]), own);
   const rows = [];
   for (let p = 1; p <= n; p++) {
     rows.push([{ text: `${p}교시` }, ...daysOf(d).map((_, i) => { // 문구-예외: 출력 표 기존 글자 그대로(서버 출력과 같은 계산)
@@ -75,7 +86,7 @@ export function classSheet(d, st, classroom) {
 // 교사·특별실 시트의 공통 몸통: 고른 칸들을 요일×교시 표로
 function ownerSheet(d, st, own, title, cellOf) {
   const ix = index(d);
-  const n = maxPeriods(d.periodConfig, d.classrooms.map((c) => c.grade).concat(1));
+  const n = withCells(maxPeriods(d.periodConfig, d.classrooms.map((c) => c.grade).concat(1)), own);
   const rows = [];
   for (let p = 1; p <= n; p++) {
     rows.push([{ text: `${p}교시` }, ...daysOf(d).map((_, i) => { // 문구-예외: 출력 표 기존 글자 그대로(서버 출력과 같은 계산)
@@ -89,7 +100,7 @@ function ownerSheet(d, st, own, title, cellOf) {
 // 교사 하나의 시트 — 칸에 반 이름
 export function teacherSheet(d, st, teacher) {
   const own = d.cells.filter((c) => hasTeacher(c, teacher.id));
-  return ownerSheet(d, st, own, `${teacher.name} 선생님`, (c, ix) => { // 문구-예외: 출력 표 기존 글자 그대로(서버 출력과 같은 계산)
+  return ownerSheet(d, st, own, t('output.sheet.teacher_title', { 이름: teacher.name }), (c, ix) => {
     const cl = ix.classroom.get(Number(c.classroom_id));
     return cellView(c, ix, st, { teacher: false, cls: cl ? className(cl) : null });
   });

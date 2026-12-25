@@ -2,6 +2,7 @@
 // 시트: { title, header: [칸...], rows: [[칸...]] } · 칸: { text, kind: null|'changche'|'specialist', shade: bool }
 import { loadConfig } from '../orgConfig.js';
 import { t } from '../../shared/text/index.js';
+import { sheetWeekdays } from '../../shared/sheetCalc.js';
 
 export async function loadSheetData(pool, orgId, ttId) {
   const q = async (sql, p) => (await pool.query(sql, p)).rows;
@@ -23,16 +24,7 @@ export async function loadSheetData(pool, orgId, ttId) {
   };
 }
 
-const EXTRA_DAYS = ['토', '일']; // 문구-예외: 설정에 없는 요일 칸을 머리에 붙일 때 글자
-// 요일 머리 = 지금 설정과 칸에 든 가장 큰 weekday 중 긴 쪽(설정이 바뀐 뒤에도 옛 칸이 안 사라진다)
-export function sheetWeekdays(cfgDays, cells) {
-  const days = [...cfgDays];
-  const max = cells.reduce((m, c) => Math.max(m, c.weekday || 0), 0);
-  while (days.length < max) days.push(EXTRA_DAYS[days.length - 5] ?? String(days.length + 1));
-  return days;
-}
-
-export { buildSheets, classSheet, teacherSheet, roomSheet } from '../../shared/sheetCalc.js'; // 계산은 shared 한 곳 — 화면(자동 생성 결과)도 같은 함수
+export { buildSheets, classSheet, teacherSheet, roomSheet, sheetWeekdays } from '../../shared/sheetCalc.js'; // 계산은 shared 한 곳 — 화면(자동 생성 결과)도 같은 함수
 
 const TT_CONFIRMED = '확정'; // 문구-예외: 저장 값
 export const sheetsTitle = (d) => `${d.tt.name}${d.tt.status === TT_CONFIRMED ? '' : t('output.file.draft')}`;
