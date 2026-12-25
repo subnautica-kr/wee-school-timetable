@@ -6,6 +6,7 @@ import { useOrgConfig } from '../orgConfig.js';
 import { t, valueName } from '../T.jsx';
 import { OUT_TAB_FEATURE, visibleTabs } from '../features.js';
 import SetupLink from '../school/SetupLink.jsx';
+import { PickFile } from '../school/SchoolSetup.jsx';
 
 // 출력 — 내려받기(PDF·엑셀·HWPX) · 급식 벽시계 · 반 비교 · 담임 과목 올리기
 export default function Output({ P, admin, onGoSetup }) {
@@ -220,10 +221,7 @@ function HomeroomUpload({ P, onGoSetup }) {
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
   const [batch, setBatch] = useState(null); // 되돌리기 묶음 번호
-  async function pick(e) {
-    const f = e.target.files?.[0];
-    e.target.value = '';
-    if (!f) return;
+  async function pick(f) {
     setErr(''); setMsg(''); setBatch(null); setPv(null);
     try { setPv(await api('POST', `${P}/homeroom-subjects/preview`, f)); } catch (x) { setErr(x.message); }
   }
@@ -240,7 +238,7 @@ function HomeroomUpload({ P, onGoSetup }) {
     <Stack>
       <Text size="sm">{t('output.screen_homeroom.lead')}</Text>
       <Group>
-        <Button component="label" variant="default">{t('output.screen_homeroom.pick')}<input type="file" hidden accept=".xlsx,.hwpx" onChange={pick} /></Button>
+        <PickFile variant="default" accept=".xlsx,.hwpx" onPick={pick}>{t('output.screen_homeroom.pick')}</PickFile>
         <Button variant="subtle" onClick={() => download(`${P}/homeroom-subjects/template`, t('school.excel.file_homeroom_template')).catch((e) => setErr(e.message))}>{t('output.screen_homeroom.template')}</Button>
         <SetupLink step="loads" onGo={onGoSetup} />
       </Group>
