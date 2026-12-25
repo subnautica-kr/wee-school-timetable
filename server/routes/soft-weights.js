@@ -78,6 +78,15 @@ export async function relinkCombined(q, orgId, termId, combined, { keep = false 
   return { combined: out, dropped, foreign, changed };
 }
 
+// 읽는 쪽(생성 재료 · 겹침 검사)용 — 저장된 소규모교 설정의 묶음을 지금 학기 반으로 다시 이은 사본을 돌려준다(T-1800).
+// 읽기만 한다: 저장값은 되쓰지 않는다. 못 이은 반은 뺀다.
+export async function smallSchoolOfTerm(q, orgId, termId, small) {
+  const s = small ?? {};
+  if (!Array.isArray(s.combined) || !s.combined.length) return s;
+  const r = await relinkCombined(q, orgId, termId, s.combined);
+  return r.changed || r.combined.length !== s.combined.length ? { ...s, combined: r.combined } : s;
+}
+
 export function softWeightsRouter(pool) {
   const r = express.Router({ mergeParams: true });
   const view = requireOrgAction('timetable.view');
