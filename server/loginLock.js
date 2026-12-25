@@ -2,11 +2,13 @@
 
 // 실패 한 번을 센다. 잠금 시간이 이미 지났으면 1 로 다시 세고(잠금 칸은 비운다), 아니면 +1.
 // 센 값이 MAX($2) 에 닿으면 LOCK($3)분 잠근다. 자리: $1 계정 번호 · $2 최대 실패 · $3 잠금 분.
-const EXPIRED = `(locked_until IS NOT NULL AND locked_until < now())`;
-const NEXT_COUNT = `(CASE WHEN ${EXPIRED} THEN 1 ELSE failed_count + 1 END)`;
-export const FAIL_SQL = `UPDATE app_user SET failed_count = ${NEXT_COUNT},
-        locked_until = CASE WHEN ${NEXT_COUNT} >= $2 THEN now() + make_interval(mins => $3)
-                            WHEN ${EXPIRED} THEN NULL ELSE locked_until END
+// (값을 이어 붙이지 않고 통째로 적는다 — SQL 이어붙임 정적 검사 때문)
+export const FAIL_SQL = `UPDATE app_user SET
+        failed_count = CASE WHEN (locked_until IS NOT NULL AND locked_until < now()) THEN 1 ELSE failed_count + 1 END,
+        locked_until = CASE WHEN (CASE WHEN (locked_until IS NOT NULL AND locked_until < now()) THEN 1 ELSE failed_count + 1 END) >= $2
+                            THEN now() + make_interval(mins => $3)
+                            WHEN (locked_until IS NOT NULL AND locked_until < now()) THEN NULL
+                            ELSE locked_until END
   WHERE id = $1`;
 
 // 시간으로 걸린 잠금이 아직 남았으면 풀리는 때(Date), 아니면 null. 관리자가 건 잠금(상태)은 여기 안 든다.
