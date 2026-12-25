@@ -21,6 +21,9 @@ export function routeHash(parts) {
   return keep.length ? `#/${keep.join('/')}` : '';
 }
 
+// 총괄관리자 탭 주소 허용 목록 — Screens.jsx 와 시험이 같이 읽는다 (T-1625)
+export const SYS_TABS = ['orgs', 'audit', 'errors', 'me'];
+
 // 주소가 가리킨 탭이 지금 볼 수 있는 탭이면 그것, 아니면 기본 탭
 export const pickTab = (want, allowed, fallback) => (allowed.includes(want) ? want : fallback);
 

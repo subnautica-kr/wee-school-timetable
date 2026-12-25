@@ -23,7 +23,6 @@ import labels from './labels.js';
 
 // 영역 파일 — 파일 이름이 키의 첫 토막이다. 새 영역 파일을 만들면 여기와 scripts/text-scan.js 의 AREA_FILES 를 같이 늘린다.
 export const AREAS = { common, roster, signup, notify, board, school, grid, generate, rules, operations, attendance, output, admin, settings, guide, audit };
-export const GLOSSARY_TABLE = glossary;
 export const LABELS = labels;
 
 // 시험(node --test) 안에서는 없는 키·빠진 변수를 던지고, 운영에선 ⟦키⟧ 를 내고 죽지 않는다.

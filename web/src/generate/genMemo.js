@@ -4,7 +4,6 @@ const memo = new Map();
 export const memoKey = (P, termId) => `${P}|${termId ?? ''}`;
 export const memoGet = (P, termId) => memo.get(memoKey(P, termId));
 export const memoSet = (P, termId, v) => { memo.set(memoKey(P, termId), v); };
-export const memoDrop = (P, termId) => { memo.delete(memoKey(P, termId)); };
 export const memoClear = () => { memo.clear(); };
 // 결과 후보 읽기: 저장소 글자 → 없거나 깨졌으면 메모리(저장소가 가득 차 못 쓴 경우 대비)
 export const readRes = (P, termId, raw) => {

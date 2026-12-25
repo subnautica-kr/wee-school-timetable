@@ -1,7 +1,7 @@
 // 보던 탭 ↔ 주소 해시 · 겹침 배지가 가리킬 칸 · 기억한 시안 — 순수 함수 (T-1344)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseRoute, routeHash, pickTab, tabAt } from '../web/src/tabRoute.js';
+import { parseRoute, routeHash, pickTab, tabAt, SYS_TABS } from '../web/src/tabRoute.js';
 import { readFileSync } from 'node:fs';
 import { nthClash, clashSpots, loadPick, savePick, problemClassIds, saveFix, draftFixClass } from '../web/src/grid/pick.js';
 import { generate } from '../web/src/gen/core.js';
@@ -134,5 +134,6 @@ test('탭 주소: 윗 탭이 맞고 값이 허용 목록에 있을 때만 그 �
 });
 
 test('탭 주소: 총괄관리자 오류 기록 탭은 #/errors 로 열린다 (T-1625)', () => {
-  assert.equal(tabAt(parseRoute('#/errors'), [], ['orgs', 'audit', 'errors', 'me'], 'orgs'), 'errors');
+  assert.equal(tabAt(parseRoute('#/errors'), [], SYS_TABS, 'orgs'), 'errors');
+  assert.ok(SYS_TABS.includes('errors'));
 });
