@@ -41,12 +41,12 @@ export function roomDayFloor(input) {
       for (let p = 1; p <= c.P; p++) T.clocks.add(clockOf(c.L, p));
     }
     // 복식 묶음에 방 있는 반·없는 반이 섞이면 어느 칸이 셈에 남을지 몰라 뺀다(하한만 낮아짐)
-    const withRoom = L.lines ? L.lines.map((l) => l.special_room_id != null) : [L.rs.length > 0];
+    const withRoom = L.lines ? L.lineRoom.map((x) => x !== -1) : [L.rs.length > 0]; // 복식은 조각별 방 사용(core.js lineRoom · T-1792)
     if (withRoom.every(Boolean)) T.room += L.span;
     else if (!withRoom.some(Boolean)) T.cls += L.span;
     else continue;
     if (L.rs.length === 1 && !L.alt) {
-      const rid = L.lines ? L.lines[0].special_room_id : prep.slotRoom[L.r];
+      const rid = prep.slotRoom[L.rs[0]];
       if (rid != null) T.byRoom.set(String(rid), (T.byRoom.get(String(rid)) ?? 0) + L.span);
     }
   }

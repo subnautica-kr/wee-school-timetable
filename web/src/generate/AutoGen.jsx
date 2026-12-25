@@ -7,7 +7,9 @@ import { dropPartial, genKey, loadPartial, savePartial } from '../gen/store.js';
 import { combinedOf } from '../gen/overlap.js';
 import { overHours, periodsMax, periodsOn } from '../../../shared/periods.js';
 import { DEFAULTS, useOrgConfig } from '../orgConfig.js';
-import { genNoteTexts, roomDayKindText, roomDayFloorText } from './genNotes.js';
+import { genNoteTexts, roomDayKindText, roomDayFloorText, skippedLineTexts } from './genNotes.js';
+import { stampOf, stampState } from './genStamp.js';
+import { reportError } from '../ErrorBoundary.jsx';
 import { defaultDraftName } from './draftName.js';
 import { currentDraft } from './draftGuard.js';
 import { allOff, allOn, relaxInput, RELAX_KEYS } from './relaxInput.js';
@@ -95,6 +97,9 @@ function Generator({ P, input, list = [], onSaved, onGoVacant, onGoLoads }) {
   const [opt, setOptState] = useState(() => clampOpt(readOpt(P)));
   const setOpt = (o) => { const c = clampOpt({ ...opt, ...o }); setOptState(c); try { localStorage.setItem(optKey(P), JSON.stringify(c)); } catch { /* 기억 못 해도 이번 화면엔 쓴다 */ } };
   const [run, setRun] = useState(null); // {done, k}
+  const [draft, setDraft] = useState({}); // 후보 수·시간 칸은 치는 동안 글자로 쥐고, 칸을 벗어날 때 범위를 맞춘다(T-1795 · 판정 T-1791 6)
+  const commitOpt = (key) => { const v = draft[key]; setDraft(({ [key]: _, ...rest }) => rest); if (v !== undefined && v !== '') setOpt({ [key]: Number(v) }); };
+  const [skipOpen, setSkipOpen] = useState(false);
   const termId = input.term?.id;
   const [res, setRes] = useState(() => { let raw = null; try { raw = localStorage.getItem(storeKey(P, termId)); } catch { /* 저장소를 못 읽으면 메모리로 */ } return readRes(P, termId, raw); });
   const [rank, setRank] = useState(() => memoGet(P, termId)?.rank ?? 0); // 탭을 다녀와도 고른 순위·이름·저장 알림이 남는다(새로 고침 전까지 · T-1356a)
@@ -106,11 +111,13 @@ function Generator({ P, input, list = [], onSaved, onGoVacant, onGoLoads }) {
   const [notesOpen, setNotesOpen] = useState(false); // 「확인 n건」은 처음엔 접힘
   const worker = useRef(null);
   const pkey = genKey(P.split('/')[2], input.term?.id);
+  const stampNow = useMemo(() => stampOf(input), [input]);
   const [saved, setSaved] = useState(null);
   useEffect(() => { loadPartial(pkey).then(setSaved); }, [pkey]);
   useEffect(() => () => worker.current?.terminate(), []);
 
   const start = (resume, use = relaxUse) => {
+    if (resume && stampState(saved.stamp, stampNow) === 'changed') return; // 재료가 바뀐 조각은 새 재료 후보와 섞지 않는다
     setMsg(null);
     const prev = resume ? saved.candidates : [];
     const k = resume ? Math.max(1, saved.k - saved.done) : opt.k;
@@ -120,20 +127,20 @@ function Generator({ P, input, list = [], onSaved, onGoVacant, onGoLoads }) {
     const w = new Worker(new URL('../gen/worker.js', import.meta.url), { type: 'module' });
     worker.current = w;
     setRun({ done: 0, k });
-    w.onerror = () => { setRun(null); setMsg({ color: 'red', text: t('generate.gen_run.worker_dead') }); w.terminate(); loadPartial(pkey).then(setSaved); };
+    w.onerror = (ev) => { reportError(ev?.error || new Error(ev?.message || 'generate worker error')); setRun(null); setMsg({ color: 'red', text: t('generate.gen_run.worker_dead') }); w.terminate(); loadPartial(pkey).then(setSaved); };
     w.onmessage = (e) => {
       const m = e.data;
       if (m.type === 'progress') {
         setRun({ done: m.done, k: m.k });
         const cs = prev.length ? [...prev, ...m.candidates].sort((a, b) => a.hard - b.hard || a.rr - b.rr || a.soft - b.soft).map((c, rank) => ({ ...c, rank })) : m.candidates;
-        savePartial(pkey, { relaxed: relaxedNow, done: (resume ? saved.done : 0) + m.done, k: resume ? saved.k : m.k, candidates: cs });
+        savePartial(pkey, { stamp: resume ? saved.stamp : stampNow, relaxed: relaxedNow, done: (resume ? saved.done : 0) + m.done, k: resume ? saved.k : m.k, candidates: cs });
       }
-      if (m.type === 'error') { setRun(null); setMsg({ color: 'red', text: t('generate.gen_run.worker_error') }); console.error('[generate worker]', m.message); }
+      if (m.type === 'error') { setRun(null); setMsg({ color: 'red', text: t('generate.gen_run.worker_error') }); console.error('[generate worker]', m.message); reportError(new Error(`[generate worker] ${m.message}`)); }
       if (m.type === 'done') {
-        const out = { at: new Date().toISOString(), relaxed: relaxedNow, skipped: m.skipped, ms: m.ms, ...(m.roomDayFloor ? { roomDayFloor: m.roomDayFloor } : {}), candidates: [...prev, ...m.candidates].sort((a, b) => a.hard - b.hard || a.rr - b.rr || a.soft - b.soft).map((c, rank) => ({ ...c, rank }))
+        const out = { at: new Date().toISOString(), ...((resume ? saved.stamp : stampNow) ? { stamp: resume ? saved.stamp : stampNow } : {}), relaxed: relaxedNow, skipped: m.skipped, ...(m.skippedLines ? { skippedLines: m.skippedLines } : {}), ms: m.ms, ...(m.roomDayFloor ? { roomDayFloor: m.roomDayFloor } : {}), candidates: [...prev, ...m.candidates].sort((a, b) => a.hard - b.hard || a.rr - b.rr || a.soft - b.soft).map((c, rank) => ({ ...c, rank }))
           .map((c) => ({ rank: c.rank, hard: c.hard, rr: c.rr, gaps: c.gaps, soft: c.soft, cells: c.cells, unplaced: c.unplaced, warnings: c.warnings, ...(c.roomDayKinds ? { roomDayKinds: c.roomDayKinds } : {}) })) };
         setRes(out); setRank(0); setRun(null); setSaved(null); dropPartial(pkey);
-        try { localStorage.setItem(storeKey(P, input.term?.id), JSON.stringify(out)); } catch { /* 저장 공간이 모자라면 이번 화면에만 둔다 */ }
+        try { localStorage.setItem(storeKey(P, input.term?.id), JSON.stringify(out)); } catch { setMsg({ color: 'yellow', text: t('generate.gen_cand.store_full') }); } // 저장 공간이 모자라면 이번 화면(메모리)에만 둔다 — 새로 고치면 사라진다고 알린다
         w.terminate();
         schoolStatusStore.refresh(P); // 한 줄·단계 상태가 방금 만든 시간표를 세게(T-1480)
       }
@@ -144,6 +151,8 @@ function Generator({ P, input, list = [], onSaved, onGoVacant, onGoLoads }) {
   };
   const stop = () => { worker.current?.terminate(); worker.current = null; setRun(null); loadPartial(pkey).then(setSaved); }; // 지금까지 것은 savePartial 로 남아 「이어서 하기」로 잇는다
   const cand = res?.candidates?.[rank];
+  const resState = res ? stampState(res.stamp, stampNow) : 'same'; // 결과를 만든 뒤 재료가 바뀌었나
+  const pausedState = saved ? stampState(saved.stamp, stampNow) : 'same';
   const autoName = defaultDraftName(list.map((x) => x.name), todayStr(), res?.relaxed?.length > 0); // 이름을 안 적어도 저장된다
   const [saving, setSaving] = useState(false);
   const save = async () => {
@@ -182,8 +191,8 @@ function Generator({ P, input, list = [], onSaved, onGoVacant, onGoLoads }) {
   return (
     <Stack>
       <Group align="end">
-        <NumberInput label={t('generate.gen_opt.k_label')} min={1} max={40} w={90} value={opt.k} onChange={(v) => setOpt({ k: Number(v) })} />
-        <NumberInput label={t('generate.gen_opt.sec_label')} min={0.5} max={60} step={0.5} decimalScale={1} w={100} value={opt.sec} onChange={(v) => setOpt({ sec: Number(v) })} />
+        <NumberInput label={t('generate.gen_opt.k_label')} min={1} max={40} w={90} value={draft.k ?? opt.k} onChange={(v) => setDraft({ ...draft, k: v })} onBlur={() => commitOpt('k')} />
+        <NumberInput label={t('generate.gen_opt.sec_label')} min={0.5} max={60} step={0.5} decimalScale={1} w={100} value={draft.sec ?? opt.sec} onChange={(v) => setDraft({ ...draft, sec: v })} onBlur={() => commitOpt('sec')} />
         <Switch label={t('generate.gen_opt.meal_label')} description={t('generate.gen_opt.meal_desc')} checked={opt.mealGap} onChange={(e) => setOpt({ mealGap: e.currentTarget.checked })} />
       </Group>
       <Group align="end">
@@ -204,7 +213,8 @@ function Generator({ P, input, list = [], onSaved, onGoVacant, onGoLoads }) {
       {saved && !run && (
         <Alert color="yellow" title={t('generate.gen_run.paused_title')}>
           <Text size="sm">{pausedText(saved)}</Text>
-          <Group mt="xs"><Button size="xs" onClick={() => start(true)}>{t('generate.gen_run.resume')}</Button><Button size="xs" variant="default" onClick={() => { setSaved(null); dropPartial(pkey); }}>{t('generate.gen_run.discard')}</Button></Group>
+          {pausedState !== 'same' && <Text size="sm" c="red" data-testid="paused-stale">{t(`generate.gen_cand.stale_paused_${pausedState}`)}</Text>}
+          <Group mt="xs"><Button size="xs" disabled={pausedState === 'changed'} onClick={() => start(true)}>{t('generate.gen_run.resume')}</Button><Button size="xs" variant="default" onClick={() => { setSaved(null); dropPartial(pkey); }}>{t('generate.gen_run.discard')}</Button></Group>
         </Alert>
       )}
       {!input.classrooms.length && <Text size="sm" c="dimmed">{t('generate.gen_warn.no_class')}</Text>}
@@ -227,10 +237,17 @@ function Generator({ P, input, list = [], onSaved, onGoVacant, onGoLoads }) {
           {cand.unplaced?.length > 0 && <Text size="sm" c="red">{t('generate.gen_cand.unplaced', countV(cand.unplaced.length))}</Text>}
           {fixAtUnplaced && fixButtons(msg)}
           {genNoteTexts(cand).map((s) => <Text key={s} size="sm" c="yellow.8">{s}</Text>)}
+          {resState !== 'same' && <Alert color={resState === 'changed' ? 'red' : 'yellow'} data-testid="res-stale">{t(`generate.gen_cand.stale_${resState}`)}</Alert>}
           {res.skipped > 0 && <Text size="sm" c="yellow.8">{t('generate.gen_cand.skipped', countV(res.skipped))}</Text>}
+          {res.skippedLines?.length > 0 && (
+            <>
+              <Button variant="subtle" size="compact-xs" w="fit-content" data-testid="skipped-toggle" onClick={() => setSkipOpen(!skipOpen)}>{t(skipOpen ? 'generate.gen_cand.skipped_close' : 'generate.gen_cand.skipped_open')}</Button>
+              <Collapse in={skipOpen}><Stack gap={2} data-testid="skipped-box">{skippedLineTexts(res.skippedLines, input).map((s, i) => <Text key={i} size="xs" c="dimmed">{s}</Text>)}</Stack></Collapse>
+            </>
+          )}
           <Group align="end">
             <TextInput label={t('generate.gen_save.name_label')} placeholder={autoName} value={name} onChange={(e) => setName(e.currentTarget.value)} />
-            <Button onClick={save} loading={saving}>{t('generate.gen_save.save')}</Button>
+            <Button onClick={save} loading={saving} disabled={resState === 'changed'}>{t('generate.gen_save.save')}</Button>
           </Group>
           <ResultView input={input} cells={cand.cells} />
         </Stack>
@@ -299,7 +316,7 @@ function Drafts({ P, input, list, tid, setTid, reload }) {
                 <Button color="green" disabled={!date.trim()} onClick={act(async () => {
                   if (!(await ask(confirmAsk(tt, date, endDate), { yes: t('generate.drafts_confirm.confirm') }))) return;
                   const r = await api('POST', `${P}/timetables/${tid}/confirm`, endDate ? { starts_on: date, ends_on: endDate } : { starts_on: date });
-                  setMsg({ color: r.notes?.length ? 'yellow' : 'green', text: `${t('generate.drafts_confirm.confirmed')}${r.notes?.length ? ` ${r.notes.map((n) => n.detail).join(' · ')}` : ''}` });
+                  setMsg({ color: r.notes?.length ? 'yellow' : 'green', text: `${t('generate.drafts_confirm.confirmed')}${r.notes?.length ? ` ${r.notes.map((n) => n.detail || n.label).filter(Boolean).join(' · ')}` : ''}` });
                   reload(); load();
                 })}>{t('generate.drafts_confirm.confirm')}</Button>
               </>
