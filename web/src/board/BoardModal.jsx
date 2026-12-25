@@ -224,8 +224,12 @@ function Detail({ id, onBack, onOpen }) {
         <Stack gap="xs" data-testid="board-edit">
           <TextInput label={t('board.write.title')} value={edit.title} onChange={(e) => { const v = e.currentTarget.value; setEdit((x) => ({ ...x, title: v })); }} maxLength={200} />
           <Textarea label={t('board.write.body')} value={edit.body} onChange={(e) => { const v = e.currentTarget.value; setEdit((x) => ({ ...x, body: v })); }} autosize minRows={3} />
+          {post.narrowTo?.length > 0 && (
+            <Select label={t('board.detail.edit_visibility')} description={t('board.detail.edit_visibility_hint')} value={edit.vis} onChange={(v) => v && setEdit((x) => ({ ...x, vis: v }))} allowDeselect={false} w={260} data-testid="board-edit-vis"
+              data={[post.visibility, ...post.narrowTo].map((v) => ({ value: v, label: visName(v) }))} />
+          )}
           <Group>
-            <Button loading={busy} disabled={!edit.title.trim()} onClick={() => run('PATCH', `/board/posts/${id}`, { title: edit.title.trim(), body: edit.body })}>{t('board.detail.edit_save')}</Button>
+            <Button loading={busy} disabled={!edit.title.trim()} onClick={() => run('PATCH', `/board/posts/${id}`, { title: edit.title.trim(), body: edit.body, ...(edit.vis !== post.visibility ? { visibility: edit.vis } : {}) })}>{t('board.detail.edit_save')}</Button>
             <Button variant="default" disabled={busy} onClick={() => setEdit(null)}>{t('board.detail.edit_cancel')}</Button>
           </Group>
         </Stack>
@@ -236,7 +240,7 @@ function Detail({ id, onBack, onOpen }) {
           <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>{post.body}</Text>
           {(post.canEdit || post.canTakeDown) && (
             <Group gap="xs" data-testid="board-post-actions">
-              {post.canEdit && <Button size="xs" variant="default" disabled={busy} onClick={() => setEdit({ title: post.title, body: post.body })}>{t('board.detail.edit')}</Button>}
+              {post.canEdit && <Button size="xs" variant="default" disabled={busy} onClick={() => setEdit({ title: post.title, body: post.body, vis: post.visibility })}>{t('board.detail.edit')}</Button>}
               {post.canTakeDown && <Button size="xs" variant="default" color="red" disabled={busy} onClick={takeDownPost} data-testid="board-take-down">{t('board.detail.take_down')}</Button>}
             </Group>
           )}

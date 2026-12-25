@@ -49,7 +49,10 @@ export default function RosterExcel({ base, onDone }) {
     const out = await api('POST', `${base}/excel/apply${rm ? '?remove=all' : ''}`, file);
     setBatch(out.batchId); setPv(null); setFile(null); setStamp((n) => n + 1);
     const lines = [t('roster.excel_ui.applied', { 더함: out.added, 바뀜: out.changed, 뺌: out.removed })]; // 문구-예외: 문구 변수 이름
-    if (out.failed?.length) lines.push(t('roster.excel_ui.failed', { 수: out.failed.length })); // 문구-예외: 문구 변수 이름
+    if (out.failed?.length) {
+      lines.push(t('roster.excel_ui.failed', { 수: out.failed.length })); // 문구-예외: 문구 변수 이름
+      for (const f of out.failed) lines.push(errText({ name: sheetTitle(f), line: f.line, msg: f.msg })); // 어느 줄·왜를 한 줄씩(T-1781)
+    }
     const done = (out.links || []).filter((x) => x.done);
     const linked = done.filter((x) => !x.requested).length;
     const requested = done.length - linked;
@@ -67,7 +70,7 @@ export default function RosterExcel({ base, onDone }) {
     setNote([t('roster.excel_ui.undone', { 수: out.undone }), out.skipped.length ? t('roster.excel_ui.undo_skipped', { 수: out.skipped.length }) : '', out.notice].filter(Boolean)); // 문구-예외: 문구 변수 이름
     await onDone?.();
   });
-  const close = () => { setGoSetup(false); setOpen(false); setPv(null); setFile(null); setErr(''); setNote([]); };
+  const close = () => { if (busy) return; setGoSetup(false); setOpen(false); setPv(null); setFile(null); setErr(''); setNote([]); };
   const count = (s) => { const 시트 = sheetTitle(s); return t('roster.excel_ui.sheet_count', { 시트, 더함: s.add.length, 바뀜: s.change.length, 뺌: s.remove.length, 같음: s.same, 못읽음: s.errors.length }); }; // 문구-예외: 문구 변수 이름
   const errors = pv ? pv.sheets.flatMap((s) => s.errors.map((e) => ({ ...e, name: sheetTitle(s) }))) : [];
   const checks = pv ? pv.links.filter((l) => l.group === 'check') : [];
@@ -85,7 +88,7 @@ export default function RosterExcel({ base, onDone }) {
           <Text size="sm">{t('roster.excel_ui.intro')}</Text>
           {err && <Alert color={goSetup ? 'yellow' : 'red'} data-testid="roster-excel-err">{err}</Alert>}
           {goSetup && <Alert color="yellow" data-testid="roster-excel-go-setup"><Text size="sm">{t('school.whole_up.go_setup')}</Text><Anchor href="#/school/setup" size="sm" onClick={close}>{t('school.whole_up.go_link')}</Anchor></Alert>}
-          {note.length > 0 && <Alert color="green">{note.map((n) => <Text key={n} size="sm">{n}</Text>)}</Alert>}
+          {note.length > 0 && <Alert color="green">{note.map((n, i) => <Text key={i} size="sm">{n}</Text>)}</Alert>}
           <Group>
             <Button variant="default" onClick={download} loading={busy} data-testid="roster-excel-download">{t('roster.excel_ui.download')}</Button>
             <FileButton resetRef={upReset} onChange={(f) => { pick(f); upReset.current?.(); }} accept=".xlsx">{(p) => <Button variant="default" {...p} loading={busy} data-testid="roster-excel-upload">{t('roster.excel_ui.upload')}</Button>}</FileButton>
@@ -116,7 +119,7 @@ export default function RosterExcel({ base, onDone }) {
               {removeN > 0 && <Checkbox checked={rm} onChange={(e) => setRm(e.currentTarget.checked)} label={removeText()} />}
               <Group>
                 <Button color="green" disabled={!todo} onClick={apply} loading={busy} data-testid="roster-excel-apply">{t('roster.excel_ui.apply')}</Button>
-                <Button variant="default" onClick={close}>{t('roster.excel_ui.close')}</Button>
+                <Button variant="default" disabled={busy} onClick={close}>{t('roster.excel_ui.close')}</Button>
               </Group>
             </Stack>
           )}
