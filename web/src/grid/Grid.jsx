@@ -254,7 +254,7 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
   const run = async (fn) => { setError(''); try { await fn(); } catch (e) { setError(e.message); } };
   const confirmTt = () => run(async () => {
     const tt = d.timetable;
-    if (!(await ask(confirmText(tt.name, date, d.violations.length, emptyCount(d.classrooms, d.periods, d.cells, DAYS), outsideCells(d.classrooms, d.periods, d.cells).length), { yes: t('grid.confirm.yes') }))) return;
+    if (!(await ask(confirmText(tt.name, date, d.violations.length, emptyCount(d.classrooms, d.periods, d.cells, DAYS), outsideCells(d.classrooms, d.periods, d.cells).length, endDate), { yes: t('grid.confirm.yes') }))) return;
     const r = await api('POST', `${P}/timetables/${tid}/confirm`, endDate ? { starts_on: date, ends_on: endDate } : { starts_on: date });
     setMsg(r.notes?.length ? { head: t('grid.confirm.done'), list: r.notes } : null);
     await load(); onChanged();

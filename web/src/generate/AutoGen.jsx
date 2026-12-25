@@ -50,7 +50,7 @@ const draftUntil = (x) => (x.ends_on ? t('generate.drafts.item_until', { 날짜:
 const draftFrom = (x) => (x.starts_on ? ` · ${t('generate.drafts.item_from', { 날짜: dayOf(x.starts_on) })}${draftUntil(x)}` : ''); // 문구-예외: 문구 변수 이름
 const statusOf = (x) => valueName('timetable.status', x.status);
 const draftLabel = (x) => t('generate.drafts.item', { 이름: x.name, 상태: statusOf(x), 시작: draftFrom(x) }); // 문구-예외: 문구 변수 이름
-const confirmAsk = (tt, date) => t('generate.drafts_confirm.confirm_ask', { 이름: tt.name, 날짜: date }); // 문구-예외: 문구 변수 이름
+const confirmAsk = (tt, date, endsOn = '') => t(endsOn ? 'generate.drafts_confirm.confirm_ask_until' : 'generate.drafts_confirm.confirm_ask', { 이름: tt.name, 날짜: date, 끝날: endsOn }); // 문구-예외: 문구 변수 이름
 const deleteLead = (tt) => `${t('generate.drafts_edit.delete_lead', { 상태: statusOf(tt) })}${tt.status === STATUS.CONFIRMED ? ` ${t('generate.drafts_edit.delete_lead_confirmed')}` : ''}`; // 문구-예외: 문구 변수 이름
 const classOption = (c) => t('generate.mode.class_option', { 학년: c.grade, 반: c.class_no }); // 문구-예외: 문구 변수 이름
 const BG = { green: 'var(--mantine-color-green-1)', yellow: 'var(--mantine-color-yellow-1)', red: 'var(--mantine-color-red-1)', orange: 'var(--mantine-color-orange-1)' };
@@ -287,7 +287,7 @@ function Drafts({ P, input, list, tid, setTid, reload }) {
                 <TextInput type="date" label={t('generate.drafts_confirm.start_label')} value={date} onChange={(e) => setDate(e.currentTarget.value)} />
                 <TextInput type="date" label={t('generate.drafts_confirm.end_label')} value={endDate} onChange={(e) => setEndDate(e.currentTarget.value)} />
                 <Button color="green" disabled={!date.trim()} onClick={act(async () => {
-                  if (!(await ask(confirmAsk(tt, date), { yes: t('generate.drafts_confirm.confirm') }))) return;
+                  if (!(await ask(confirmAsk(tt, date, endDate), { yes: t('generate.drafts_confirm.confirm') }))) return;
                   const r = await api('POST', `${P}/timetables/${tid}/confirm`, endDate ? { starts_on: date, ends_on: endDate } : { starts_on: date });
                   setMsg({ color: r.notes?.length ? 'yellow' : 'green', text: `${t('generate.drafts_confirm.confirmed')}${r.notes?.length ? ` ${r.notes.map((n) => n.detail).join(' · ')}` : ''}` });
                   reload(); load();
