@@ -15,7 +15,7 @@ const LIMIT_LABELS = liveText(() => ({
 }));
 const ROLE_KEYS = [ROLE.ORG_ADMIN, ROLE.STAFF, ROLE.VIEWER];
 const LEVEL = liveText(() => [{ value: 'warn', label: t('settings.org_level.warn') }, { value: 'exclude', label: t('settings.org_level.exclude') }]);
-const MONTH_RE = /^\s*(\d{1,2})\s*월?\s*$/; // 숫자만 · 숫자 뒤 월 글자(U+C6D4) 둘 다 읽는다
+const MONTH_RE = new RegExp(`^\\s*(\\d{1,2})\\s*${String.fromCharCode(0xC6D4)}?\\s*$`); // 숫자만 · 숫자 뒤 월 글자 둘 다 읽는다
 const WORD_SELECT_OVER = 4; // 낱말 선택지가 이보다 많으면 고르기 단추 묶음 대신 목록(폰 폭에서 안 넘치게)
 
 // 기관 설정(기관관리자) — 학교마다 다른 값. 막지 않고, 서버가 돌려주는 경고만 노랗게 보여 준다.
