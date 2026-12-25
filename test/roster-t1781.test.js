@@ -133,3 +133,41 @@ test('초대 코드: 퇴직·전출 줄엔 안 낸다(단건 409 · 일괄은 sk
   assert.deepEqual(bulk.json.skipped.map((x) => x.lineId), [gone]);
   assert.ok(bulk.json.skipped[0].text);
 });
+
+test('T-1790 전출 승인 → 받는 학교 대기 건 닫힘 · 거절이면 대기 건 그대로', { skip: !HAS_DB && 'DB 없음 — 건너뜀' }, async (t) => {
+  const f = await boot(t);
+  const A = await f.mkOrg('가학교');
+  const B = await f.mkOrg('나학교');
+  const a = await f.admin(A);
+  const b = await f.admin(B);
+  const go = async (nm, other) => {
+    const L = await f.line(A, nm);
+    const L2 = other ? await f.line(A, nm) : null; // 대기 건과 다른 줄을 골라 요청
+    const dup = await f.user(nm);
+    const busy = await f.user(nm);
+    await f.line(B, nm, null, busy.id);
+    await f.pending(A, L, dup.id);
+    const r = await a.call('POST', `/api/orgs/${A}/roster/approvals/${dup.id}/use-other`, { userId: busy.id, ...(L2 ? { membershipId: L2 } : {}) });
+    assert.equal(r.status, 202, JSON.stringify(r.json));
+    return { dup, id: r.json.requestId };
+  };
+  const one = await go(`승${f.tag}`, false);
+  assert.equal((await b.call('POST', `/api/orgs/${B}/transfers/${one.id}/approve`)).status, 200);
+  assert.notEqual((await f.open(one.dup.id, A)).resolved_at, null, '승인되면 대기 건이 닫힌다');
+  const two = await go(`딴${f.tag}`, true);
+  assert.equal((await b.call('POST', `/api/orgs/${B}/transfers/${two.id}/approve`)).status, 200);
+  assert.notEqual((await f.open(two.dup.id, A)).resolved_at, null, '다른 줄을 골랐어도 닫힌다');
+  const three = await go(`거${f.tag}`, false);
+  assert.equal((await b.call('POST', `/api/orgs/${B}/transfers/${three.id}/reject`)).status, 200);
+  assert.equal((await f.open(three.dup.id, A)).resolved_at, null, '거절이면 대기 건은 그대로');
+  assert.equal((await a.call('GET', `/api/orgs/${A}/roster/approvals`)).json.length, 1);
+});
+
+test('T-1790 명단 이름 길이 상한은 NAME_MAX', { skip: !HAS_DB && 'DB 없음 — 건너뜀' }, async (t) => {
+  const { NAME_MAX } = await import('../server/export/import.js');
+  const f = await boot(t);
+  const A = await f.mkOrg('가학교');
+  const a = await f.admin(A);
+  assert.equal((await a.call('POST', `/api/orgs/${A}/roster`, { name: '가'.repeat(NAME_MAX + 1) })).status, 400);
+  assert.equal((await a.call('POST', `/api/orgs/${A}/roster`, { name: '가'.repeat(NAME_MAX) })).status, 201);
+});

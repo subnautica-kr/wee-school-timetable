@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { requireOrgAction } from '../guard.js';
 import { fail } from '../fail.js';
 import { t, 값이름 } from '../../shared/text/index.js';
-import { MEMBER_STATUS, MEMBER_STATUS_LOGIN, ROLE, DORMANT_REASON, TRANSFER_STATUS } from '../../shared/codes.js';
+import { MEMBER_STATUS, MEMBER_STATUS_LOGIN, ROLE, DORMANT_REASON, TRANSFER_STATUS, UNLINKED_REASON } from '../../shared/codes.js';
 import { moveOut } from '../accounts.js';
 import { linkAccount, unlinkAccount, withTx } from '../link.js';
 import { audit } from '../audit.js';
@@ -95,6 +95,11 @@ export async function approveTransfer(c, { id, orgId, byUserId = null, auto = fa
   const l = await linkAccount(c, { membershipId: ln.id, userId: rq.user_id, byUserId, concurrent: false });
   if (l.error) return { ...l, status: 409 };
   await c.query(`UPDATE transfer_request SET status = $2, decided_at = now(), decided_by = $3 WHERE id = $1`, [rq.id, TRANSFER_STATUS.APPROVED, byUserId]);
+  // 받는 학교에 이 줄(또는 이 계정)로 걸려 있던 가입 승인 대기 건은 이제 닫는다(T-1790) — 「다른 계정 쓰기」로 요청만 보낸 때 남겨 둔 건.
+  // 거절·만료 때는 손대지 않는다 — 그 건으로 다시 승인·거절한다(T-1781).
+  await c.query(
+    `UPDATE unlinked_account SET resolved_at = now() WHERE org_id = $1 AND reason = $2 AND resolved_at IS NULL AND (membership_id = $3 OR user_id = $4)`,
+    [rq.to_org, UNLINKED_REASON.PENDING_APPROVAL, rq.to_membership_id, rq.user_id]);
   const fromName = await orgName(c, rq.from_org);
   const toName = await orgName(c, rq.to_org);
   const 이름 = from[0].name ?? '';

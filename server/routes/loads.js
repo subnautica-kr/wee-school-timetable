@@ -188,6 +188,7 @@ const overText = (read, cut) => t('school.load_upload.over_max', { 읽음: read,
 // rec: 되돌리기 기록 거리를 모으는 배열(탭 반영 길 · T-1378w) — { id, col|null, old, now } · 없으면 기록하지 않는다
 // opts.fillVacant: 선생님을 단 줄을 넣을 때 같은 학기·반·교과의 「선생님 빈 줄」이 있으면 새 줄 대신 그 줄을 채운다(담임 과목 길 · T-1782 — 담임 없이 넣었다가 담임을 정해 다시 넣으면 두 벌이 되던 것)
 export async function writeRows(db, orgId, termId, rows, rec = null, opts = {}) {
+  await lockTerm(db, termId); // 낱줄 넣기·고치기와 같은 학기 잠금 — 「같은 줄 있나 보고 넣기」가 동시에 두 번 통과하지 않게(T-1790 · 부르는 쪽이 거래 안)
   const okCls = new Set((await db.query(`SELECT id FROM classroom WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL`, [orgId, termId])).rows.map((x) => Number(x.id)));
   let created = 0; let updated = 0; let skipped = 0; let filled = 0;
   const skippedRows = []; // 못 넣은 줄의 줄 번호·이유(개수만 알려 주지 않는다 · T-1411w)

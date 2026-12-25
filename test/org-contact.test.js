@@ -153,7 +153,7 @@ test('연락처 칸: 기관 관리자가 적고 고친다 · 100자 넘으면 40
   assert.equal((await f.pool.query(`SELECT config->>'contactNudgeSeen' AS s FROM org WHERE id = $1`, [A])).rows[0].s, null);
 });
 
-test('연락처 적기 권유: 첫 초대 코드 발급에서 한 번 · 승인 탭은 이미 보였으면 안 뜸 · 연락처가 있으면 안 뜸 · 학교마다 따로', { skip: !HAS_DB && 'DB 없음 — 건너뜀' }, async (t) => {
+test('연락처 적기 권유: 첫 초대 코드 발급에서 뜸 · 「나중에」나 저장 성공 뒤엔 안 뜸 · 닫기 전엔 또 뜸 · 연락처가 있으면 안 뜸 · 학교마다 따로', { skip: !HAS_DB && 'DB 없음 — 건너뜀' }, async (t) => {
   const f = await boot(t);
   const A = await f.mkOrg('가');
   const B = await f.mkOrg('나', { contact: '내선 1' });
@@ -163,18 +163,22 @@ test('연락처 적기 권유: 첫 초대 코드 발급에서 한 번 · 승인 
   const one = await a.call('POST', `/api/orgs/${A}/roster/${l1}/invite`);
   assert.equal(one.status, 201);
   assert.equal(one.json.nudge, true, '첫 코드 · 연락처 빔 · 처음');
+  // 그렸다고 「보였다」가 적히지 않는다 — 닫기 전 새로고침이면 승인 탭에 또 뜬다(T-1790)
+  assert.equal((await a.call('POST', `/api/orgs/${A}/roster/contact-nudge`)).json.show, true, '아직 안 닫았으면 또 뜬다');
+  assert.equal((await a.call('POST', `/api/orgs/${A}/roster/contact-nudge/seen`)).status, 200);
   const two = await a.call('POST', `/api/orgs/${A}/roster/${l2}/invite`);
-  assert.equal(two.json.nudge, false, '두 번째 코드엔 안 뜬다');
-  assert.equal((await a.call('POST', `/api/orgs/${A}/roster/contact-nudge`)).json.show, false, '이미 보였으면 승인 탭에도 안 뜬다');
+  assert.equal(two.json.nudge, false, '「나중에」 뒤 두 번째 코드엔 안 뜬다');
+  assert.equal((await a.call('POST', `/api/orgs/${A}/roster/contact-nudge`)).json.show, false, '「나중에」 뒤엔 승인 탭에도 안 뜬다');
   assert.equal((await b.call('POST', `/api/orgs/${B}/roster/${lb}/invite`)).json.nudge, false, '연락처가 있으면 안 뜬다');
   assert.equal((await b.call('POST', `/api/orgs/${B}/roster/contact-nudge`)).json.show, false);
-  // 승인 탭 쪽이 먼저면 거기서 한 번 · 그 뒤 첫 코드 발급엔 안 뜬다
+  // 승인 탭 쪽에서 권유 → 저장 성공(명단 길) → 연락처가 적히고 다시 안 뜬다
   assert.equal((await d.call('POST', `/api/orgs/${D}/roster/contact-nudge`)).json.show, true);
+  assert.equal((await d.call('PUT', `/api/orgs/${D}/roster/contact`, { contact: '   ' })).status, 400, '빈 칸은 안 받는다');
+  assert.equal((await d.call('PUT', `/api/orgs/${D}/roster/contact`, { contact: 'x'.repeat(101) })).status, 400);
+  assert.equal((await d.call('POST', `/api/orgs/${D}/roster/contact-nudge`)).json.show, true, '저장 실패면 또 뜬다');
+  const sv = await d.call('PUT', `/api/orgs/${D}/roster/contact`, { contact: '  055-2  ' });
+  assert.equal(sv.status, 200);
+  assert.equal((await d.call('GET', `/api/orgs/${D}/org/config`)).json.contact, '055-2');
   assert.equal((await d.call('POST', `/api/orgs/${D}/roster/contact-nudge`)).json.show, false);
   assert.equal((await d.call('POST', `/api/orgs/${D}/roster/${ld}/invite`)).json.nudge, false);
-  // 동시에 둘이 불러도 한 쪽만 true
-  const E = await f.mkOrg('마');
-  const e = await f.admin(E);
-  const both = await Promise.all([e.call('POST', `/api/orgs/${E}/roster/contact-nudge`), e.call('POST', `/api/orgs/${E}/roster/contact-nudge`)]);
-  assert.equal(both.filter((x) => x.json.show).length, 1);
 });
