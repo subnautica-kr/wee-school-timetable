@@ -6,12 +6,13 @@ import { t, 값이름 as valueName } from '../../../shared/text/index.js'; // �
 import { pickerRows } from '../admin/teacherSettingsView.js';
 import { PIN_KIND, actionsFor, buildBody, cellExists, cellLook, cellKey, countsOf, gridShape, pinMap, planHead, toggleCell } from './pinGrid.js';
 
-// 읽기 전용 목록 하나를 불러온다(null = 아직)
+// 읽기 전용 목록 하나를 불러온다(null = 아직). 실패하면 앞 값을 그대로 두고 오류 글을 셋째로 돌려준다(빈 목록으로 삼키지 않는다)
 function useList(path) {
   const [data, setData] = useState(null);
+  const [error, setError] = useState('');
   const [n, setN] = useState(0);
-  useEffect(() => { let live = true; api('GET', path).then((r) => { if (live) setData(r); }).catch(() => { if (live) setData([]); }); return () => { live = false; }; }, [path, n]);
-  return [data, () => setN((x) => x + 1)];
+  useEffect(() => { let live = true; api('GET', path).then((r) => { if (live) { setData(r); setError(''); } }).catch((e) => { if (live) setError(e?.message || String(e)); }); return () => { live = false; }; }, [path, n]);
+  return [data, () => setN((x) => x + 1), error];
 }
 
 // 고정·금지 격자 — 대상을 고르고, 칸을 눌러 모았다가, 고정·금지·풀기 중 하나를 한 번에 보낸다.
@@ -19,12 +20,12 @@ function useList(path) {
 export default function PinGrid({ P, kind, onChanged }) {
   const org = useOrgConfig(P);
   const DAYS = org.weekdays;
-  const [periodCfg] = useList(`${P}/school/periods`);
-  const [people] = useList(`${P}/specialists`);
-  const [classes] = useList(`${P}/classrooms`);
-  const [rooms] = useList(`${P}/special-rooms`);
-  const [subjects] = useList(`${P}/subjects`);
-  const [pins, reloadPins] = useList(`${P}/pins?target_kind=${encodeURIComponent(kind)}`);
+  const [periodCfg, , periodErr] = useList(`${P}/school/periods`);
+  const [people, , peopleErr] = useList(`${P}/specialists`);
+  const [classes, , classesErr] = useList(`${P}/classrooms`);
+  const [rooms, , roomsErr] = useList(`${P}/special-rooms`);
+  const [subjects, , subjectsErr] = useList(`${P}/subjects`);
+  const [pins, reloadPins, pinsErr] = useList(`${P}/pins?target_kind=${encodeURIComponent(kind)}`);
   const [target, setTarget] = useState(null);
   const [action, setAction] = useState(PIN_KIND.BAN);
   const [subject, setSubject] = useState(null);
@@ -71,12 +72,16 @@ export default function PinGrid({ P, kind, onChanged }) {
     setBusy(true); setErr('');
     try { const u = await api('POST', `${P}/school-setup/undo`, { batchId: res.batchId }); setRes(null); setMsg([t('school.pin.grid_undone'), u?.notice].filter(Boolean).join(' ')); reloadPins(); onChanged?.(); } catch (e) { setErr(e.message); } finally { setBusy(false); }
   };
+  const loadErr = [periodErr, peopleErr, classesErr, roomsErr, subjectsErr, pinsErr].find(Boolean) || '';
+  const targetList = kind === PIN_KIND.CLASS ? classes : kind === PIN_KIND.TEACHER ? people : rooms;
+  const noTarget = targetList != null && targets.length === 0 && !(kind === PIN_KIND.TEACHER && pickHidden > 0);
   const counts = res ? countsOf(res) : null;
   const actions = actionsFor(kind).map((k) => ({ value: k, label: k === PIN_KIND.RELEASE ? t('school.pin.grid_release') : valueName('pin.kind', k) }));
 
   return (
     <Stack gap="xs" data-testid="pin-grid">
       <Text size="xs" c="dimmed">{t('school.pin.grid_hint')}</Text>
+      {loadErr && <Alert color="red" data-testid="pin-load-error">{t('school.pin.grid_load_failed', { 사유: loadErr })}</Alert>}
       {actions.some((a) => a.value === PIN_KIND.AVOID) && <Text size="xs" c="dimmed" data-testid="pin-avoid-hint">{t('school.pin.grid_avoid_hint')}</Text>}
       <Group align="end" gap="xs">
         <Select placeholder={valueName('pin.target_kind', kind)} data={targets} value={target} onChange={pickTarget} searchable w={150} />
@@ -85,7 +90,7 @@ export default function PinGrid({ P, kind, onChanged }) {
         <SegmentedControl size="xs" style={{ maxWidth: '100%' }} value={action} onChange={setAction} data={actions} />
         {action === PIN_KIND.FIX && kind === PIN_KIND.CLASS && <Select placeholder={t('school.pin.subject_ph')} description={t('school.pin.subject_hint')} clearable data={(subjects || []).map((x) => ({ value: String(x.id), label: x.name }))} value={subject} onChange={setSubject} w={140} />}
       </Group>
-      {!target ? <Text size="sm" c="dimmed">{t('school.pin.grid_pick_target')}</Text> : (
+      {!target ? <Text size="sm" c="dimmed" data-testid={noTarget ? 'pin-no-target' : undefined}>{noTarget ? t(kind === PIN_KIND.CLASS ? 'school.pin.grid_no_target_class' : kind === PIN_KIND.TEACHER ? 'school.pin.grid_no_target_teacher' : 'school.pin.grid_no_target_room') : t('school.pin.grid_pick_target')}</Text> : (
         <div style={{ overflowX: 'auto', maxWidth: '100%' }} data-testid="pin-grid-scroll">
           <table style={{ borderCollapse: 'collapse' }}>
             <thead>
@@ -129,6 +134,7 @@ export default function PinGrid({ P, kind, onChanged }) {
         <Alert color={res.rejected?.length ? 'yellow' : 'green'} data-testid="pin-result">
           <Text size="sm">{t('school.pin.grid_result', counts)}</Text>
           {(res.rejected || []).slice(0, 5).map((x, i) => <Text key={i} size="xs">{t('school.pin.grid_rejected_line', { 요일: DAYS[x.weekday - 1] ?? x.weekday, 교시: x.period, 사유: x.reason })}</Text>)}
+          {(res.rejected || []).length > 5 && <Text size="xs">{t('school.pin.grid_rejected_more', { 개수: res.rejected.length - 5 })}</Text>}
           {res.batchId && <Button variant="subtle" size="compact-xs" disabled={busy} onClick={undo}>{t('school.pin.grid_undo')}</Button>}
         </Alert>
       )}
