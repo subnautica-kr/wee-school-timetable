@@ -14,3 +14,12 @@ test('문구: 문제 없으면 개수 없이, 있으면 개수를 보여 준다'
   const t = confirmText('A', '2026-03-02', 2, 5);
   assert.ok(t.includes('겹침·알림 2곳') && t.includes('빈칸 5칸'));
 });
+
+test('빈칸 세기(T-1745 ⑥): 요일 밖 칸·지운 반의 칸은 채운 칸으로 안 센다', () => {
+  const cls = [{ id: 1, grade: 1 }];
+  const periods = { grades: { 1: { periods: 4 } } };
+  const total = 4 * 5;
+  assert.equal(emptyCount(cls, periods, [{ subject_id: 1, classroom_id: 1, weekday: 1, period: 1 }]), total - 1);
+  assert.equal(emptyCount(cls, periods, [{ subject_id: 1, classroom_id: 1, weekday: 6, period: 1 }]), total, '6요일 칸(요일 5)');
+  assert.equal(emptyCount(cls, periods, [{ subject_id: 1, classroom_id: 99, weekday: 1, period: 1 }]), total, '지운 반의 칸');
+});

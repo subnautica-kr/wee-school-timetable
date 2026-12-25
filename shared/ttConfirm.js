@@ -12,7 +12,8 @@ export function emptyCount(classrooms, periods, cells, weekdays = 5) {
     if (c.id != null) pOf.set(String(c.id), c.grade);
   }
   // 반 id 를 아는 칸은 그날 교시 수 안의 칸만 센다(교시 수 밖 칸은 따로 알린다)
-  const inside = cells.filter((c) => c.subject_id && !(pOf.has(String(c.classroom_id)) && c.period > periodsOn(periods, pOf.get(String(c.classroom_id)), c.weekday)));
+  // 요일 밖 칸 · 반 목록에 없는 반(지운 반)의 칸도 채운 칸으로 안 센다
+  const inside = cells.filter((c) => c.subject_id && !(c.weekday != null && !(c.weekday >= 1 && c.weekday <= ws)) && !(c.classroom_id != null && !pOf.has(String(c.classroom_id))) && !(pOf.has(String(c.classroom_id)) && c.period > periodsOn(periods, pOf.get(String(c.classroom_id)), c.weekday)));
   return Math.max(0, total - inside.length);
 }
 export function confirmText(name, date, violations, empty, outside = 0, endsOn = '') {
