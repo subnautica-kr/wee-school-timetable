@@ -124,7 +124,7 @@ export function timetablesRouter(pool) {
 
   r.get('/timetables', view, async (req, res, next) => {
     try {
-      const { rows } = await pool.query(`SELECT id, name, status, starts_on, created_at FROM timetable WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL AND ($3::boolean OR status = $4) ORDER BY id DESC`, [req.orgId, await scopeTermId(pool, req), ...draftParams(req)]);
+      const { rows } = await pool.query(`SELECT id, name, status, starts_on, ends_on, created_at FROM timetable WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL AND ($3::boolean OR status = $4) ORDER BY id DESC`, [req.orgId, await scopeTermId(pool, req), ...draftParams(req)]);
       res.json(rows);
     } catch (e) { next(e); }
   });

@@ -44,7 +44,7 @@ export function exportRouter(pool) {
   // 내려받을 시간표 고르기 — 확정본(적용 시작일 순) 먼저, 시안은 그 뒤
   r.get('/export/targets', view, guard(async (req, res) => {
     const { rows } = await pool.query(
-      `SELECT id, name, status, starts_on FROM timetable WHERE org_id = $1 AND deleted_at IS NULL AND ($2::boolean OR status = $3)
+      `SELECT id, name, status, starts_on, ends_on FROM timetable WHERE org_id = $1 AND deleted_at IS NULL AND ($2::boolean OR status = $3)
         ORDER BY (status = '${TIMETABLE_STATUS.CONFIRMED}') DESC, starts_on DESC NULLS LAST, id DESC`, [req.orgId, ...draftParams(req)]);
     res.json(rows);
   }));

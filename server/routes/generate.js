@@ -280,17 +280,21 @@ export function generateRouter(pool) {
     try {
       const tt = await getTt(req);
       if (!tt) return notFound(res);
-      const p = z.object({ starts_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isRealDate) }).safeParse(req.body);
+      // 끝나는 날(선택 · R149): 그날까지 적용 · 안 보내거나 null 이면 끝 없음(전에 적힌 값도 지운다)
+      const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isRealDate);
+      const p = z.object({ starts_on: day, ends_on: day.nullish() }).safeParse(req.body);
       if (!p.success) return bad(res);
+      const endsOn = p.data.ends_on ?? null;
+      if (endsOn && endsOn < p.data.starts_on) return fail(res, 400, 'generate.err.ends_before_start');
       const { rows } = await pool.query(
-        `UPDATE timetable SET status = '${TIMETABLE_STATUS.CONFIRMED}', starts_on = $3, confirmed_at = now() WHERE id = $1 AND org_id = $2 RETURNING id, name, status, starts_on`,
-        [tt.id, req.orgId, p.data.starts_on],
+        `UPDATE timetable SET status = '${TIMETABLE_STATUS.CONFIRMED}', starts_on = $3, ends_on = $4, confirmed_at = now() WHERE id = $1 AND org_id = $2 RETURNING id, name, status, starts_on, ends_on`,
+        [tt.id, req.orgId, p.data.starts_on, endsOn],
       );
       const same = (await pool.query(
         `SELECT id, name FROM timetable WHERE org_id = $1 AND term_id = $2 AND status = '${TIMETABLE_STATUS.CONFIRMED}' AND starts_on = $3 AND id <> $4 AND deleted_at IS NULL`,
         [req.orgId, tt.term_id, p.data.starts_on, tt.id],
       )).rows;
-      await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'timetable.confirm', table: 'timetable', rowId: tt.id, after: { name: rows[0].name, starts_on: p.data.starts_on } });
+      await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'timetable.confirm', table: 'timetable', rowId: tt.id, after: { name: rows[0].name, starts_on: p.data.starts_on, ...(endsOn && { ends_on: endsOn }) } });
       const notes = same.map((s) => ({ level: LEVEL.NOTE, color: 'yellow', detail: t('generate.warn.same_day_confirmed', { 이름: s.name }) }));
       res.json({ ...rows[0], notes });
     } catch (e) { next(e); }
