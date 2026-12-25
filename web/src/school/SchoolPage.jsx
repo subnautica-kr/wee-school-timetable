@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Badge, Button, Group, MultiSelect, NumberInput, Select, Stack, Switch, Table, Tabs, Text, TextInput } from '@mantine/core';
 import { api } from '../api.js';
 import { buildTimes, rowsOf } from './periodTimes.js';
 import { numOfText } from './numberText.js';
+import { makePeriodsSaver, gradePatch, timesPatch } from './periodsSave.js';
 import { hasSingles } from './gatherSwitch.js';
 import { onEnterDown } from './enterNext.js';
 import { GRADE_CEIL, periodsMax } from '../../../shared/periods.js';
@@ -257,7 +258,7 @@ function Basics({ P, admin, seed }) {
   const [term, reloadTerm] = useLoad(`${P}/term`);
   const [classes, reloadClasses] = useLoad(`${P}/classrooms`);
   const reloadC = () => { schoolStatusStore.refresh(P); return reloadClasses(); }; // 반 수가 바뀌면 한 줄 상태도 새로
-  const [cfg, reloadCfg] = useLoad(`${P}/school/periods`);
+  const [cfg, reloadCfg, cfgErr] = useLoad(`${P}/school/periods`);
   const [del, delBox] = useDelete();
   const [grade, setGrade] = useState(1);
   const [count, setCount] = useState(3);
@@ -273,13 +274,17 @@ function Basics({ P, admin, seed }) {
   const run = (fn) => async () => { setError(''); try { await fn(); } catch (e) { setError(e.message); } };
   const grades = cfg?.grades || {};
   const [saved, setSaved] = useState('');
-  const setG = (g, patch) => { setSaved(t('school.basics.saving')); return api('PUT', `${P}/school/periods`, { ...(cfg?.times ? { times: cfg.times } : {}), grades: { ...grades, [g]: { periods: 5, ...grades[g], ...patch } } }).then(() => { setSaved(t('school.basics.saved')); return reloadCfg(); }).catch((e) => { setSaved(''); throw e; }); };
-  const saveTimes = (times) => { setSaved(t('school.basics.saving')); return api('PUT', `${P}/school/periods`, { grades, times }).then(() => { setSaved(t('school.basics.saved')); return reloadCfg(); }).catch((e) => { setSaved(''); throw e; }); };
+  const saveP = useMemo(() => makePeriodsSaver(api, `${P}/school/periods`), [P]);
+  const doSave = (build) => { setSaved(t('school.basics.saving')); return saveP(build).then(() => { setSaved(t('school.basics.saved')); return reloadCfg(); }).catch((e) => { setSaved(''); throw e; }); };
+  const setG = (g, patch) => doSave(gradePatch(g, patch));
+  const saveTimes = (times) => doSave(timesPatch(times));
+  const locked = !admin || !cfg; // 교시 설정을 못 받았으면 칸을 잠근다(빈 표에 적어 기존 설정을 덮지 않게)
   const gradeList = Array.from({ length: Math.min(GRADE_CEIL, Math.max(6, ...Object.keys(grades).map(Number).filter(Number.isInteger), ...(classes || []).map((c) => c.grade))) }, (_, i) => i + 1); // 6학년까지는 늘 보이고, 학교에 더 있으면 그 학년까지
   const maxP = Math.max(1, ...Object.keys(grades).map((g) => periodsMax(cfg, g, 0)));
   return (
     <Stack>
       <Err e={error} />
+      <Err e={cfgErr} />
       {term && <Text size="sm" c="dimmed">{t('school.basics.term_line', { 년: term.year, 학기: term.semester, 달: org.semesterStarts.join('·') })}</Text>}
       <Semester P={P} admin={admin} term={term} classes={classes} onDone={() => { reloadTerm(); reloadC(); }} />
       <Text fw={600}>{t('school.basics.class_title')}</Text>
@@ -297,17 +302,17 @@ function Basics({ P, admin, seed }) {
         {gradeList.map((g) => (
           <Table.Tr key={g}>
             <Table.Td>{t('school.basics.grade_n', { 학년: g })}</Table.Td>
-            <Table.Td><NumberInput aria-label={t('school.basics.periods_aria', { 학년: g })} disabled={!admin} min={1} description={t('school.basics.org_limit', { 값: org.limits.periods })} value={grades[g]?.periods ?? ''} onChange={(v) => v && run(() => setG(g, { periods: v }))()} w={80} suffix={t('school.basics.suffix_period')} /></Table.Td>
-            <Table.Td><LunchInput key={`${g}:${grades[g]?.lunch ?? ''}`} label={t('school.basics.lunch_aria', { 학년: g })} disabled={!admin} value={grades[g]?.lunch ?? ''} onSave={(v) => run(() => setG(g, { lunch: v }))()} /></Table.Td>
-            <Table.Td><NumberInput aria-label={t('school.basics.lunch_after_aria', { 학년: g })} disabled={!admin} min={0} max={org.limits.periods} allowDecimal={false} placeholder={t('school.basics.lunch_after_ph')} key={`${g}:la:${grades[g]?.lunchAfter ?? ''}`} defaultValue={grades[g]?.lunchAfter ?? ''} onBlur={(e) => { const n = numOfText(e.currentTarget.value); const v = n === null ? undefined : n; if (v !== grades[g]?.lunchAfter) run(() => setG(g, { lunchAfter: v }))(); }} w={110} suffix={t('school.basics.suffix_after')} /></Table.Td>
-            <Table.Td><ByDay label={t('school.basics.grade_n', { 학년: g })} days={org.weekdays} base={grades[g]?.periods || 5} byDay={grades[g]?.byDay} disabled={!admin} onSave={(b) => run(() => setG(g, { byDay: b }))()} /></Table.Td>
-            <Table.Td><GradeTimes label={t('school.basics.grade_n', { 학년: g })} n={periodsMax(cfg, g)} times={grades[g]?.times} disabled={!admin} onSave={(t) => run(() => setG(g, { times: t }))()} /></Table.Td>
+            <Table.Td><NumberInput aria-label={t('school.basics.periods_aria', { 학년: g })} disabled={locked} min={1} description={t('school.basics.org_limit', { 값: org.limits.periods })} value={grades[g]?.periods ?? ''} onChange={(v) => v && run(() => setG(g, { periods: v }))()} w={80} suffix={t('school.basics.suffix_period')} /></Table.Td>
+            <Table.Td><LunchInput key={`${g}:${grades[g]?.lunch ?? ''}`} label={t('school.basics.lunch_aria', { 학년: g })} disabled={locked} value={grades[g]?.lunch ?? ''} onSave={(v) => run(() => setG(g, { lunch: v }))()} /></Table.Td>
+            <Table.Td><NumberInput aria-label={t('school.basics.lunch_after_aria', { 학년: g })} disabled={locked} min={0} max={org.limits.periods} allowDecimal={false} placeholder={t('school.basics.lunch_after_ph')} key={`${g}:la:${grades[g]?.lunchAfter ?? ''}`} defaultValue={grades[g]?.lunchAfter ?? ''} onBlur={(e) => { const n = numOfText(e.currentTarget.value); const v = n === null ? undefined : n; if (v !== grades[g]?.lunchAfter) run(() => setG(g, { lunchAfter: v }))(); }} w={110} suffix={t('school.basics.suffix_after')} /></Table.Td>
+            <Table.Td><ByDay label={t('school.basics.grade_n', { 학년: g })} days={org.weekdays} base={grades[g]?.periods || 5} byDay={grades[g]?.byDay} disabled={locked} onSave={(b) => run(() => setG(g, { byDay: b }))()} /></Table.Td>
+            <Table.Td><GradeTimes label={t('school.basics.grade_n', { 학년: g })} n={periodsMax(cfg, g)} times={grades[g]?.times} disabled={locked} onSave={(t) => run(() => setG(g, { times: t }))()} /></Table.Td>
           </Table.Tr>
         ))}
       </Table.Tbody></Table>
       <Text fw={600}>{t('school.basics.times_title')}</Text>
       <Text size="sm" c="dimmed">{t('school.basics.lunch_note')}</Text>
-      <TimesTable key={cfg ? 'ready' : 'wait'} n={maxP} times={cfg?.times} disabled={!admin} onSave={(t) => run(() => saveTimes(t))()} />
+      <TimesTable key={cfg ? 'ready' : 'wait'} n={maxP} times={cfg?.times} disabled={locked} onSave={(t) => run(() => saveTimes(t))()} />
       {delBox}
       <SpecialRooms P={P} admin={admin} seed={seed} />
       <Subjects P={P} admin={admin} />
