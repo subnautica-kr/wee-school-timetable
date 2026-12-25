@@ -2,6 +2,7 @@
 // 서버 길: /special-room-rules — classes 는 반 번호 목록(비우면 그 학년 전체), grade·hours 는 비우면 null.
 
 import { GRADE_CEIL } from '../../../shared/periods.js';
+import { t } from '../../../shared/text/index.js';
 
 const CLASS_MAX = 40; // 서버 CEIL.classNo 와 같은 선 — 넘으면 서버가 알린다
 
@@ -47,12 +48,19 @@ const intOf = (v) => {
   return /^\d+$/.test(s) ? Number(s) : undefined;
 };
 
+// 학년 칸 글자 → 학년 하나 · 비움 null · 못 읽음(범위·여럿·상한 넘음 포함) undefined. 더하기 줄과 고치기 줄이 같이 쓴다.
+const gradeOf = (v) => {
+  const g = parseGradeText(v);
+  if (g.bad) return undefined;
+  return g.nums === null ? null : g.nums.length === 1 ? g.nums[0] : undefined;
+};
+
 // 입력 줄({room, subject, grade, classes, hours} 글자) → 서버 본문. 못 읽으면 { bad: 칸이름 }.
 export function ruleBody(f) {
   const room = intOf(f.room); const subject = intOf(f.subject);
   if (!room) return { bad: 'room' };
   if (!subject) return { bad: 'subject' };
-  const grade = intOf(f.grade); const hours = intOf(f.hours);
+  const grade = gradeOf(f.grade); const hours = intOf(f.hours);
   if (grade === undefined || grade === 0) return { bad: 'grade' };
   if (hours === undefined) return { bad: 'hours' };
   const c = parseClassText(f.classes);
@@ -99,7 +107,7 @@ export function ruleChange(rule, key, text) {
     if (c.bad) return { bad: 'classes' };
     return classesText(c.nums) === classesText(rule.classes) ? { body: null } : { body: { classes: c.nums } };
   }
-  const v = intOf(text);
+  const v = key === 'grade' ? gradeOf(text) : intOf(text);
   // 이미 있는 줄은 학년 하나 — 「3~6」 꼴은 아래 더하기 줄에서 학년마다 줄로 만든다
   if (key === 'grade' && v === undefined && parseGradeText(text).nums?.length > 1) return { bad: 'grade_one' };
   if (v === undefined || (key === 'grade' && v === 0)) return { bad: key };
@@ -110,7 +118,7 @@ export function ruleChange(rule, key, text) {
 //   서버 칸: rule_source('rule'|'rules'|null) · rule_room(방 번호) · rule_rooms(방 번호 목록)
 export function ruleRoomName(l, rooms) {
   if (!l || l.special_room_id || l.room_group_id) return null;
-  const name = (id) => (rooms || []).find((r) => Number(r.id) === Number(id))?.name ?? `#${id}`;
+  const name = (id) => (rooms || []).find((r) => Number(r.id) === Number(id))?.name ?? t('school.room.name_gone');
   if (l.rule_source === 'rule' && l.rule_room) return name(l.rule_room);
   if (l.rule_source === 'rules' && l.rule_rooms?.length) return l.rule_rooms.map(name).join(' · ');
   return null;
