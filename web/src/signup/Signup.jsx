@@ -51,14 +51,14 @@ export function CodeGate({ code, onLogin, onSignup }) {
 // 가입 양식 — 칸 넷 + 초대 코드(선택). 숨은 칸 website 는 항상 빈 값.
 export function SignupForm({ code: codeProp, onBack, onSession }) {
   const [f, setF] = useState({ name: '', birth: '', loginId: '', password: '', code: codeProp || '' });
-  const [captcha, setCaptcha] = useState(false);
+  const [captcha, setCaptcha] = useState(null); // 켜졌으면 { question }
   const [captchaAnswer, setCaptchaAnswer] = useState('');
   const [error, setError] = useState(null); // 오류 객체(칸별 목록은 body.fields) 또는 글자
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.currentTarget.value });
 
   useEffect(() => {
-    api('GET', '/signup/config').then((r) => setCaptcha(!!r.captcha)).catch(() => {});
+    api('GET', '/signup/config').then((r) => setCaptcha(r.captcha ? { question: r.question } : null)).catch(() => {});
   }, []);
 
   async function submit(e) {
@@ -75,6 +75,7 @@ export function SignupForm({ code: codeProp, onBack, onSession }) {
       try { sessionStorage.setItem('signup.loginId', body.loginId); } catch { /* 저장 못 해도 화면은 선다 */ }
       await onSession(r);
     } catch (err) {
+      if (err?.body?.code === 'signup.err.captcha' && err.body.question) { setCaptcha({ question: err.body.question }); setCaptchaAnswer(''); }
       setError(err);
     } finally {
       setBusy(false);
@@ -100,7 +101,7 @@ export function SignupForm({ code: codeProp, onBack, onSession }) {
           <TextInput label={t('signup.form.login_id')} value={f.loginId} onChange={set('loginId')} autoComplete="username" required />
           <PasswordInput label={t('signup.form.password')} description={t('signup.form.password_hint')} value={f.password} onChange={set('password')} autoComplete="new-password" required />
           <TextInput label={t('signup.form.code')} value={f.code} onChange={set('code')} />
-          {captcha && <TextInput label={t('signup.form.captcha')} value={captchaAnswer} onChange={(e) => setCaptchaAnswer(e.currentTarget.value)} required />}
+          {captcha && <TextInput label={t('signup.form.captcha_q', { 문제: captcha.question })} value={captchaAnswer} onChange={(e) => setCaptchaAnswer(e.currentTarget.value)} required />}
           <Text size="sm" c="dimmed"><T k="signup.form.old_account" /></Text>
           <Text size="sm" c="dimmed"><T k="signup.form.admin_first" /></Text>
           <ErrorList err={error} />

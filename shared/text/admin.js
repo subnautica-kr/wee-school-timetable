@@ -41,7 +41,7 @@ export default {
     "watch_suspicious": "의심스러운 가입 수: 최근 하루 {수}건",
     "watch_detail": "한 곳에서 {횟수}번 이상 시도한 곳 {곳}군데 · 가입 시도 전체 {전체}건",
     "captcha_label": "가입 때 캡차(사람 확인) 요구",
-    "captcha_note": "켜면 캡차 값이 없는 가입을 막아요. 캡차 확인 창은 가입 화면 쪽에 자리만 있으니, 켜기 전에 그쪽 준비를 먼저 확인해 주세요.",
+    "captcha_note": "켜면 가입 화면에 간단한 셈 문제가 나와요",
     "contact_title": "총괄관리자 연락처",
     "contact_label": "연락처",
     "contact_hint": "승인을 기다리는 선생님 화면에 보여요. 비워 두면 안 보여요.",

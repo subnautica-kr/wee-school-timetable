@@ -3,6 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import argon2 from 'argon2';
 import { cleanupOrgs } from './sec-helpers.js';
+import { t as tx } from '../shared/text/index.js';
+import { newCaptcha, checkCaptcha, CAPTCHA_TTL_MS } from '../server/captcha.js';
 
 const HAS_DB = !!(process.env.DATABASE_URL || process.env.DATABASE_URL_FILE);
 const PW = 'pw-test-1234-Zq';
@@ -106,7 +108,51 @@ test('가입: 숨은 칸이 차면 만들지 않고 성공인 척 · IP 하루 �
   const no = await g.signup(c2);
   assert.equal(no.status, 400);
   assert.equal(no.json.code, 'signup.err.captcha');
-  assert.equal((await g.signup(c2, { captcha: 'x' })).status, 200);
+  assert.equal(no.json.question.includes('더하기'), true); // 틀림 → 새 문제와 함께
+  assert.equal((await g.signup(c2, { captcha: 'x' })).status, 400);
+});
+
+// 셈 문제의 답을 문제 글에서 거꾸로 읽는다(낱말 표 → 숫자)
+const WORDS = {};
+for (let n = 1; n <= 18; n++) WORDS[tx(`signup.captcha.n${n}`)] = n;
+const solve = (q) => { const [a, b] = q.replace('는?', '').split(' 더하기 '); return WORDS[a] + WORDS[b]; };
+
+test('가입 캡차: 숫자·한글 답 둘 다 맞음 · 틀리면 400+새 문제 · 한 번 쓰면 재사용 거절', { skip: !HAS_DB && 'DB 없음 — 건너뜀' }, async (t2) => {
+  const g = await boot(t2, { signupCaptcha: true });
+  const c = g.client();
+  await c.init();
+  const q1 = (await c.call('GET', '/api/signup/config')).json;
+  assert.equal(q1.captcha, true);
+  const ans = solve(q1.question);
+  // 숫자 답(앞뒤 공백 무시)
+  const ok = await g.signup(c, { captcha: ` ${ans} ` });
+  assert.equal(ok.status, 200);
+  // 같은 답 재사용 — 맞았어도 지워졌으니 거절
+  const again = await g.signup(c, { captcha: String(ans) });
+  assert.equal(again.status, 400);
+  assert.equal(again.json.code, 'signup.err.captcha');
+  // 틀림 → 새 문제, 새 문제의 한글 답은 맞음
+  const bad = await g.signup(c, { captcha: '0' });
+  assert.equal(bad.status, 400);
+  const q2 = bad.json.question;
+  assert.ok(q2);
+  const words = tx(`signup.captcha.n${solve(q2)}`);
+  assert.equal((await g.signup(c, { captcha: words })).status, 200);
+  // 문제를 받은 적 없는 세션은 거절
+  const c2 = g.client();
+  await c2.init();
+  assert.equal((await g.signup(c2, { captcha: '7' })).status, 400);
+});
+
+test('가입 캡차: 10분 지나면 만료 · 틀리든 맞든 한 번 대면 지운다(단위)', () => {
+  const req = { session: {} };
+  const { question } = newCaptcha(req, 1000);
+  const ans = solve(question);
+  assert.equal(checkCaptcha({ session: { ...req.session } }, String(ans), 1000 + CAPTCHA_TTL_MS - 1), true);
+  assert.equal(checkCaptcha({ session: { ...req.session } }, String(ans), 1000 + CAPTCHA_TTL_MS + 1), false);
+  assert.equal(checkCaptcha(req, 'x', 2000), false);
+  assert.equal(req.session.captcha, undefined);
+  assert.equal(checkCaptcha(req, String(ans), 2000), false);
 });
 
 test('코드: 확인 · 둘 다 맞으면 바로 연결(세션이 학교 소속으로) · 쓴 코드는 못 씀', { skip: !HAS_DB && 'DB 없음 — 건너뜀' }, async (t) => {
