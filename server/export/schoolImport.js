@@ -1,5 +1,5 @@
 import { CEIL, firstPeriodsOf, loadConfig } from '../orgConfig.js';
-import { t } from '../../shared/text/index.js';
+import { t, bothWords } from '../../shared/text/index.js';
 import { headed } from './sheetHead.js';
 import { parseClassCell, pickSubject } from './loadsImport.js';
 import { preview as cascadePreview, removeWithCascade } from '../cascade.js';
@@ -356,6 +356,22 @@ export const roomsSpec = {
       } }),
   ],
   async context(db, orgId) { const ctx = await roomCtx(db, orgId); ctxOf.set(db, ctx); return ctx; },
+  // T-1820 앵커 밀림 — 방 번호 줄은 「그 방 첫 규칙」이라, 첫 규칙을 지우면 둘째가 방 번호를 물려받는다.
+  // 파일에 「-규칙 번호」 줄로 적힌 규칙이 지금 그 방의 앵커(방 번호 줄)이면 파일은 지우기 전에 받은 것 — 그 방 번호 줄은 다른 규칙을 가리키니 건너뛴다(칸마다 오류 · 줄은 그대로).
+  scan(ctx, rows, cols) {
+    const out = new Map();
+    const keyNames = new Set([() => t('school.excel.key_name'), () => t('school.excel.key_head')].flatMap((g) => bothWords(g)).filter(Boolean)); // 관리 번호 열(sheetCols 와 같은 낱말 · import.js 를 부르면 순환)
+    const at = (rows[0] ?? []).findIndex((h) => keyNames.has(String(h ?? '').trim()));
+    if (at < 0) return out;
+    const nums = rows.map((r, li) => (li === 0 || !r ? null : Number(String(r[at] ?? '').trim()) || null));
+    const anchorOf = new Map(); // 앵커가 된 규칙 번호 → 방 번호
+    for (const [n, ln] of ctx.lines) if (ln.anchor && ln.rule) anchorOf.set(ln.rule.id, ln.room.id);
+    const stale = new Set();
+    for (const n of nums) if (n != null && n < 0 && anchorOf.has(-n)) stale.add(anchorOf.get(-n));
+    const msg = t('school.excel_rooms.anchor_moved');
+    nums.forEach((n, li) => { if (n != null && n > 0 && stale.has(n)) out.set(li + 1, Object.fromEntries(Object.keys(cols).map((k) => [k, msg]))); });
+    return out;
+  },
   rows: async (db, orgId, ctx) => [...ctx.lines].map(([id, ln]) => ({ id, text: { ...roomText(ln.room), ...ruleText(ctx, ln.rule) }, set: {} })),
   async write(db, orgId, x, ctx, item) {
     if (!x.set) { x.armed = true; return; } // 지움 ○ — 방까지 갈지는 줄을 다 본 뒤 after 가 가른다
