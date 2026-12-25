@@ -13,7 +13,7 @@ export function resolveAvoid(src) {
   if (!src || typeof src !== 'object') return out;
   for (const [t, list] of Object.entries(src)) {
     if (!Array.isArray(list)) continue;
-    const ok = list.filter((a) => Number.isInteger(a?.weekday) && Number.isInteger(a?.period) && a.weekday >= 1 && a.weekday <= 7 && a.period >= 1 && a.period <= 12)
+    const ok = list.filter((a) => Number.isInteger(a?.weekday) && Number.isInteger(a?.period) && a.weekday >= 1 && a.weekday <= 7 && a.period >= 1 && a.period <= PERIOD_CEIL)
       .map((a) => ({ weekday: a.weekday, period: a.period }));
     if (ok.length) out[t] = ok;
   }
