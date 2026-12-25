@@ -9,6 +9,7 @@ import { overHours, periodsMax, periodsOn } from '../../../shared/periods.js';
 import { DEFAULTS, useOrgConfig } from '../orgConfig.js';
 import { genNoteTexts, roomDayKindText, roomDayFloorText } from './genNotes.js';
 import { defaultDraftName } from './draftName.js';
+import { currentDraft } from './draftGuard.js';
 import { allOff, allOn, relaxInput, RELAX_KEYS } from './relaxInput.js';
 import { todayStr } from '../today.js';
 import { teacherNames } from '../grid/secondTeacher.js';
@@ -119,6 +120,7 @@ function Generator({ P, input, list = [], onSaved, onGoVacant, onGoLoads }) {
     const w = new Worker(new URL('../gen/worker.js', import.meta.url), { type: 'module' });
     worker.current = w;
     setRun({ done: 0, k });
+    w.onerror = () => { setRun(null); setMsg({ color: 'red', text: t('generate.gen_run.worker_dead') }); w.terminate(); loadPartial(pkey).then(setSaved); };
     w.onmessage = (e) => {
       const m = e.data;
       if (m.type === 'progress') {
@@ -140,16 +142,20 @@ function Generator({ P, input, list = [], onSaved, onGoVacant, onGoLoads }) {
     const resumeUse = resume ? Object.fromEntries(RELAX_KEYS.map((k) => [k, !relaxedNow.includes(k)])) : use;
     w.postMessage({ input: relaxInput(input, { ...resumeUse, meal: resumeUse.meal && opt.mealGap }), k, perMs: Math.round(opt.sec * 1000), init: resume ? saved.candidates[0]?.cells : null });
   };
+  const stop = () => { worker.current?.terminate(); worker.current = null; setRun(null); loadPartial(pkey).then(setSaved); }; // 지금까지 것은 savePartial 로 남아 「이어서 하기」로 잇는다
   const cand = res?.candidates?.[rank];
   const autoName = defaultDraftName(list.map((x) => x.name), todayStr(), res?.relaxed?.length > 0); // 이름을 안 적어도 저장된다
+  const [saving, setSaving] = useState(false);
   const save = async () => {
+    if (saving) return;
+    setSaving(true);
     try {
       const r = await api('POST', `${P}/timetables/generated`, { name: name.trim() || autoName, cells: cand.cells, gen_info: { rank, hard: cand.hard, rr: cand.rr, soft: cand.soft, unplaced: cand.unplaced } });
       setName('');
       const fx = saveFix(input.classrooms, r, { unplaced: cand.unplaced, over });
       setMsg({ color: fx.warn ? 'yellow' : 'green', text: savedWithKinds(r, cand), tid: fx.tid, classIds: fx.classIds, at: res.at, rank }); // 못 놓은 수업만 있어도 단추(T-1354)
       onSaved(r);
-    } catch (e) { setMsg({ color: 'red', text: e.message }); }
+    } catch (e) { setMsg({ color: 'red', text: e.message }); } finally { setSaving(false); }
   };
 
   const over = overHours(input.classrooms, input.lines, input.periods, input.weekdays || 5); // 시수 합 > 요일별 교시 합 — 알림만, 막지 않는다(T-1205)
@@ -202,7 +208,7 @@ function Generator({ P, input, list = [], onSaved, onGoVacant, onGoLoads }) {
         </Alert>
       )}
       {!input.classrooms.length && <Text size="sm" c="dimmed">{t('generate.gen_warn.no_class')}</Text>}
-      {run && <Progress value={(run.done / run.k) * 100} animated />}
+      {run && <Group data-testid="run-box"><Progress value={(run.done / run.k) * 100} animated style={{ flex: 1 }} /><Button size="compact-sm" variant="default" data-testid="run-stop" onClick={stop}>{t('generate.gen_run.stop')}</Button></Group>}
       {msg && <Alert color={msg.color} withCloseButton onClose={() => setMsg(null)}>{msg.text}{msg.tid != null && !fixAtUnplaced && fixButtons(msg)}</Alert>}
       {cand && (
         <Stack gap="xs">
@@ -223,7 +229,7 @@ function Generator({ P, input, list = [], onSaved, onGoVacant, onGoLoads }) {
           {res.skipped > 0 && <Text size="sm" c="yellow.8">{t('generate.gen_cand.skipped', countV(res.skipped))}</Text>}
           <Group align="end">
             <TextInput label={t('generate.gen_save.name_label')} placeholder={autoName} value={name} onChange={(e) => setName(e.currentTarget.value)} />
-            <Button onClick={save}>{t('generate.gen_save.save')}</Button>
+            <Button onClick={save} loading={saving}>{t('generate.gen_save.save')}</Button>
           </Group>
           <ResultView input={input} cells={cand.cells} />
         </Stack>
@@ -252,6 +258,7 @@ function Drafts({ P, input, list, tid, setTid, reload }) {
   const [date, setDate] = useState(() => todayStr()); // 확정 날짜는 오늘로 미리 채운다
   const [endDate, setEndDate] = useState(''); // 끝나는 날(비우면 계속)
   const [copyName, setCopyName] = useState('');
+  const [copying, setCopying] = useState(false);
   const [msg, setMsg] = useState(null);
   const [info, setInfo] = useState(null); // 그 시안의 생성 정보(못 놓은 수업) — 패널 「격자에서 고치기」의 첫 반(T-1354)
   const [ask, confirmBox] = useConfirm();
@@ -260,8 +267,9 @@ function Drafts({ P, input, list, tid, setTid, reload }) {
   useEffect(() => { load(); }, [load]);
   useEffect(() => { setInfo(null); if (tid) api('GET', `${P}/timetables/${tid}/gen-info`).then(setInfo).catch(() => setInfo(null)); }, [P, tid]);
   const act = (fn) => async (...a) => { setMsg(null); try { await fn(...a); } catch (e) { setMsg({ color: 'red', text: e.message }); } };
-  const tt = d?.timetable;
-  const levelOf = (rule) => d?.levels?.[rule];
+  const cur = currentDraft(d, tid); // 앞 시안 응답이면 패널을 안 그린다(T-1666)
+  const tt = cur?.timetable;
+  const levelOf = (rule) => cur?.levels?.[rule];
 
   // 수정 모드: 같은 반 안 두 칸 맞바꾸기(맞바꾸기 한 번 호출)
   const swap = act(async (from, to) => {
@@ -297,15 +305,15 @@ function Drafts({ P, input, list, tid, setTid, reload }) {
               <Button variant="default" onClick={act(async () => { if (!(await ask(t('generate.drafts_edit.unconfirm_ask'), { yes: t('generate.drafts_edit.unconfirm') }))) return; await api('POST', `${P}/timetables/${tid}/unconfirm`); reload(); load(); })}>{t('generate.drafts_edit.unconfirm')}</Button>
             )}
             <TextInput label={t('generate.drafts_edit.copy_label')} placeholder={t('generate.drafts_edit.copy_default', nameV(tt.name))} value={copyName} onChange={(e) => setCopyName(e.currentTarget.value)} />
-            <Button variant="default" onClick={act(async () => { const r = await api('POST', `${P}/timetables/${tid}/copy`, { name: copyName.trim() || t('generate.drafts_edit.copy_default', nameV(tt.name)) }); setCopyName(''); reload(); setTid(r.id); })}>{t('generate.drafts_edit.copy')}</Button>
+            <Button variant="default" loading={copying} onClick={act(async () => { if (copying) return; setCopying(true); try { const r = await api('POST', `${P}/timetables/${tid}/copy`, { name: copyName.trim() || t('generate.drafts_edit.copy_default', nameV(tt.name)) }); setCopyName(''); reload(); setTid(r.id); } finally { setCopying(false); } })}>{t('generate.drafts_edit.copy')}</Button>
             <Button color="red" variant="light" onClick={() => del(cascadeOpts(P, 'timetable', tid, tt.name, `${P}/timetables/${tid}`, {
               lead: deleteLead(tt), onDone: () => { setTid(null); reload(); } }))}>{t('generate.drafts_edit.delete')}</Button>
           </Group>
           <Group gap="sm">
-            <Button variant="light" data-testid="go-grid" onClick={() => goGrid(tid, draftFixClass(input.classrooms, info, d.violations))}>{t('generate.drafts_edit.go_grid')}</Button>
+            <Button variant="light" data-testid="go-grid" onClick={() => goGrid(tid, draftFixClass(input.classrooms, info, cur.violations))}>{t('generate.drafts_edit.go_grid')}</Button>
             <Text size="sm" c="dimmed">{t('generate.drafts_edit.no_undo')}</Text>
           </Group>
-          <ModeGrid input={input} cells={d.cells} levels={d.levels} onSwap={swap} />
+          <ModeGrid input={input} cells={cur.cells} levels={cur.levels} onSwap={swap} />
         </>
       )}
     </Stack>
