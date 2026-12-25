@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Badge, Button, Card, Group, Modal, NumberInput, Select, Stack, Table, Text, TextInput } from '@mantine/core';
 import { api } from '../api.js';
+import { schoolStatusStore } from '../school/schoolStatus.js';
 import { useOrgConfig } from '../orgConfig.js';
 import { useConfirm } from '../Confirm.jsx';
 import { cascadeOpts, useDelete } from '../DeleteDialog.jsx';
@@ -291,7 +292,7 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
     await api('POST', `${P}/timetables/${tid}/unconfirm`); setMsg(null); await load(); onChanged();
   });
   const deleteTt = () => del(cascadeOpts(P, 'timetable', tid, d.timetable.name, `${P}/timetables/${tid}`, {
-    lead: t('grid.confirm.delete_lead', vStatus(d.timetable.status)) + (d.timetable.status === CONFIRMED ? t('grid.confirm.delete_lead_confirmed') : ''), onDone: onDeleted }));
+    lead: t('grid.confirm.delete_lead', vStatus(d.timetable.status)) + (d.timetable.status === CONFIRMED ? t('grid.confirm.delete_lead_confirmed') : ''), onDone: () => { schoolStatusStore.refresh(P); onDeleted(); } }));
   const teacherPlan = planTeacherEntry(form.newTeacher, d.teachers, d.inactive_teachers);
   const clashNote = sel ? clashText(
     teacherClashes(d.cells, { classroom_id: cls.id, weekday: sel.weekday, period: sel.period, membership_id: num(form.membership_id), second_membership_id: num(form.second_membership_id) }),
