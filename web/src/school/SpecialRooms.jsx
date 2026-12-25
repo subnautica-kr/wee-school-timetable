@@ -3,6 +3,7 @@ import { Alert, Badge, Button, Group, MultiSelect, NumberInput, Select, Stack, T
 import { api, roomRulesGet, roomRuleAdd, roomRulePatch, roomRuleDelete } from '../api.js';
 import { ruleBodies, ruleChange, ruleMissing, classesText, afterAdd } from './roomRuleInput.js';
 import { numOfText } from './numberText.js';
+import { CAPACITY_CEIL } from '../../../shared/periods.js';
 import { cascadeOpts, useDelete } from '../DeleteDialog.jsx';
 import { useConfirm } from '../Confirm.jsx';
 import { t } from '../../../shared/text/index.js';
@@ -155,7 +156,7 @@ export default function SpecialRooms({ P, admin, seed }) {
           <Text size="sm">{r.name}</Text>
           <Badge variant="light">{r.purpose}</Badge>
           {admin ? (
-            <NumberInput aria-label={capLabel(r)} placeholder={t('school.room.capacity_ph')} min={1} allowDecimal={false} key={`${r.id}:cap:${r.capacity ?? ''}:${failN}`} defaultValue={r.capacity ?? ''}
+            <NumberInput aria-label={capLabel(r)} placeholder={t('school.room.capacity_ph')} min={0} max={CAPACITY_CEIL} allowDecimal={false} key={`${r.id}:cap:${r.capacity ?? ''}:${failN}`} defaultValue={r.capacity ?? ''}
               onBlur={(e) => { const v = numOfText(e.currentTarget.value); if (v !== (r.capacity ?? null)) run(() => api('PATCH', `${P}/special-rooms/${r.id}`, { capacity: v }))(); }} w={150} prefix={t('school.room.capacity_prefix')} />
           ) : (r.capacity ? <Text size="sm">{capShow(r)}</Text> : null)}
           {admin && <Button size="compact-xs" variant="subtle" color="red" onClick={() => del(cascadeOpts(P, 'special_room', r.id, r.name, `${P}/special-rooms/${r.id}`, { lead: t('school.room.delete_lead'), onDone: load }))}>{t('school.room.delete_button')}</Button>}

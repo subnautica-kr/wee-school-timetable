@@ -33,7 +33,7 @@ export const screenIntroKey = (key, pitch) => (key && Object.prototype.hasOwnPro
 
 const anyOn = (features, keys) => !keys.length || keys.some((k) => featureOn(features, k));
 
-// 「처음이면 이 순서로」 — 켜진 것만. keys 가 비면 늘 있음. 순서는 환영 줄(grid.welcome.lead)과 같다: 시수표 → 자동 생성 → (필요하면) 명단·고정·금지(T-1481). 특별실 예약은 날마다 메뉴라 뺀다(T-1420w).
+// 「처음이면 이 순서로」 — 켜진 것만. keys 가 비면 늘 있음. 순서는 환영 줄(grid.welcome.lead)과 같다: 시수표 → 자동 생성 → (필요하면) 명단 → 고정·금지·피하기(T-1481). 특별실 예약은 날마다 메뉴라 뺀다(T-1420w).
 const ORDER = liveText(() => [
   { keys: ['loads'], t: t('guide.order.s1') },
   { keys: ['gen'], t: t('guide.order.s2') },
