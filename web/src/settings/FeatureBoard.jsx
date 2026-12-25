@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, Badge, Button, Card, Collapse, Group, Stack, Switch, Text, Title } from '@mantine/core';
 import { api } from '../api.js';
 import Term from '../Term.jsx';
@@ -46,7 +46,7 @@ function Card1({ f, on, admin, busy, onToggle, onTry }) {
       </Group>
       <Button variant="subtle" size="compact-xs" mt={4} onClick={() => setOpen((o) => !o)}>{open ? t('settings.feature_card.fold') : t('settings.feature_card.unfold')}</Button>
       <Collapse in={open}>
-        <Pitch k={f.key} extra={admin && p?.tryIt && <Group gap="xs" align="center"><Text size="sm" style={{ flex: 1 }}><b>{t('settings.feature_card.try_title')}</b> {p.tryIt}</Text><Button size="compact-sm" onClick={() => onTry(f.key)}>{on ? t('settings.feature_card.try_go') : t('settings.feature_card.try_on')}</Button></Group>} />
+        <Pitch k={f.key} extra={admin && p?.tryIt && <Group gap="xs" align="center"><Text size="sm" style={{ flex: 1 }}><b>{t('settings.feature_card.try_title')}</b> {p.tryIt}</Text><Button size="compact-sm" disabled={busy} onClick={() => onTry(f.key)}>{on ? t('settings.feature_card.try_go') : t('settings.feature_card.try_on')}</Button></Group>} />
       </Collapse>
     </Card>
   );
@@ -56,19 +56,27 @@ function Card1({ f, on, admin, busy, onToggle, onTry }) {
 export default function FeatureBoard({ P, admin, onChanged, onTry }) {
   const [features, setF] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState(null);
+  const [msg, setMsg] = useState(null); // { text, bad }
+  const [loadFail, setLoadFail] = useState(false); // 못 불러오면 빈 값({} = 전부 켜짐으로 읽힘)과 견주지 않게 켜기·끄기를 잠근다(T-1786)
   const [ask, confirmBox] = useConfirm();
-  useEffect(() => { api('GET', configPath(P)).then((r) => setF(mergeConfig(r).features || {})).catch(() => { setF({}); setMsg(t('settings.feature_notice.load_fail')); }); }, [P]);
+  const load = useCallback(() => {
+    setLoadFail(false);
+    return api('GET', configPath(P)).then((r) => setF(mergeConfig(r).features || {})).catch(() => { setF({}); setLoadFail(true); });
+  }, [P]);
+  useEffect(() => { load(); }, [load]);
   if (!features) return null;
+  const locked = busy || loadFail;
 
   async function apply(diff, text) {
-    if (!Object.keys(diff).length) { setMsg(t('settings.feature_notice.no_change')); return; }
+    if (loadFail) return false;
+    if (!Object.keys(diff).length) { setMsg({ text: t('settings.feature_notice.no_change') }); return true; }
     setBusy(true); setMsg(null);
     try {
       const r = await api('PUT', configPath(P), { features: diff });
       const next = mergeConfig(r.config || r).features || { ...features, ...diff };
-      setF(next); onChanged?.(next); setMsg(text);
-    } catch (e) { setMsg(saveFailText(e.message)); } finally { setBusy(false); }
+      setF(next); onChanged?.(next); setMsg(text ? { text } : null);
+      return true;
+    } catch (e) { setMsg({ text: saveFailText(e.message), bad: true }); return false; } finally { setBusy(false); }
   }
   // 끌 때: 남는 자료를 이미 있는 API 로 세어 「메뉴만 숨고 자료는 남아요(n건)」 안내를 띄운다. 못 세면 건수 없이 문구만.
   const toggle = async (k, v) => {
@@ -83,7 +91,8 @@ export default function FeatureBoard({ P, admin, onChanged, onTry }) {
     apply(featureDiff(features, featuresUpTo(n)), n === 0 ? t('settings.feature_notice.done_zero') : stageText('settings.feature_notice.done_up_to', n));
   };
   const tryOne = async (k) => {
-    if (!featureOn(features, k)) await apply({ [k]: true }, null);
+    if (loadFail) return;
+    if (!featureOn(features, k) && !(await apply({ [k]: true }, null))) return; // 켜기 저장이 실패하면 안 넘어간다
     onTry?.(tryMenu(k), PITCH[k]?.tryIt);
   };
 
@@ -92,21 +101,26 @@ export default function FeatureBoard({ P, admin, onChanged, onTry }) {
       {confirmBox}
       <Title order={4}>{t('settings.feature_board.title')}</Title>
       <Text size="sm" c="dimmed">{admin ? t('settings.feature_board.lead_admin') : t('settings.feature_board.lead_staff')}</Text>
-      {msg && <Alert color="gray" withCloseButton onClose={() => setMsg(null)}>{msg}</Alert>}
+      {loadFail && (
+        <Alert color="red" data-testid="feat-load-fail">
+          <Stack gap="xs"><Text size="sm">{t('settings.feature_notice.load_fail')}</Text><Group><Button size="compact-sm" variant="default" onClick={load}>{t('settings.feature_notice.reload')}</Button></Group></Stack>
+        </Alert>
+      )}
+      {msg && <Alert color={msg.bad ? 'red' : 'gray'} withCloseButton onClose={() => setMsg(null)}>{msg.text}</Alert>}
       <Card withBorder padding="sm" data-testid="feat-intro">
         <Text fw={600}>{t('settings.feature_board.intro_title')}</Text><Text size="sm" c="dimmed">{PITCH.intro.line}</Text>
         <IntroMore />
       </Card>
       {admin && (
         <Group gap="xs" className="no-print">
-          <Button variant="default" size="compact-sm" disabled={busy} onClick={() => stage(0)}>{t('settings.feature_board.stage_zero')}</Button>
-          {[1, 2, 3, 4, 5, 6].map((n) => <Button key={n} variant="default" size="compact-sm" disabled={busy} onClick={() => stage(n)}>{t(`settings.feature_board.stage_up_to_${n}`)}</Button>)}
+          <Button variant="default" size="compact-sm" disabled={locked} onClick={() => stage(0)}>{t('settings.feature_board.stage_zero')}</Button>
+          {[1, 2, 3, 4, 5, 6].map((n) => <Button key={n} variant="default" size="compact-sm" disabled={locked} onClick={() => stage(n)}>{t(`settings.feature_board.stage_up_to_${n}`)}</Button>)}
         </Group>
       )}
       {featureStages().map(({ stage: s, items }) => (
         <Stack key={s} gap="xs">
           <Text fw={700} mt="xs">{stageText('settings.feature_board.stage_head', s)}</Text>
-          {items.map((f) => <Card1 key={f.key} f={f} on={featureOn(features, f.key)} admin={admin} busy={busy} onToggle={toggle} onTry={tryOne} />)}
+          {items.map((f) => <Card1 key={f.key} f={f} on={featureOn(features, f.key)} admin={admin} busy={locked} onToggle={toggle} onTry={tryOne} />)}
         </Stack>
       ))}
     </Stack>

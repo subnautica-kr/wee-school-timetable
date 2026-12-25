@@ -140,10 +140,16 @@ test('총괄관리자에게 올리기: 「기관 관리자만」 글만 · 한 �
   const n = await f.pool.query(`SELECT audience, text FROM notification WHERE kind = 'board.raised' AND link = $1 ORDER BY id`, [`board:${pid}`]);
   assert.deepEqual(n.rows.map((x) => x.audience).sort(), ['sysadmin', 'user']);
   assert.ok(n.rows.find((x) => x.audience === 'user').text.includes('올릴 글'));
-  // 공개 범위를 바꾸는 다른 길은 없다 — 글 고치기(T-1771)는 제목·본문만 받고 글쓴이만 쓴다
-  assert.equal((await who.adminA.call('PATCH', `/api/board/posts/${pid}`, { visibility: 'org_admins' })).status, 400);
-  assert.equal((await who.author.call('PATCH', `/api/board/posts/${pid}`, { visibility: 'org_admins', body: '본문' })).status, 200);
+  // 글 고치기로는 공개 범위를 좁히기만 된다(T-1786) — 글쓴이만 · 넓히기는 409
+  assert.equal((await who.adminA.call('PATCH', `/api/board/posts/${pid}`, { visibility: 'org_admins' })).status, 403);
+  const wide = await who.author.call('PATCH', `/api/board/posts/${pid}`, { visibility: 'public', body: '본문' });
+  assert.equal(wide.status, 409);
+  assert.equal(wide.json.code, 'board.err.widen_forbidden');
   assert.equal((await who.author.call('GET', `/api/board/posts/${pid}`)).json.post.visibility, 'org_and_sysadmin');
+  assert.deepEqual((await who.author.call('GET', `/api/board/posts/${pid}`)).json.post.narrowTo, ['org_admins', 'sysadmin']);
+  assert.equal((await who.author.call('PATCH', `/api/board/posts/${pid}`, { visibility: 'org_admins' })).status, 200);
+  assert.equal((await who.author.call('GET', `/api/board/posts/${pid}`)).json.post.visibility, 'org_admins');
+  assert.equal((await who.sys.call('GET', `/api/board/posts/${pid}`)).status, 404);
 });
 
 test('답글: 총괄관리자 · 우리 학교 기관 관리자(볼 수 있는 글만) · 글쓴이에게 소식', { skip }, async (t) => {

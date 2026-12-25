@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Button, Checkbox, Divider, Group, Modal, Paper, Stack, Text, TextInput, List } from '@mantine/core';
 import { GLOSSARY } from '../glossary.js';
 import { api } from '../api.js';
@@ -43,9 +43,12 @@ function Walkthrough({ P, user, onChanged, onGo }) {
   const [ask, confirmBox] = useConfirm();
   const dk = walkKey(user.orgId, user.id);
   const [done, setDone] = useState(() => { try { return parseDone(localStorage.getItem(dk)); } catch { return []; } });
-  useEffect(() => { api('GET', configPath(P)).then((r) => setF(mergeConfig(r).features || {})).catch(() => setF({})); }, [P]);
+  const [loadFail, setLoadFail] = useState(false); // 못 불러오면 빈 값과 견주지 않게 켜기 단추를 잠근다(T-1786)
+  const load = useCallback(() => { setLoadFail(false); api('GET', configPath(P)).then((r) => setF(mergeConfig(r).features || {})).catch(() => { setF({}); setLoadFail(true); }); }, [P]);
+  useEffect(load, [load]);
   const check = (n) => { const next = toggleDone(done, n); setDone(next); try { localStorage.setItem(dk, JSON.stringify(next)); } catch { /* 가벼운 표시라 못 남겨도 된다 */ } };
   async function turnOn(n) {
+    if (loadFail) return;
     const diff = featureDiff(features, stageTarget(n));
     if (!Object.keys(diff).length) return;
     if (!(await ask(t('grid.walk.confirm_on', vStage(n))))) return;
@@ -53,9 +56,9 @@ function Walkthrough({ P, user, onChanged, onGo }) {
     try {
       const r = await api('PUT', configPath(P), { features: diff });
       const next = mergeConfig(r.config || r).features || { ...features, ...diff };
-      setF(next); onChanged?.(next); setMsg(t('grid.walk.turned_on', vStage(n)));
+      setF(next); onChanged?.(next); setMsg({ text: t('grid.walk.turned_on', vStage(n)) });
       onGo?.(tryMenu(Object.keys(stageTarget(n))[0]));
-    } catch (e) { setMsg(t('grid.walk.save_fail', vReason(e.message))); } finally { setBusy(false); }
+    } catch (e) { setMsg({ text: t('grid.walk.save_fail', vReason(e.message)), bad: true }); } finally { setBusy(false); }
   }
   if (!features) return null;
   return (
@@ -64,7 +67,12 @@ function Walkthrough({ P, user, onChanged, onGo }) {
       <Text fw={600}>{t('grid.walk.title')}</Text>
       <Text size="sm" c="dimmed">{t('grid.walk.lead')}</Text>
       <Text size="sm" c="dimmed">{sampleNote()}</Text>
-      {msg && <Alert color="gray" withCloseButton onClose={() => setMsg(null)}>{msg}</Alert>}
+      {loadFail && (
+        <Alert color="red" data-testid="walk-load-fail">
+          <Stack gap="xs"><Text size="sm">{t('grid.walk.load_fail')}</Text><Group><Button size="compact-sm" variant="default" onClick={load}>{t('grid.walk.reload')}</Button></Group></Stack>
+        </Alert>
+      )}
+      {msg && <Alert color={msg.bad ? 'red' : 'gray'} withCloseButton onClose={() => setMsg(null)}>{msg.text}</Alert>}
       {WALKTHROUGH.map((w) => {
         const allOn = Object.keys(stageTarget(w.stage)).every((k) => featureOn(features, k));
         return (
@@ -74,7 +82,7 @@ function Walkthrough({ P, user, onChanged, onGo }) {
               <Checkbox size="xs" label={t('grid.walk.done_label')} checked={done.includes(w.stage)} onChange={() => check(w.stage)} />
             </Group>
             <List type="ordered" size="sm" mt={4}>{w.steps.map((t) => <List.Item key={t}>{t}</List.Item>)}</List>
-            <Button size="compact-sm" mt={6} variant="light" disabled={busy} onClick={() => (allOn ? onGo?.(tryMenu(Object.keys(stageTarget(w.stage))[0])) : turnOn(w.stage))}>{allOn ? t('grid.walk.go_menu') : t('grid.walk.turn_on')}</Button>
+            <Button size="compact-sm" mt={6} variant="light" disabled={busy || (loadFail && !allOn)} onClick={() => (allOn ? onGo?.(tryMenu(Object.keys(stageTarget(w.stage))[0])) : turnOn(w.stage))}>{allOn ? t('grid.walk.go_menu') : t('grid.walk.turn_on')}</Button>
           </Paper>
         );
       })}
