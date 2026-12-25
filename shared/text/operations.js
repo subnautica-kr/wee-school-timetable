@@ -38,6 +38,7 @@ export default {
   "rooms_lock": {
     "_자리": "특별실 화면 › 고정 잠금 탭 › 관리자가 칸을 잠글 때",
     "room_label": "{낱말:특별실}",
+    "locks_failed": "잠근 칸 목록을 불러오지 못했어요. 화면을 새로 고쳐 주세요.",
     "weekday_label": "요일",
     "memo_label": "메모",
     "lock_button": "칸 잠그기",

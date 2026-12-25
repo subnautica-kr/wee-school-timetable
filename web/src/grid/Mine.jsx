@@ -25,16 +25,27 @@ export default function Mine({ P }) {
   const [data, setData] = useState(null);
   const [list, setList] = useState([]);
   const [error, setError] = useState('');
+  const [tick, setTick] = useState(0); // 「다시 불러오기」를 누를 때마다 올라 불러오기를 다시 건다
   const [off, setOff] = useState(0); // 보는 주: 0 이번 주 · 다른 주로 넘기면 그 주의 보결과 그 주에 적용 중인 확정본
   const wk = weekOf(off);
 
   // 보는 주에 적용 중인 확정본의 내 칸(적용 시작일이 아직 안 온 확정본은 서버가 걸러 준다)
   useEffect(() => {
-    api('GET', appliedMinePath(P, { from: wk.from, to: wk.to, date: off ? wk.from : undefined })).then(setData).catch((e) => setError(e.message));
-  }, [P, wk.from, wk.to, off]);
+    api('GET', appliedMinePath(P, { from: wk.from, to: wk.to, date: off ? wk.from : undefined })).then((d) => { setError(''); setData(d); })
+      .catch((e) => { setData(null); setError(e.message); }); // 낡은 주 칸이 새 주 아래 남지 않게 비운다
+  }, [P, wk.from, wk.to, off, tick]);
   useEffect(() => { api('GET', `${P}/timetables`).then(setList).catch(() => setList([])); }, [P]);
 
-  if (error) return <Alert color="red">{error}</Alert>;
+  const retry = <Button variant="default" size="xs" onClick={() => setTick(tick + 1)}>{t('grid.mine.reload')}</Button>;
+  const weekNav = (
+    <Group gap="xs">
+      <Button variant="default" size="xs" onClick={() => setOff(off - 1)}>{t('grid.mine.prev_week')}</Button>
+      <Text size="sm">{t('grid.mine.week_range', { 시작: wk.from, 끝: wk.to })}</Text>
+      <Button variant="default" size="xs" onClick={() => setOff(off + 1)}>{t('grid.mine.next_week')}</Button>
+      {off !== 0 && <Button variant="subtle" size="xs" onClick={() => setOff(0)}>{t('grid.mine.this_week')}</Button>}
+    </Group>
+  );
+  if (!data && error) return <Stack><Alert color="red">{error}</Alert><Group gap="xs">{retry}{weekNav}</Group></Stack>; // 오류여도 주 넘기기는 남긴다
   if (!data) return null;
   const cells = data?.cells || [];
   const max = Math.max(5, ...cells.map((c) => c.period));
@@ -46,10 +57,7 @@ export default function Mine({ P }) {
       <Group className="no-print" align="end" justify="space-between">
         <Text size="sm" c="dimmed">{data.timetable ? t(off ? 'grid.mine.that_week' : 'grid.mine.now', vNow(data.timetable)) : t('grid.mine.none')}</Text>
         <Group gap="xs">
-          <Button variant="default" size="xs" onClick={() => setOff(off - 1)}>{t('grid.mine.prev_week')}</Button>
-          <Text size="sm">{t('grid.mine.week_range', { 시작: wk.from, 끝: wk.to })}</Text>
-          <Button variant="default" size="xs" onClick={() => setOff(off + 1)}>{t('grid.mine.next_week')}</Button>
-          {off !== 0 && <Button variant="subtle" size="xs" onClick={() => setOff(0)}>{t('grid.mine.this_week')}</Button>}
+          {weekNav}
           <Button variant="default" onClick={() => window.print()}>{t('grid.mine.print')}</Button>
         </Group>
       </Group>
