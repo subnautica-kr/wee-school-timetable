@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Alert, Badge, Button, Group, NumberInput, Stack, Table, Text, TextInput, Modal } from '@mantine/core';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, Badge, Button, Group, NumberInput, Select, Stack, Table, Text, TextInput, Modal } from '@mantine/core';
 import { api, onDataChanged } from '../api.js';
 import ErrorList from '../ErrorList.jsx';
 import { ATTENDANCE_MAX_HOURS } from '../../../shared/limits.js';
@@ -24,8 +24,19 @@ export default function Attendance({ P, admin }) {
   const [err, setErr] = useState(null); // 오류 객체(칸별 목록은 err.body.fields) 또는 글자
   const [ok, setOk] = useState('');
   const [confirmAsk, confirmBox] = useConfirm();
+  const [busy, setBusy] = useState(false); // 저장 중 — 두 번 눌러 「같은 날 덮을까요」가 뜨는 것을 막는다(T-1764)
+  const busyRef = useRef(false);
+  const [people, setPeople] = useState([]); // 관리자: 근태를 적을 수 있는 사람 목록
+  const [who, setWho] = useState(null); // 관리자가 고른 「누구 근태인가」(null=나)
+  const [edit, setEdit] = useState(null); // 고치는 줄 { id, on_date, hours, allowed_subject, memo }
+
+  useEffect(() => {
+    if (!admin) return;
+    api('GET', `${P}/roster`).then((r) => setPeople(Array.isArray(r) ? r : [])).catch(() => setPeople([]));
+  }, [P, admin]);
 
   const load = useCallback(async () => {
+    if (!/^\d{4}-\d{2}$/.test(ym)) return; // 달을 지우는 중이면 조회하지 않는다(T-1764)
     try {
       setData(await api('GET', `${P}/attendance?ym=${ym}`));
       setSum(await api('GET', `${P}/attendance/summary?ym=${ym}`));
@@ -37,6 +48,9 @@ export default function Attendance({ P, admin }) {
   // 저장·삭제 공통: 409 needConfirm 이면 묻고, 확인하면 confirm 을 붙여 다시 보낸다
   // 같은 날 줄이 이미 있으면 409(기존 값 함께) — 묻고, 확인하면 overwrite 를 붙여 다시 보낸다
   const send = async (method, path, payload, doneMsg) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
     setErr(null);
     setOk('');
     try {
@@ -44,13 +58,19 @@ export default function Attendance({ P, admin }) {
       setWarn(r.violations || []);
       setAsk(null);
       if (doneMsg) setOk(doneMsg);
-      await load();
+      const m = payload?.on_date?.slice(0, 7);
+      if (method !== 'DELETE' && /^\d{4}-\d{2}$/.test(m || '') && m !== ym) setYm(m); // 적은 날이 다른 달이면 그 달로 옮겨 보인다(T-1764)
+      else await load();
+      return true;
     } catch (e) {
       if (e.status === 409 && e.body?.existing) {
         setAsk({ dup: e.body.existing, run: () => send(method, path, { ...payload, overwrite: true }, doneMsg) });
       } else if (e.status === 409) {
         setAsk({ violations: e.body?.violations || [], run: () => send(method, path, { ...payload, confirm: true }, doneMsg) });
       } else { setAsk(null); setErr(e); }
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
     }
   };
 
@@ -74,7 +94,8 @@ export default function Attendance({ P, admin }) {
         <NumberInput label={t('attendance.form.hours')} min={0} max={ATTENDANCE_MAX_HOURS} clampBehavior="none" step={0.5} w={90} value={form.hours} onChange={(v) => setForm({ ...form, hours: v === '' ? '' : Number(v) })} />
         <TextInput label={t('attendance.form.subject')} value={form.allowed_subject} onChange={(e) => setForm({ ...form, allowed_subject: e.currentTarget.value })} />
         <TextInput label={t('attendance.form.memo')} value={form.memo} onChange={(e) => setForm({ ...form, memo: e.currentTarget.value })} />
-        <Button onClick={() => send('POST', `${P}/attendance`, { on_date: form.on_date, hours: form.hours === '' ? undefined : form.hours, allowed_subject: form.allowed_subject || null, memo: form.memo || null }, t('attendance.done.saved'))}>{t('attendance.form.save')}</Button>
+        {admin && <Select label={t('attendance.form.who')} placeholder={t('attendance.form.who_me')} clearable searchable data={people.map((x) => ({ value: String(x.id), label: x.name }))} value={who} onChange={setWho} />}
+        <Button loading={busy} onClick={() => send('POST', `${P}/attendance`, { ...(admin && who ? { membership_id: Number(who) } : {}), on_date: form.on_date, hours: form.hours === '' ? undefined : form.hours, allowed_subject: form.allowed_subject || null, memo: form.memo || null }, t('attendance.done.saved'))}>{t('attendance.form.save')}</Button>
       </Group>
 
       {data.rows.length === 0 ? <Text c="dimmed">{t('attendance.table.empty')}</Text> : (
@@ -85,7 +106,7 @@ export default function Attendance({ P, admin }) {
               <Table.Tr key={r.id}>
                 {showWho && <Table.Td>{r.name}</Table.Td>}{/* 관리자 목록엔 남의 줄도 있다 — 누구 줄인지 없으면 남의 같은 날 줄이 중복처럼 보인다(T-1349) */}
                 <Table.Td>{r.on_date}</Table.Td><Table.Td>{r.hours}</Table.Td><Table.Td>{r.allowed_subject}</Table.Td><Table.Td>{r.memo}</Table.Td>
-                <Table.Td><Button size="xs" variant="subtle" color="red" onClick={async () => { if (await confirmAsk(t('attendance.table.delete_ask'))) send('DELETE', `${P}/attendance/${r.id}`, {}); }}>{t('attendance.table.delete')}</Button></Table.Td>
+                <Table.Td>{admin && <Button size="xs" variant="subtle" onClick={() => setEdit({ id: r.id, on_date: r.on_date, hours: r.hours, allowed_subject: r.allowed_subject || '', memo: r.memo || '' })}>{t('attendance.table.edit')}</Button>}<Button size="xs" variant="subtle" color="red" onClick={async () => { if (await confirmAsk(t('attendance.table.delete_ask'))) send('DELETE', `${P}/attendance/${r.id}`, {}); }}>{t('attendance.table.delete')}</Button></Table.Td>
               </Table.Tr>
             ))}
           </Table.Tbody>
@@ -95,6 +116,21 @@ export default function Attendance({ P, admin }) {
       {sum.people.length > 0 && <Text fw={600}>{t('attendance.sum.title')}</Text>}
       {sum.people.map((p) => <Text key={p.membership_id}>{t('attendance.sum.person', vPerson(p))}</Text>)}
       {confirmBox}
+
+      <Modal opened={!!edit} onClose={() => setEdit(null)} title={t('attendance.edit.title')}>
+        {edit && (
+          <Stack>
+            <TextInput type="date" label={t('attendance.form.date')} value={edit.on_date} onChange={(e) => setEdit({ ...edit, on_date: e.currentTarget.value })} />
+            <NumberInput label={t('attendance.form.hours')} min={0} max={ATTENDANCE_MAX_HOURS} clampBehavior="none" step={0.5} value={edit.hours} onChange={(v) => setEdit({ ...edit, hours: v === '' ? '' : Number(v) })} />
+            <TextInput label={t('attendance.form.subject')} value={edit.allowed_subject} onChange={(e) => setEdit({ ...edit, allowed_subject: e.currentTarget.value })} />
+            <TextInput label={t('attendance.form.memo')} value={edit.memo} onChange={(e) => setEdit({ ...edit, memo: e.currentTarget.value })} />
+            <Group>
+              <Button loading={busy} onClick={async () => { const e0 = edit; if (await send('PATCH', `${P}/attendance/${e0.id}`, { on_date: e0.on_date, hours: e0.hours === '' ? undefined : e0.hours, allowed_subject: e0.allowed_subject || null, memo: e0.memo || null }, t('attendance.edit.done'))) setEdit(null); }}>{t('attendance.edit.save')}</Button>
+              <Button variant="default" onClick={() => setEdit(null)}>{t('attendance.edit.cancel')}</Button>
+            </Group>
+          </Stack>
+        )}
+      </Modal>
 
       {(() => {
         const pick = askPick(ask);
