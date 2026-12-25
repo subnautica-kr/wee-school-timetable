@@ -35,7 +35,7 @@ export function DeleteDialog({ opts, onClose }) {
     try { await opts.run(typed.trim()); onClose(); opts.onDone?.(); } catch (e) { setErr(e.message); } finally { setBusy(false); }
   };
   return (
-    <Modal opened onClose={onClose} title={opts.title} centered>
+    <Modal opened onClose={() => { if (!busy) onClose(); }} closeOnClickOutside={!busy} closeOnEscape={!busy} withCloseButton={!busy} title={opts.title} centered>
       <Stack gap="sm">
         {opts.lead && <Text size="sm">{opts.lead}</Text>}
         {path && !p && !err && <Text size="sm" c="dimmed">{t('common.delete.counting')}</Text>}
@@ -54,7 +54,7 @@ export function DeleteDialog({ opts, onClose }) {
         )}
         {err && <Alert color="red" p="xs" data-testid="delete-error">{err}</Alert>}
         <Group justify="flex-end">
-          <Button variant="default" onClick={onClose}>{t('common.delete.cancel')}</Button>
+          <Button variant="default" disabled={busy} onClick={onClose}>{t('common.delete.cancel')}</Button>
           <Button color="red" disabled={blocked} loading={busy} onClick={go} data-testid="delete-yes">{opts.yes || t('common.delete.yes')}</Button>
         </Group>
       </Stack>
