@@ -36,6 +36,29 @@ export function trashRouter(pool) {
     } catch (e) { next(e); }
   });
 
+  // 최근 엑셀 반영 목록(T-1789 · 판정 T-1770 42번·T-1776 31번) — 되돌리기 번호가 화면 기억에만 있던 것을 서버에서 다시 집는다.
+  // ?tid=시간표 번호(격자 엑셀) 또는 ?table=membership|teaching_load(명단·시수표). 되돌리기는 각 화면이 원래 길로 한다.
+  const EXCEL_TABLES = { membership: 'school.manage', teaching_load: 'timetable.edit' };
+  const excelGate = (req, res, next) => requireOrgAction(req.query.tid ? 'timetable.edit' : EXCEL_TABLES[req.query.table] ?? 'school.manage')(req, res, next);
+  r.get('/excel-batches', excelGate, async (req, res, next) => {
+    try {
+      const p = z.object({ tid: id.optional(), table: z.enum(Object.keys(EXCEL_TABLES)).optional(), limit: z.coerce.number().int().min(1).max(20).default(5) })
+        .refine((x) => !!x.tid !== !!x.table).safeParse(req.query);
+      if (!p.success) return notFound(res);
+      const { tid, table, limit } = p.data;
+      const { rows } = await pool.query(
+        `SELECT b.id, b.label, b.summary, b.created_at, b.restored_at, u.name AS created_by_name
+           FROM delete_batch b LEFT JOIN app_user u ON u.id = b.created_by
+          WHERE b.org_id = $1 AND b.kind = 'excel'
+            AND ${tid ? 'b.target_id = $2' : `b.target_id = 0 AND b.summary @> jsonb_build_array(jsonb_build_object('table', $2::text))`}
+          ORDER BY b.created_at DESC, b.id DESC LIMIT $3`,
+        [req.orgId, tid ?? table, limit],
+      );
+      const count = (s) => (Array.isArray(s) ? s : []).reduce((n, x) => n + (Number(x.add) || 0) + (Number(x.change) || 0) + (Number(x.remove) || 0), 0);
+      res.json(rows.map(({ summary, ...b }) => ({ ...b, id: Number(b.id), count: count(summary) })));
+    } catch (e) { next(e); }
+  });
+
   r.post('/trash/:bid/restore', manage, async (req, res, next) => {
     try {
       const bid = id.safeParse(req.params.bid);
