@@ -10,7 +10,7 @@ import { featureOn, featureDiff, tryMenu, FEATURES } from '../../../shared/featu
 import { PITCH } from '../../../shared/feature-pitch.js';
 import { setWelcomeState } from '../welcomeState.js';
 import { writeSeenVersion } from '../seenVersion.js';
-import { SAMPLE_NOTE, screenIntroKey, WALKTHROUGH, clearSeen, parseDone, seenPrefix, stageTarget, toggleDone, walkKey, welcomeSteps } from '../../../shared/feature-guide.js';
+import { sampleNote, screenIntroKey, WALKTHROUGH, clearSeen, parseDone, seenPrefix, stageTarget, toggleDone, walkKey, welcomeSteps } from '../../../shared/feature-guide.js';
 
 const vStage = (n) => ({ 단계: n }); // 문구-예외: 문구 변수 이름
 const vReason = (s) => ({ 사유: s }); // 문구-예외: 문구 변수 이름
@@ -63,7 +63,7 @@ function Walkthrough({ P, user, onChanged, onGo }) {
       {confirmBox}
       <Text fw={600}>{t('grid.walk.title')}</Text>
       <Text size="sm" c="dimmed">{t('grid.walk.lead')}</Text>
-      <Text size="sm" c="dimmed">{SAMPLE_NOTE}</Text>
+      <Text size="sm" c="dimmed">{sampleNote()}</Text>
       {msg && <Alert color="gray" withCloseButton onClose={() => setMsg(null)}>{msg}</Alert>}
       {WALKTHROUGH.map((w) => {
         const allOn = Object.keys(stageTarget(w.stage)).every((k) => featureOn(features, k));

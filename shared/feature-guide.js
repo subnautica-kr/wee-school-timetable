@@ -60,7 +60,7 @@ export const WALKTHROUGH = liveText(() => [1, 2, 3, 4, 5, 6].map((stage) => { //
   return { stage, title: t(`${grp}.title`), steps };
 }));
 
-export const SAMPLE_NOTE = t('guide.sample.note');
+export const sampleNote = () => t('guide.sample.note'); // 부를 때마다 읽는다 — 고른 낱말(T-1364)이 바뀌면 따라간다
 
 // 그 단계의 스위치만 켜는 목표({키: true}) — 나머지 단계는 그대로 둔다. featureDiff 에 넘긴다.
 export const stageTarget = (n) => Object.fromEntries(FEATURES.filter((f) => f.stage === n).map((f) => [f.key, true]));
