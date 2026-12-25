@@ -12,7 +12,7 @@ export default function TeacherSettings({ orgId, m, busy, onSaved, onError }) {
   const [consec, setConsec] = useState(m.genMaxConsec ?? '');
   const [perDay, setPerDay] = useState(m.genMaxPerDay ?? '');
   useEffect(() => { setTier(m.tier ?? null); setConsec(m.genMaxConsec ?? ''); setPerDay(m.genMaxPerDay ?? ''); }, [m.id, m.tier, m.genMaxConsec, m.genMaxPerDay]);
-  const save = async (fn) => { try { await fn(); await onSaved(); } catch (e) { onError(e.message); } };
+  const save = async (fn) => { try { await fn(); await onSaved(); } catch (e) { setTier(m.tier ?? null); setConsec(m.genMaxConsec ?? ''); setPerDay(m.genMaxPerDay ?? ''); onError(e.message); } };
   const patch = (body) => save(() => api('PATCH', `${base}/${m.id}`, body));
   const v = teacherSetView(m);
   const tierData = [1, 2, 3].map((n) => ({ value: String(n), label: t(`rules.tier.t${n}`) }));
