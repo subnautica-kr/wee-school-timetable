@@ -258,19 +258,24 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
   const commitOnce = async (clear) => {
     const base = { classroom_id: cls.id, weekday: sel.weekday, period: sel.period };
     const nn = (form.newSubject || '').trim();
+    let madeSubject = false;
     if (!clear && nn) { // 처음 보는 과목 이름은 그 자리에서 과목으로 만든다
       try {
         const have = d.subjects.find((x) => x.name === nn);
         form.subject_id = String(have ? have.id : (await api('POST', `${P}/subjects`, { name: nn })).id);
+        madeSubject = !have;
       } catch (e) { setError(e.message); return; }
     }
     const plan = planTeacherEntry(form.newTeacher, d.teachers, d.inactive_teachers);
+    if (!clear && plan.kind === 'many') { setError(t('grid.modal.teacher_many', { 이름: plan.name, 개수: plan.count })); return; }
+    if (!clear && plan.kind === 'existing' && plan.inactive && !(await ask(t('grid.modal.teacher_inactive_ask', { 이름: plan.name }), { yes: t('grid.modal.teacher_inactive_yes') }))) return;
     if (!clear && plan.kind !== 'none') { // 명단에 없는 이름은 그 자리에서 명단에 올린다(있으면 그 사람을 고른다)
       try {
         form.membership_id = String(plan.kind === 'existing' ? plan.id : (await api('POST', `${P}/roster`, { name: plan.name })).id);
       } catch (e) { setError(e.message); return; }
     }
     const ok = await save(clear ? { ...base, subject_id: null, membership_id: null, second_membership_id: null, special_room_id: null } : { ...base, subject_id: num(form.subject_id), membership_id: num(form.membership_id), second_membership_id: num(form.second_membership_id), special_room_id: num(form.special_room_id) });
+    if (!ok && madeSubject) setError((e0) => `${e0 ? `${e0} ` : ''}${t('grid.modal.subject_kept', { 이름: nn })}`); // 칸 저장이 안 돼도 새 과목은 만들어졌다고 알린다(T-1793)
     if (ok) setSel(null); // 실패하면 창을 닫지 않는다 — 적은 것이 남고 오류가 창 안에 보인다
   };
   const run = async (fn) => { setError(''); try { await fn(); } catch (e) { setError(e.message); } };

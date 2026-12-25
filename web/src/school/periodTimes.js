@@ -11,6 +11,8 @@ export function buildTimes(rows) {
     if (!s && !e) { times.push(null); continue; }
     if (!HHMM.test(s) || !HHMM.test(e)) return { ok: false, msg: t('school.period_times.bad_format', { 교시: i + 1 }), pending: true };
     if (s >= e) return { ok: false, msg: t('school.period_times.end_before_start', { 교시: i + 1 }) };
+    const prev = times.filter(Boolean).pop();
+    if (prev && s < prev.end) return { ok: false, msg: t('school.period_times.overlap', { 교시: i + 1 }) };
     times.push({ start: s, end: e });
     last = i;
   }
