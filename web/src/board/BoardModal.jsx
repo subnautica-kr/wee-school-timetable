@@ -207,13 +207,14 @@ function Detail({ id, onBack, onOpen }) {
   const [ask, box] = useConfirm();
   const load = useCallback(() => api('GET', `/board/posts/${id}`).then((r) => { setD(r); setTags((r.post.tags || []).join(', ')); }).catch((e) => setErr(msg(e))), [id]);
   useEffect(() => { load(); }, [load]);
-  const act = (method, path, body) => api(method, `/board/posts/${id}${path}`, body).then(() => { setErr(''); return load(); }).catch((e) => setErr(msg(e)));
   // 고치기·내리기 — 두 번 누르기를 막고, 끝나면 다시 읽는다. 글을 내렸으면 목록으로
-  const run = async (method, path, body, { back = false } = {}) => {
+  const run = async (method, path, body, { back = false, keep = false } = {}) => {
     if (busy) return false;
     setBusy(true); setErr('');
-    try { await api(method, path, body); if (back) { onBack(); return true; } setEdit(null); await load(); return true; } catch (e) { setErr(msg(e)); return false; } finally { setBusy(false); }
+    try { await api(method, path, body); if (back) { onBack(); return true; } if (!keep) setEdit(null); await load(); return true; } catch (e) { setErr(msg(e)); return false; } finally { setBusy(false); }
   };
+  // 단계·종류·꼬리표·묶기 — run 길로 잠그고, 실패하면 오류를 띄운 채 서버 값으로 다시 읽는다(꼬리표 칸도 서버 값으로)
+  const act = async (method, path, body) => { const ok = await run(method, `/board/posts/${id}${path}`, body, { keep: true }); if (!ok) await load(); return ok; };
   const takeDownPost = async () => { if (await ask(t('board.detail.take_down_ask'), { yes: t('board.detail.take_down') })) run('DELETE', `/board/posts/${id}`, undefined, { back: true }); };
   const takeDownReply = async (cid) => { if (await ask(t('board.detail.reply_take_down_ask'), { yes: t('board.detail.take_down') })) run('DELETE', `/board/comments/${cid}`); };
   const takeDownAttach = async (a) => { if (await ask(t('board.detail.attach_take_down_ask', { 이름: a.fileName }), { yes: t('board.detail.take_down') })) run('DELETE', `/board/attachments/${a.id}`); }; // 문구-예외: 문구 변수 이름
@@ -271,19 +272,19 @@ function Detail({ id, onBack, onOpen }) {
           ))}
         </Stack>
       )}
-      {post.canStage && <Select label={t('board.detail.stage')} value={post.stage} onChange={(v) => v && act('PATCH', '/stage', { stage: v })} allowDeselect={false} data={STAGES.map((s) => ({ value: s, label: stageName(s) }))} w={200} />}
+      {post.canStage && <Select label={t('board.detail.stage')} value={post.stage} disabled={busy} onChange={(v) => v && act('PATCH', '/stage', { stage: v })} allowDeselect={false} data={STAGES.map((s) => ({ value: s, label: stageName(s) }))} w={200} />}
       {post.canManage && (
         <Stack gap="xs">
-          <Select label={t('board.detail.kind')} value={post.kind} onChange={(v) => v && act('PATCH', '/kind', { kind: v })} allowDeselect={false} data={KINDS.map((k) => ({ value: k, label: kindName(k) }))} w={200} />
-          <Group align="end"><TextInput label={t('board.detail.tags')} value={tags} onChange={(e) => setTags(e.currentTarget.value)} w={260} /><Button variant="default" onClick={() => act('PUT', '/tags', { tags: tags.split(',').map((x) => x.trim()).filter(Boolean) })}>{t('board.detail.tags_save')}</Button></Group>
-          {post.groupId != null && <Group data-testid="board-group-undo"><Text size="sm" c="dimmed">{t('board.detail.group_is_child')}</Text><Button variant="default" onClick={() => act('PUT', '/group', { groupId: null })}>{t('board.detail.group_undo')}</Button></Group>}
+          <Select label={t('board.detail.kind')} value={post.kind} disabled={busy} onChange={(v) => v && act('PATCH', '/kind', { kind: v })} allowDeselect={false} data={KINDS.map((k) => ({ value: k, label: kindName(k) }))} w={200} />
+          <Group align="end"><TextInput label={t('board.detail.tags')} value={tags} onChange={(e) => setTags(e.currentTarget.value)} w={260} /><Button variant="default" loading={busy} onClick={() => act('PUT', '/tags', { tags: tags.split(',').map((x) => x.trim()).filter(Boolean) })}>{t('board.detail.tags_save')}</Button></Group>
+          {post.groupId != null && <Group data-testid="board-group-undo"><Text size="sm" c="dimmed">{t('board.detail.group_is_child')}</Text><Button variant="default" loading={busy} onClick={() => act('PUT', '/group', { groupId: null })}>{t('board.detail.group_undo')}</Button></Group>}
           {post.groupId == null && post.groupCount === 0 && (
             <Group align="end" data-testid="board-group-pick">
               <Select label={t('board.detail.group_pick')} placeholder={t('board.detail.group_pick_ph')} nothingFoundMessage={t('board.detail.group_pick_none')} searchable value={pick} onChange={setPick} data={headChoices} w={320} />
-              <Button variant="default" disabled={!pick} onClick={() => { const g = Number(pick); setPick(null); act('PUT', '/group', { groupId: g }); }}>{t('board.detail.group_do')}</Button>
+              <Button variant="default" loading={busy} disabled={!pick} onClick={() => { const g = Number(pick); setPick(null); act('PUT', '/group', { groupId: g }); }}>{t('board.detail.group_do')}</Button>
             </Group>
           )}
-          {post.visibility === 'org_admins' && <Group><Button variant="default" onClick={async () => { if (await ask(t('board.detail.raise_ask', { 제목: post.title }) /* 문구-예외: 문구 변수 이름 */, { yes: t('board.detail.raise') })) act('POST', '/raise'); }}>{t('board.detail.raise')}</Button></Group>}
+          {post.visibility === 'org_admins' && <Group><Button variant="default" loading={busy} onClick={async () => { if (await ask(t('board.detail.raise_ask', { 제목: post.title }) /* 문구-예외: 문구 변수 이름 */, { yes: t('board.detail.raise') })) act('POST', '/raise'); }}>{t('board.detail.raise')}</Button></Group>}
         </Stack>
       )}
       <Text size="sm" fw={700}>{t('board.detail.comments')}</Text>
