@@ -35,7 +35,7 @@ test('바퀴 5 거부를 알림으로', { skip: !HAS_DB && 'DATABASE_URL 없음'
     assert.equal(ok.json.dropped, undefined);
   });
 
-  await tt.test('(나6) 엑셀 반 수 줄이기 — 묻고, 확인하면 휴지통(되살릴 수 있음) · 확인 안 하면 그대로', async () => {
+  await tt.test('(나6) 엑셀 반 수 줄이기 — 묻고, 확인하면 지운 것 보관함(되살릴 수 있음) · 확인 안 하면 그대로', async () => {
     const buf = await sheetFile(gradeSpec, [['3', '1', '', '']]);
     const pv = await call('POST', `${S}/school/preview`, buf);
     assert.equal(pv.json.errors.length, 0, '더 이상 오류 줄이 아니다');
@@ -49,9 +49,9 @@ test('바퀴 5 거부를 알림으로', { skip: !HAS_DB && 'DATABASE_URL 없음'
     assert.deepEqual((await live()).map((x) => x.class_no), [1]);
     const bs = (await pool.query(`SELECT id FROM delete_batch WHERE org_id = $1 AND kind = 'classroom' AND restored_at IS NULL ORDER BY id`, [orgId])).rows;
     assert.equal(bs.length, 2);
-    assert.match(go.json.note ?? '', /휴지통/);
+    assert.match(go.json.note ?? '', /지운 것 보관함/);
     for (const b of bs) assert.equal((await call('POST', `${P}/trash/${b.id}/restore`, {})).status, 200);
-    assert.equal((await live()).length, 3, '휴지통에서 되살아남');
+    assert.equal((await live()).length, 3, '지운 것 보관함에서 되살아남');
     const act = (await pool.query(`SELECT count(*)::int AS n FROM audit_log WHERE org_id = $1 AND action = 'classroom.delete'`, [orgId])).rows[0].n;
     assert.equal(act, 2);
   });
