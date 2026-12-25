@@ -493,9 +493,13 @@ export async function undoExcel(client, orgId, batchId) {
     return refsOf.get(table);
   };
   // 그 뒤 다른 데서 이 줄을 가리키는 살아 있는 줄(시수·칸·고정 등)이 있나
-  const hasLiveChild = async (table, id) => {
-    for (const r of await refs(table)) {
-      const q = await client.query(`SELECT 1 FROM ${r.tb} WHERE ${r.col} = $1 AND deleted_at IS NULL AND NOT (id = ANY($2::bigint[])) LIMIT 1`, [id, mine.get(r.tb) ?? []]);
+  // 가리키는 표는 되돌리기 허용 집합(코드 상수)에 든 것만 본다 — 카탈로그에서 읽은 이름을 SQL 에 그대로 끼우지 않는다
+  const hasLiveChild = async (parent, id) => {
+    for (const r of await refs(parent)) {
+      const table = [...allow.keys()].find((k) => k === r.tb);
+      const col = /^[a-z_][a-z0-9_]*$/.test(r.col) ? r.col : null;
+      if (!table || !col) continue;
+      const q = await client.query(`SELECT 1 FROM ${table} WHERE ${col} = $1 AND deleted_at IS NULL AND NOT (id = ANY($2::bigint[])) LIMIT 1`, [id, mine.get(table) ?? []]);
       if (q.rowCount) return true;
     }
     return false;
