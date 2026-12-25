@@ -255,13 +255,13 @@
 | `roster.err.fresh_transfer_password` | 전출로 막 옮겨 온 계정이에요. 선생님이 우리 학교에서 한 번 로그인한 뒤에 비밀번호를 초기화할 수 있어요. 급하면 총괄관리자에게 부탁해 주세요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:314 | server/routes/roster.js:777 |
 | `roster.err.link_request_limit` | 한 시간에 보낼 수 있는 연결 요청을 다 썼어요. 잠시 뒤에 다시 해 주세요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:315 | server/linkRequest.js:42 |
 | `roster.err.link_request_not_found` | 연결 요청을 찾지 못했어요. 이미 답했거나 학교가 거둔 요청이에요 | 명단 › 계정 연결·연결 해제 › 서버가 거절할 때(T-1320b 공용 함수 link.js) | shared/text/roster.js:316 | server/linkRequest.js:72 · server/linkRequest.js:80 · server/linkRequest.js:111 외 2 |
-| `roster.transfer.request` | {학교}에서 {이름} 선생님({생년월일} · 아이디 {아이디})의 전출을 요청했어요. 승인하면 계정만 {학교}(으로/로) 옮겨 가고, 우리 명단 줄과 시간표는 그대로 남아요. 명단에선 「전출」로 바뀌고 맡은 담임·수업 {건수}건은 담당이 비어요. | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:320 | server/routes/transfer.js:173 |
-| `roster.transfer.request_none` | {학교}에서 {이름} 선생님({생년월일} · 아이디 {아이디})의 전출을 요청했어요. 승인하면 계정만 {학교}(으로/로) 옮겨 가고, 우리 명단 줄과 시간표는 그대로 남아요. 명단에선 「전출」로 바뀌어요. | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:321 | server/routes/transfer.js:173 |
-| `roster.transfer.auto_setting` | 다른 학교가 우리 학교 선생님의 전출을 요청하면 묻지 않고 그 자리에서 받아들여요. | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:322 | web/src/admin/Transfers.jsx:119 |
-| `roster.transfer.head` | 받은 전출 요청 {수} | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:323 | web/src/admin/Transfers.jsx:52 |
-| `roster.transfer.approve` | 전출 승인 | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:324 | web/src/admin/Transfers.jsx:65 |
-| `roster.transfer.reject` | 거절 | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:325 | web/src/admin/Transfers.jsx:64 |
-| `roster.transfer.auto_link` | 앞으로 이런 요청은 자동 승인 | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:326 | web/src/admin/Transfers.jsx:62 |
+| `roster.transfer.request` | {학교}에서 {이름} 선생님({생년월일} · 아이디 {아이디})의 전출을 요청했어요. 승인하면 계정만 {학교}(으로/로) 옮겨 가고, 우리 명단 줄과 시간표는 그대로 남아요. 명단에선 「전출」로 바뀌고 맡은 담임·수업 {건수}건은 담당이 비어요. | 가입 승인 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:320 | server/routes/transfer.js:173 |
+| `roster.transfer.request_none` | {학교}에서 {이름} 선생님({생년월일} · 아이디 {아이디})의 전출을 요청했어요. 승인하면 계정만 {학교}(으로/로) 옮겨 가고, 우리 명단 줄과 시간표는 그대로 남아요. 명단에선 「전출」로 바뀌어요. | 가입 승인 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:321 | server/routes/transfer.js:173 |
+| `roster.transfer.auto_setting` | 다른 학교가 우리 학교 선생님의 전출을 요청하면 묻지 않고 그 자리에서 받아들여요. | 가입 승인 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:322 | web/src/admin/Transfers.jsx:119 |
+| `roster.transfer.head` | 받은 전출 요청 {수} | 가입 승인 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:323 | web/src/admin/Transfers.jsx:52 |
+| `roster.transfer.approve` | 전출 승인 | 가입 승인 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:324 | web/src/admin/Transfers.jsx:65 |
+| `roster.transfer.reject` | 거절 | 가입 승인 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:325 | web/src/admin/Transfers.jsx:64 |
+| `roster.transfer.auto_link` | 앞으로 이런 요청은 자동 승인 | 가입 승인 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:326 | web/src/admin/Transfers.jsx:62 |
 | `roster.transfer.since` | {날짜}에 받았어요 | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:327 | web/src/admin/Transfers.jsx:59 |
 | `roster.transfer.stale` | 오래됨 · 답을 기다려요 | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:328 | web/src/admin/Transfers.jsx:59 |
 | `roster.transfer.approved_done` | {이름} 선생님 전출을 승인했어요. 계정이 {학교}(으로/로) 옮겨 갔어요. | 명단 탭 › 받은 전출 요청 카드 › 다른 학교가 우리 학교 선생님의 전출을 요청했을 때 | shared/text/roster.js:329 | web/src/admin/Transfers.jsx:35 |
