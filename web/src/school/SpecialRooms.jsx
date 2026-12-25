@@ -51,8 +51,8 @@ function RoomRules({ P, admin, rooms }) {
   if (!rules.length && !admin) return null;
   const subjOpts = (subjects || []).map((x) => ({ value: String(x.id), label: x.name }));
   const roomOpts = (rooms || []).map((r) => ({ value: String(r.id), label: r.name }));
-  const subjName = (id) => (subjects || []).find((x) => x.id === id)?.name ?? `#${id}`;
-  const roomName = (id) => (rooms || []).find((r) => r.id === id)?.name ?? `#${id}`;
+  const subjName = (id) => (subjects || []).find((x) => x.id === id)?.name ?? t('school.room.name_gone');
+  const roomName = (id) => (rooms || []).find((r) => r.id === id)?.name ?? t('school.room.name_gone');
   const edit = (r, key, text) => {
     const c = ruleChange(r, key, text);
     if (c.bad) { badNote(c.bad); return; }
@@ -146,7 +146,7 @@ export default function SpecialRooms({ P, admin, seed, onSaved }) {
   const capShow = (r) => t('school.room.capacity_show', { 정원: r.capacity }); // 문구-예외: 문구 변수 이름
   const delAsk = (g) => t('school.room.group_delete_ask', { 이름: g.name }); // 문구-예외: 문구 변수 이름
   const roomOpts = (rooms || []).map((r) => ({ value: String(r.id), label: r.name }));
-  const roomName = (id) => (rooms || []).find((r) => r.id === id)?.name ?? `#${id}`;
+  const roomName = (id) => (rooms || []).find((r) => r.id === id)?.name ?? t('school.room.name_gone');
   return (
     <Stack gap="xs" data-testid="special-rooms">
       {delBox}

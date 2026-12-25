@@ -32,6 +32,7 @@
 | `school.room.group_title` | {낱말:특별실} 묶음 | 학교 기본 › 특별실·특별실 묶음 · 시수표 › 특별실 고르기 · 학교 상태 › 점검 | shared/text/school.js:34 | web/src/school/SpecialRooms.jsx:178 |
 | `school.room.group_lead` | 「과학실 아무 곳」처럼 같은 종류 {낱말:특별실}(을/를) 한 묶음으로 만들면, 시수표 줄에서 {낱말:특별실} 하나 대신 묶음을 고를 수 있어요. | 학교 기본 › 특별실·특별실 묶음 · 시수표 › 특별실 고르기 · 학교 상태 › 점검 | shared/text/school.js:35 | web/src/school/SpecialRooms.jsx:179 |
 | `school.room.group_none` | 아직 묶음이 없어요. | 학교 기본 › 특별실·특별실 묶음 · 시수표 › 특별실 고르기 · 학교 상태 › 점검 | shared/text/school.js:36 | web/src/school/SpecialRooms.jsx:180 |
+| `school.room.name_gone` | (지워진 항목) | 학교 기본 › 특별실·특별실 묶음 · 시수표 › 특별실 고르기 · 학교 상태 › 점검 | shared/text/school.js:37 | web/src/school/SpecialRooms.jsx:54 |
 | `school.room.group_name_label` | 묶음 이름 | 학교 기본 › 특별실·특별실 묶음 · 시수표 › 특별실 고르기 · 학교 상태 › 점검 | shared/text/school.js:37 | web/src/school/SpecialRooms.jsx:185 |
 | `school.room.group_name_ph` | 묶음 이름 | 학교 기본 › 특별실·특별실 묶음 · 시수표 › 특별실 고르기 · 학교 상태 › 점검 | shared/text/school.js:38 | web/src/school/SpecialRooms.jsx:196 |
 | `school.room.group_rooms_label` | 묶음에 넣을 {낱말:특별실} | 학교 기본 › 특별실·특별실 묶음 · 시수표 › 특별실 고르기 · 학교 상태 › 점검 | shared/text/school.js:39 | web/src/school/SpecialRooms.jsx:187 |
