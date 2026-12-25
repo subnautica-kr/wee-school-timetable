@@ -83,14 +83,14 @@ function Notice({ id, onClose, head, hint, reload }) {
   return (
     <Alert color="red" title={head} withCloseButton={!!onClose} onClose={onClose} data-testid="error-notice">
       <Stack gap="xs">
-        <Text size="sm" data-testid="error-record">{id ? t('board.errlog.recorded', { 번호: id }) : t('board.errlog.recorded_no_id')}</Text> // 문구-예외: 문구 변수 이름
+        <Text size="sm" data-testid="error-record">{id ? t('board.errlog.recorded', { 번호: id }) : t('board.errlog.recorded_no_id')}</Text>
         {hint && <Text size="sm">{hint}</Text>}
         <Group>
           {reload && <Button variant="default" onClick={() => window.location.reload()}>{t('board.errlog.reload')}</Button>}
           {id && writer && <Button onClick={() => setWrite(true)} data-testid="error-write-btn">{t('board.errlog.help_button')}</Button>}
         </Group>
       </Stack>
-      {write && <BoardModal opened user={writer} onClose={() => setWrite(false)} prefill={{ errorReportId: id, title: t('board.errlog.post_title', { 번호: id }) }} />} // 문구-예외: 문구 변수 이름
+      {write && <BoardModal opened user={writer} onClose={() => setWrite(false)} prefill={{ errorReportId: id, title: t('board.errlog.post_title', { 번호: id }) }} />}
     </Alert>
   );
 }
