@@ -380,7 +380,8 @@ export async function planSheet(db, orgId, spec, rows) {
     if (old) {
       seen.add(old.id);
       lineId.set(line, old.id);
-      if (rmi >= 0 && cellAt(r, rmi) === t('school.excel.yes_mark')) { plan.remove.push({ line, id: old.id }); continue; }
+      // T-1821 scan 이 건너뛴 줄(앵커 밀림)의 지움 ○ 는 무시 — 그 번호가 지금 가리키는 다른 규칙을 지우지 않는다(줄 오류만 남음)
+      if (rmi >= 0 && !flags.has(line) && cellAt(r, rmi) === t('school.excel.yes_mark')) { plan.remove.push({ line, id: old.id }); continue; }
     }
     // 못 찾은 열: 있는 줄은 지금 값 그대로(손 안 댐), 새 줄은 빈칸
     const cells = Object.fromEntries(spec.cols.map((c, i) => [c.key, ci[i] < 0 ? (old?.text[c.key] ?? '') : cellAt(r, ci[i])]));
