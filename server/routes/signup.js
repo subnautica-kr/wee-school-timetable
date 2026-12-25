@@ -16,6 +16,7 @@ import { orgContact } from '../orgContact.js';
 import { ARGON, ID_RE, moveInFrom, moveOut } from '../accounts.js';
 import { matchPerson } from '../match.js';
 import { notify } from '../notify.js';
+import { newCaptcha, checkCaptcha } from '../captcha.js';
 import { registerCleanup } from '../cleanup.js';
 import { linkAccount, withTx } from '../link.js';
 import { startSession, sessionBody, noOrgKind } from './auth.js';
@@ -158,7 +159,7 @@ export function signupRouter(pool, opts = {}) {
 
   // 가입 화면이 켜진 스위치를 알아야 한다
   r.get('/config', async (req, res, next) => {
-    try { res.json({ captcha: await captchaOn() }); } catch (e) { next(e); }
+    try { const on = await captchaOn(); res.json({ captcha: on, ...(on ? newCaptcha(req) : {}) }); } catch (e) { next(e); }
   });
 
   // 가입 화면이 보여 줄 연락처(로그인 전에도 읽힌다) — 값만
@@ -212,7 +213,7 @@ export function signupRouter(pool, opts = {}) {
         await pool.query(`INSERT INTO signup_attempt (ip_hash) VALUES ($1)`, [hash]);
         return res.json({ ok: true });
       }
-      if ((await captchaOn()) && !b.captcha) return fail(res, 400, 'signup.err.captcha');
+      if ((await captchaOn()) && !checkCaptcha(req, b.captcha)) return fail(res, 400, 'signup.err.captcha', undefined, newCaptcha(req)); // 틀림·만료·재사용 모두 새 문제와 함께
       // 한도(T-1432): 코드부터 본다 → 맞으면 그 학교 한도 · 아니면(없음·틀림) 주소 한도. 주소 한도는 맞는 코드에도 건다 —
       // 틀린 코드로 주소 한도를 다 쓴 뒤 「맞는 코드만 통과」가 되면 가입 길이 코드 맞히기 통로가 된다. 거절은 어느 쪽이든 같은 429 한 꼴.
       const cd = b.code ? await findLiveCode(pool, b.code) : null;
