@@ -1,5 +1,5 @@
 // 명단 엑셀로 고치기(T-1306b) — 받기 → 올리기 → 반영 미리 보기 → 반영 → 방금 올린 것 되돌리기. 서버: /orgs/:id/roster/excel*
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert, Anchor, Button, Checkbox, FileButton, Group, List, Modal, Stack, Text } from '@mantine/core';
 import { api } from '../api.js';
 import { sheetTitle } from '../school/wholeResult.js';
@@ -21,6 +21,7 @@ export default function RosterExcel({ base, onDone }) {
   const [rm, setRm] = useState(false);
   const [batch, setBatch] = useState(null);
   const [note, setNote] = useState([]);
+  const upReset = useRef(null); // 같은 이름 파일을 다시 골라도 onChange 가 돌게 비운다
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [goSetup, setGoSetup] = useState(false); // 서버가 처음 보는 이름·지울 방을 물어 왔다 → 학교 자료 넣기로(T-1397w)
@@ -79,7 +80,7 @@ export default function RosterExcel({ base, onDone }) {
           {note.length > 0 && <Alert color="green">{note.map((n) => <Text key={n} size="sm">{n}</Text>)}</Alert>}
           <Group>
             <Button variant="default" onClick={download} loading={busy} data-testid="roster-excel-download">{t('roster.excel_ui.download')}</Button>
-            <FileButton onChange={pick} accept=".xlsx">{(p) => <Button variant="default" {...p} loading={busy} data-testid="roster-excel-upload">{t('roster.excel_ui.upload')}</Button>}</FileButton>
+            <FileButton resetRef={upReset} onChange={(f) => { pick(f); upReset.current?.(); }} accept=".xlsx">{(p) => <Button variant="default" {...p} loading={busy} data-testid="roster-excel-upload">{t('roster.excel_ui.upload')}</Button>}</FileButton>
             {batch && <Button variant="light" color="orange" onClick={undo} loading={busy} data-testid="roster-excel-undo">{t('roster.excel_ui.undo')}</Button>}
           </Group>
           {pv && (
