@@ -54,13 +54,13 @@ test('가로표 반영', { skip: !HAS_DB && 'DATABASE_URL 없음' }, async (tt) 
       ['가나다', '물놀이', '', '', '', '', '', '1'], // 학교 전체 줄 같음
       ['사아자', '별보기', '1', '', '5', '', '', ''], // 지금 자료가 두 줄 — 그 칸만 오류
       ['라마바', '별보기', '1', '', '', '2', '', ''], // 2반 — 아래 줄과 겹침
-      ['라마바', '별보기', '1', '2', '1', '3', '', ''], // 1반 넣음(연강 2) · 2반 겹침
+      ['라마바', '별보기', '1', '2', '2', '3', '', ''], // 1반 넣음(연강 2 ≤ 주당 2) · 2반 겹침
     ];
     const p = await planWide(pool, orgId, rows);
     assert.equal(p.form, 'wide');
     assert.deepEqual(p.errors.map((e) => [e.line, e.col, e.key]).sort(), [[4, 5, 'cell'], [5, 6, 'cell'], [6, 6, 'cell']]);
     assert.match(p.errors.find((e) => e.line === 5).msg, /6/);
-    assert.deepEqual(p.add.map((x) => [x.line, x.set.membership_id, x.set.classroom_id, x.set.weekly_hours, x.set.block]), [[6, who['라마바'], cls['1-1'], 1, 2]]);
+    assert.deepEqual(p.add.map((x) => [x.line, x.set.membership_id, x.set.classroom_id, x.set.weekly_hours, x.set.block]), [[6, who['라마바'], cls['1-1'], 2, 2]]);
     assert.deepEqual(p.change.map((x) => [x.id, x.set]), [[A, { weekly_hours: 4 }]]);
     assert.deepEqual(p.same.sort((a, b) => a - b), [Cc, E]);
     assert.deepEqual(p.remove.map((x) => x.id), [B]);
