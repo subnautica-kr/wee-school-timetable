@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { requireOrgAction } from '../guard.js';
 import { audit } from '../audit.js';
 import { inTx, removeWithCascade } from '../cascade.js';
+import { todayKST } from '../applied.js';
 import { forced } from '../lastAdmin.js';
 import { periodsMax } from '../../shared/periods.js';
 import { t } from '../../shared/text/index.js';
@@ -46,14 +47,17 @@ const removeRoute = (pool, kind) => guard(async (req, res) => {
   res.json({ ok: true, batchId: out.batchId });
 });
 
+// 시계 → 새로 만들 학기의 (학년도·학기). 날짜는 한국 시각 기준(서버가 UTC 여도 3월 1일 한국 0~9시에 새 학기) — 시계를 넣을 수 있게 순수하게 뺐다.
+export function termKeyOf(cfg, now = new Date()) {
+  const [y, m, d] = todayKST(now).split('-').map(Number);
+  return { year: schoolYearOf(cfg, new Date(y, m - 1, d)), semester: semesterOf(cfg, m) }; // 1~2월은 지난 해 학년도 · 학기 시작 달은 기관 설정(기본 3·9월)
+}
+
 // 지금 학기(없으면 만든다). 기관 경계: 항상 org_id 로만.
-export async function currentTerm(pool, orgId) {
+export async function currentTerm(pool, orgId, now = new Date()) {
   const { rows } = await pool.query(`SELECT id, year, semester FROM term WHERE org_id = $1 AND status = '${TERM_STATUS.ACTIVE}' AND deleted_at IS NULL ORDER BY year DESC, semester DESC LIMIT 1`, [orgId]);
   if (rows[0]) return rows[0];
-  const now = new Date();
-  const cfg = await loadConfig(pool, orgId);
-  const year = schoolYearOf(cfg, now); // 1~2월은 지난 해 학년도
-  const semester = semesterOf(cfg, now.getMonth() + 1); // 학기 시작 달은 기관 설정(기본 3·9월)
+  const { year, semester } = termKeyOf(await loadConfig(pool, orgId), now);
   const ins = await pool.query(
     `INSERT INTO term (org_id, year, semester) VALUES ($1, $2, $3) ON CONFLICT (org_id, year, semester) WHERE deleted_at IS NULL DO UPDATE SET year = EXCLUDED.year RETURNING id, year, semester, (xmax = 0) AS made`,
     [orgId, year, semester],
