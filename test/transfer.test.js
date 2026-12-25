@@ -272,3 +272,23 @@ test('T-1442 전출 요청: 올리기 전에 만료된 옛 요청은 닫힌 채 
   assert.equal((await s.aF.call('POST', `/api/orgs/${s.F}/transfers/${r.json.requestId}/reject`)).status, 200);
   assert.equal((await s.reqRow()).status, 'rejected');
 });
+
+// T-1743: 「담당 비었음」 수는 지금 학기 것만 — 지난 학기 담임·수업은 안 센다
+test('전출 승인: 담당 비었음 수는 지금 학기 담임·수업만 센다(지난 학기 것 제외)', { skip: !HAS_DB && 'DB 없음 — 건너뜀' }, async (t) => {
+  const s = await scene(t);
+  const q = (sql, a) => s.pool.query(sql, a);
+  const old = (await q(`INSERT INTO term (org_id, year, semester, status) VALUES ($1, 2025, 2, '보관') RETURNING id`, [s.F])).rows[0].id;
+  const cur = (await q(`INSERT INTO term (org_id, year, semester) VALUES ($1, 2026, 2) RETURNING id`, [s.F])).rows[0].id;
+  const sub = (await q(`INSERT INTO subject (org_id, name) VALUES ($1, '체육') RETURNING id`, [s.F])).rows[0].id;
+  for (const [term, cn] of [[old, 1], [old, 2], [cur, 1]]) {
+    await q(`INSERT INTO classroom (org_id, term_id, grade, class_no, homeroom_membership_id) VALUES ($1,$2,1,$3,$4)`, [s.F, term, cn, s.LF]);
+  }
+  for (const [term, n] of [[old, 3], [cur, 2]]) {
+    for (let i = 0; i < n; i++) await q(`INSERT INTO teaching_load (org_id, term_id, subject_id, membership_id, weekly_hours) VALUES ($1,$2,$3,$4,1)`, [s.F, term, sub, s.LF]);
+  }
+  const r = await s.link();
+  assert.equal(r.status, 202, JSON.stringify(r.json));
+  const ok = await s.aF.call('POST', `/api/orgs/${s.F}/transfers/${r.json.requestId}/approve`);
+  assert.equal(ok.status, 200, JSON.stringify(ok.json));
+  assert.deepEqual(ok.json.vacant, { homeroom: 1, classes: 2 });
+});
