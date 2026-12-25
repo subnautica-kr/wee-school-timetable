@@ -6,6 +6,7 @@ import { ATTENDANCE_MAX_HOURS } from '../../../shared/limits.js';
 
 import { todayStr } from '../today.js';
 import { t } from '../T.jsx';
+import { askPick } from './askPick.js';
 const vWarn = (s) => ({ 목록: s }); // 문구-예외: 문구 변수 이름
 const vDup = (x) => ({ 날짜: x.on_date, 시간: x.hours }); // 문구-예외: 문구 변수 이름
 const vPerson = (p) => ({ 이름: p.name, 시간: p.total_hours, 일수: p.days }); // 문구-예외: 문구 변수 이름
@@ -46,7 +47,7 @@ export default function Attendance({ P, admin }) {
       if (e.status === 409 && e.body?.existing) {
         setAsk({ dup: e.body.existing, run: () => send(method, path, { ...payload, overwrite: true }, doneMsg) });
       } else if (e.status === 409) {
-        setAsk({ run: () => send(method, path, { ...payload, confirm: true }, doneMsg) });
+        setAsk({ violations: e.body?.violations || [], run: () => send(method, path, { ...payload, confirm: true }, doneMsg) });
       } else { setAsk(null); setErr(e); }
     }
   };
@@ -90,10 +91,16 @@ export default function Attendance({ P, admin }) {
       <Text fw={600}>{t('attendance.sum.title')}</Text>
       {sum.people.map((p) => <Text key={p.membership_id}>{t('attendance.sum.person', vPerson(p))}</Text>)}
 
-      <Modal opened={!!ask} onClose={() => setAsk(null)} title={ask?.dup ? t('attendance.dup.title') : t('attendance.closed.title')}>
-        <Text mb="md">{ask?.dup ? t('attendance.dup.body', vDup(ask.dup)) : t('attendance.closed.body')}</Text>
-        <Group><Button onClick={() => ask.run()}>{ask?.dup ? t('attendance.dup.replace') : t('attendance.closed.save_anyway')}</Button><Button variant="default" onClick={() => setAsk(null)}>{ask?.dup ? t('attendance.dup.cancel') : t('attendance.closed.cancel')}</Button></Group>
-      </Modal>
+      {(() => {
+        const pick = askPick(ask);
+        return (
+          <Modal opened={!!ask} onClose={() => setAsk(null)} title={t(pick.title)}>
+            <Text mb="md">{pick.kind === 'dup' ? t(pick.body, vDup(ask.dup)) : t(pick.body)}</Text>
+            {pick.labels.length > 0 && <Stack gap={2} mb="md">{pick.labels.map((l, i) => <Text key={i} size="sm" fw={600}>{l}</Text>)}</Stack>}
+            <Group><Button onClick={() => ask.run()}>{t(pick.yes)}</Button><Button variant="default" onClick={() => setAsk(null)}>{t(pick.no)}</Button></Group>
+          </Modal>
+        );
+      })()}
     </Stack>
   );
 }
