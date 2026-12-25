@@ -38,7 +38,7 @@ export default function Rooms({ P, admin, onGo }) {
     // 겹치면 막지 않고 먼저 알린다 — 「그래도 예약」을 눌러야 넣는다
     const free = await api('GET', `${P}/rooms/free?on_date=${f.date}&period=${Number(f.period)}`);
     const pick = free.find((x) => String(x.id) === f.room);
-    if (pick?.blocked) throw new Error(t('operations.err.book_locked')); // 잠근 칸은 선생님에게 되묻지 않고 바로 거절
+    if (pick?.blocked) throw new Error(pick.lockNote ? t('operations.err.book_locked_note', { 메모: pick.lockNote }) : t('operations.err.book_locked')); // 문구-예외: 문구 변수 이름 · 잠근 칸은 선생님에게 되묻지 않고 바로 거절
     const busy = pick?.busy ?? [];
     const again = (overlaps) => ask(t('operations.rooms_ask.overlap', { 겹침: overlaps.join(' · ') }), { yes: t('operations.rooms_ask.yes'), no: t('operations.rooms_ask.no') }); // 문구-예외: 문구 변수 이름
     if (busy.length && !(await again(busy))) return;
