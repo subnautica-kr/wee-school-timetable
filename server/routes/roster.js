@@ -103,7 +103,7 @@ export function rosterRouter(pool) {
   r.get('/', async (req, res, next) => {
     try {
       const { rows } = await pool.query(
-        `SELECT m.id, m.name, u.login_id AS "loginId", m.role, m.duty, m.status AS "listStatus",
+        `SELECT m.id, m.name, m.user_id AS "userId", u.login_id AS "loginId", m.role, m.duty, m.status AS "listStatus",
                 to_char(m.birth_date, 'YYYY-MM-DD') AS "birthDate", m.gather_by_subject AS "gatherBySubject",
                 m.gen_max_consec AS "genMaxConsec", m.gen_max_per_day AS "genMaxPerDay", m.gen_day_mode AS "genDayMode", m.gen_one_subject_day AS "genOneSubjectDay", m.tier AS "tier", (m.user_id IS NOT NULL) AS "hasAccount",
                 ${HAS_LOAD_SQL} AS "hasLoad",

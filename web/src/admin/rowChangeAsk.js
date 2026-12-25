@@ -13,3 +13,6 @@ export function changeAskKey(m, body, isSelf = false) {
   else if (body.role != null && (RANK[body.role] ?? 0) < (RANK[m.role] ?? 0)) k = 'demote';
   return k && isSelf ? `${k}_self` : k;
 }
+
+// 본인 줄인가 — 줄의 연결 계정 번호와 세션 사용자 번호를 맞춘다(이름은 동명이인이 있어 안 쓴다).
+export const isSelfLine = (m, selfId) => m?.userId != null && selfId != null && Number(m.userId) === Number(selfId);

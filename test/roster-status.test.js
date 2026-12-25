@@ -28,6 +28,7 @@ test('명단 서버: 계정 없는 줄 · 재직 상태 · 엑셀 아이디', { 
       const row = (await call('GET', `${P}/roster`)).json.find((x) => x.id == bare);
       assert.equal(row.state, t('roster.state.none'));
       assert.equal(row.hasAccount, false);
+      assert.equal(row.userId, null);
       assert.equal(row.birthDate, '1980-01-02');
       assert.equal((await call('POST', `${P}/roster/${bare}/lock`, {}, { expect: 404 })).status, 404);
       assert.equal((await call('POST', `${P}/roster/${bare}/reset-password`, {}, { expect: 404 })).status, 404);

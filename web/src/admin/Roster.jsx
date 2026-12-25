@@ -10,7 +10,7 @@ import { cascadeOpts, useDelete } from '../DeleteDialog.jsx';
 import { ConcurrentUntilModal, LinkModal, LinkRequestsBox, UnlinkedBox } from './AccountLink.jsx';
 import BulkLink from './BulkLink.jsx';
 import { rowMenuItems } from './rowMenu.js';
-import { changeAskKey } from './rowChangeAsk.js';
+import { changeAskKey, isSelfLine } from './rowChangeAsk.js';
 import RosterExcel from './RosterExcel.jsx';
 import TeacherSettings from './TeacherSettings.jsx';
 import { visibleRows } from './teacherSettingsView.js';
@@ -77,8 +77,8 @@ export default function Roster({ orgId, onGoSetup }) {
     return api('GET', base).then(setRows).catch((e) => setErr(e.message));
   };
   useEffect(() => { load(); }, [orgId]);
-  const [selfName, setSelfName] = useState(''); // 본인 줄 알림용 — 명단 줄에 사용자 번호가 없어 이름으로 맞춘다
-  useEffect(() => { api('GET', '/auth/session').then((r) => setSelfName(r.user?.name || '')).catch(() => {}); }, []);
+  const [selfId, setSelfId] = useState(null); // 본인 줄 알림용 — 명단 줄의 연결 계정 번호(userId)와 맞춘다
+  useEffect(() => { api('GET', '/auth/session').then((r) => setSelfId(r.user?.id ?? null)).catch(() => {}); }, []);
   const [openIds, setOpenIds] = useState(() => new Set()); // 「선생님별 설정」을 펼친 줄
   const [showAll, setShowAll] = useState(false); // 수업 없는 사람도 보기
   const { shown, hidden } = visibleRows(rows, showAll);
@@ -216,7 +216,7 @@ export default function Roster({ orgId, onGoSetup }) {
     </Menu>
   );
   const pickChange = async (m, body) => { // 로그인·계정 연결이 끊기는 바꿈은 저장 전에 한 번 묻는다. 취소하면 patch 가 안 돌아 고르개는 원래 값(m.*) 그대로
-    const k = changeAskKey(m, body, !!selfName && m.name === selfName);
+    const k = changeAskKey(m, body, isSelfLine(m, selfId));
     if (k && !(await askReset(t(`roster.row.change_ask_${k}`, { 이름: m.name }), { yes: t('roster.row.change_ask_yes') }))) return; // 문구-예외: 문구 변수 이름
     patch(m, body);
   };
