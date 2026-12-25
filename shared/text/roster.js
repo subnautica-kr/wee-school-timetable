@@ -530,6 +530,10 @@ export default {
     "odd_go": "그래도 올리기",
     "go": "{수}줄 올리기",
     "result_title": "올린 결과 — 만듦 {만듦} · 못 읽음 {못읽음}",
+    "class_missing_title": "담임 반을 못 찾은 줄",
+    "class_missing": "{줄}줄 {이름} · {반} 반이 이 학교에 없어서 담임을 못 정했어요",
+    "class_taken_line": "{줄}줄 {이름} · {문구}",
+    "class_taken_title": "담임이 이미 있어 안 바꾼 반",
     "result_warn": "임시 비밀번호는 저장되지 않아요. 지금 「아이디·임시 비밀번호 목록」을 내려받으세요. 창을 닫으면 다시 볼 수 없어요.",
     "made": "만듦",
     "made_warn": "만듦 — {경고}"

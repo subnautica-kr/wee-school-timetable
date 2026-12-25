@@ -102,7 +102,7 @@ export function exportRouter(pool) {
   // 담임 과목 취합본 — 양식 · 미리보기(쓰지 않음) · 반영
   r.get('/homeroom-subjects/template', edit, guard(async (req, res) => {
     res.set('Content-Type', FORMATS.xlsx.type);
-    res.set('Content-Disposition', `attachment; filename="homeroom-template.xlsx"`);
+    res.set('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(tx('school.excel.file_homeroom_template'))}`);
     res.send(await makeTemplate());
   }));
   const raw = express.raw({ type: 'application/octet-stream', limit: '5mb' });

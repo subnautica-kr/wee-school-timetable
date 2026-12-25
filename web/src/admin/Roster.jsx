@@ -31,6 +31,8 @@ const oddList = (o) => t('roster.import_ui.odd_list', { 목록: o.duties.join('�
 const resetAsk = (m) => t('roster.row.reset_ask', { 이름: m.name }); // 문구-예외: 문구 변수 이름
 const goText = (n) => t('roster.import_ui.go', { 수: n }); // 문구-예외: 문구 변수 이름
 const resultTitle = (r) => t('roster.import_ui.result_title', { 만듦: r?.made ?? '', 못읽음: r?.failed ?? '' }); // 문구-예외: 문구 변수 이름
+const classMissingText = (x) => t('roster.import_ui.class_missing', { 줄: x.line, 이름: x.name, 반: x.classroom }); // 문구-예외: 문구 변수 이름
+const classTakenText = (x) => t('roster.import_ui.class_taken_line', { 줄: x.line, 이름: x.name, 문구: x.text }); // 문구-예외: 문구 변수 이름
 const madeText = (r) => (r.warnings?.length ? t('roster.import_ui.made_warn', { 경고: r.warnings.map((w) => w.msg).join(' ') }) : t('roster.import_ui.made')); // 문구-예외: 문구 변수 이름
 
 const download = downloadTemp;
@@ -378,6 +380,16 @@ export default function Roster({ orgId, onGoSetup }) {
         {result && (
           <Stack>
             <Alert color="yellow">{t('roster.import_ui.result_warn')}</Alert>
+            {result.classMissing?.length > 0 && (
+              <Alert color="orange" title={t('roster.import_ui.class_missing_title')} data-testid="import-class-missing">
+                {result.classMissing.map((x) => <Text key={x.line} size="sm">{classMissingText(x)}</Text>)}
+              </Alert>
+            )}
+            {result.classTaken?.length > 0 && (
+              <Alert color="orange" title={t('roster.import_ui.class_taken_title')} data-testid="import-class-taken">
+                {result.classTaken.map((x) => <Text key={x.line} size="sm">{classTakenText(x)}</Text>)}
+              </Alert>
+            )}
             <Button onClick={() => download(t('roster.temp.file'), result.results)} disabled={!result.made}>{t('roster.temp.download')}</Button>
             <Table.ScrollContainer minWidth={500} mah={320}>
               <Table>

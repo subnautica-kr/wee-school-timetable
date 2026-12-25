@@ -219,29 +219,33 @@ function HomeroomUpload({ P, onGoSetup }) {
   const [pv, setPv] = useState(null);
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
+  const [batch, setBatch] = useState(null); // 되돌리기 묶음 번호
   async function pick(e) {
     const f = e.target.files?.[0];
     e.target.value = '';
     if (!f) return;
-    setErr(''); setMsg(''); setPv(null);
+    setErr(''); setMsg(''); setBatch(null); setPv(null);
     try { setPv(await api('POST', `${P}/homeroom-subjects/preview`, f)); } catch (x) { setErr(x.message); }
   }
   async function apply() {
     try {
       const r = await api('POST', `${P}/homeroom-subjects/apply`, { rows: pv.rows.filter((x) => x.ok).map((x) => ({ classroom_id: x.classroom_id, subject_id: x.subject_id, hours: x.hours })) });
-      setMsg(`${appliedText(r)}${r.skipped ? skippedText(r) : ''}`); setPv(null);
+      setMsg(`${appliedText(r)}${r.skipped ? skippedText(r) : ''}`); setBatch(r.batchId || null); setPv(null);
     } catch (x) { setErr(x.message); }
+  }
+  async function undo() {
+    try { const u = await api('POST', `${P}/school-setup/undo`, { batchId: batch }); setBatch(null); setMsg([t('school.wizard_msg.undone'), u?.notice].filter(Boolean).join(' ')); } catch (x) { setErr(t('school.wizard_msg.fail', { 사유: x.message })); }
   }
   return (
     <Stack>
       <Text size="sm">{t('output.screen_homeroom.lead')}</Text>
       <Group>
         <Button component="label" variant="default">{t('output.screen_homeroom.pick')}<input type="file" hidden accept=".xlsx,.hwpx" onChange={pick} /></Button>
-        <Button variant="subtle" onClick={() => download(`${P}/homeroom-subjects/template`, 'homeroom-template.xlsx').catch((e) => setErr(e.message))}>{t('output.screen_homeroom.template')}</Button>
+        <Button variant="subtle" onClick={() => download(`${P}/homeroom-subjects/template`, t('school.excel.file_homeroom_template')).catch((e) => setErr(e.message))}>{t('output.screen_homeroom.template')}</Button>
         <SetupLink step="loads" onGo={onGoSetup} />
       </Group>
       {err && <Alert color="red">{err}</Alert>}
-      {msg && <Alert color="green">{msg}</Alert>}
+      {msg && <Alert color="green">{msg}{batch && <> <Button variant="subtle" size="compact-xs" data-testid="homeroom-undo" onClick={undo}>{t('school.wizard_btn.undo')}</Button></>}</Alert>}
       {pv && (
         <>
           <Group><Badge color="green">{readText(pv.ok)}</Badge><Badge color="red">{unreadText(pv.unread)}</Badge></Group>

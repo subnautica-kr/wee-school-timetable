@@ -5,6 +5,8 @@ import { t } from '../T.jsx';
 import { WidePanel } from './SchoolSetup.jsx';
 import { pairText } from '../../../shared/sameName.js';
 
+const undoneText = (r) => [t('school.wizard_msg.undone'), r?.notice].filter(Boolean).join(' '); // 반쯤 되돌렸으면 서버가 notice 로 까닭을 준다(T-1674)
+
 // 시수표 엑셀 올리기 — 양식 받기 → 올리기 → 미리보기(읽음 초록 · 못 읽음 빨강) → 읽힌 줄만 반영.
 // 교사를 못 찾은 줄은 버리지 않고 사유를 보이고, 「교사 빈 줄로 받기」(기본 꺼짐)를 켜면 교사 칸만 비운 채 받는다.
 // 처음 보는 선생님·교과·반만 걸린 줄은 「새로 만들 이름」으로 읽은 줄에 세고, 반영하면 만들어 넣는다(T-1373 · 학교 자료 넣기와 같은 규칙).
@@ -64,12 +66,12 @@ export default function LoadUpload({ P, onDone }) {
   }
   async function undo() {
     setBusy(true); setErr('');
-    try { await api('POST', `${P}/school-setup/undo`, { batchId: batch }); setBatch(null); setMade([]); setMsg(t('school.wizard_msg.undone')); onDone?.(); } catch (x) { setErr(t('school.wizard_msg.fail', { 사유: x.message })); } finally { setBusy(false); }
+    try { const u = await api('POST', `${P}/school-setup/undo`, { batchId: batch }); setBatch(null); setMade([]); setMsg(undoneText(u)); onDone?.(); } catch (x) { setErr(t('school.wizard_msg.fail', { 사유: x.message })); } finally { setBusy(false); }
   }
   return (
     <Stack gap="xs">
       <Group>
-        <Button variant="default" onClick={() => download(loadsWidePath(P), 'loads-wide.xlsx').catch((e) => setErr(e.message))} data-testid="load-wide-down">{t('school.wide_up.down_filled')}</Button>
+        <Button variant="default" onClick={() => download(loadsWidePath(P), t('school.excel.file_wide')).catch((e) => setErr(e.message))} data-testid="load-wide-down">{t('school.wide_up.down_filled')}</Button>
         <Button component="label" variant="default" data-testid="load-pick">{t('school.wide_up.pick')}<input type="file" hidden accept=".xlsx,.hwpx" onChange={pick} /></Button>
         <Button variant="subtle" onClick={() => setMore((v) => !v)} data-testid="load-more">{t('school.wide_up.other_forms')}</Button>
       </Group>
@@ -77,8 +79,8 @@ export default function LoadUpload({ P, onDone }) {
         <Stack gap="xs" data-testid="load-others-box">
         <Text size="sm">{t('school.load_upload.intro_a')}<b>1,3,5</b>{t('school.load_upload.intro_b')}<b>1~4</b>{t('school.load_upload.intro_c')}</Text>
         <Group data-testid="load-others">
-          <Button variant="subtle" onClick={() => download(`${P}/loads/template`, 'loads-template.xlsx').catch((e) => setErr(e.message))}>{t('school.load_upload.template_button')}</Button>
-          <Button variant="subtle" onClick={() => download(loadsWidePath(P, true), 'loads-wide.xlsx').catch((e) => setErr(e.message))}>{t('school.wide_up.down_blank')}</Button>
+          <Button variant="subtle" onClick={() => download(`${P}/loads/template`, t('school.excel.file_loads_template')).catch((e) => setErr(e.message))}>{t('school.load_upload.template_button')}</Button>
+          <Button variant="subtle" onClick={() => download(loadsWidePath(P, true), t('school.excel.file_wide')).catch((e) => setErr(e.message))}>{t('school.wide_up.down_blank')}</Button>
         </Group>
         </Stack>
       </Collapse>
