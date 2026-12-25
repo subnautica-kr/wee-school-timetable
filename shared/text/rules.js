@@ -167,7 +167,7 @@ export default {
     "teacher_overlap": "선생님 겹침",
     "room_overlap": "{낱말:특별실} 겹침",
     "lunch_conflict": "급식 시각 충돌",
-    "pin_conflict": "고정·금지 충돌",
+    "pin_conflict": "고정·금지·피하기 충돌",
     "attendance_month_cap": "{낱말:근태} 월 상한 초과",
     "weekday_range": "학교 요일 밖 칸",
     "edit_confirmed": "확정된 시간표 고치기",

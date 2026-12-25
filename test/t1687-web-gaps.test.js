@@ -12,7 +12,7 @@ test('1 지난 학기 가져오기가 응답 개수를 알리고 0개도 말한�
   assert.match(SP, /const r = await api\('POST', `\$\{P\}\/terms\/import-previous`/);
   assert.match(SP, /school\.semester\.import_done/);
   assert.match(SP, /school\.semester\.import_none/);
-  assert.match(t('school.semester.import_done', { 반: 2, 시수: 3, 고정: 1 }), /반 2개 · 시수 줄 3개 · 고정·금지 1개/);
+  assert.match(t('school.semester.import_done', { 반: 2, 시수: 3, 고정: 1 }), /반 2개 · 시수 줄 3개 · 고정·금지·피하기 1개/);
   assert.match(t('school.semester.import_none'), /가져올 것이 없었어요/);
   const s = readFileSync(new URL('../server/routes/school.js', import.meta.url), 'utf8');
   assert.match(s, /res\.json\(\{ classrooms: cls, loads, pins, skippedTeachers \}\)/); // 서버 응답 꼴

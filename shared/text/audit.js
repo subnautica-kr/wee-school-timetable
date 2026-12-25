@@ -64,9 +64,9 @@ export default {
     "school_setup_roster": "명단 엑셀 반영(자료 넣기)",
     "school_setup_loads": "시수표 엑셀 반영",
     "school_setup_loads_wide": "시수표(반 고르기) 반영",
-    "school_setup_pins": "고정·금지 엑셀 반영",
+    "school_setup_pins": "고정·금지·피하기 엑셀 반영",
     "school_setup_whole": "학교 자료 한 파일 반영",
-    "pins_bulk": "고정·금지 여러 칸",
+    "pins_bulk": "고정·금지·피하기 여러 칸",
     "school_setup_undo": "자료 넣기 되돌림",
     "export_settings": "출력 설정 저장",
     "roster_create": "명단 추가",
@@ -82,8 +82,8 @@ export default {
     "soft_weights_tier": "사람 등급 바꿈",
     "rules_save": "규칙 수위 바꿈",
     "org_config": "기관 설정·기능 스위치 바꿈",
-    "pins_add": "고정·금지 한 칸 넣음",
-    "pins_remove": "고정·금지 한 칸 지움",
+    "pins_add": "고정·금지·피하기 한 칸 넣음",
+    "pins_remove": "고정·금지·피하기 한 칸 지움",
     "attendance_allowed": "{낱말:근태} 허용 {낱말:교과} 바꿈",
     "substitute_assign": "{낱말:보결} 지정",
     "substitute_cancel": "{낱말:보결} 취소",
@@ -140,7 +140,7 @@ export default {
     "app_setting": "앱 설정",
     "transfer_request": "전출 요청",
     "board_post": "도움·요청 글",
-    "pin": "고정·금지 칸"
+    "pin": "고정·금지·피하기 칸"
   },
   "field": {
     "_자리": "기록 탭 › 대상 칸 요약 › 항목 이름을 보일 때",
