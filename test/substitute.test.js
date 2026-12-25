@@ -243,6 +243,7 @@ test('경로: 동시 맡기 20건 중 1건만 성공 · 후보 등급 · 형평�
     const frLock = (await u1('GET', `${P}/rooms/free?on_date=${FUT}&period=5`)).json[0];
     assert.equal(frLock.locked, true);
     assert.equal(frLock.blocked, true);
+    assert.equal(frLock.lockNote, '과학 고정'); // 선생님 조회 응답에 메모가 온다
     assert.equal((await A('GET', `${P}/rooms/free?on_date=${FUT}&period=5`)).json[0].blocked, false);
     const lockAsk = await A('POST', `${P}/bookings`, { special_room_id: Number(room), on_date: FUT, period: 5 });
     assert.equal(lockAsk.status, 409);
