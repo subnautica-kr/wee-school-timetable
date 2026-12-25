@@ -12,6 +12,7 @@ import { CEIL, dutyWarnings, firstPeriodsOf, semesterCount, limitWarnings, loadC
 import { fail, inputFailer } from '../fail.js';
 import { draftParams } from '../draftScope.js';
 import { HAS_LOAD_SQL } from '../hasLoadSql.js';
+import { lockLoadTerm } from '../export/loadsImport.js';
 import { TERM_STATUS, PIN_KIND, PIN_TARGET, ROOM_PURPOSE, MEMBER_STATUS, MEMBER_STATUS_LOGIN, DUTY_HOMEROOM, ROLE, DEFAULT_DRAFT_NAME } from '../../shared/codes.js';
 
 // 학교 기본: 학기 · 반 · 학년별 교시·점심 · 기본 교과 14 · 특별실 · 전담·비교과
@@ -127,6 +128,7 @@ const roomIn = z.object({ name: z.string().trim().min(1).max(40), purpose: z.enu
 // 전출·숨김·지운 명단 줄은 사람 칸을 못 넘긴다(T-1704) — 담임은 빈칸, 시수 줄은 건너뛰고(둘째 선생님 칸은 비움), 선생님 대상 고정금지도 건너뛴다.
 // SQL 은 `<별칭>.status = ANY($4)` 꼴로 직접 적는다(끼움 금지 정적 검사) — $4 = MEMBER_STATUS_LOGIN.
 async function copyTermData(c, orgId, fromId, toId) {
+  await lockLoadTerm(c, toId); // 받는 학기 시수 줄의 「없는 것만 넣기」를 낱줄 넣기·엑셀 반영과 같은 학기 잠금 아래서(T-1794)
   // 못 넘기는 선생님 수 — 지난 학기 줄이 가리키는 명단 줄 중 로그인 가능 상태가 아닌 사람(중복 없이)
   const skippedTeachers = (await c.query(
     `SELECT count(DISTINCT m.id)::int AS n FROM membership m WHERE m.org_id = $1 AND NOT (m.id IS NOT NULL AND m.deleted_at IS NULL AND m.status = ANY($3::text[])) AND (

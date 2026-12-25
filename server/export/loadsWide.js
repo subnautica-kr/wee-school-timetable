@@ -1,7 +1,7 @@
 import { CEIL } from '../orgConfig.js';
 import { t, bothWords } from '../../shared/text/index.js';
 import { EXAMPLE_ROW } from './sheetHead.js';
-import { loadsSpec, parseClassCell, pickSubject } from './loadsImport.js';
+import { loadsSpec, parseClassCell, pickSubject, lockLoadTerm } from './loadsImport.js';
 import { loadPairCheck } from './loadPair.js';
 import { applyPlans, markErrors, readWorkbook } from './import.js';
 
@@ -106,6 +106,7 @@ export const wideSpec = {
   },
   insert: async (db, orgId, set, ctx) => {
     if (!ctx.term) throw err(409, 'school.excel_err.no_term');
+    await lockLoadTerm(db, ctx.term.id); // 세로표·탭 반영과 같은 학기 잠금(T-1794)
     return Number((await db.query(
       `INSERT INTO teaching_load (org_id, term_id, ${DBCOLS_SQL}) VALUES ($1, $2, ${DBMARKS_SQL}) RETURNING id`,
       [orgId, ctx.term.id, ...DBCOLS.map((c) => set[c] ?? (c === 'block' ? 1 : c === 'weekly_hours' ? 0 : c === 'gather_singles' || c === 'sync_progress' ? false : null))],

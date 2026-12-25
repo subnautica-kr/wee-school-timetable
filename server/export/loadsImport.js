@@ -6,8 +6,8 @@ import { slotMisfit, buildSchool } from './slotFits.js';
 import { t, 값이름, liveText } from '../../shared/text/index.js';
 import { EXAMPLE_ROW, headed } from './sheetHead.js';
 import { loadPairCheck, findSubject } from './loadPair.js';
-import { likelySamePairs, pairText } from '../../shared/sameName.js';
-import { PIN_TARGETS, PIN_KIND, PIN_KINDS } from '../../shared/codes.js';
+import { likelySamePairs, pairText, nameKey } from '../../shared/sameName.js';
+import { PIN_TARGETS, PIN_KIND, PIN_KINDS, MEMBER_STATUS_LOGIN } from '../../shared/codes.js';
 
 // 시수표 올리기 — 양식 · 표 읽기. 못 읽은 줄은 버리지 않고 사유와 함께 돌려준다(미리보기가 빨강으로 보인다).
 // 열: 교사(이름 또는 로그인 ID) · 교과 · 학년 · 반 · 주당 시수 · 연강 · 둘째 교사 · 함께 시수. 새 열은 전부 선택 항목 — 연강·둘째 교사 열이 없어도 읽힌다.
@@ -70,7 +70,8 @@ export function parseLoadRows(table, { people, classrooms, subjects }) {
     const who = String(at(r, 'who')).trim();
     if (EXAMPLE_ROW.test(who)) return; // 양식 보기 줄 — 조용히 건너뛴다(못 읽음으로 세지 않음)
     const subName = String(at(r, 'sub')).trim();
-    const num = (v) => { const m = /\d+/.exec(String(v ?? '')); return m ? Number(m[0]) : null; };
+    // 학년 칸은 정수 하나만(「3」「3학년」) — 「1~2」「5,6」「3.5」를 첫 숫자로 줄이지 않고 그 줄 오류로(T-1794 17)
+    const num = (v) => { const m = /^(\d{1,2})\s*(?:학년)?$/.exec(String(v ?? '').trim()); return m ? Number(m[1]) : null; };
     let gradeRaw = String(at(r, 'grade')).trim();
     let clsRaw = String(at(r, 'cls')).trim();
     // 학년 칸이 비었는데 반 칸에 학년이 든 꼴(「1학년 1반」·「1학년 1·2반」·「1학년 전체」·「3-1」) — 반 칸에서 학년을 뗀다
@@ -89,7 +90,7 @@ export function parseLoadRows(table, { people, classrooms, subjects }) {
     let membership_id = null;
     const findPerson = (name) => {
       const hit = people.filter((p) => norm(p.login_id) === norm(name));
-      return hit.length ? hit : people.filter((p) => p.name === name);
+      return hit.length ? hit : people.filter((p) => nameKey(p.name) === nameKey(name)); // 이름은 칸 편집과 같은 맞대기(T-1794 19)
     };
     if (!who) { why.push(t('output.load_err.teacher_empty')); teacherMissing = true; } else {
       const byName = findPerson(who);
@@ -112,7 +113,7 @@ export function parseLoadRows(table, { people, classrooms, subjects }) {
       if (h2 == null || Number.isNaN(h2) || h2 < 1) why.push(t('output.load_err.hours2_bad'));
       else second_hours = h2;
     }
-    const secondSame = !!who2 && (who2 === who || (second_membership_id != null && second_membership_id === membership_id));
+    const secondSame = !!who2 && (nameKey(who2) === nameKey(who) || (second_membership_id != null && second_membership_id === membership_id));
     const sb = findSubject(subjects, subName);
     if (!sb) { if (subName) unknown({ kind: 'subject', value: subName }, t('output.load_err.subject_none')); else why.push(t('output.load_err.subject_empty')); }
     if (!(hours > 0)) why.push(t('output.load_err.hours_bad'));
@@ -182,11 +183,15 @@ const numIn = (s, head, min, max) => (STRICT_NUM.test(s) && Number(s) >= min && 
 async function schoolCtx(db, orgId) {
   const term = (await db.query(`SELECT id FROM term WHERE org_id = $1 AND status = '진행' AND deleted_at IS NULL ORDER BY year DESC, semester DESC LIMIT 1`, [orgId])).rows[0] ?? null; // 문구-예외: 저장 값
   const people = (await db.query(
-    `SELECT m.id, m.name, u.login_id FROM membership m LEFT JOIN app_user u ON u.id = m.user_id AND u.deleted_at IS NULL WHERE m.org_id = $1 AND m.deleted_at IS NULL AND m.role <> '시스템관리자' ORDER BY m.name, m.id`, [orgId], // 문구-예외: 저장 값
-  )).rows.map((p) => ({ id: Number(p.id), name: p.name ?? '', login: p.login_id ?? '' }));
-  const dupName = new Set(people.filter((p, i) => people.findIndex((q) => q.name === p.name) !== i).map((p) => p.name));
-  const personText = (id) => { const p = people.find((x) => x.id === Number(id)); return p ? (dupName.has(p.name) && p.login ? p.login : p.name) : ''; };
-  const findPerson = (s) => { const byLogin = people.filter((p) => p.login && norm(p.login) === norm(s)); return byLogin.length ? byLogin : people.filter((p) => p.name === s); };
+    `SELECT m.id, m.name, m.status, u.login_id FROM membership m LEFT JOIN app_user u ON u.id = m.user_id AND u.deleted_at IS NULL WHERE m.org_id = $1 AND m.deleted_at IS NULL AND m.role <> '시스템관리자' ORDER BY m.name, m.id`, [orgId], // 문구-예외: 저장 값
+  )).rows.map((p) => ({ id: Number(p.id), name: p.name ?? '', login: p.login_id ?? '', live: MEMBER_STATUS_LOGIN.includes(p.status) }));
+  // 사람 찾기(T-1794 18) — 아이디 먼저, 없으면 이름(칸 편집과 같은 맞대기). 재직·휴직이 있으면 그 사람들만 후보 — 전출·숨김 사람과 이름이 같은 재직자가 「같은 이름」 오류가 되지 않게.
+  // 재직·휴직이 없으면 전출·숨김도 본다(그 사람 줄을 내려받아 그대로 올리는 길). 그래도 둘 이상이면 부르는 쪽이 그 줄 오류로.
+  const liveFirst = (hit) => { const live = hit.filter((p) => p.live); return live.length ? live : hit; };
+  const findPerson = (s) => { const byLogin = people.filter((p) => p.login && norm(p.login) === norm(s)); return liveFirst(byLogin.length ? byLogin : people.filter((p) => nameKey(p.name) === nameKey(s))); };
+  // 내려받을 칸 글자 — 이름으로 그 사람 하나가 찾아지면 이름, 아니면 아이디(그것으로 찾아질 때). 둘 다 안 되면 이름(올리면 그 줄이 「같은 이름」 오류)
+  const only = (s, id) => { const h = findPerson(s); return h.length === 1 && h[0].id === id; };
+  const personText = (id) => { const p = people.find((x) => x.id === Number(id)); if (!p) return ''; return only(p.name, p.id) || !p.login || !only(p.login, p.id) ? p.name : p.login; };
   const rooms = (await db.query(`SELECT id, grade, class_no FROM classroom WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL`, [orgId, term?.id ?? 0])).rows;
   const subjects = (await db.query(`SELECT id, name, short_name FROM subject WHERE org_id = $1 AND deleted_at IS NULL`, [orgId])).rows;
   const special = (await db.query(`SELECT id, name FROM special_room WHERE org_id = $1 AND deleted_at IS NULL`, [orgId])).rows;
@@ -209,6 +214,8 @@ const pickRoom = (ctx, s) => {
   const fits = g[0] >= 1 && g[0] <= CEIL.grades && g[1] >= 1 && g[1] <= CEIL.classNo;
   return fits ? notFound(s, 'classroom', { value: `${g[0]}-${g[1]}`, grade: g[0], class_no: g[1] }) : { error: t('school.excel_err.not_found', { 값: s }) };
 };
+// 시수 줄 쓰기를 학기 하나씩 줄 세운다(거래 끝에 풀림) — routes/loads.js lockTerm 과 같은 열쇠라 탭 반영·낱줄 넣기와 서로 기다린다(T-1794 · 부르는 쪽이 거래 안)
+export const lockLoadTerm = (db, termId) => db.query(`SELECT pg_advisory_xact_lock(hashtext('teaching_load:' || $1::text))`, [termId]);
 const needTerm = (ctx) => { if (!ctx.term) throw Object.assign(new Error(t('school.excel_err.no_term')), { status: 409, expose: true, code: 'school.excel_err.no_term' }); return ctx.term.id; };
 
 // 세로 시수표 한 줄의 맞댐 검사 — 칸 글자(cells)에서 값을 뽑아 loadPairCheck 에 넘긴다 · 읽지 못한 칸은 그 칸 오류가 따로 있으니 건너뜀 · [{ key, error }]
@@ -290,10 +297,10 @@ export const loadsSpec = {
       set: {},
     };
   }),
-  insert: async (db, orgId, set, ctx) => Number((await db.query(
+  insert: async (db, orgId, set, ctx) => (await lockLoadTerm(db, needTerm(ctx)), Number((await db.query(
     `INSERT INTO teaching_load (org_id, term_id, membership_id, subject_id, classroom_id, weekly_hours, block, gather_singles, sync_progress, second_membership_id, second_hours) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
     [orgId, needTerm(ctx), set.membership_id ?? null, set.subject_id ?? null, set.classroom_id ?? null, set.weekly_hours ?? 0, set.block ?? 1, set.gather_singles ?? false, set.sync_progress ?? false, set.second_membership_id ?? null, set.second_hours ?? null],
-  )).rows[0].id),
+  )).rows[0].id)),
 };
 
 const TARGET_KINDS = PIN_TARGETS; // 교사·반·특별실 차례 — 아래 [0]·[1] 이 이 차례를 쓴다
@@ -429,7 +436,7 @@ export const pinsSpec = {
       }
     }
     if (old && !cells.some((c) => c.weekday === old.weekday && c.period === old.period && targetKind === old.target_kind && targetId === Number(old.target_id) && kind === old.kind)) { // 옮겨 간 줄은 옛 칸을 풀고 새 칸으로 편다
-      const now = (await db.query(`UPDATE pin SET deleted_at = now() WHERE id = $1 RETURNING deleted_at::text AS v`, [x.id])).rows[0].v;
+      const now = (await db.query(`UPDATE pin SET deleted_at = now() WHERE id = $1 AND org_id = $2 RETURNING deleted_at::text AS v`, [x.id, orgId])).rows[0].v; // 학교 조건은 위 두 UPDATE 와 같은 방어선(T-1794 21)
       await pin(x.id, 'deleted_at', J(null), J(now));
     }
     const out = await bulkPinCells(db, { orgId, termId: needTerm(ctx), targetKind, targetId, action: kind, subjectId: kind === PIN_KIND.FIXED ? subjectId : null, cells, item: pin });
