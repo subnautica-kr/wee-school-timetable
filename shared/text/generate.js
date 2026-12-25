@@ -129,11 +129,13 @@ export default {
     "pick_label": "저장한 시간표 (고치기 모드)",
     "pick_ph": "고르세요",
     "item": "{이름} ({상태}{시작})",
-    "item_from": "{날짜}부터"
+    "item_from": "{날짜}부터",
+    "item_until": " ~ {날짜}까지"
   },
   "drafts_confirm": {
     "_자리": "시간표 만들기 › 저장한 시간표 확정 줄(적용 시작일·확정 단추) › 시안을 고른 뒤 확정할 때",
     "start_label": "적용 시작일",
+    "end_label": "끝나는 날(비우면 계속)",
     "confirm_ask": "「{이름}」(을/를) {날짜}부터 확정해요. 확정하면 선생님 화면에 떠요.",
     "confirm": "확정",
     "confirmed": "확정했어요."

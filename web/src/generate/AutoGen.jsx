@@ -46,7 +46,8 @@ const movedText = (vs) => t('generate.drafts_move.done_with', { 목록: vs.map((
 // 격자로 간다 — classId 가 있으면 그 반으로 열린다(격자가 기억한 반 값을 읽는다)
 const goGrid = (tid, classId) => { savePick({ ...loadPick(), tid: String(tid), ...(classId != null ? { classId: String(classId) } : {}) }); writeRoute(['grid']); };
 const dayOf = (v) => String(v).slice(0, 10);
-const draftFrom = (x) => (x.starts_on ? ` · ${t('generate.drafts.item_from', { 날짜: dayOf(x.starts_on) })}` : ''); // 문구-예외: 문구 변수 이름
+const draftUntil = (x) => (x.ends_on ? t('generate.drafts.item_until', { 날짜: dayOf(x.ends_on) }) : ''); // 문구-예외: 문구 변수 이름
+const draftFrom = (x) => (x.starts_on ? ` · ${t('generate.drafts.item_from', { 날짜: dayOf(x.starts_on) })}${draftUntil(x)}` : ''); // 문구-예외: 문구 변수 이름
 const statusOf = (x) => valueName('timetable.status', x.status);
 const draftLabel = (x) => t('generate.drafts.item', { 이름: x.name, 상태: statusOf(x), 시작: draftFrom(x) }); // 문구-예외: 문구 변수 이름
 const confirmAsk = (tt, date) => t('generate.drafts_confirm.confirm_ask', { 이름: tt.name, 날짜: date }); // 문구-예외: 문구 변수 이름
@@ -249,6 +250,7 @@ function Notes({ items, open, setOpen }) {
 function Drafts({ P, input, list, tid, setTid, reload }) {
   const [d, setD] = useState(null);
   const [date, setDate] = useState(() => todayStr()); // 확정 날짜는 오늘로 미리 채운다
+  const [endDate, setEndDate] = useState(''); // 끝나는 날(비우면 계속)
   const [copyName, setCopyName] = useState('');
   const [msg, setMsg] = useState(null);
   const [info, setInfo] = useState(null); // 그 시안의 생성 정보(못 놓은 수업) — 패널 「격자에서 고치기」의 첫 반(T-1354)
@@ -283,9 +285,10 @@ function Drafts({ P, input, list, tid, setTid, reload }) {
             {tt.status === STATUS.DRAFT ? (
               <>
                 <TextInput type="date" label={t('generate.drafts_confirm.start_label')} value={date} onChange={(e) => setDate(e.currentTarget.value)} />
+                <TextInput type="date" label={t('generate.drafts_confirm.end_label')} value={endDate} onChange={(e) => setEndDate(e.currentTarget.value)} />
                 <Button color="green" disabled={!date.trim()} onClick={act(async () => {
                   if (!(await ask(confirmAsk(tt, date), { yes: t('generate.drafts_confirm.confirm') }))) return;
-                  const r = await api('POST', `${P}/timetables/${tid}/confirm`, { starts_on: date });
+                  const r = await api('POST', `${P}/timetables/${tid}/confirm`, endDate ? { starts_on: date, ends_on: endDate } : { starts_on: date });
                   setMsg({ color: r.notes?.length ? 'yellow' : 'green', text: `${t('generate.drafts_confirm.confirmed')}${r.notes?.length ? ` ${r.notes.map((n) => n.detail).join(' · ')}` : ''}` });
                   reload(); load();
                 })}>{t('generate.drafts_confirm.confirm')}</Button>

@@ -141,6 +141,7 @@ export default function Grid({ P, admin }) {
 
 function Editor({ P, tid, admin, onChanged, onDeleted }) {
   const [date, setDate] = useState(() => todayStr());
+  const [endDate, setEndDate] = useState(''); // 끝나는 날(비우면 계속)
   const [d, setD] = useState(null);
   const [classId, setClassId] = useState(() => loadPick().classId);
   const [sel, setSel] = useState(null); // {weekday, period}
@@ -254,7 +255,7 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
   const confirmTt = () => run(async () => {
     const tt = d.timetable;
     if (!(await ask(confirmText(tt.name, date, d.violations.length, emptyCount(d.classrooms, d.periods, d.cells, DAYS), outsideCells(d.classrooms, d.periods, d.cells).length), { yes: t('grid.confirm.yes') }))) return;
-    const r = await api('POST', `${P}/timetables/${tid}/confirm`, { starts_on: date });
+    const r = await api('POST', `${P}/timetables/${tid}/confirm`, endDate ? { starts_on: date, ends_on: endDate } : { starts_on: date });
     setMsg(r.notes?.length ? { head: t('grid.confirm.done'), list: r.notes } : null);
     await load(); onChanged();
   });
@@ -322,8 +323,8 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
       {admin && (
         <Group className="no-print" align="end">
           {d.timetable.status === CONFIRMED
-            ? <><Badge color="green" size="lg">{t('grid.bar.confirmed')}{d.timetable.starts_on ? t('grid.bar.since', vDate(String(d.timetable.starts_on).slice(0, 10))) : ''}</Badge><Button variant="default" onClick={unconfirmTt}>{t('grid.confirm.unconfirm')}</Button></>
-            : <><TextInput type="date" label={t('grid.bar.start_label')} value={date} onChange={(e) => setDate(e.currentTarget.value)} /><Button color="green" disabled={!date} onClick={confirmTt}>{t('grid.confirm.yes')}</Button></>}
+            ? <><Badge color="green" size="lg">{t('grid.bar.confirmed')}{d.timetable.starts_on ? t('grid.bar.since', vDate(String(d.timetable.starts_on).slice(0, 10))) : ''}{d.timetable.ends_on ? t('grid.bar.until', vDate(String(d.timetable.ends_on).slice(0, 10))) : ''}</Badge><Button variant="default" onClick={unconfirmTt}>{t('grid.confirm.unconfirm')}</Button></>
+            : <><TextInput type="date" label={t('grid.bar.start_label')} value={date} onChange={(e) => setDate(e.currentTarget.value)} /><TextInput type="date" label={t('grid.bar.end_label')} value={endDate} onChange={(e) => setEndDate(e.currentTarget.value)} /><Button color="green" disabled={!date} onClick={confirmTt}>{t('grid.confirm.yes')}</Button></>}
           <GridExcel P={P} tid={tid} name={d.timetable.name} onDone={load} />
           <Button color="red" variant="light" onClick={deleteTt}>{t('grid.bar.delete')}</Button>
         </Group>
