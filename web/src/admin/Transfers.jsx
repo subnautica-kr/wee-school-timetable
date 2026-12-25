@@ -18,10 +18,10 @@ export default function Transfers({ orgId, onCount, onChanged }) {
   const [data, setData] = useState(null); // { received, autoApprove }
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
-  const [stale, setStale] = useState(false); // 다시 읽기 실패 — 목록·숫자는 지난 값 그대로 두고 「다시 불러오기」(T-1784)
   const [busy, setBusy] = useState(() => new Set()); // 처리 중인 카드 id 들(자동 승인은 'auto') — 하나가 끝나도 다른 카드 잠금은 안 풀린다
   const [autoAsk, setAutoAsk] = useState(false); // 「자동 승인 켜기」 되묻기
   const [ask, setAsk] = useState(null); // 마지막 기관 관리자 되묻기 — { x, text }(런11-라 · 막지 않고 한 번 묻는다)
+  const [stale, setStale] = useState(false); // 다시 읽기 실패 — 목록·숫자는 지난 값 그대로 두고 「다시 불러오기」(T-1784)
   const [rej, setRej] = useState(null); // 거절 되묻기 — { x, reason }(되돌릴 수 없어 한 번 묻는다 · 사유는 빈칸 허용)
   const lock = (id, on) => setBusy((b) => { const n = new Set(b); if (on) n.add(id); else n.delete(id); return n; });
   const isBusy = (id) => busy.has(id) || busy.has('auto');
