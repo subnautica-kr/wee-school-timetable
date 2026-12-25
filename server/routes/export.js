@@ -58,7 +58,9 @@ export function exportRouter(pool) {
   r.put('/export/settings', edit, guard(async (req, res) => {
     const p = settingsIn.safeParse(req.body);
     if (!p.success) return fail(res, 400, 'common.err.bad_input');
+    const before = (await pool.query(`SELECT export_settings FROM org WHERE id = $1`, [req.orgId])).rows[0]?.export_settings ?? null;
     await pool.query(`UPDATE org SET export_settings = $2 WHERE id = $1`, [req.orgId, JSON.stringify(p.data)]);
+    await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'export.settings', table: 'org', rowId: req.orgId, before, after: p.data });
     res.json(mergeSettings(p.data));
   }));
 
@@ -110,7 +112,10 @@ export function exportRouter(pool) {
     if (!Buffer.isBuffer(req.body) || !req.body.length) return fail(res, 400, 'common.err.bad_file');
     let table;
     try { table = await readTable(req.body); } catch (e) {
-      return e.status === 400 ? res.status(400).json({ error: e.message }) : fail(res, 400, 'common.err.file_unreadable');
+      // 우리가 일부러 던진 한글 400 문구만 그대로 · 그 밖(라이브러리 영어 원문 등)은 로그로만 남기고 한글 문구
+      if (e.status === 400 && /[가-힣]/.test(e.message)) return res.status(400).json({ error: e.message });
+      console.error(tx('output.import_err.read_fail_log'), e.message);
+      return fail(res, 400, 'common.err.file_unreadable');
     }
     const t = await currentTerm(pool, req.orgId);
     const classrooms = (await pool.query(`SELECT id, grade, class_no FROM classroom WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL`, [req.orgId, t.id])).rows;

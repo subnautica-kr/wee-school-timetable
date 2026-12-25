@@ -89,6 +89,7 @@ export default {
   "import_err": {
     "_자리": "담임 과목 취합본 올리기 › 미리 보기 빨간 줄·오류 › 파일을 못 읽을 때",
     "not_hwpx": "hwpx 가 아니에요",
+    "read_fail_log": "취합본 미리보기 파일 읽기 실패(서버 로그 전용)",
     "not_table": "엑셀(.xlsx)이나 한글(.hwpx) 파일이 아니에요",
     "no_class": "반을 찾지 못함",
     "no_subject": "{낱말:교과}(을/를) 찾지 못함",

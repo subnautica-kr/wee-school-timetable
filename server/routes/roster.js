@@ -963,11 +963,12 @@ export function rosterRouter(pool) {
       if (all.length < 2) return fail(res, 400, 'roster.err.legacy_no_rows');
       const headers = all[0];
       const guess = (names) => headers.findIndex((h) => names.some((n) => h.replace(/\s/g, '').includes(n)));
+      const legacyWarn = limitWarnings(await loadConfig(pool, req.orgId), { rosterRows: all.length - 1 });
       res.json({
         headers,
         rows: all.slice(1, MAX_ROWS + 1),
         truncated: all.length > MAX_ROWS + 1,
-        ...(limitWarnings(await loadConfig(pool, req.orgId), { rosterRows: all.length - 1 }).length ? { warnings: limitWarnings(await loadConfig(pool, req.orgId), { rosterRows: all.length - 1 }) } : {}),
+        ...(legacyWarn.length ? { warnings: legacyWarn } : {}),
         mapping: { name: guess([t('roster.legacy_sheet.h_name'), t('roster.legacy_sheet.read_name_alt')]), loginId: guess([t('roster.legacy_sheet.h_id'), t('roster.legacy_sheet.read_id_lower'), t('roster.legacy_sheet.read_id_alt')]), role: guess([t('roster.legacy_sheet.h_role'), t('roster.legacy_sheet.read_role_old')]), duty: guess([t('roster.legacy_sheet.read_duty_a'), t('roster.legacy_sheet.read_duty_b')]), classroom: guess([t('roster.legacy_sheet.h_class')]) },
       });
     } catch (e) {
