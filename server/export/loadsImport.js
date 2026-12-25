@@ -2,7 +2,7 @@ import ExcelJS from 'exceljs';
 import { CEIL, firstPeriodsOf, loadConfig } from '../orgConfig.js';
 import { bulkPinCells, pinKindFits } from '../routes/pins.js';
 import { parsePeriodRange } from '../../shared/periodRange.js';
-import { periodsOn } from '../../shared/periods.js';
+import { slotMisfit, buildSchool } from './slotFits.js';
 import { t, 값이름, liveText } from '../../shared/text/index.js';
 import { EXAMPLE_ROW, headed } from './sheetHead.js';
 import { likelySamePairs, pairText } from '../../shared/sameName.js';
@@ -326,12 +326,21 @@ export const pinsSpec = {
       read: (s, ctx, cells) => {
         if (!s) return cells.period ? { set: { wd: null, wdOne: false } } : { error: t('school.excel_err.pin_blank_both') };
         const i = s.length === 1 ? dayChars().indexOf(s) : -1;
-        return i >= 0 ? { set: { wd: [i + 1], wdOne: true } } : { error: t('school.excel_err.weekday') };
+        if (i < 0) return { error: t('school.excel_err.weekday') };
+        return ctx.pinSch && !ctx.pinSch.days.includes(i + 1) ? { error: t('school.excel_err.pin_day_off', { 요일: s }) } : { set: { wd: [i + 1], wdOne: true } };
       } }),
     headed(PG, 'period', false, { dbcols: ['period'],
-      read(s) {
+      read(s, ctx, cells) {
         const r = parsePeriodRange(s, CEIL.periods);
         if (r.bad) return { error: t('school.excel_err.pin_period') };
+        // 요일 하나 · 교시 하나인 한 칸 줄은 그 학교 그 날 교시 밖이면 막는다(여러 칸 줄은 write 가 밖을 잘라 알린다)
+        if (!r.all && r.one && !r.cut && ctx.pinSch) {
+          const wd = (cells.weekday ?? '').length === 1 ? dayChars().indexOf(cells.weekday) + 1 : 0;
+          const tg = wd > 0 ? readTarget(cells, ctx).set ?? null : null;
+          const grade = tg && tg.target_kind === TARGET_KINDS[1] ? ctx.rooms.find((x) => Number(x.id) === Number(tg.target_id))?.grade : null;
+          const bad = tg ? slotMisfit(ctx.pinSch, grade, wd, r.list[0]) : null;
+          if (bad?.why === 'period') return { error: t('school.excel_err.pin_period_off', { 교시: r.list[0], 마지막: bad.last }) };
+        }
         return r.all ? { set: { pr: null, prOne: false } } : { set: { pr: r.list, prOne: r.one && !r.cut, prCut: r.cut } };
       } }),
     // 고르기 목록은 고정·금지·피하기 셋(T-1460) — 피하기는 선생님 줄만이라 반·특별실 줄에 적으면 이 칸에만 오류
@@ -340,7 +349,7 @@ export const pinsSpec = {
     headed(PG, 'subject', true, { dbcols: ['subject_id'],
       read: (s, ctx) => { if (!s) return { set: { subject_id: null } }; const p = pickSubject(ctx, s); return p.error ? p : { set: { subject_id: p.id } }; } }),
   ],
-  context: schoolCtx,
+  context: async (db, orgId) => { const ctx = await schoolCtx(db, orgId); await pinSchool(db, orgId, ctx); return ctx; }, // 학교 요일·교시를 읽는 쪽(read)이 쓰게 미리 둔다(T-1675)
   rows: async (db, orgId, ctx) => (await db.query(
     `SELECT id, target_kind, target_id, weekday, period, kind, subject_id FROM pin WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL ORDER BY target_kind, target_id, weekday, period, id`,
     [orgId, ctx.term?.id ?? 0],
@@ -433,11 +442,8 @@ async function pinSchool(db, orgId, ctx) {
   const pc = (await db.query(`SELECT period_config FROM org WHERE id = $1`, [orgId])).rows[0]?.period_config ?? {};
   const days = cfg.weekdays.map((n) => dayChars().indexOf(n) + 1).filter((n) => n > 0);
   const grades = [...new Set([...ctx.rooms.map((r) => Number(r.grade)), ...Object.keys(pc.grades ?? {}).map(Number).filter((g) => g > 0)])];
-  const of = (g, wd) => periodsOn(pc, g, wd, firstPeriodsOf(cfg, g));
-  return (ctx.pinSch = {
-    days: days.length ? days : [1, 2, 3, 4, 5],
-    last: (grade, wd) => (grade != null ? of(grade, wd) : Math.max(...(grades.length ? grades : [1]).map((g) => of(g, wd)))),
-  });
+  const sch = buildSchool(pc, days.length ? days : [1, 2, 3, 4, 5], grades, (g) => firstPeriodsOf(cfg, g));
+  return (ctx.pinSch = sch);
 }
 
 // ───────── 처음 보는 이름(T-1369) — 시수표·고정금지에 처음 나온 선생님·교과·반을 만들어 넣는다 ─────────

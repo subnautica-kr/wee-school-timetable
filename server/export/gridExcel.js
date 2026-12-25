@@ -7,6 +7,7 @@ import { loadSheetData, buildSheets, classSheet } from './data.js';
 import { DEFAULT_WEEKDAYS, SHEET_DEFAULTS } from '../../shared/sheetCalc.js';
 import { GRID_CELL_COLS, readWorkbook } from './import.js';
 import { CEIL } from '../orgConfig.js';
+import { slotMisfit, buildSchool } from './slotFits.js';
 
 const CELL_COLS = ['id', 'classroom_id', 'weekday', 'period', ...GRID_CELL_COLS].join(', ');
 const HEAD_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEEEEEE' } };
@@ -161,10 +162,16 @@ export async function planGrid(db, orgId, ttId, buf) {
     if (seen.has(k)) { bad(t('grid.excel_err.dup')); continue; }
     seen.add(k);
     const drawn = sheetOf.get(Number(cl.id)).rows[period - 1];
+    const rowCount = sheetOf.get(Number(cl.id)).rows.length; // 그 반이 그려진 줄 수(가장 긴 날 교시 수)
+    const sch = buildSchool(d.periodConfig ?? {}, dayNames.map((_, i) => i + 1), [Number(cl.grade)], () => rowCount);
+    const lastDay = Math.max(...dayNames.map((_, wi) => sch.last(Number(cl.grade), wi + 1)));
+    if (period > lastDay) { bad(t('grid.excel_err.period_off', { 줄: line, 칸: 2, 마지막: lastDay })); continue; }
     dayNames.forEach((dayName, wi) => {
       const raw = String(r[dayCol[wi]] ?? '').replace(/\r\n?/g, '\n').trim();
       const was = drawn ? String(drawn[wi + 1]?.text ?? '').trim() : '';
       if (raw === was) { plan.same++; return; } // 손 안 댄 칸
+      const off = slotMisfit(sch, Number(cl.grade), wi + 1, period);
+      if (off) { bad(t('grid.excel_err.period_off', { 줄: line, 칸: dayCol[wi] + 1, 마지막: off.last }), { day: dayName, text: raw }); return; } // 그 날 교시 밖(요일별 교시 수)
       const cur = curOf.get(`${cl.id}:${wi + 1}:${period}`) ?? null;
       const p = parseCell(raw, dict);
       if (p.error) { bad(p.error, { day: dayName, text: raw }); return; }
