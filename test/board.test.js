@@ -244,3 +244,26 @@ test('첨부: 공개 범위 넷 × 보는 사람 넷 — 내려받기는 글을 
   }
   assert.deepEqual(bad, []);
 });
+
+test('글쓴이가 답하면 공개 범위대로 관리 쪽에 소식 · 처리 상태가 바뀌면 글쓴이에게 소식', { skip }, async (t) => {
+  const { f, who, write } = await world(t);
+  const reply = (c, id) => c.call('POST', `/api/board/posts/${id}/comments`, { body: '덧붙여요' });
+  const rows = (kind, pid) => f.pool.query(`SELECT audience, org_id FROM notification WHERE kind = $1 AND link = $2 ORDER BY id`, [kind, `board:${pid}`]);
+  const onlyAdmin = await write(who.author, 'org_admins', '관리자만 글');
+  const sysOnly = await write(who.author, 'sysadmin', '총괄만 글');
+  const both = await write(who.author, 'org_and_sysadmin', '둘 다 글');
+  assert.equal((await reply(who.author, onlyAdmin)).status, 201);
+  assert.equal((await reply(who.author, sysOnly)).status, 201);
+  assert.equal((await reply(who.author, both)).status, 201);
+  assert.deepEqual((await rows('board.author_reply', onlyAdmin)).rows.map((x) => x.audience), ['org_admins']);
+  assert.deepEqual((await rows('board.author_reply', sysOnly)).rows.map((x) => x.audience), ['sysadmin']);
+  assert.deepEqual((await rows('board.author_reply', both)).rows.map((x) => x.audience).sort(), ['org_admins', 'sysadmin']);
+  // 관리 쪽이 답하면 글쓴이 알림 — 관리 쪽 알림은 늘지 않는다
+  assert.equal((await reply(who.adminA, onlyAdmin)).status, 201);
+  assert.equal((await rows('board.author_reply', onlyAdmin)).rowCount, 1);
+  // 처리 상태
+  assert.equal((await who.sys.call('PATCH', `/api/board/posts/${both}/stage`, { stage: 'working' })).status, 200);
+  const n = await f.pool.query(`SELECT text FROM notification WHERE kind = 'board.stage' AND link = $1 AND user_id = $2`, [`board:${both}`, f.users.staffA.uid]);
+  assert.equal(n.rowCount, 1);
+  assert.ok(n.rows[0].text.includes('둘 다 글') && n.rows[0].text.includes('처리 중'));
+});
