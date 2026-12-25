@@ -18,6 +18,7 @@ export default function Rooms({ P, admin, onGo }) {
   const [roomsLoaded, setRoomsLoaded] = useState(false);
   const [rows, setRows] = useState(null);
   const [locks, setLocks] = useState([]);
+  const [locksFailed, setLocksFailed] = useState(false);
   const [error, setError] = useState('');
   const [warn, setWarn] = useState([]);
   const [notice, setNotice] = useState('');
@@ -27,7 +28,7 @@ export default function Rooms({ P, admin, onGo }) {
 
   const load = useCallback(() => {
     api('GET', `${P}/bookings?from=${today()}`).then((r) => setRows(r.rows)).catch((e) => setError(e.message));
-    api('GET', `${P}/room-locks`).then(setLocks).catch(() => {});
+    api('GET', `${P}/room-locks`).then((r) => { setLocks(r); setLocksFailed(false); }).catch(() => setLocksFailed(true));
   }, [P]);
   useEffect(() => {
     api('GET', `${P}/special-rooms`).then((r) => { setRooms(r); setRoomsLoaded(true); setF((p) => ({ ...p, room: p.room || String(r[0]?.id ?? '') })); }).catch((e) => setError(e.message));
@@ -71,6 +72,7 @@ export default function Rooms({ P, admin, onGo }) {
       {confirmBox}
       <SegmentedControl fullWidth value={tab} onChange={setTab} data={[{ value: 'book', label: t('operations.rooms_tabs.book') }, { value: 'free', label: t('operations.rooms_tabs.free') }, ...(admin ? [{ value: 'lock', label: t('operations.rooms_tabs.lock') }] : [])]} />
       {error && <Alert color="red" withCloseButton onClose={() => setError('')}>{error}</Alert>}
+      {locksFailed && <Alert color="yellow">{t('operations.rooms_lock.locks_failed')}</Alert>}
       {tab === 'book' && (
         <>
           {roomsLoaded && !roomOpts.length && (

@@ -24,6 +24,7 @@ export default {
   "screen_setting": {
     "_자리": "출력 화면 › 출력 설정 칸 › 관리자가 색·낱말을 고칠 때",
     "heading": "출력 설정",
+    "load_failed": "출력 설정을 불러오지 못했어요. 화면을 새로 고쳐 주세요.",
     "changche_words": "창체로 볼 {낱말:교과} 이름(쉼표)",
     "shade_words": "음영 칠할 {낱말:특별실} 낱말(쉼표)",
     "changche": "창체",

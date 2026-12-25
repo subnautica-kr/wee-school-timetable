@@ -183,7 +183,8 @@ export default {
     "prev_week": "이전 주",
     "next_week": "다음 주",
     "this_week": "이번 주",
-    "week_range": "{시작} ~ {끝}"
+    "week_range": "{시작} ~ {끝}",
+    "reload": "다시 불러오기"
   },
   "mine_reason": {
     "_자리": "내 시간표 화면 › 빈 화면 안내 › 내 칸이 하나도 없을 때",

@@ -100,8 +100,9 @@ function Download({ P, admin }) {
 function Settings({ P }) {
   const [s, setS] = useState(null);
   const [msg, setMsg] = useState('');
-  useEffect(() => { api('GET', `${P}/export/settings`).then(setS).catch(() => {}); }, [P]);
-  if (!s) return null;
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { api('GET', `${P}/export/settings`).then(setS).catch(() => setFailed(true)); }, [P]);
+  if (!s) return failed ? <Text size="sm" c="dimmed" mt="md">{t('output.screen_setting.load_failed')}</Text> : null;
   const set = (k, v) => setS({ ...s, [k]: v });
   const words = (k) => <TextInput label={k === 'changcheNames' ? t('output.screen_setting.changche_words') : t('output.screen_setting.shade_words')} value={s[k].join(', ')} onChange={(e) => set(k, e.currentTarget.value.split(',').map((x) => x.trim()).filter(Boolean))} />;
   return (
