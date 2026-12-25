@@ -36,7 +36,7 @@ import Rooms from '../operations/Rooms.jsx';
 import Output from '../export/Output.jsx';
 import { useOrgConfig } from '../orgConfig.js';
 import { groupedMenus, firstTab, visibleTabs, SCHOOL_TAB_FEATURE } from '../features.js';
-import { pickTab, useRoute } from '../tabRoute.js';
+import { pickTab, useRoute, useTabRoute } from '../tabRoute.js';
 import { HELP_EVENT } from '../helpOpen.js';
 
 const orderText = (features) => t('admin.screens.order_hint', { 순서: orderLine(features) }); // 문구-예외: 문구 변수 이름
@@ -208,6 +208,7 @@ export default function Screens({ user, onLogout, onUser }) {
   const [rev, setRev] = useState(0); // 「안내 다시 보기」 — 메뉴 화면을 새로 그려 카드를 다시 띄운다
   const [sysSeen, setSysSeen] = useState(readSeenVersion); // 시스템 관리자 「내 정보」 의 새 기능 점
   const sysNew = hasNewVersion(sysSeen, __APP_VERSION__);
+  const [sysTab, setSysTab] = useTabRoute([], ['orgs', 'audit', 'me'], 'orgs'); // 시스템 관리자 탭도 주소 해시에 — #/audit
   useEffect(() => onSeenVersion(() => setSysSeen(readSeenVersion())), []);
   useEffect(() => {
     if (!user.mustChange) api('GET', '/auth/memberships').then((r) => setMems(r.items)).catch(() => setMems([]));
@@ -223,7 +224,7 @@ export default function Screens({ user, onLogout, onUser }) {
     body = <ChangePassword forced onDone={onUser} />;
   } else if (user.role === ROLE.SYSADMIN) {
     body = (
-      <Tabs defaultValue="orgs" {...tabProps}>
+      <Tabs value={sysTab} onChange={setSysTab} {...tabProps}>
         <Tabs.List mb="md" mr={phone ? 0 : 'md'} className={phone ? 'app-tabs-scroll' : undefined}>
           <Tabs.Tab value="orgs">{t('admin.screens.tab_orgs')}</Tabs.Tab>
           <Tabs.Tab value="audit">{t('admin.screens.tab_audit')}</Tabs.Tab>

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Accordion, Alert, Badge, Button, Checkbox, Group, Modal, Paper, SegmentedControl, Select, Stack, Text, TextInput } from '@mantine/core';
 import { api } from '../api.js';
+import { useTabRoute } from '../tabRoute.js';
 import { t } from '../T.jsx';
 import { dateText, daysLeft, freeLineOptions, isLinkRequested, needsConfirm, warningLines } from './linkView.js';
 import ContactNudge from './ContactNudge.jsx';
@@ -49,7 +50,7 @@ export function useLinker({ onLinked, onError }) {
 
 // 줄 하나의 「계정 연결」 창 — 초대 코드 · 아이디로 연결 · 계정 만들어 주기
 export function LinkModal({ line, base, onClose, onChanged, onTemp, onError, onTransfer, onDone }) {
-  const [tab, setTab] = useState('invite');
+  const [tab, setTab] = useTabRoute(['roster'], ['invite', 'id', 'make'], 'invite'); // 주소 해시 #/roster/id
   const [loginId, setLoginId] = useState('');
   const [makeId, setMakeId] = useState('');
   const [conc, setConc] = useState(false); // 「겸임으로 연결」
