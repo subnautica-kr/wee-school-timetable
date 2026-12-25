@@ -11,6 +11,7 @@ const SUB_OPEN = '열림'; // 문구-예외: 저장 값
 const PIN_CLASS = `target_kind = '반'`; // 문구-예외: 저장 값
 const PIN_TEACHER = `target_kind = '교사'`; // 문구-예외: 저장 값
 const PIN_ROOM = `target_kind = '특별실'`; // 문구-예외: 저장 값
+const TT_CONFIRMED = '확정'; // 문구-예외: 저장 값(시간표 상태)
 // 앞날 = 앱의 오늘(한국 시각) 이후. DB 시계(CURRENT_DATE)는 UTC 일 수 있어 안 쓴다 — 자리표 {TODAY} 는 whereOf 가 `$n` 으로 바꾸고 todayArgs 가 값을 붙인다(T-1677)
 export const FUTURE = `on_date >= {TODAY}::date`;
 // 보관 학기 자료는 건드리지 않는다 — 학기 딸린 표는 term_id 로, 칸은 시간표의 학기로 거른다($2 = 기관)
@@ -94,9 +95,22 @@ const COL_TYPE = (c) => (c === 'status' ? 'text' : 'bigint');
 // 되살릴 줄이 가리키는 부모(반·선생님·교과·특별실·시간표·학기) — 관계표에서 뽑는다(T-1678 나6). 표 → 「부모가 지워져 있다」 조건 목록(x = 되살릴 줄)
 const deadParent = (table, col, extra) => [extra, `EXISTS (SELECT 1 FROM ${table} p WHERE p.id = x.${col} AND p.deleted_at IS NOT NULL)`].filter(Boolean).join(' AND ');
 export const PARENTS = {};
+// 앞날 조건이 붙은 관계(지난 날짜 보결·예약·근태는 기록이라 부모가 지워져도 남긴다)인지 PARENTS 와 같은 자리에 적는다(T-1777 3번)
+const PARENT_DATED = {};
 for (const [kind, rels] of Object.entries(RELATIONS)) {
-  for (const r of rels) if (r.col) (PARENTS[r.table] ??= []).push(deadParent(TARGET[kind].table, r.col, r.extra?.includes('{TODAY}') ? null : r.extra)); // 앞날 조건은 지우기 범위일 뿐 부모 관계와 무관
+  for (const r of rels) {
+    if (!r.col) continue;
+    const dated = !!r.extra?.includes('{TODAY}');
+    (PARENTS[r.table] ??= []).push(deadParent(TARGET[kind].table, r.col, dated ? null : r.extra)); // 앞날 조건은 지우기 범위일 뿐 부모 관계와 무관
+    (PARENT_DATED[r.table] ??= []).push(dated);
+  }
 }
+// 되살리기의 「부모가 지워져 있다」 조건 — 앞날 관계는 오늘 이후 줄에만 건다($4 = 오늘). 돌려줌 { where, args }
+const parentWhere = (table) => {
+  const dated = PARENT_DATED[table];
+  const where = PARENTS[table].map((c, i) => (dated[i] ? `(x.on_date >= $4::date AND ${c})` : c)).join(' OR ');
+  return { where, args: dated.some(Boolean) ? [todayKST()] : [] };
+};
 // 보관 학기의 반은 지우지 않는다 — 보관을 풀고 지운다(T-1678 나5 · 확인(force)해도 거절, 미리보기도 같은 오류)
 const archivedClass = (kind, tg) => kind === 'classroom' && tg.archived;
 
@@ -154,7 +168,7 @@ export async function preview(db, orgId, kind, id) {
   const effects = [];
   for (const rel of RELATIONS[kind]) {
     const { table } = rel;
-    const where = whereOf(rel);
+    const where = whereOf(rel, !tg.archived);
     const n = (await db.query(`SELECT count(*)::int AS n FROM ${table} WHERE ${where}`, [id, orgId, ...todayArgs(rel)])).rows[0].n;
     if (n) effects.push({ table: rel.table, label: rel.label, count: n, action: rel.how });
   }
@@ -216,7 +230,7 @@ export async function removeWithCascade(client, orgId, kind, id, userId, force =
     `INSERT INTO delete_batch (org_id, kind, target_id, label, created_by) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
     [orgId, kind, id, tg.label, userId ?? null],
   )).rows[0].id;
-  const effects = await applyRelations(client, orgId, RELATIONS[kind], id, batchId);
+  const effects = await applyRelations(client, orgId, RELATIONS[kind], id, batchId, !tg.archived); // 보관 학기 시간표·학기를 되묻고 지울 때는 그 학기 자료도 같이(T-1777 4번 · clearTerm 과 같은 꼴)
   // 선생님 줄을 지우면 그 줄의 살아 있는 초대 코드도 무효로(invite.js 와 같은 질의 · 되살리면 새 코드를 낸다 · T-1679)
   if (kind === 'membership') await client.query(`UPDATE invite_code SET revoked_at = now() WHERE membership_id = $1 AND used_at IS NULL AND revoked_at IS NULL`, [id]);
   const table = TARGET[kind].table;
@@ -232,6 +246,8 @@ const CONFLICT = {
   subject: [`SELECT 1 FROM subject o, subject x WHERE x.id = $1 AND o.org_id = x.org_id AND o.name = x.name AND o.deleted_at IS NULL AND o.id <> x.id`, (l) => t('admin.cascade_err.restore_subject', { 이름: l })],
   special_room: [`SELECT 1 FROM special_room o, special_room x WHERE x.id = $1 AND o.org_id = x.org_id AND o.name = x.name AND o.deleted_at IS NULL AND o.id <> x.id`, (l) => t('admin.cascade_err.restore_room', { 이름: l })],
   timetable: [`SELECT 1 FROM timetable o, timetable x WHERE x.id = $1 AND o.org_id = x.org_id AND o.term_id = x.term_id AND o.name = x.name AND o.deleted_at IS NULL AND o.id <> x.id`, (l) => t('admin.cascade_err.restore_timetable', { 이름: l })],
+  // 시수 줄은 유일 색인이 없다 — 시수 화면이 「이미 있는 줄」로 막는 조건(loads.js · T-1679)과 같게 본다(T-1777 5번)
+  teaching_load: [`SELECT 1 FROM teaching_load o, teaching_load x WHERE x.id = $1 AND o.org_id = x.org_id AND o.term_id = x.term_id AND o.deleted_at IS NULL AND o.id <> x.id AND o.membership_id IS NOT DISTINCT FROM x.membership_id AND o.subject_id IS NOT DISTINCT FROM x.subject_id AND o.classroom_id IS NOT DISTINCT FROM x.classroom_id AND o.special_room_id IS NOT DISTINCT FROM x.special_room_id AND o.block = x.block AND o.second_membership_id IS NOT DISTINCT FROM x.second_membership_id`, (l) => t('admin.cascade_err.restore_load', { 이름: l })],
   term: [`SELECT 1 FROM term o, term x WHERE x.id = $1 AND o.org_id = x.org_id AND o.deleted_at IS NULL AND o.id <> x.id AND ((o.year = x.year AND o.semester = x.semester) OR (x.status = '진행' AND o.status = '진행'))`, (l) => t('admin.cascade_err.restore_term', { 이름: l })], // 문구-예외: 저장 값
 };
 
@@ -249,6 +265,8 @@ export async function restoreBatch(client, orgId, batchId, force = false) {
   const items = (await client.query(`SELECT table_name, row_id, column_name, old_value, new_value FROM delete_batch_item WHERE batch_id = $1 ORDER BY id`, [b.id])).rows;
   let restored = 0;
   let skipped = 0;
+  const teacherCells = [];
+  const notices = [];
   try {
     // 행: 이 묶음이 지운 시각(같은 트랜잭션의 now() = 묶음 created_at)과 같은 것만 푼다
     const byTable = new Map();
@@ -284,9 +302,17 @@ export async function restoreBatch(client, orgId, batchId, force = false) {
       changed = false;
       for (const [table, ids] of byTable) {
         if (!TABLES.has(table) || !PARENTS[table] || !ids.length) continue;
-        const where = PARENTS[table].join(' OR ');
-        const n = (await client.query(`UPDATE ${table} x SET deleted_at = (SELECT created_at FROM delete_batch WHERE id = $3) WHERE x.id = ANY($1::bigint[]) AND x.org_id = $2 AND x.deleted_at IS NULL AND (${where})`, [ids, orgId, b.id])).rowCount;
+        const { where, args } = parentWhere(table);
+        const n = (await client.query(`UPDATE ${table} x SET deleted_at = (SELECT created_at FROM delete_batch WHERE id = $3) WHERE x.id = ANY($1::bigint[]) AND x.org_id = $2 AND x.deleted_at IS NULL AND (${where})`, [ids, orgId, b.id, ...args])).rowCount;
         if (n) { skipped += n; restored -= n; changed = true; }
+      }
+    }
+    // 대상 자신이 부모 없음으로 다시 지워졌으면 되살린 게 아니다 — 409 로 되감고 묶음을 닫지 않는다(부모를 되살린 뒤 다시 누르면 된다 · T-1777 1번)
+    {
+      const { table } = TARGET[b.kind];
+      if (byTable.has(table) && items.some((x) => x.column_name == null && x.table_name === table && String(x.row_id) === String(b.target_id))
+        && (await client.query(`SELECT 1 FROM ${table} WHERE id = $1 AND org_id = $2 AND deleted_at IS NOT NULL`, [b.target_id, orgId])).rows[0]) {
+        throw httpError(409, t('admin.cascade_err.restore_parent_first', { 이름: b.label }));
       }
     }
     // 칸: 비운 뒤 그대로(지금 값 = 바꾼 값)인 것만 원래 값으로
@@ -299,19 +325,36 @@ export async function restoreBatch(client, orgId, batchId, force = false) {
       const [table, col] = k.split('.');
       if (!TABLES.has(table) || !COLUMNS.has(col)) continue;
       const colType = COL_TYPE(col);
-      restored += (await client.query(
+      const back = (await client.query(
         `UPDATE ${table} t SET ${col} = v.old::${colType}
            FROM unnest($1::bigint[], $2::text[], $3::text[]) AS v(id, old, new)
-          WHERE t.id = v.id AND t.org_id = $4 AND t.${col}::text IS NOT DISTINCT FROM v.new`,
+          WHERE t.id = v.id AND t.org_id = $4 AND t.${col}::text IS NOT DISTINCT FROM v.new RETURNING t.id`,
         [list.map((x) => x.row_id), list.map((x) => x.old_value), list.map((x) => x.new_value), orgId],
-      )).rowCount;
+      )).rows;
+      restored += back.length;
+      if (table === 'cell' && /membership_id$/.test(col)) teacherCells.push(...back.map((r) => r.id));
+    }
+    // 선생님을 도로 넣은 칸 — 그사이 확정된 시간표 칸이거나 같은 교시에 그 선생님이 다른 반을 맡았으면 알린다(T-1777 6번)
+    if (teacherCells.length) {
+      const w = (await client.query(
+        `SELECT count(*) FILTER (WHERE tt.status = $3)::int AS confirmed,
+                count(*) FILTER (WHERE EXISTS (SELECT 1 FROM cell o WHERE o.timetable_id = c.timetable_id AND o.weekday = c.weekday AND o.period = c.period AND o.id <> c.id AND o.classroom_id <> c.classroom_id AND o.deleted_at IS NULL
+                                               AND (o.membership_id IN (c.membership_id, c.second_membership_id) OR o.second_membership_id IN (c.membership_id, c.second_membership_id))))::int AS clash
+           FROM cell c JOIN timetable tt ON tt.id = c.timetable_id
+          WHERE c.id = ANY($1::bigint[]) AND c.org_id = $2 AND c.deleted_at IS NULL AND tt.deleted_at IS NULL`,
+        [teacherCells, orgId, TT_CONFIRMED],
+      )).rows[0];
+      if (w.confirmed) notices.push(t('admin.cascade_err.restore_confirmed', { 수: w.confirmed }));
+      if (w.clash) notices.push(t('admin.cascade_err.restore_clash', { 수: w.clash }));
     }
   } catch (e) {
     if (e.code === '23505') throw httpError(409, t('admin.cascade_err.restore_dup'));
     throw e;
   }
-  await client.query(`UPDATE delete_batch SET restored_at = now() WHERE id = $1`, [b.id]);
-  return { batchId: Number(b.id), label: b.label, restored, ...(skipped && { skipped, notice: t('admin.cascade_err.restore_orphan', { 수: skipped }) }) };
+  // 못 살린 줄이 남으면 묶음을 닫지 않는다(restored_at 은 비운 채 = 휴지통에 되살리기 단추가 남는다) — 부모를 되살린 뒤 다시 누르면 남은 줄만 마저 산다(T-1777 1·2번)
+  if (skipped) notices.unshift(t('admin.cascade_err.restore_orphan', { 수: skipped }));
+  else await client.query(`UPDATE delete_batch SET restored_at = now() WHERE id = $1`, [b.id]);
+  return { batchId: Number(b.id), label: b.label, restored, ...(skipped && { skipped, partial: true }), ...(notices.length && { notice: notices.join(' ') }) };
 }
 
 // 트랜잭션 한 겹 — removeWithCascade·restoreBatch 를 이걸로 감싸 부른다
