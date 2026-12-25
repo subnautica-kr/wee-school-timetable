@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, Badge, Button, ColorInput, Group, NumberInput, Select, Stack, Table, Tabs, Text, TextInput } from '@mantine/core';
 import { api } from '../api.js';
+import { useTabRoute } from '../tabRoute.js';
 import { useOrgConfig } from '../orgConfig.js';
 import { t, valueName } from '../T.jsx';
 import { OUT_TAB_FEATURE, visibleTabs } from '../features.js';
@@ -11,8 +12,9 @@ export default function Output({ P, admin, onGoSetup }) {
   // 출력(output)과 담임 과목 올리기(import)는 스위치가 따로다. 꺼진 탭은 숨기고 첫 탭은 켜진 첫째.
   const on = visibleTabs(OUT_TAB_FEATURE, useOrgConfig(P).features, ['down', 'lunch', 'cmp', ...(admin ? ['homeroom'] : [])]);
   const has = (tab) => on.includes(tab);
+  const [tab, setTab] = useTabRoute(['out'], on, on[0]); // 보던 탭은 주소 해시에 — #/out/lunch
   return (
-    <Tabs key={on[0]} defaultValue={on[0]} keepMounted={false} variant="pills">
+    <Tabs value={tab} onChange={setTab} keepMounted={false} variant="pills">
       <Tabs.List mb="md">
         {has('down') && <Tabs.Tab value="down">{t('output.screen_tabs.down')}</Tabs.Tab>}
         {has('lunch') && <Tabs.Tab value="lunch">{t('output.screen_tabs.lunch')}</Tabs.Tab>}

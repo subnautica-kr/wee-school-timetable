@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Badge, Button, Card, Checkbox, Group, Modal, SegmentedControl, Select, Stack, Text, TextInput, Textarea } from '@mantine/core';
 import { api } from '../api.js';
+import { useTabRoute } from '../tabRoute.js';
 import T, { t, valueName } from '../T.jsx';
 import { SUB_GRADES } from '../../../shared/sub-grades.js';
 import { useConfirm } from '../Confirm.jsx';
@@ -21,7 +22,7 @@ const GRADE_COLOR = { A: 'green', B: 'teal', C: 'blue', D: 'gray' };
 
 // 보결 — 폰(390px) 먼저: 한 건이 카드 하나, 버튼은 줄바꿈되는 작은 버튼
 export default function Substitute({ P, admin, onGo }) {
-  const [tab, setTab] = useState('list');
+  const [tab, setTab] = useTabRoute(['sub'], ['list', 'new', 'fair'], 'list'); // 주소 해시 #/sub/fair
   const [rows, setRows] = useState(null);
   const [hasTt, setHasTt] = useState(true); // 적용 중인 확정 시간표가 있나
   const [error, setError] = useState('');

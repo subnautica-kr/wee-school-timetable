@@ -1,7 +1,7 @@
 // 보던 탭 ↔ 주소 해시 · 겹침 배지가 가리킬 칸 · 기억한 시안 — 순수 함수 (T-1344)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseRoute, routeHash, pickTab } from '../web/src/tabRoute.js';
+import { parseRoute, routeHash, pickTab, tabAt } from '../web/src/tabRoute.js';
 import { readFileSync } from 'node:fs';
 import { nthClash, clashSpots, loadPick, savePick, problemClassIds, saveFix, draftFixClass } from '../web/src/grid/pick.js';
 import { generate } from '../web/src/gen/core.js';
@@ -122,4 +122,13 @@ test('저장 뒤 고치기(T-1354): 화면이 저장 경로와 패널에서 그 
   assert.ok(src.includes('/gen-info'));
   assert.ok(src.includes('draftFixClass(input.classrooms, info, d.violations)'));
   assert.ok(src.includes('{fixAtUnplaced && fixButtons(msg)}'));
+});
+
+test('탭 주소: 윗 탭이 맞고 값이 허용 목록에 있을 때만 그 탭, 아니면 첫 탭 (T-1618)', () => {
+  const ok = ['book', 'free'];
+  assert.equal(tabAt(['rooms', 'free'], ['rooms'], ok, 'book'), 'free');
+  assert.equal(tabAt(['rooms', 'nope'], ['rooms'], ok, 'book'), 'book'); // 틀린 값
+  assert.equal(tabAt(['rooms'], ['rooms'], ok, 'book'), 'book'); // 값 없음
+  assert.equal(tabAt(['sub', 'free'], ['rooms'], ok, 'book'), 'book'); // 윗 탭이 다름
+  assert.equal(tabAt(['audit'], [], ['orgs', 'audit'], 'orgs'), 'audit'); // 윗 탭 없음 — 첫 칸이 탭
 });

@@ -24,6 +24,12 @@ export function routeHash(parts) {
 // 주소가 가리킨 탭이 지금 볼 수 있는 탭이면 그것, 아니면 기본 탭
 export const pickTab = (want, allowed, fallback) => (allowed.includes(want) ? want : fallback);
 
+// 주소 앞칸이 prefix 와 같을 때만 그 다음 칸이 내 탭이다. 없거나 틀린 값이면 fallback(첫 탭).
+export function tabAt(route, prefix, allowed, fallback) {
+  const same = prefix.every((p, i) => route[i] === p);
+  return same ? pickTab(route[prefix.length], allowed, fallback) : fallback;
+}
+
 const EVT = 'tt-route';
 export const readRoute = () => parseRoute(typeof window === 'undefined' ? '' : window.location.hash);
 
@@ -50,4 +56,13 @@ export function useRoute() {
   }, []);
   const go = useCallback((next, opt) => writeRoute(next, opt), []);
   return [parts, go];
+}
+
+// 한 화면 안의 탭 하나를 주소 해시에 싣는다 — [탭, 탭 바꾸기]. prefix 는 윗 탭 경로(없으면 []).
+export function useTabRoute(prefix, allowed, fallback = allowed[0]) {
+  const [route, go] = useRoute();
+  const tab = tabAt(route, prefix, allowed, fallback);
+  const key = prefix.join('/');
+  const setTab = useCallback((v, opt) => go([...(key ? key.split('/') : []), v], opt), [go, key]);
+  return [tab, setTab];
 }

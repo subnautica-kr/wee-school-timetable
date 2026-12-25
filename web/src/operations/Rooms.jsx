@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Badge, Button, Card, Group, NativeSelect, SegmentedControl, Stack, Text, TextInput } from '@mantine/core';
 import { api } from '../api.js';
+import { useTabRoute } from '../tabRoute.js';
 
 import { todayStr as today } from '../today.js';
 import { useOrgConfig } from '../orgConfig.js';
@@ -12,7 +13,7 @@ export default function Rooms({ P, admin, onGo }) {
   const org = useOrgConfig(P);
   const [ask, confirmBox] = useConfirm();
   const DAYS = org.weekdays;
-  const [tab, setTab] = useState('book');
+  const [tab, setTab] = useTabRoute(['rooms'], ['book', 'free', ...(admin ? ['lock'] : [])], 'book'); // 주소 해시 #/rooms/free
   const [rooms, setRooms] = useState([]);
   const [roomsLoaded, setRoomsLoaded] = useState(false);
   const [rows, setRows] = useState(null);
