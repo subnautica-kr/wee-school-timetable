@@ -10,6 +10,7 @@ export default function ChangePassword({ forced, onDone }) {
   const [again, setAgain] = useState('');
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [othersBusy, setOthersBusy] = useState(false);
 
   async function submit(e) {
     e.preventDefault();
@@ -28,8 +29,16 @@ export default function ChangePassword({ forced, onDone }) {
     }
   }
   async function others() {
-    await api('POST', '/auth/logout-others');
-    setMsg({ color: 'green', text: t('admin.password.others_done') });
+    if (othersBusy) return;
+    setOthersBusy(true); setMsg(null);
+    try {
+      await api('POST', '/auth/logout-others');
+      setMsg({ color: 'green', text: t('admin.password.others_done') });
+    } catch (err) {
+      setMsg({ color: 'red', text: err.message });
+    } finally {
+      setOthersBusy(false);
+    }
   }
 
   return (
@@ -45,7 +54,7 @@ export default function ChangePassword({ forced, onDone }) {
           {!forced && (
             <>
               <Text size="sm" c="dimmed">{t('admin.password.others_lead')}</Text>
-              <Button variant="default" onClick={others}>{t('admin.password.others_button')}</Button>
+              <Button variant="default" onClick={others} loading={othersBusy}>{t('admin.password.others_button')}</Button>
             </>
           )}
         </Stack>

@@ -12,7 +12,7 @@ const namesV = (n) => ({ 이름: n }); // 문구-예외: 문구 변수 이름
 export function useLastAdmin() {
   const [st, setSt] = useState(null); // { text, names }
   const res = useRef(null);
-  const ask = (text, names = '') => new Promise((resolve) => { res.current = resolve; setSt({ text, names }); });
+  const ask = (text, names = '') => new Promise((resolve) => { res.current?.(false); res.current = resolve; setSt({ text, names }); }); // 앞 되묻기가 떠 있으면 먼저 거절로 닫는다
   const done = (v) => { const r = res.current; res.current = null; setSt(null); r?.(v); };
   const box = (
     <Modal key="last-admin-ask" opened={!!st} onClose={() => done(false)} title={t('roster.last_admin.title')} centered>

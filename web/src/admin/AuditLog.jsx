@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Group, Select, Stack, Table, Text, TextInput } from '@mantine/core';
 import { api } from '../api.js';
 import { t } from '../../../shared/text/index.js';
@@ -16,24 +16,30 @@ export default function AuditLog({ orgId }) {
   const [items, setItems] = useState([]);
   const [next, setNext] = useState(null);
   const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const lastQ = useRef('');
+  const lock = useRef(false);
   const target = orgId ?? pick;
   const base = orgId ? `/orgs/${orgId}/audit` : `/admin/orgs/${pick}/audit`;
 
   useEffect(() => { if (!orgId) api('GET', '/admin/orgs').then(setOrgs).catch((e) => setErr(e.message)); }, [orgId]);
 
-  const qs = (before) => {
+  const qs = () => {
     const p = new URLSearchParams();
     for (const [k, v] of Object.entries(f)) if (v) p.set(k, v);
-    if (before) p.set('before', before);
     return p.toString();
   };
+  // 「더 보기」는 마지막 「찾기」 때 조건(lastQ)으로 잇는다 — 그 사이 칸을 고쳐도 새 조건 줄이 섞이지 않는다. 불러오는 동안은 두 단추 잠금.
   const load = async (more) => {
-    setErr('');
+    if (lock.current) return;
+    lock.current = true; setBusy(true); setErr('');
     try {
-      const r = await api('GET', `${base}?${qs(more ? next : null)}`);
+      const q = more ? lastQ.current : qs();
+      const r = await api('GET', `${base}?${q}${more && next ? `${q ? '&' : ''}before=${encodeURIComponent(next)}` : ''}`);
+      if (!more) lastQ.current = q;
       setItems(more ? [...items, ...r.items] : r.items);
       setNext(r.more ? r.next : null);
-    } catch (e) { setErr(e.message); }
+    } catch (e) { setErr(e.message); } finally { lock.current = false; setBusy(false); }
   };
   useEffect(() => { if (target) load(false); }, [target]);
 
@@ -62,7 +68,7 @@ export default function AuditLog({ orgId }) {
           <TextInput type="date" label={t('admin.audit.to')} value={f.to} onChange={set('to')} />
           <TextInput label={t('admin.audit.who_label')} value={f.who} onChange={set('who')} w={140} />
           <TextInput label={t('admin.audit.action_label')} placeholder={t('admin.audit.action_ph')} description={t('admin.audit.action_hint')} value={f.action} onChange={set('action')} w={160} />
-          <Button type="submit" disabled={!target}>{t('admin.audit.find')}</Button>
+          <Button type="submit" disabled={!target || busy}>{t('admin.audit.find')}</Button>
         </Group>
       </form>
       <Table.ScrollContainer minWidth={0} type="native">
@@ -81,7 +87,7 @@ export default function AuditLog({ orgId }) {
           </Table.Tbody>
         </Table>
       </Table.ScrollContainer>
-      {next && <Button variant="default" onClick={() => load(true)}>{t('admin.audit.more')}</Button>}
+      {next && <Button variant="default" onClick={() => load(true)} disabled={busy}>{t('admin.audit.more')}</Button>}
     </Stack>
   );
 }
