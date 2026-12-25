@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Badge, Button, Checkbox, Collapse, FileButton, Group, Modal, Radio, Select, Stack, Tabs, Text, TextInput, Textarea, UnstyledButton } from '@mantine/core';
 import { api } from '../api.js';
+import { useConfirm } from '../Confirm.jsx';
 import { t } from '../T.jsx';
 import { boardWriteBlock } from './canWrite.js';
 import { LABELS, makeValueName } from '../../../shared/text/index.js';
@@ -50,12 +51,15 @@ function List({ onOpen }) {
   const [mine, setMine] = useState(false);
   const [kind, setKind] = useState('');
   const [err, setErr] = useState('');
-  useEffect(() => {
+  const [next, setNext] = useState(null); // 서버가 준 다음 쪽 자리(없으면 끝)
+  const fetchPage = (offset) => {
     const q = new URLSearchParams();
     if (mine) q.set('mine', '1');
     if (kind) q.set('kind', kind);
-    api('GET', `/board/posts?${q}`).then((r) => { setItems(r.items); setErr(''); }).catch(() => setErr(t('board.list.load_failed')));
-  }, [mine, kind]);
+    if (offset) q.set('offset', String(offset));
+    return api('GET', `/board/posts?${q}`).then((r) => { setItems((old) => (offset ? [...(old || []), ...r.items] : r.items)); setNext(r.next ?? null); setErr(''); }).catch(() => setErr(t('board.list.load_failed')));
+  };
+  useEffect(() => { setItems(null); setNext(null); fetchPage(0); }, [mine, kind]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Stack gap="sm" data-testid="board-list">
       <Group>
@@ -85,6 +89,7 @@ function List({ onOpen }) {
           </Stack>
         );
       })}
+      {next != null && <Button variant="default" onClick={() => fetchPage(next)} w="fit-content" data-testid="board-more">{t('board.list.more')}</Button>}
     </Stack>
   );
 }
@@ -188,9 +193,21 @@ function Detail({ id, onBack, onOpen }) {
   const [tags, setTags] = useState('');
   const [heads, setHeads] = useState(null);
   const [pick, setPick] = useState(null);
+  const [edit, setEdit] = useState(null); // 고치는 중: { title, body } (글) 또는 { cid, body } (답글)
+  const [busy, setBusy] = useState(false);
+  const [ask, box] = useConfirm();
   const load = useCallback(() => api('GET', `/board/posts/${id}`).then((r) => { setD(r); setTags((r.post.tags || []).join(', ')); }).catch((e) => setErr(msg(e))), [id]);
   useEffect(() => { load(); }, [load]);
   const act = (method, path, body) => api(method, `/board/posts/${id}${path}`, body).then(() => { setErr(''); return load(); }).catch((e) => setErr(msg(e)));
+  // 고치기·내리기 — 두 번 누르기를 막고, 끝나면 다시 읽는다. 글을 내렸으면 목록으로
+  const run = async (method, path, body, { back = false } = {}) => {
+    if (busy) return false;
+    setBusy(true); setErr('');
+    try { await api(method, path, body); if (back) { onBack(); return true; } setEdit(null); await load(); return true; } catch (e) { setErr(msg(e)); return false; } finally { setBusy(false); }
+  };
+  const takeDownPost = async () => { if (await ask(t('board.detail.take_down_ask'), { yes: t('board.detail.take_down') })) run('DELETE', `/board/posts/${id}`, undefined, { back: true }); };
+  const takeDownReply = async (cid) => { if (await ask(t('board.detail.reply_take_down_ask'), { yes: t('board.detail.take_down') })) run('DELETE', `/board/comments/${cid}`); };
+  const takeDownAttach = async (a) => { if (await ask(t('board.detail.attach_take_down_ask', { 이름: a.fileName }), { yes: t('board.detail.take_down') })) run('DELETE', `/board/attachments/${a.id}`); }; // 문구-예외: 문구 변수 이름
   const canManage = d?.post.canManage;
   useEffect(() => {
     if (!canManage) return;
@@ -203,15 +220,34 @@ function Detail({ id, onBack, onOpen }) {
     <Stack gap="sm" data-testid="board-detail">
       <Button variant="subtle" onClick={onBack} w="fit-content">{t('board.detail.back')}</Button>
       <Group gap="xs"><Badge variant="light">{stageName(post.stage)}</Badge><Badge variant="outline" color="gray">{kindName(post.kind)}</Badge><Badge variant="outline" color="gray">{visName(post.visibility)}</Badge></Group>
-      <Text fw={700}>{post.title}</Text>
-      <Text size="xs" c="dimmed">{t('board.detail.school')} {post.school}{post.mine ? ` · ${t('board.detail.mine')}` : ''} · {when(post.createdAt)}</Text>
-      <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>{post.body}</Text>
+      {edit && edit.cid == null ? (
+        <Stack gap="xs" data-testid="board-edit">
+          <TextInput label={t('board.write.title')} value={edit.title} onChange={(e) => { const v = e.currentTarget.value; setEdit((x) => ({ ...x, title: v })); }} maxLength={200} />
+          <Textarea label={t('board.write.body')} value={edit.body} onChange={(e) => { const v = e.currentTarget.value; setEdit((x) => ({ ...x, body: v })); }} autosize minRows={3} />
+          <Group>
+            <Button loading={busy} disabled={!edit.title.trim()} onClick={() => run('PATCH', `/board/posts/${id}`, { title: edit.title.trim(), body: edit.body })}>{t('board.detail.edit_save')}</Button>
+            <Button variant="default" disabled={busy} onClick={() => setEdit(null)}>{t('board.detail.edit_cancel')}</Button>
+          </Group>
+        </Stack>
+      ) : (
+        <>
+          <Text fw={700}>{post.title}</Text>
+          <Text size="xs" c="dimmed">{t('board.detail.school')} {post.school}{post.mine ? ` · ${t('board.detail.mine')}` : ''} · {when(post.createdAt)}{post.editedAt ? ` · ${t('board.detail.edited')}` : ''}</Text>
+          <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>{post.body}</Text>
+          {(post.canEdit || post.canTakeDown) && (
+            <Group gap="xs" data-testid="board-post-actions">
+              {post.canEdit && <Button size="xs" variant="default" disabled={busy} onClick={() => setEdit({ title: post.title, body: post.body })}>{t('board.detail.edit')}</Button>}
+              {post.canTakeDown && <Button size="xs" variant="default" color="red" disabled={busy} onClick={takeDownPost} data-testid="board-take-down">{t('board.detail.take_down')}</Button>}
+            </Group>
+          )}
+        </>
+      )}
       {attachments.length > 0 && (
         <Stack gap={2} data-testid="board-attachments">
           <Text size="sm" fw={700}>{t('board.detail.attachments')}</Text>
           {attachments.map((a) => (a.purged
             ? <Text key={a.id} size="sm" c="dimmed">{a.fileName} · {t('board.detail.attach_purged')}</Text>
-            : <Text key={a.id} size="sm"><a href={`/api/board/attachments/${a.id}`} download>{a.fileName}</a> ({mbText(a.size)})</Text>))}
+            : <Group key={a.id} gap="xs"><Text size="sm"><a href={`/api/board/attachments/${a.id}`} download>{a.fileName}</a> ({mbText(a.size)})</Text>{post.canTakeDown && <Button size="compact-xs" variant="subtle" color="red" disabled={busy} onClick={() => takeDownAttach(a)}>{t('board.detail.take_down')}</Button>}</Group>))}
         </Stack>
       )}
       {post.groupCount > 0 && <Text size="xs" c="dimmed">{countText('board.detail.group_in', post.groupCount)}</Text>}
@@ -240,9 +276,21 @@ function Detail({ id, onBack, onOpen }) {
       <Text size="sm" fw={700}>{t('board.detail.comments')}</Text>
       {comments.length === 0 && <Text size="sm" c="dimmed">{t('board.detail.no_comments')}</Text>}
       {comments.map((c) => (
-        <Stack key={c.id} gap={0}>
-          <Text size="xs" c="dimmed">{c.bySysadmin ? t('board.detail.by_sysadmin') : c.byAdmin ? t('board.detail.by_admin') : c.mine ? t('board.detail.mine') : ''} {when(c.createdAt)}</Text>
-          <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>{c.body}</Text>
+        <Stack key={c.id} gap={0} data-testid="board-comment">
+          <Group gap="xs">
+            <Text size="xs" c="dimmed">{c.bySysadmin ? t('board.detail.by_sysadmin') : c.byAdmin ? t('board.detail.by_admin') : c.mine ? t('board.detail.mine') : ''} {when(c.createdAt)}{c.editedAt ? ` · ${t('board.detail.edited')}` : ''}</Text>
+            {c.canEdit && edit?.cid !== c.id && <Button size="compact-xs" variant="subtle" disabled={busy} onClick={() => setEdit({ cid: c.id, body: c.body })}>{t('board.detail.edit')}</Button>}
+            {c.canTakeDown && <Button size="compact-xs" variant="subtle" color="red" disabled={busy} onClick={() => takeDownReply(c.id)}>{t('board.detail.take_down')}</Button>}
+          </Group>
+          {edit?.cid === c.id ? (
+            <Stack gap="xs">
+              <Textarea value={edit.body} onChange={(e) => { const v = e.currentTarget.value; setEdit((x) => ({ ...x, body: v })); }} autosize minRows={2} />
+              <Group>
+                <Button size="xs" loading={busy} disabled={!edit.body.trim()} onClick={() => run('PATCH', `/board/comments/${c.id}`, { body: edit.body.trim() })}>{t('board.detail.edit_save')}</Button>
+                <Button size="xs" variant="default" disabled={busy} onClick={() => setEdit(null)}>{t('board.detail.edit_cancel')}</Button>
+              </Group>
+            </Stack>
+          ) : <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>{c.body}</Text>}
         </Stack>
       ))}
       {post.canReply && (
@@ -252,6 +300,7 @@ function Detail({ id, onBack, onOpen }) {
         </Stack>
       )}
       {err && <Alert color="red">{err}</Alert>}
+      {box}
     </Stack>
   );
 }
