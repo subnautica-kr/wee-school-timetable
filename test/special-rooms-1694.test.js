@@ -10,8 +10,9 @@ test('규칙 읽기 실패면 오류 상자가 서고 절이 통째로 사라지
   assert.match(src, /if \(!rules\) return error \? <Alert color="red" data-testid="room-rules-error">\{error\}<\/Alert> : null;/);
 });
 
-test('run 은 한 번에 하나 — 바쁜 동안 다시 눌러도 무시하고 더하기 단추는 잠긴다', () => {
-  assert.equal((src.match(/if \(busyRef\.current\) return;/g) || []).length, 2);
+test('run 은 줄을 세워 하나씩 — 바쁜 동안 온 저장도 버리지 않고 더하기 단추는 잠긴다(T-1805)', () => {
+  assert.equal((src.match(/q\.current\.push\(/g) || []).length, 2);
+  assert.doesNotMatch(src, /busyRef/);
   assert.equal((src.match(/loading=\{busy\}/g) || []).length, 3);
 });
 
