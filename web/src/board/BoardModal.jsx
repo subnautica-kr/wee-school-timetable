@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Badge, Button, Checkbox, Collapse, FileButton, Group, Modal, Radio, Select, Stack, Tabs, Text, TextInput, Textarea, UnstyledButton } from '@mantine/core';
 import { api } from '../api.js';
 import { t } from '../T.jsx';
@@ -101,7 +101,9 @@ function Write({ onDone, prefill }) {
   const [busy, setBusy] = useState(false);
   const [files, setFiles] = useState([]);
   const [doneId, setDoneId] = useState(null);
+  const attachReset = useRef(null);
   const pick = async (picked) => {
+    attachReset.current?.(); // 같은 파일을 지웠다 다시 골라도 change 가 돌도록 input 값을 비운다
     const next = [...files];
     for (const f0 of picked) {
       if (next.length >= ATTACH_COUNT) { setErr(t('board.err.attach_too_many', { 개수: ATTACH_COUNT })); break; } // 문구-예외: 문구 변수 이름
@@ -163,7 +165,7 @@ function Write({ onDone, prefill }) {
       {prefill?.errorReportId && <Text size="xs" c="dimmed">{linkedText(prefill.errorReportId)}</Text>}
       <Stack gap={4}>
         <Group gap="xs">
-          <FileButton onChange={pick} multiple accept=".png,.jpg,.jpeg,.xlsx,.hwpx,.pdf,.txt">{(p) => <Button variant="default" size="compact-sm" disabled={!!doneId} {...p} data-testid="board-attach-btn">{t('board.write.attach_add')}</Button>}</FileButton>
+          <FileButton resetRef={attachReset} onChange={pick} multiple accept=".png,.jpg,.jpeg,.xlsx,.hwpx,.pdf,.txt">{(p) => <Button variant="default" size="compact-sm" disabled={!!doneId} {...p} data-testid="board-attach-btn">{t('board.write.attach_add')}</Button>}</FileButton>
           <Text size="xs" c="dimmed">{t('board.write.attach_hint')}</Text>
         </Group>
         {files.map((f, i) => (
