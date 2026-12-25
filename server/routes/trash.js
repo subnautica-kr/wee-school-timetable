@@ -21,7 +21,7 @@ export function trashRouter(pool) {
       if (!p.success) return notFound(res);
       const out = await preview(pool, req.orgId, p.data.kind, p.data.id);
       out ? res.json(out) : notFound(res);
-    } catch (e) { next(e); }
+    } catch (e) { e.expose ? res.status(e.status).json({ error: e.message, ...e.extra }) : next(e); } // 보관 학기 반 거절(T-1678) 같은 409 문구를 화면에
   });
 
   r.get('/trash', manage, async (req, res, next) => {

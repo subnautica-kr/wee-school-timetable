@@ -91,6 +91,14 @@ export const KINDS = Object.keys(RELATIONS);
 const TABLES = new Set([...Object.values(TARGET).map((t) => t.table), ...Object.values(RELATIONS).flat().map((r) => r.table)]);
 const COLUMNS = new Set(Object.values(RELATIONS).flat().filter((r) => r.how === 'null').flatMap((r) => [r.col, ...Object.keys(r.also ?? {})]));
 const COL_TYPE = (c) => (c === 'status' ? 'text' : 'bigint');
+// 되살릴 줄이 가리키는 부모(반·선생님·교과·특별실·시간표·학기) — 관계표에서 뽑는다(T-1678 나6). 표 → 「부모가 지워져 있다」 조건 목록(x = 되살릴 줄)
+const deadParent = (table, col, extra) => [extra, `EXISTS (SELECT 1 FROM ${table} p WHERE p.id = x.${col} AND p.deleted_at IS NOT NULL)`].filter(Boolean).join(' AND ');
+export const PARENTS = {};
+for (const [kind, rels] of Object.entries(RELATIONS)) {
+  for (const r of rels) if (r.col) (PARENTS[r.table] ??= []).push(deadParent(TARGET[kind].table, r.col, r.extra?.includes('{TODAY}') ? null : r.extra)); // 앞날 조건은 지우기 범위일 뿐 부모 관계와 무관
+}
+// 보관 학기의 반은 지우지 않는다 — 보관을 풀고 지운다(T-1678 나5 · 확인(force)해도 거절, 미리보기도 같은 오류)
+const archivedClass = (kind, tg) => kind === 'classroom' && tg.archived;
 
 export function httpError(status, message) {
   return Object.assign(new Error(message), { status, expose: true });
@@ -142,6 +150,7 @@ async function confirmedHits(db, orgId, kind, id) {
 export async function preview(db, orgId, kind, id) {
   const tg = await findTarget(db, orgId, kind, id);
   if (!tg) return null;
+  if (archivedClass(kind, tg)) throw httpError(409, t('admin.cascade_err.archived_class'));
   const effects = [];
   for (const rel of RELATIONS[kind]) {
     const { table } = rel;
@@ -201,6 +210,7 @@ const askConfirm = (code) => Object.assign(httpError(409, t(code)), { code, extr
 export async function removeWithCascade(client, orgId, kind, id, userId, force = false) {
   const tg = await findTarget(client, orgId, kind, id, { lock: true });
   if (!tg) return null;
+  if (archivedClass(kind, tg)) throw httpError(409, t('admin.cascade_err.archived_class'));
   if (tg.archived && !force) throw Object.assign(httpError(409, t('admin.srv_app.archived')), { code: 'admin.srv_app.archived', extra: { code: 'admin.srv_app.archived', needConfirm: true, archived: true } }); // 되묻고 force 로 허용
   const batchId = (await client.query(
     `INSERT INTO delete_batch (org_id, kind, target_id, label, created_by) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
@@ -236,6 +246,7 @@ export async function restoreBatch(client, orgId, batchId, force = false) {
   if (c && (await client.query(c[0], [b.target_id])).rows[0]) throw httpError(409, c[1](b.label));
   const items = (await client.query(`SELECT table_name, row_id, column_name, old_value, new_value FROM delete_batch_item WHERE batch_id = $1 ORDER BY id`, [b.id])).rows;
   let restored = 0;
+  let skipped = 0;
   try {
     // 행: 이 묶음이 지운 시각(같은 트랜잭션의 now() = 묶음 created_at)과 같은 것만 푼다
     const byTable = new Map();
@@ -261,7 +272,20 @@ export async function restoreBatch(client, orgId, batchId, force = false) {
     for (const [table, ids] of byTable) {
       if (!TABLES.has(table)) continue;
       // 시각은 SQL 안에서 비교한다(JS Date 는 밀리초까지라 마이크로초가 잘린다)
-      restored += (await client.query(`UPDATE ${table} SET deleted_at = NULL WHERE id = ANY($1::bigint[]) AND org_id = $2 AND deleted_at = (SELECT created_at FROM delete_batch WHERE id = $3)`, [ids, orgId, b.id])).rowCount;
+      const back = (await client.query(`UPDATE ${table} SET deleted_at = NULL WHERE id = ANY($1::bigint[]) AND org_id = $2 AND deleted_at = (SELECT created_at FROM delete_batch WHERE id = $3) RETURNING id`, [ids, orgId, b.id])).rows.map((r) => r.id);
+      restored += back.length;
+      byTable.set(table, back);
+    }
+    // 가리키는 부모가 (다른 묶음에서) 지워져 있으면 그 줄은 지운 채로 둔다 — 같은 묶음에서 함께 살아난 부모는 위에서 이미 살았다(T-1678 나6)
+    // 다시 지운 줄을 부모로 삼는 줄이 있을 수 있어 더 바뀌지 않을 때까지 돈다
+    for (let changed = true; changed;) {
+      changed = false;
+      for (const [table, ids] of byTable) {
+        if (!TABLES.has(table) || !PARENTS[table] || !ids.length) continue;
+        const where = PARENTS[table].join(' OR ');
+        const n = (await client.query(`UPDATE ${table} x SET deleted_at = (SELECT created_at FROM delete_batch WHERE id = $3) WHERE x.id = ANY($1::bigint[]) AND x.org_id = $2 AND x.deleted_at IS NULL AND (${where})`, [ids, orgId, b.id])).rowCount;
+        if (n) { skipped += n; restored -= n; changed = true; }
+      }
     }
     // 칸: 비운 뒤 그대로(지금 값 = 바꾼 값)인 것만 원래 값으로
     const byCol = new Map();
@@ -285,7 +309,7 @@ export async function restoreBatch(client, orgId, batchId, force = false) {
     throw e;
   }
   await client.query(`UPDATE delete_batch SET restored_at = now() WHERE id = $1`, [b.id]);
-  return { batchId: Number(b.id), label: b.label, restored };
+  return { batchId: Number(b.id), label: b.label, restored, ...(skipped && { skipped, notice: t('admin.cascade_err.restore_orphan', { 수: skipped }) }) };
 }
 
 // 트랜잭션 한 겹 — removeWithCascade·restoreBatch 를 이걸로 감싸 부른다

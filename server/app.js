@@ -146,6 +146,7 @@ export function createApp(pool, opts = {}) {
     const sql = Object.hasOwn(ARCHIVED_SQL, req.params.kind) && ARCHIVED_SQL[req.params.kind];
     if (!req.session?.userId || String(req.session.orgId) !== req.params.orgId) return next(); // 남의 학교·세션 없음은 되묻지 않고 뒤 권한 길목(401·404)으로
     if (!sql || req.method === 'GET' || req.method === 'HEAD' || !/^\d+$/.test(req.params.id) || !/^\d+$/.test(req.params.orgId)) return next();
+    if (req.params.kind === 'classrooms' && req.method === 'DELETE') return next(); // 보관 학기 반 지우기는 되묻지 않고 거절한다(cascade.js · T-1678)
     try {
       const { rows } = await pool.query(sql, [req.params.id, req.params.orgId]);
       if (rows[0] && forced(req) && req.session?.userId) await audit(pool, { orgId: Number(req.params.orgId), userId: req.session?.userId ?? null, action: 'archived.force_edit', table: req.params.kind, rowId: Number(req.params.id), after: { method: req.method, path: req.originalUrl.split('?')[0] } });
