@@ -7,6 +7,7 @@ import { ATTENDANCE_MAX_HOURS } from '../../../shared/limits.js';
 import { todayStr } from '../today.js';
 import { t } from '../T.jsx';
 import { askPick } from './askPick.js';
+import { useConfirm } from '../Confirm.jsx';
 const vWarn = (s) => ({ 목록: s }); // 문구-예외: 문구 변수 이름
 const vDup = (x) => ({ 날짜: x.on_date, 시간: x.hours }); // 문구-예외: 문구 변수 이름
 const vPerson = (p) => ({ 이름: p.name, 시간: p.total_hours, 일수: p.days }); // 문구-예외: 문구 변수 이름
@@ -22,6 +23,7 @@ export default function Attendance({ P, admin }) {
   const [ask, setAsk] = useState(null); // 재확인 대기 { run, violations }
   const [err, setErr] = useState(null); // 오류 객체(칸별 목록은 err.body.fields) 또는 글자
   const [ok, setOk] = useState('');
+  const [confirmAsk, confirmBox] = useConfirm();
 
   const load = useCallback(async () => {
     try {
@@ -75,21 +77,24 @@ export default function Attendance({ P, admin }) {
         <Button onClick={() => send('POST', `${P}/attendance`, { on_date: form.on_date, hours: form.hours === '' ? undefined : form.hours, allowed_subject: form.allowed_subject || null, memo: form.memo || null }, t('attendance.done.saved'))}>{t('attendance.form.save')}</Button>
       </Group>
 
-      <Table>
-        <Table.Thead><Table.Tr>{showWho && <Table.Th>{t('attendance.table.th_person')}</Table.Th>}<Table.Th>{t('attendance.form.date')}</Table.Th><Table.Th>{t('attendance.form.hours')}</Table.Th><Table.Th>{t('attendance.table.th_subject')}</Table.Th><Table.Th>{t('attendance.table.th_memo')}</Table.Th><Table.Th /></Table.Tr></Table.Thead>
-        <Table.Tbody>
-          {data.rows.map((r) => (
-            <Table.Tr key={r.id}>
-              {showWho && <Table.Td>{r.name}</Table.Td>}{/* 관리자 목록엔 남의 줄도 있다 — 누구 줄인지 없으면 남의 같은 날 줄이 중복처럼 보인다(T-1349) */}
-              <Table.Td>{r.on_date}</Table.Td><Table.Td>{r.hours}</Table.Td><Table.Td>{r.allowed_subject}</Table.Td><Table.Td>{r.memo}</Table.Td>
-              <Table.Td><Button size="xs" variant="subtle" color="red" onClick={() => send('DELETE', `${P}/attendance/${r.id}`, {})}>{t('attendance.table.delete')}</Button></Table.Td>
-            </Table.Tr>
-          ))}
-        </Table.Tbody>
-      </Table>
+      {data.rows.length === 0 ? <Text c="dimmed">{t('attendance.table.empty')}</Text> : (
+        <Table>
+          <Table.Thead><Table.Tr>{showWho && <Table.Th>{t('attendance.table.th_person')}</Table.Th>}<Table.Th>{t('attendance.form.date')}</Table.Th><Table.Th>{t('attendance.form.hours')}</Table.Th><Table.Th>{t('attendance.table.th_subject')}</Table.Th><Table.Th>{t('attendance.table.th_memo')}</Table.Th><Table.Th /></Table.Tr></Table.Thead>
+          <Table.Tbody>
+            {data.rows.map((r) => (
+              <Table.Tr key={r.id}>
+                {showWho && <Table.Td>{r.name}</Table.Td>}{/* 관리자 목록엔 남의 줄도 있다 — 누구 줄인지 없으면 남의 같은 날 줄이 중복처럼 보인다(T-1349) */}
+                <Table.Td>{r.on_date}</Table.Td><Table.Td>{r.hours}</Table.Td><Table.Td>{r.allowed_subject}</Table.Td><Table.Td>{r.memo}</Table.Td>
+                <Table.Td><Button size="xs" variant="subtle" color="red" onClick={async () => { if (await confirmAsk(t('attendance.table.delete_ask'))) send('DELETE', `${P}/attendance/${r.id}`, {}); }}>{t('attendance.table.delete')}</Button></Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      )}
 
-      <Text fw={600}>{t('attendance.sum.title')}</Text>
+      {sum.people.length > 0 && <Text fw={600}>{t('attendance.sum.title')}</Text>}
       {sum.people.map((p) => <Text key={p.membership_id}>{t('attendance.sum.person', vPerson(p))}</Text>)}
+      {confirmBox}
 
       {(() => {
         const pick = askPick(ask);

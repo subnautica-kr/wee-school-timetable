@@ -28,3 +28,16 @@ test('T-1633 같은 날 중복 · 사유 없음', () => {
   assert.equal(askPick({ violations: [] }).kind, 'recheck');
   assert.equal(askPick(null).kind, 'recheck');
 });
+
+// T-1633 아3: 화면이 지우기 전에 묻고, 줄이 없으면 안내 글을 보인다(화면 파일을 읽어 확인 — T-1349 시험과 같은 꼴).
+import { readFileSync } from 'node:fs';
+const att = () => readFileSync(new URL('../web/src/attendance/Attendance.jsx', import.meta.url), 'utf8');
+
+test('T-1633 지우기는 되묻기를 거친 뒤에만 DELETE 를 보낸다', () => {
+  assert.match(att(), /await confirmAsk\(t\('attendance\.table\.delete_ask'\)\)\) send\('DELETE'/);
+});
+
+test('T-1633 줄이 없으면 빈 달 안내 · 집계 제목은 사람이 있을 때만', () => {
+  assert.match(att(), /data\.rows\.length === 0 \? <Text[^>]*>\{t\('attendance\.table\.empty'\)\}/);
+  assert.match(att(), /sum\.people\.length > 0 && <Text fw=\{600\}>/);
+});
