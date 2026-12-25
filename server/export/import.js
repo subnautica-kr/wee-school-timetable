@@ -6,6 +6,8 @@ import { loadsSpec, pinsSpec, wholeNum } from './loadsImport.js';
 import { gradeSpec, roomsSpec } from './schoolImport.js';
 import { EXAMPLE_ROW, headed } from './sheetHead.js';
 import { DAY_MODE } from '../../shared/codes.js';
+import { likelySamePairs } from '../../shared/sameName.js';
+import { PARENTS } from '../cascade.js';
 
 // 담임 과목 취합본 읽기 — 엑셀(.xlsx) · 한글(.hwpx). 못 읽은 줄은 버리지 않고 ok:false 로 돌려 화면이 빨강으로 보인다.
 // 머리 글자는 문구 파일 output.import_head 한 곳 — 올리면 parseRows 가 이 낱말(학년·반·교과·시수)로 열을 다시 찾는다
@@ -38,7 +40,10 @@ export async function readHwpx(buf) {
   for (const n of names) {
     const xml = await zip.files[n].async('string');
     for (const tr of xml.match(/<hp:tr[\s>][\s\S]*?<\/hp:tr>/g) ?? []) {
-      rows.push((tr.match(/<hp:tc[\s>][\s\S]*?<\/hp:tc>/g) ?? []).map((tc) => unesc((tc.match(/<hp:t>([\s\S]*?)<\/hp:t>/g) ?? []).map((x) => x.replace(/<\/?hp:t>/g, '')).join(' ').trim())));
+      // 칸 안의 표(중첩 <hp:tr>) — 정규식은 첫 </hp:tr> 에서 끊겨 열이 밀린다. 잘못 읽느니 엑셀로 올리라고 알린다(T-1778 13)
+      if ((tr.match(/<hp:tr[\s>]/g) ?? []).length > 1) throw Object.assign(new Error(t('output.import_err.nested_table')), { status: 400 });
+      // <hp:t …속성> 꼴도 읽고, 글자 안의 <hp:tab/>·<hp:lineBreak/> 같은 태그는 걷는다
+      rows.push((tr.match(/<hp:tc[\s>][\s\S]*?<\/hp:tc>/g) ?? []).map((tc) => unesc((tc.match(/<hp:t(?:\s[^>]*)?>[\s\S]*?<\/hp:t>/g) ?? []).map((x) => x.replace(/<[^>]*>/g, '')).join(' ').trim())));
     }
   }
   return rows;
@@ -154,14 +159,17 @@ const readGenOne = (s, ctx, cells, noColumn) => (noColumn ? { set: {} } : !s ? {
 // 교사 티어(T-1465) — 1·2·3 · 빈칸 = 미정(NULL) · 열이 없는 옛 파일은 새 줄에도 손 안 댐 · 틀린 값은 그 칸만 오류
 const readTier = (s, ctx, cells, noColumn) => (noColumn ? { set: {} } : !s ? { set: { tier: null } } : /^[123]$/.test(s) ? { set: { tier: Number(s) } } : { error: t('roster.excel_err.tier'), keep: true });
 const GEN_KEYS = ['genConsec', 'genPerDay', 'genDayMode', 'genOneSubject', 'tier'];
+// 사람 이름 길이 상한 — 명단 화면 길(routes/roster.js personBody·patchBody 의 max)과 같은 값(T-1778 12)
+export const NAME_MAX = 50;
 export const rosterSpec = {
   name: 'roster',
+  similarKey: 'name', // 새 줄 이름이 살아 있는 줄과 같거나 한 글자 차이면 미리보기에 plan.similar 로 짚는다(T-1778 11)
   get sheet() { return t('roster.excel.sheet'); },
   get help() { return `${t('roster.excel.help')} ${t('roster.excel.help_gen')}`; }, // 도움말 시트엔 새 열 이름을 늘 적는다(값 없는 학교도 열을 더해 적을 수 있게)
   table: 'membership',
   removable: false, // 명단 줄 지우기는 관리자 잠김 위험이 있어 엑셀로는 안 연다(명단 탭 지우기 길이 맡는다)
   cols: [
-    headed(RO, 'name', false, { dbcols: ['name'], required: true, max: 40, read: (s) => ({ set: { name: s } }) }),
+    headed(RO, 'name', false, { dbcols: ['name'], required: true, max: NAME_MAX, read: (s) => ({ set: { name: s } }) }),
     headed(RO, 'duty', false, { dbcols: ['duty'], list: (ctx) => ctx?.cfg?.duties ?? [],
       read: (s, ctx) => { const d = dutyFromText(ctx.cfg, s); return d === undefined ? { error: t('roster.excel_err.duty') } : { set: { duty: d } }; } }),
     headed(RO, 'birth', true, { dbcols: ['birth_date'], read: readBirth }),
@@ -395,6 +403,12 @@ export async function planSheet(db, orgId, spec, rows) {
     else if (Object.keys(set).length) plan.change.push({ line, id: old.id, set });
     else plan.same.push(old.id);
   }
+  // 관리 번호 없이 내용 맞춤이 빗나가면 고침이 새 줄로 들어간다 — 「혹시 같은 사람?」 쌍(막지 않는다 · 같은 이름도 쌍으로)
+  if (spec.similarKey) {
+    const fresh = plan.add.map((x) => x.set[spec.similarKey]).filter(Boolean);
+    const olds = [...cur.values()].map((o) => o.text[spec.similarKey]).filter(Boolean);
+    plan.similar = [...[...new Set(fresh)].filter((n) => olds.includes(n)).map((n) => [n, n]), ...likelySamePairs(fresh, olds)];
+  }
   return plan;
 }
 
@@ -417,6 +431,9 @@ export async function labelBatch(client, batchId, plans) {
   const { label, summary } = batchText(plans);
   await client.query(`UPDATE delete_batch SET label = $2, summary = $3 WHERE id = $1`, [batchId, label, summary]);
 }
+// DB 오류 → 그 줄만 건너뛸 까닭 문구 키(아니면 null = 거래째 던진다)
+const ROW_REJECT = { 23505: 'school.excel_err.duplicate', 23503: 'school.excel_err.row_ref', 23514: 'school.excel_err.row_check', 23502: 'school.excel_err.row_check', 22001: 'school.excel_err.row_long' };
+const rowReject = (e) => (typeof e?.code === 'string' && /^2[23]/.test(e.code) ? ROW_REJECT[e.code] ?? 'school.excel_err.row_bad' : null);
 export async function applyPlans(client, orgId, userId, plans, { remove = false, made = [], batchId: given = null } = {}) {
   const batchId = given ?? await openBatch(client, orgId, userId, plans);
   const item = (table, rowId, col, oldV, newV) => client.query(
@@ -463,8 +480,11 @@ export async function applyPlans(client, orgId, userId, plans, { remove = false,
         await client.query('RELEASE SAVEPOINT excel_row');
       } catch (e) {
         await client.query('ROLLBACK TO SAVEPOINT excel_row');
-        if (e.code !== '23505') throw e;
-        out.failed.push({ sheet: p.sheet, line: x.line, msg: t('school.excel_err.duplicate') });
+        // DB 제약(23xxx 무결성 · 22xxx 값)에 걸린 줄만 failed — 나머지 줄은 계속 들어간다(T-1778 10)
+        const why = rowReject(e);
+        if (!why) throw e;
+        console.warn(`[applyPlans] row rejected: table=${table} line=${x.line} code=${e.code}`);
+        out.failed.push({ sheet: p.sheet, line: x.line, msg: t(why) });
       }
     }
     if (p.spec.after) await p.spec.after(client, orgId, p, item, out);
@@ -472,6 +492,19 @@ export async function applyPlans(client, orgId, userId, plans, { remove = false,
   return out;
 }
 
+// 되살릴 줄과 「같은 줄」을 가르는 칸 — 유일 색인(pin_uq·cell_slot_uq·special_room_uq·classroom_uq·subject_uq)과 같은 열쇠 ·
+// 시수 줄은 유일 색인이 없어 넓은 시수표(loadsWide.js)가 맞대는 열쇠(학기·선생님·교과·반)로 본다
+const SAME_ROW = {
+  teaching_load: ['term_id', 'membership_id', 'subject_id', 'classroom_id'],
+  pin: ['term_id', 'target_kind', 'target_id', 'weekday', 'period', 'kind'],
+  cell: ['timetable_id', 'classroom_id', 'weekday', 'period'],
+  special_room: ['name'],
+  special_room_rule: ['special_room_id', 'subject_id', 'grade', 'classes'],
+  classroom: ['term_id', 'grade', 'class_no'],
+  subject: ['name'],
+};
+// 칸 → 그 칸이 가리키는 표(되돌릴 옛값이 지운 줄을 가리키나 볼 때)
+const REF_OF = { homeroom_membership_id: 'membership', membership_id: 'membership', second_membership_id: 'membership', subject_id: 'subject', special_room_id: 'special_room', classroom_id: 'classroom', timetable_id: 'timetable', term_id: 'term' };
 // 반영 되돌리기 — 그 사이 값이 바뀐 칸(지금 값 ≠ 반영 때 넣은 값)은 덮지 않고 skipped 로 돌려준다.
 export async function undoExcel(client, orgId, batchId) {
   const b = (await client.query(`SELECT id, restored_at FROM delete_batch WHERE id = $1 AND org_id = $2 AND kind = 'excel' FOR UPDATE`, [batchId, orgId])).rows[0];
@@ -504,6 +537,30 @@ export async function undoExcel(client, orgId, batchId) {
     }
     return false;
   };
+  // 지웠던 줄 되살리기 전 — 휴지통 되살리기처럼 부모가 지워져 있나(T-1778 8)
+  const orphan = async ({ it, table }) => !!PARENTS[table] && (await client.query(`SELECT 1 FROM ${table} x WHERE x.id = $1 AND (${PARENTS[table].join(' OR ')})`, [it.row_id])).rowCount > 0;
+  // 칸 하나 되돌리기 — 되살릴 줄은 같은 줄이 그사이 새로 생겼나, 다른 칸은 옛값이 가리키는 줄이 지워졌나 보고 쓴다
+  const put = async ({ it, table, col, oldV, isOrg, keep }) => {
+    if (!isOrg && col === 'deleted_at' && oldV == null) {
+      const same = SAME_ROW[table];
+      if (same && (await client.query(`SELECT 1 FROM ${table} o, ${table} x WHERE x.id = $1 AND o.org_id = x.org_id AND o.deleted_at IS NULL AND o.id <> x.id AND ${same.map((k) => `o.${k} IS NOT DISTINCT FROM x.${k}`).join(' AND ')} LIMIT 1`, [it.row_id])).rowCount) return keep('dup');
+    } else if (!isOrg && oldV != null && REF_OF[col]) {
+      // 옛값이 가리키는 줄이 그사이 지워졌으면 지운 줄을 가리키게 두지 않는다(T-1778 9)
+      if ((await client.query(`SELECT 1 FROM ${REF_OF[col]} WHERE id = $1::bigint AND deleted_at IS NOT NULL`, [oldV])).rowCount) return keep('gone');
+    }
+    await client.query('SAVEPOINT excel_undo_row');
+    try {
+      await client.query(isOrg ? `UPDATE org SET ${col} = $1 WHERE id = $2 AND id = $3` : `UPDATE ${table} SET ${col} = $1 WHERE id = $2 AND org_id = $3`, [oldV, it.row_id, orgId]);
+      await client.query('RELEASE SAVEPOINT excel_undo_row');
+    } catch (e) {
+      await client.query('ROLLBACK TO SAVEPOINT excel_undo_row');
+      if (e.code !== '23505') throw e; // 유일 색인 — 그 줄만 두고 나머지는 되돌린다(전에는 거래째 500 으로 되감겨 그 묶음을 영영 못 되돌렸다)
+      console.warn(`[undoExcel] unique conflict kept: table=${table} row=${it.row_id} col=${col}`);
+      return keep('dup');
+    }
+    out.undone++;
+  };
+  const later = [];
   for (const it of items) {
     const table = [...allow.keys()].find((k) => k === it.table_name);
     if (!table) continue;
@@ -530,16 +587,31 @@ export async function undoExcel(client, orgId, batchId) {
     const col = okCols.find((c) => c === it.column_name);
     if (!col) continue;
     if ((await readCol(col)) !== JSON.parse(it.new_value)) { skip(col); continue; }
-    await client.query(isOrg ? `UPDATE org SET ${col} = $1 WHERE id = $2 AND id = $3` : `UPDATE ${table} SET ${col} = $1 WHERE id = $2 AND org_id = $3`, [JSON.parse(it.old_value), it.row_id, orgId]);
-    out.undone++;
+    const oldV = JSON.parse(it.old_value);
+    const keep = (why) => out.skipped.push({ table, rowId: Number(it.row_id), column: col, [why]: true });
+    const row = { it, table, col, oldV, isOrg, keep };
+    if (!isOrg && col === 'deleted_at' && oldV == null && (await orphan(row))) { later.push(row); continue; } // 같은 묶음의 부모가 뒤에 살아날 수 있어 고리 끝에 다시 본다
+    await put(row);
   }
+  // 부모를 기다린 줄 — 더 살아나는 것이 없을 때까지 돈다(묶음 기록은 거꾸로 읽어 딸린 줄이 부모보다 먼저 나온다)
+  for (let moved = true; moved && later.length;) {
+    moved = false;
+    for (const row of [...later]) if (!(await orphan(row))) { later.splice(later.indexOf(row), 1); await put(row); moved = true; }
+  }
+  for (const row of later) row.keep('orphan');
   await client.query(`UPDATE delete_batch SET restored_at = now() WHERE id = $1`, [batchId]);
   // 반쯤만 되돌렸으면 까닭을 알린다
   const linked = out.skipped.filter((x) => x.linked).length;
   const used = out.skipped.filter((x) => x.used).length;
+  out.dup = out.skipped.filter((x) => x.dup).length;
+  out.orphan = out.skipped.filter((x) => x.orphan).length;
+  out.gone = out.skipped.filter((x) => x.gone).length;
   const notes = [];
   if (linked) notes.push(t('school.excel.undo_kept_linked', { 수: linked }));
   if (used) notes.push(t('school.excel.undo_kept_used', { 수: used }));
+  if (out.dup) notes.push(t('school.excel.undo_kept_dup', { 수: out.dup }));
+  if (out.orphan) notes.push(t('school.excel.undo_kept_orphan', { 수: out.orphan }));
+  if (out.gone) notes.push(t('school.excel.undo_kept_gone', { 수: out.gone }));
   if (notes.length) out.notice = notes.join(' ');
   return out;
 }
