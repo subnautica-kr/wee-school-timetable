@@ -794,11 +794,13 @@ export function rosterRouter(pool) {
   const excelErr = (res, next, e) => (e.status && e.expose ? res.status(e.status).json({ error: e.message, code: e.code }) : next(e));
   // 명단 시트 아이디 칸 → 연결 계획(다시 올리기 규칙 셋 · 11-25 재검)
   //  ① 아이디 칸이 비면 아무것도 안 한다(이미 된 연결도 그대로 — 해제는 줄 메뉴에서만)
-  //  ② 줄마다 kind: linked(연결) · pending(다른 학교 재직 → 전출 요청 · 승인 대기) · check(이름·생년월일 다름 → 하나씩 봄)
-  //                 missing(계정 없음 → 줄만) · taken(줄에 다른 계정) · in_org(이 학교 다른 줄에 연결됨) — 뒤 넷은 반영 안 함
+  //  ② 줄마다 kind: requested(없는 아이디·소속 없는 계정 → 연결 요청 · 주인이 승낙해야 이어짐 · T-1703)
+  //                 pending(다른 학교 재직 → 전출 요청 · 승인 대기) · check(전출 상대의 이름·생년월일 다름 → 하나씩 봄)
+  //                 taken(줄에 다른 계정) · in_org(이 학교 다른 줄에 연결됨) — 뒤 셋은 반영 안 함
+  //     일괄 연결(bulkOne)과 같은 길 — 아이디가 있든 없든 requested 한 꼴이라 미리 보기로 아이디 유무가 갈리지 않는다(linkRequest.js 머리)
   //  ③ 되돌리기는 줄 값만(아이디 열은 dbcols 가 없어 되돌리기 기록에 안 든다)
-  // 결과 셋(일괄 연결과 같은 group 칸): linked · pending · check — 계획 kind 중 linked·pending 말고는 전부 확인 필요
-  const BULK_GROUP = { linked: 'linked', pending: 'pending' };
+  // 결과 셋(일괄 연결과 같은 group 칸): linked · pending · check — requested 는 일괄 연결처럼 pending(승인 대기)
+  const BULK_GROUP = { linked: 'linked', pending: 'pending', requested: 'pending' };
   const linkPlan = async (db, orgId, plans) => {
     const plan = plans.find((p) => p.spec.name === rosterSpec.name);
     const rows = plan && plans.book[plan.sheet];
@@ -822,15 +824,15 @@ export function rosterRouter(pool) {
       const push = (kind, extra = {}) => out.push({ line, id, loginId, kind, group: BULK_GROUP[kind] ?? 'check', msg: t(`roster.excel_link.${kind}`), ...extra });
       if (cur?.user_id != null) { push('taken'); continue; }
       const u = (await db.query(`SELECT id, name, birth_date FROM app_user WHERE lower(login_id) = lower($1) AND deleted_at IS NULL`, [loginId])).rows[0];
-      if (!u) { push('missing'); continue; }
+      if (!u) { push('requested'); continue; } // 없는 아이디도 소속 없는 계정과 같은 꼴
       const userId = Number(u.id);
       if ((await db.query(`SELECT 1 FROM membership WHERE user_id = $1 AND org_id = $2 AND deleted_at IS NULL`, [userId, orgId])).rows[0]) { push('in_org'); continue; }
-      if (sameName(name, u.name) === false || sameBirth(birth, u.birth_date) === false) { push('check', { userId }); continue; }
       const home = (await db.query(
         `SELECT org_id FROM membership WHERE user_id = $1 AND org_id <> $2 AND deleted_at IS NULL AND status = ANY($3::text[]) AND NOT is_concurrent ORDER BY id LIMIT 1`,
         [userId, orgId, MEMBER_STATUS_LOGIN])).rows[0];
-      if (home) push('pending', { userId, fromOrg: Number(home.org_id) });
-      else push('linked', { userId });
+      if (!home) { push('requested'); continue; } // 소속 없는 계정(다른 학교 승인 대기 포함)은 바로 잇지 않고 주인에게 요청
+      if (sameName(name, u.name) === false || sameBirth(birth, u.birth_date) === false) { push('check', { userId }); continue; }
+      push('pending', { userId, fromOrg: Number(home.org_id) });
     }
     return out;
   };
@@ -841,10 +843,12 @@ export function rosterRouter(pool) {
     const out = [];
     for (const l of links) {
       const mid = l.id ?? addId.get(l.line);
-      if (!mid || !['linked', 'pending'].includes(l.kind)) { out.push({ ...l, id: mid ?? null, done: false }); continue; }
-      if (l.kind === 'linked') {
-        const r = await linkAccount(c, { membershipId: mid, userId: l.userId, byUserId });
-        out.push(r.error ? { ...l, id: mid, done: false, code: r.error, msg: t(r.error) } : { ...l, id: mid, done: true });
+      if (!mid || !['requested', 'pending'].includes(l.kind)) { out.push({ ...l, id: mid ?? null, done: false }); continue; }
+      if (l.kind === 'requested') {
+        // 연결 요청(T-1440 · 일괄 연결과 같은 함수) — 계정 주인이 「내 정보」에서 승낙해야 이어진다
+        const role = (await c.query(`SELECT role FROM membership WHERE id = $1 AND org_id = $2`, [mid, orgId])).rows[0]?.role ?? null;
+        const r = await sendLinkRequest(c, { orgId, membershipId: mid, loginId: l.loginId, kind: LINK_REQUEST_KIND.LINK, role, byUserId });
+        out.push(r.error ? { ...l, id: mid, done: false, code: r.error, msg: t(r.error) } : { ...l, id: mid, done: true, requested: true });
       } else {
         // 전출 요청 — 보내는 학교가 자동 승인을 켰으면 requestTransfer 가 그 자리에서 승인한다(T-1322b①)
         const tr = await requestTransfer(c, { fromOrg: l.fromOrg, toOrg: orgId, userId: l.userId, toMembershipId: mid, byUserId });
@@ -902,7 +906,7 @@ export function rosterRouter(pool) {
       const w = await applyWhole(pool, req.orgId, req.session.userId, req.body, { names: pickNames(req), dropOk: req.query.drop === 'ok', remove: removeOf(req), hooks: linkHooks(req.orgId, req.session.userId, run), alwaysBatch: true });
       if (w.held) return heldReply(res, w.held);
       const out = { ...w.total, created: w.created, links: run.links.map(hideIds) };
-      await audit(pool, { ...me(req), action: 'roster.excel', table: 'delete_batch', rowId: out.batchId, after: { added: out.added, changed: out.changed, removed: out.removed, failed: out.failed.length, linked: out.links.filter((x) => x.done && x.kind === 'linked').length } });
+      await audit(pool, { ...me(req), action: 'roster.excel', table: 'delete_batch', rowId: out.batchId, after: { added: out.added, changed: out.changed, removed: out.removed, failed: out.failed.length, requested: out.links.filter((x) => x.done && x.kind === 'requested').length } });
       res.json(out);
     } catch (e) { excelErr(res, next, e); }
   });
