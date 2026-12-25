@@ -1,5 +1,6 @@
 import express from 'express';
 import { z } from 'zod';
+import { isRealDate } from '../concurrent.js';
 import { requireOrgAction } from '../guard.js';
 import { can } from '../permissions.js';
 import { applyLevels, getRuleLevels } from '../rules.js';
@@ -18,7 +19,7 @@ const bad = (res, zerr) => (zerr ? failInput(res, zerr, { labels: LABELS, messag
 const LABELS = { on_date: 'attendance.form.date', hours: 'attendance.form.hours', allowed_subject: 'attendance.form.subject', memo: 'attendance.form.memo', membership_id: 'common.field.who', ym: 'attendance.bar.month' };
 const ym = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 const idP = z.coerce.number().int().positive();
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((s) => !Number.isNaN(Date.parse(s)));
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isRealDate);
 const body = z.object({
   membership_id: z.coerce.number().int().positive().optional(),
   on_date: day,

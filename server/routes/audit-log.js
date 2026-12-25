@@ -1,5 +1,6 @@
 import express from 'express';
 import { z } from 'zod';
+import { isRealDate } from '../concurrent.js';
 import { requireOrgAction } from '../guard.js';
 import { t } from '../../shared/text/index.js';
 
@@ -11,7 +12,7 @@ const clean = (v) => {
   if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).filter(([k]) => !SECRET.test(k)).map(([k, x]) => [k, clean(x)]));
   return v;
 };
-const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isRealDate);
 const q = z.object({
   from: date.optional(),
   to: date.optional(),

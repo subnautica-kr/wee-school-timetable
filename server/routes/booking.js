@@ -1,5 +1,6 @@
 import express from 'express';
 import { z } from 'zod';
+import { isRealDate } from '../concurrent.js';
 import { requireOrgAction } from '../guard.js';
 import { can } from '../permissions.js';
 import { audit } from '../audit.js';
@@ -10,7 +11,7 @@ import { fail, failInput } from '../fail.js';
 import { t } from '../../shared/text/index.js';
 
 // 특별실 예약 · 고정 칸 잠금 · 빈 교실 찾기. 겹쳐도 거부하지 않고 저장한다 — 경고 목록만 수위대로 붙인다.
-const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isRealDate);
 const idz = z.coerce.number().int().positive();
 const notFound = (res) => fail(res, 404, 'common.err.not_found');
 const bad = (res, zerr) => (zerr ? failInput(res, zerr, { labels: LABELS }) : fail(res, 400, 'common.err.bad_input'));

@@ -1,5 +1,6 @@
 import express from 'express';
 import { z } from 'zod';
+import { isRealDate } from '../concurrent.js';
 import { requireOrgAction } from '../guard.js';
 import { applyLevels, getRuleLevels } from '../rules.js';
 import { findOverlapsFor, periodTime } from '../violations.js';
@@ -279,7 +280,7 @@ export function generateRouter(pool) {
     try {
       const tt = await getTt(req);
       if (!tt) return notFound(res);
-      const p = z.object({ starts_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).safeParse(req.body);
+      const p = z.object({ starts_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isRealDate) }).safeParse(req.body);
       if (!p.success) return bad(res);
       const { rows } = await pool.query(
         `UPDATE timetable SET status = '${TIMETABLE_STATUS.CONFIRMED}', starts_on = $3, confirmed_at = now() WHERE id = $1 AND org_id = $2 RETURNING id, name, status, starts_on`,
