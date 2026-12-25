@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Badge, Button, Card, Collapse, Group, Stack, Text } from '@mantine/core';
+import { Alert, Badge, Button, Card, Collapse, FileButton, Group, Stack, Text } from '@mantine/core';
 import { api, apiFile, loadsWidePath } from '../api.js';
 import T, { t } from '../T.jsx';
 import { pairText } from '../../../shared/sameName.js';
@@ -44,6 +44,12 @@ function AskBox({ testid, text, busy, onAdd, onSkip, addText }) {
 }
 
 // 시수표 가로표(T-1386w) — 받기(지금 자료 · 빈 양식) → 올리기 → 미리 보기 → 반영 · 지울 칸이 있을 때만 한 번 더 묻는다(0 이면 바로 반영)
+// 파일 고르기 단추 — Mantine FileButton 이라 Tab 으로 닿고 Enter·Space 로 눌린다(T-1701). 고른 File 을 onPick 에 준다.
+export function PickFile({ onPick, accept, children, ...btn }) {
+  const reset = useRef(null);
+  return <FileButton resetRef={reset} accept={accept} onChange={(f) => { reset.current?.(); if (f) onPick(f); }}>{(p) => <Button {...btn} {...p}>{children}</Button>}</FileButton>;
+}
+
 export function WidePanel({ S, P, onChanged, others, seed, bare }) {
   const [pv, setPv] = useState(null); // 미리 보기 응답
   const [file, setFile] = useState(null);
@@ -77,9 +83,7 @@ export function WidePanel({ S, P, onChanged, others, seed, bare }) {
     setBusy(true);
     try { setPv(await api('POST', `${S}/loads-wide/preview`, f)); } catch (e) { setErr(e.message); } finally { setBusy(false); }
   }
-  async function pick(ev) {
-    const f = ev.target.files?.[0];
-    ev.target.value = '';
+  async function pick(f) {
     if (!f || busy) return;
     await load(f);
   }
@@ -122,7 +126,7 @@ export function WidePanel({ S, P, onChanged, others, seed, bare }) {
     <Stack gap="xs" data-testid="wide-panel">
       {!bare && <Group>
         <Button variant="default" size="xs" onClick={() => down(false)} data-testid="wide-down">{t('school.wide_up.down_filled')}</Button>
-        <Button component="label" size="xs" loading={busy} disabled={busy} data-testid="wide-pick">{t('school.wide_up.pick')}<input type="file" hidden accept=".xlsx" onChange={pick} /></Button>
+        <PickFile size="xs" loading={busy} disabled={busy} data-testid="wide-pick" accept=".xlsx" onPick={pick}>{t('school.wide_up.pick')}</PickFile>
         <Button variant="subtle" size="xs" onClick={() => setMore((v) => !v)} data-testid="wide-more">{t('school.wide_up.other_forms')}</Button>
       </Group>}
       {!bare && <Collapse in={more}>
@@ -187,9 +191,7 @@ function WholePanel({ S, onChanged }) {
       saveBlob(await res.blob(), t('school.excel.file_whole'));
     } catch (e) { setErr(e.message); }
   }
-  async function pick(ev) {
-    const f = ev.target.files?.[0];
-    ev.target.value = '';
+  async function pick(f) {
     if (!f || busy) return;
     setErr(''); setMsg(''); setMade([]); setBatch(null); setAsk(null); setDrop(''); setNames(null); setHold(null); setPv(null); setFile(f);
     try {
@@ -232,7 +234,7 @@ function WholePanel({ S, onChanged }) {
         <Text size="sm" c="dimmed">{t('school.whole_up.lead')}</Text>
         <Group>
           <Button variant="default" size="xs" onClick={down} data-testid="whole-down">{t('school.whole_up.down')}</Button>
-          <Button component="label" size="xs" loading={busy} disabled={busy} data-testid="whole-pick">{t('school.whole_up.pick')}<input type="file" hidden accept=".xlsx" onChange={pick} /></Button>
+          <PickFile size="xs" loading={busy} disabled={busy} data-testid="whole-pick" accept=".xlsx" onPick={pick}>{t('school.whole_up.pick')}</PickFile>
         </Group>
         {err && <Alert color="red">{err}</Alert>}
         {msg && (
@@ -307,9 +309,7 @@ function StepCard({ S, P, step, onChanged, goOld, wideAbove }) {
       else setErr(t('school.wizard_msg.fail', { 사유: e.message })); // 문구-예외: 문구 변수 이름
     } finally { setBusy(false); }
   }
-  async function pick(ev) {
-    const f = ev.target.files?.[0];
-    ev.target.value = '';
+  async function pick(f) {
     if (!f || busy) return;
     setBatch(null);
     await send(f, null);
@@ -336,13 +336,13 @@ function StepCard({ S, P, step, onChanged, goOld, wideAbove }) {
         <Text size="sm" c="dimmed"><T k={`school.wizard_step.${key}`} /></Text>
         {key !== 'loads' && <Group>
           <Button variant="default" size="xs" onClick={down}>{t('school.wizard_btn.download')}</Button>
-          <Button component="label" size="xs" loading={busy} disabled={busy}>{t('school.wizard_btn.upload')}<input type="file" hidden accept=".xlsx" onChange={pick} /></Button>
+          <PickFile size="xs" loading={busy} disabled={busy} accept=".xlsx" onPick={pick}>{t('school.wizard_btn.upload')}</PickFile>
           <Button variant="subtle" size="xs" onClick={() => goOld(key)}>{t('school.wizard_btn.old')}</Button>
         </Group>}
         {key === 'loads' && (() => {
           const others = <>
             <Button variant="default" size="xs" onClick={down}>{t('school.wizard_btn.download')}</Button>
-            <Button component="label" size="xs" loading={busy} disabled={busy}>{t('school.wizard_btn.upload')}<input type="file" hidden accept=".xlsx" onChange={pick} /></Button>
+            <PickFile size="xs" loading={busy} disabled={busy} accept=".xlsx" onPick={pick}>{t('school.wizard_btn.upload')}</PickFile>
             <Button variant="subtle" size="xs" onClick={() => goOld(key)}>{t('school.wizard_btn.old')}</Button>
           </>;
           return wideAbove ? <Group>{others}</Group> : <WidePanel S={S} P={P} onChanged={onChanged} others={others} />; // 맨 위 시작 카드가 받기·올리기를 맡는 동안은 다른 양식 단추만(T-1481)

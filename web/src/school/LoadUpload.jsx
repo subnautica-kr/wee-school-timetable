@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Alert, Badge, Button, Checkbox, Collapse, Group, Stack, Table, Text } from '@mantine/core';
 import { api, loadsWidePath } from '../api.js';
 import { t } from '../T.jsx';
-import { WidePanel } from './SchoolSetup.jsx';
+import { PickFile, WidePanel } from './SchoolSetup.jsx';
 import { pairText } from '../../../shared/sameName.js';
 
 const undoneText = (r) => [t('school.wizard_msg.undone'), r?.notice].filter(Boolean).join(' '); // 반쯤 되돌렸으면 서버가 notice 로 까닭을 준다(T-1674)
@@ -34,12 +34,11 @@ export default function LoadUpload({ P, onDone }) {
   const [busy, setBusy] = useState(false);
   const [more, setMore] = useState(false); // 접힌 「다른 양식」
   const [seed, setSeed] = useState(null); // 반 고르기 양식이 들어와 그 길로 넘긴 파일
-  async function pick(e) {
-    const f = e.target.files?.[0];
-    e.target.value = '';
-    if (!f) return;
+  async function pick(f) {
+    if (busy) return;
     setErr(''); setMsg(''); setMade([]); setBatch(null); setPv(null); setBlank(false); setAsk(null); setFile(f); setSeed(null);
-    try { const r = await api('POST', `${P}/loads/preview`, f); if (r.wide) setSeed(f); else setPv(r); } catch (x) { setErr(x.message); }
+    setBusy(true);
+    try { const r = await api('POST', `${P}/loads/preview`, f); if (r.wide) setSeed(f); else setPv(r); } catch (x) { setErr(x.message); } finally { setBusy(false); }
   }
   const take = pv ? pv.rows.filter((x) => x.ok || x.fill || (blank && x.blank_teacher_ok)) : [];
   const newNames = Object.values(pv?.names || {}).flat();
@@ -48,7 +47,8 @@ export default function LoadUpload({ P, onDone }) {
   const rowNames = (x) => x.names.map((n) => n.value).join(', ');
   // names: 처음 보는 이름을 물었을 때 고른 쪽 — 'add' | 'skip'
   async function apply(names) {
-    setErr(''); setAsk(null);
+    if (busy) return;
+    setErr(''); setAsk(null); setBusy(true);
     try {
       const q = [blank ? 'blank=1' : '', names ? `names=${names}` : ''].filter(Boolean).join('&');
       const r = await api('POST', `${P}/loads/apply${q ? `?${q}` : ''}`, file);
@@ -62,7 +62,7 @@ export default function LoadUpload({ P, onDone }) {
     } catch (x) {
       if (x.status === 409 && x.body?.needNames) setAsk(x.message);
       else setErr(x.message);
-    }
+    } finally { setBusy(false); }
   }
   async function undo() {
     setBusy(true); setErr('');
@@ -72,7 +72,7 @@ export default function LoadUpload({ P, onDone }) {
     <Stack gap="xs">
       <Group>
         <Button variant="default" onClick={() => download(loadsWidePath(P), t('school.excel.file_wide')).catch((e) => setErr(e.message))} data-testid="load-wide-down">{t('school.wide_up.down_filled')}</Button>
-        <Button component="label" variant="default" data-testid="load-pick">{t('school.wide_up.pick')}<input type="file" hidden accept=".xlsx,.hwpx" onChange={pick} /></Button>
+        <PickFile variant="default" accept=".xlsx,.hwpx" onPick={pick} loading={busy} disabled={busy} data-testid="load-pick">{t('school.wide_up.pick')}</PickFile>
         <Button variant="subtle" onClick={() => setMore((v) => !v)} data-testid="load-more">{t('school.wide_up.other_forms')}</Button>
       </Group>
       <Collapse in={more}>
@@ -113,13 +113,13 @@ export default function LoadUpload({ P, onDone }) {
               <Stack gap={4}>
                 <Text size="sm">{ask}</Text>
                 <Group>
-                  <Button size="xs" onClick={() => apply('add')}>{t('school.setup_names.add')}</Button>
-                  <Button size="xs" variant="default" onClick={() => apply('skip')}>{t('school.setup_names.skip')}</Button>
+                  <Button size="xs" disabled={busy} onClick={() => apply('add')}>{t('school.setup_names.add')}</Button>
+                  <Button size="xs" variant="default" disabled={busy} onClick={() => apply('skip')}>{t('school.setup_names.skip')}</Button>
                 </Group>
               </Stack>
             </Alert>
           )}
-          <Group><Button disabled={!take.length || !!ask} onClick={() => apply(null)}>{t('school.load_upload.apply_button', { 개수: take.length })}</Button>{pv.unread - (blank ? pv.blankTeacher : 0) > 0 && <Text size="sm" c="red">{t('school.load_upload.red_note')}</Text>}</Group>
+          <Group><Button disabled={!take.length || !!ask || busy} loading={busy} onClick={() => apply(null)}>{t('school.load_upload.apply_button', { 개수: take.length })}</Button>{pv.unread - (blank ? pv.blankTeacher : 0) > 0 && <Text size="sm" c="red">{t('school.load_upload.red_note')}</Text>}</Group>
         </>
       )}
     </Stack>
