@@ -302,6 +302,7 @@ export function generateRouter(pool) {
       const tt = await getTt(req);
       if (!tt) return notFound(res);
       const { rows } = await pool.query(`UPDATE timetable SET status = '${TIMETABLE_STATUS.DRAFT}', confirmed_at = NULL WHERE id = $1 AND org_id = $2 RETURNING id, name, status, starts_on`, [tt.id, req.orgId]);
+      await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'timetable.unconfirm', table: 'timetable', rowId: tt.id, before: { name: tt.name, starts_on: tt.starts_on }, after: { name: rows[0].name } });
       res.json(rows[0]);
     } catch (e) { next(e); }
   });
@@ -314,6 +315,7 @@ export function generateRouter(pool) {
       const p = z.object({ name: z.string().trim().min(1).max(60) }).safeParse(req.body);
       if (!p.success) return bad(res);
       const { rows } = await pool.query(`UPDATE timetable SET name = $3 WHERE id = $1 AND org_id = $2 RETURNING id, name, status, starts_on`, [tt.id, req.orgId, p.data.name]);
+      await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'timetable.rename', table: 'timetable', rowId: tt.id, before: { name: tt.name }, after: { name: rows[0].name } });
       res.json(rows[0]);
     } catch (e) { dupOr(res, next)(e); }
   });

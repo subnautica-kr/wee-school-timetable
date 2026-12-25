@@ -35,4 +35,8 @@ test('새 학기 뒤: 반 목록은 현재 학기만 · termId 로 보관 학기
   const cnt = async (a) => (await pool.query(`SELECT count(*)::int AS n FROM audit_log WHERE org_id = $1 AND action = $2 AND row_id = $3`, [f.orgA, a, sv.json.id])).rows[0].n;
   assert.equal(await cnt('timetable.save'), 1);
   assert.equal(await cnt('timetable.confirm'), 1);
+  assert.equal((await c.call('PATCH', `${P}/timetables/${sv.json.id}`, { name: '시안1-고침' })).status, 200);
+  assert.equal(await cnt('timetable.rename'), 1);
+  assert.equal((await c.call('POST', `${P}/timetables/${sv.json.id}/unconfirm`, {})).status, 200);
+  assert.equal(await cnt('timetable.unconfirm'), 1);
 });
