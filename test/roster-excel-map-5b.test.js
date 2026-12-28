@@ -32,6 +32,16 @@ test('명단 엑셀 열 맞추기', { skip }, async (tt) => {
     assert.equal(await members('가나샘'), 0); // 미리 보기는 쓰지 않는다
   });
 
+  await tt.test('실물 꼴 세 머리(성명·ID·담임)도 맞추기 없이 읽힌다(T-1843)', async () => {
+    const buf = await book('명단', [['성명', 'ID', '담임'], ['라마바샘', `${tag}-lm`, '담임'], ['사아자샘', `${tag}-sa`, '전담']]);
+    const pv = await call('POST', `${P}/roster/excel/preview`, buf);
+    assert.equal(pv.status, 200, JSON.stringify(pv.json));
+    assert.equal(pv.json.needMap, undefined);
+    const roster = pv.json.sheets.find((s) => s.name === 'roster');
+    assert.deepEqual(roster.add, [2, 3]);
+    assert.deepEqual(roster.errors, []);
+  });
+
   const odd = [['선생님 성함', '사번', '메모'], ['다라샘', `${tag}-da`, '아무 글'], ['마바샘', '', '']];
   await tt.test('낯선 머리줄은 열 맞추기를 돌려준다', async () => {
     const pv = await call('POST', `${P}/roster/excel/preview`, await book('명단', odd));
