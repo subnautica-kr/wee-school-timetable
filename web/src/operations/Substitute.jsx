@@ -5,6 +5,8 @@ import { useTabRoute } from '../tabRoute.js';
 import T, { t, valueName } from '../T.jsx';
 import { SUB_GRADES } from '../../../shared/sub-grades.js';
 import { useConfirm } from '../Confirm.jsx';
+import SubRecord from './SubRecord.jsx';
+import { subTabValues } from './subRecordLogic.js';
 
 import { todayStr as today, shiftDay } from '../today.js';
 const ST = { OPEN: '열림', TAKEN: '맡음', CANCELED: '취소' }; // 문구-예외: 저장 값
@@ -25,7 +27,7 @@ const GRADE_COLOR = { A: 'green', B: 'teal', C: 'blue', D: 'gray' };
 
 // 보결 — 폰(390px) 먼저: 한 건이 카드 하나, 버튼은 줄바꿈되는 작은 버튼
 export default function Substitute({ P, admin, onGo }) {
-  const [tab, setTab] = useTabRoute(['sub'], ['list', 'new', 'fair'], 'list'); // 주소 해시 #/sub/fair
+  const [tab, setTab] = useTabRoute(['sub'], subTabValues(admin), 'list'); // 주소 해시 #/sub/fair
   const [rows, setRows] = useState(null);
   const [hasTt, setHasTt] = useState(true); // 적용 중인 확정 시간표가 있나
   const [error, setError] = useState('');
@@ -49,12 +51,13 @@ export default function Substitute({ P, admin, onGo }) {
   };
 
   return (
-    <Stack gap="sm" maw={560}>
-      <SegmentedControl fullWidth value={tab} onChange={setTab} data={[{ value: 'list', label: t('operations.sub_tabs.list') }, { value: 'new', label: t('operations.sub_tabs.new') }, { value: 'fair', label: t('operations.sub_tabs.fair') }]} />
+    <Stack gap="sm" maw={tab === 'rec' ? undefined : 560}>
+      <SegmentedControl fullWidth value={tab} onChange={setTab} data={[{ value: 'list', label: t('operations.sub_tabs.list') }, { value: 'new', label: t('operations.sub_tabs.new') }, { value: 'fair', label: t('operations.sub_tabs.fair') }, ...(admin ? [{ value: 'rec', label: t('operations.sub_tabs.rec') }] : [])]} />
       {error && <Alert color="red" withCloseButton onClose={() => setError('')}>{error}</Alert>}
       {notice && <Alert color={notice.includes(t('operations.sub_list.warn_word')) ? 'yellow' : 'green'} withCloseButton onClose={() => setNotice('')}>{notice}</Alert>}
       {tab === 'new' && <NewForm P={P} admin={admin} onDone={(m) => { setTab('list'); setNotice(m || ''); load(); }} />}
       {tab === 'fair' && <Fairness P={P} />}
+      {tab === 'rec' && admin && <SubRecord P={P} />}
       {tab === 'list' && <SegmentedControl size="xs" value={range} onChange={(v) => { setRows(null); setRange(v); }} data={[{ value: 'upcoming', label: t('operations.sub_list.range_upcoming') }, { value: 'past', label: t('operations.sub_list.range_past') }]} />}
       {tab === 'list' && (rows === null ? null : rows.length === 0 ? (hasTt ? <Text c="dimmed">{t(range === 'past' ? 'operations.sub_list.none_past' : 'operations.sub_list.none')}</Text> : <Alert color="yellow">{t('operations.sub_list.no_confirmed')}</Alert>) : rows.map((s) => (
         <Card key={s.id} withBorder padding="sm" opacity={s.status === ST.CANCELED ? 0.5 : 1}>
