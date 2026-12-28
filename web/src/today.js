@@ -7,3 +7,11 @@ export const todayStr = (d) => (d ? `${d.getFullYear()}-${String(d.getMonth() + 
 
 // 날짜 글(YYYY-MM-DD)에서 n 일 앞뒤 — 달력 날짜끼리 계산이라 시각대와 무관(UTC 자정으로 놓고 센다)
 export const shiftDay = (date, n) => { const d = new Date(`${date}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+
+// 달 범위 — 그 날(기본 한국 오늘)이 든 달의 첫날·끝날, back 달 전(1월의 지난달 = 전년 12월). 달력 날짜끼리 계산이라 시각대와 무관
+export const monthRange = (day = koreaToday(), back = 0) => {
+  const [y, m] = day.split('-').map(Number);
+  const first = new Date(Date.UTC(y, m - 1 - back, 1));
+  const last = new Date(Date.UTC(y, m - back, 0));
+  return { from: first.toISOString().slice(0, 10), to: last.toISOString().slice(0, 10) };
+};
