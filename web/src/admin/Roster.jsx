@@ -19,6 +19,9 @@ import { useLastAdmin } from './LastAdminAsk.jsx';
 import { useConfirm } from '../Confirm.jsx';
 import { flaggedRows, forcePath, mergeBulkStatus, transferNote } from './forceView.js';
 import { accountColumnShown, requestBadgeKeys, requestByLine } from './linkView.js';
+import { schoolStatusStore } from '../school/schoolStatus.js';
+import { useRoute } from '../tabRoute.js';
+import { focusTarget, parseFocus } from './rosterFocus.js';
 import { dutyOptions, roleLabel, useOrgConfig } from '../orgConfig.js';
 
 const ROLES = [ROLE.ORG_ADMIN, ROLE.STAFF, ROLE.VIEWER];
@@ -68,6 +71,16 @@ export default function Roster({ orgId, onGoSetup }) {
     return api('GET', base).then(setRows).catch((e) => setErr(e.message));
   };
   useEffect(() => { load(); }, [orgId]);
+  // 명단이 바뀌면(반영·넣기·삭제 등) 학교 자료 점검 값도 다시 받는다 — 점검 결과가 낡지 않게(T-1838)
+  const reload = () => { schoolStatusStore.refresh(`/orgs/${orgId}`); return load(); };
+  // 탭이 다시 보일 때 한 번 — 다른 탭에서 고치고 돌아온 경우의 안전망
+  useEffect(() => {
+    const onVis = () => { if (document.visibilityState === 'visible') schoolStatusStore.refresh(`/orgs/${orgId}`); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, [orgId]);
+  const [route] = useRoute();
+  const focus = parseFocus(route); // 줄 초점 — 주소에서 읽는다
   const [selfId, setSelfId] = useState(null); // 본인 줄 알림용 — 명단 줄의 연결 계정 번호(userId)와 맞춘다
   useEffect(() => { api('GET', '/auth/session').then((r) => setSelfId(r.user?.id ?? null)).catch(() => {}); }, []);
   const [openIds, setOpenIds] = useState(() => new Set()); // 「선생님별 설정」을 펼친 줄
@@ -78,6 +91,18 @@ export default function Roster({ orgId, onGoSetup }) {
   const hv = homeroomView(rows, classes);
   const noClassText = hv.noClass.join(', ');
   const noTeacherText = hv.noTeacher.join(', ');
+  const target = focusTarget(focus, classes);
+  const focusOn = (name) => target === name;
+  const FOCUS_STYLE = { background: 'var(--mantine-color-yellow-1)', outline: '2px solid var(--mantine-color-yellow-5)' };
+  const rowFocus = (m) => (focusOn(`roster-row-${m.id}`) ? { 'data-roster-row': m.id, 'data-focus': 'on', style: FOCUS_STYLE } : { 'data-roster-row': m.id });
+  // 가리킨 사람이 「수업 없는 사람」으로 숨어 있으면 펼친다
+  useEffect(() => { if (focus?.kind === 'member' && !showAll && rows.some((m) => m.id === focus.id) && !shown.some((m) => m.id === focus.id)) setShowAll(true); }, [focus?.id, focus?.kind, rows.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 목표 줄이 그려지면 한 번 그 자리로 내린다(모바일·넓은 화면 둘 다 그리므로 보이는 쪽만)
+  useEffect(() => {
+    if (!target || !rows.length) return;
+    const els = [...document.querySelectorAll(`[data-focus="on"]`)].filter((el) => el.offsetParent !== null);
+    els[0]?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+  }, [target, rows.length, classes.length]);
   const [del, delBox] = useDelete();
   const [busy, setBusy] = useState(false); // 서버에 보내는 동안 단추를 잠근다(두 번 눌림 막기)
   const [note, setNote] = useState(null); // { 담임, 수업 } 담당이 빈 안내
@@ -93,7 +118,7 @@ export default function Roster({ orgId, onGoSetup }) {
   const run = async (fn, onErr = setErr) => {
     if (busy) return;
     onErr(''); setBusy(true);
-    try { await fn(); await load(); } catch (e) { onErr(e.message); } finally { setBusy(false); }
+    try { await fn(); await reload(); } catch (e) { onErr(e.message); } finally { setBusy(false); }
   };
 
   const [idErr, setIdErr] = useState(''); // 중복 아이디 안내는 아이디 칸 바로 아래에
@@ -144,7 +169,7 @@ export default function Roster({ orgId, onGoSetup }) {
   });
 
   const doDelete = (m) => del(cascadeOpts(`/orgs/${orgId}`, 'membership', m.id, m.name, `${base}/${m.id}`, {
-    run: async () => { const r = await guarded((force) => api('DELETE', forcePath(`${base}/${m.id}`, force))); if (r) setMoved(r.unlinked ? m.name : null); }, title: t('roster.del.title', { 이름: m.name }), yes: t('roster.del.yes'), onDone: load,
+    run: async () => { const r = await guarded((force) => api('DELETE', forcePath(`${base}/${m.id}`, force))); if (r) setMoved(r.unlinked ? m.name : null); }, title: t('roster.del.title', { 이름: m.name }), yes: t('roster.del.yes'), onDone: reload,
     lead: t('roster.del.lead') + (hv.byMember[m.id] ? ` ${t('roster.del.has_duty')}` : '') }));
   const menuDo = {
     unlink: (m) => setUnlinkAsk(m),
@@ -211,7 +236,7 @@ export default function Roster({ orgId, onGoSetup }) {
       )}
       <Group>
         <Button onClick={() => setAddOpen(true)} data-testid="roster-add-open">{t('roster.add.open')}</Button>
-        <RosterExcel base={base} onDone={load} />
+        <RosterExcel base={base} onDone={reload} />
         <Button variant="default" onClick={() => setBulkLink(true)}>{t('roster.bulk_link.open_short')}</Button>
         <SetupLink step="roster" onGo={onGoSetup} />
       </Group>
@@ -219,7 +244,7 @@ export default function Roster({ orgId, onGoSetup }) {
       {(hv.noClass.length > 0 || hv.noTeacher.length > 0) && (
         <Alert color="yellow" title={t('roster.head.gap')}>
           {hv.noClass.length > 0 && <Text size="sm">{t('roster.head.no_class', { 이름: noClassText })}</Text>}
-          {hv.noTeacher.length > 0 && <Text size="sm">{t('roster.head.no_teacher', { 반: noTeacherText })}</Text>}
+          {hv.noTeacher.length > 0 && <Text size="sm" id="roster-no-teacher" data-focus={focusOn('roster-no-teacher') ? 'on' : undefined} style={focusOn('roster-no-teacher') ? FOCUS_STYLE : undefined}>{t('roster.head.no_teacher', { 반: noTeacherText })}</Text>}
         </Alert>
       )}
       {sel.size > 0 && (
@@ -237,7 +262,7 @@ export default function Roster({ orgId, onGoSetup }) {
       <LinkRequestsBox base={base} items={linkReqs} onChanged={load} onError={setErr} onDone={setOkMsg} />
       <Stack gap="xs" hiddenFrom="sm">
         {shown.map((m) => (
-          <Paper key={m.id} withBorder p="sm" opacity={off(m) ? 0.5 : 1}>
+          <Paper key={m.id} withBorder p="sm" opacity={off(m) ? 0.5 : 1} {...rowFocus(m)}>
             <Group justify="space-between" wrap="nowrap">
               <Group gap="xs" wrap="nowrap">{pickBox(m)}<Text fw={600}>{m.name}{m.duty && <Text span size="xs" c="dimmed"> {m.duty}</Text>}</Text></Group>
               <Group gap={4} wrap="nowrap">{stateBadge(m)}{reqBadges(m)}</Group>
@@ -253,7 +278,7 @@ export default function Roster({ orgId, onGoSetup }) {
           <Table.Tbody>
             {shown.map((m) => (
               <Fragment key={m.id}>
-              <Table.Tr opacity={off(m) ? 0.5 : 1}>
+              <Table.Tr opacity={off(m) ? 0.5 : 1} {...rowFocus(m)}>
                 <Table.Td>{pickBox(m)}</Table.Td>
                 <Table.Td>{m.name}{m.duty && <Text span size="xs" c="dimmed"> {m.duty}</Text>}</Table.Td>
                 <Table.Td>{m.birthDate || t('roster.col.no_account')}</Table.Td>
