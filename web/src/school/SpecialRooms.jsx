@@ -119,7 +119,8 @@ function RoomRules({ P, admin, rooms, onSaved }) {
 }
 
 // 학교 기본 › 특별실(정원 고치기) · 특별실 묶음(만들기·이름·방 고르기·지우기)
-export default function SpecialRooms({ P, admin, seed, onSaved }) {
+// focus — 점검 결과의 「고치러 가기」로 왔을 때 강조할 방·묶음({kind:'room'|'group'|'rooms', id} · fixHref.js roomFocusOf)
+export default function SpecialRooms({ P, admin, seed, focus, onSaved }) {
   const [rooms, setRooms] = useState(null);
   const [groups, setGroups] = useState(null);
   const [room, setRoom] = useState({ name: '', purpose: PURPOSES[0] });
@@ -137,6 +138,10 @@ export default function SpecialRooms({ P, admin, seed, onSaved }) {
   const [ask, askBox] = useConfirm();
   const load = () => Promise.all([api('GET', `${P}/special-rooms`).then(setRooms), api('GET', `${P}/special-room-groups`).then(setGroups)]).catch((e) => setError(e.message));
   useEffect(() => { load(); }, [P]); // eslint-disable-line
+  const box = useRef(null);
+  const hit = (kind, id) => focus?.kind === kind && Number(id) === focus.id; // 문제 된 방 이름 강조(T-1837)
+  useEffect(() => { if (focus && rooms && groups) (box.current?.querySelector('[data-focus="1"]') ?? box.current)?.scrollIntoView({ block: 'center' }); }, [focus?.kind, focus?.id, !!rooms, !!groups]); // eslint-disable-line
+  const focusMark = <Badge color="orange" variant="filled" size="sm">{t('school.room_focus.badge')}</Badge>;
   // 호출 하나 — 오류는 빨강, 서버 알림(warnings)은 노랑으로 보여 주고 다시 읽는다
   const run = (fn) => () => { setBusy(true); return q.current.push(async () => {
     setError(''); setNotes([]);
@@ -148,7 +153,7 @@ export default function SpecialRooms({ P, admin, seed, onSaved }) {
   const roomOpts = (rooms || []).map((r) => ({ value: String(r.id), label: r.name }));
   const roomName = (id) => (rooms || []).find((r) => r.id === id)?.name ?? t('school.room.name_gone');
   return (
-    <Stack gap="xs" data-testid="special-rooms">
+    <Stack gap="xs" data-testid="special-rooms" ref={box}>
       {delBox}
       {askBox}
       <Text fw={600}>{t('school.room.title')}</Text>
@@ -156,8 +161,9 @@ export default function SpecialRooms({ P, admin, seed, onSaved }) {
       {notes.map((m, i) => <Alert key={i} color="yellow">{m}</Alert>)}
       {rooms && !rooms.length && <Text size="sm" c="dimmed">{t('school.room.room_none')}</Text>}
       {(rooms || []).map((r) => (
-        <Group key={r.id} gap="xs">
-          <Text size="sm">{r.name}</Text>
+        <Group key={r.id} gap="xs" data-focus={hit('room', r.id) ? '1' : undefined} data-testid={hit('room', r.id) ? 'room-focus' : undefined}>
+          <Text size="sm" fw={hit('room', r.id) ? 700 : undefined} c={hit('room', r.id) ? 'orange.8' : undefined}>{r.name}</Text>
+          {hit('room', r.id) && focusMark}
           <Badge variant="light">{r.purpose}</Badge>
           {admin ? (
             <NumberInput aria-label={capLabel(r)} placeholder={t('school.room.capacity_ph')} min={0} max={CAPACITY_CEIL} step={1} clampBehavior="none" error={capBad(r.id) ? t('school.room.capacity_range', { 하한: 0, 상한: CAPACITY_CEIL }) : undefined} onChange={(v) => setCapDraft((d) => ({ ...d, [r.id]: v }))} key={`${r.id}:cap:${r.capacity ?? ''}:${failN}`} defaultValue={r.capacity ?? ''}
@@ -179,7 +185,8 @@ export default function SpecialRooms({ P, admin, seed, onSaved }) {
       <Text size="xs" c="dimmed">{t('school.room.group_lead')}</Text>
       {groups && !groups.length && <Text size="sm" c="dimmed">{t('school.room.group_none')}</Text>}
       {(groups || []).map((g) => (
-        <Group key={g.id} gap="xs" align="end" data-testid={`room-group-${g.id}`}>
+        <Group key={g.id} gap="xs" align="end" data-testid={`room-group-${g.id}`} data-focus={hit('group', g.id) ? '1' : undefined}>
+          {hit('group', g.id) && focusMark}
           {admin ? (
             <>
               <TextInput aria-label={t('school.room.group_name_label')} key={`${g.id}:n:${g.name}:${failN}`} defaultValue={g.name} maxLength={40} w={150}
