@@ -287,6 +287,8 @@ async function firstVisible(loc, rowText) {
 // `<글자>@<줄 글자>` 면 그 줄의 것만 고른다
 export async function findTarget(page, spec) {
   const [text, rowText] = spec.split('@').map((s) => s.trim());
+  // 열린 「…」 메뉴가 있으면 메뉴 항목부터 — 같은 글자의 도구줄 단추(계정 연결 등)보다 앞(T-1866)
+  if (await page.getByRole('menu').first().isVisible().catch(() => false)) { const mi = await firstVisible(page.getByRole('menuitem', { name: text, exact: true }), rowText); if (mi) return mi; }
   for (const role of ROLES) { const el = await firstVisible(page.getByRole(role, { name: text, exact: true }), rowText); if (el) return el; }
   for (const loc of [page.getByLabel(text, { exact: true }), page.getByText(text, { exact: true }), page.getByLabel(text), page.getByRole('button', { name: text }), page.getByRole('tab', { name: text }), page.getByText(text), page.locator(`input[value="${text.replace(/["\\]/g, '\\$&')}"]`)]) {
     const el = await firstVisible(loc, rowText);
