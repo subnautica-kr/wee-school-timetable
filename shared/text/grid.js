@@ -207,6 +207,7 @@ export default {
     "second": "둘째 선생님(선택 — 한 수업에 선생님 둘일 때)",
     "none": "없음",
     "clash_note": "{알림} (막지 않아요)",
+    "teacher_week": "{선생님} 선생님의 한 주",
     "room": "{낱말:특별실}",
     "clear": "칸 비우기",
     "put": "넣기"
