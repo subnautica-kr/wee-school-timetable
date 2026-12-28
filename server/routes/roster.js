@@ -10,7 +10,7 @@ import { HAS_LOAD_SQL } from '../hasLoadSql.js';
 import { currentTerm } from './school.js';
 import { audit, killSessions } from '../audit.js';
 import { inTx, removeWithCascade } from '../cascade.js';
-import { gatherOn, rosterSpec, markErrors, sheetCols, undoExcel, NAME_MAX } from '../export/import.js';
+import { gatherOn, rosterSpec, markErrors, sheetCols, undoExcel, NAME_MAX, readWorkbook, rosterNeedMap, parseRosterMap, applyRosterMap } from '../export/import.js';
 import { dropAny, dropText } from '../export/schoolImport.js';
 import { applyWhole, heldReply, previewWhole, wholeWorkbook } from '../export/wholeFile.js';
 import { nameText } from '../export/loadsImport.js';
@@ -956,6 +956,8 @@ export function rosterRouter(pool) {
   // 한 파일 길(wholeFile.js · T-1394w)을 부른다 — 학교 기본 → 특별실 → 명단 → 시수표 → 고정금지 차례로 앞 시트를 반영한 뒤 뒤 시트를 풀이.
   // 명단 시트는 반영 전에 아이디 연결을 가르고(before) 반영 뒤 잇는다(after · 반영 때만).
   const pickNames = (req) => (['add', 'skip'].includes(req.query.names) ? req.query.names : null);
+  // 명단 열 맞춤(T-1834) — ?map={"name":0,"duty":3} (열 key → 0부터 열 번호) · 없으면 null
+  const reshapeOf = (req) => { if (req.query.map == null || req.query.map === '') return null; const m = parseRosterMap(req.query.map); return (b) => applyRosterMap(b, m); };
   const removeOf = (req) => { const rm = String(req.query.remove ?? ''); return rm === 'all' ? true : rm.split(',').filter(Boolean); };
   const linkHooks = (orgId, userId, run) => ({
     before: (c, plan, book) => (plan.spec.name === rosterSpec.name ? linkPlan(c, orgId, Object.assign([plan], { book })) : null),
@@ -970,11 +972,14 @@ export function rosterRouter(pool) {
   r.post('/excel/preview', rawXlsx, async (req, res, next) => {
     try {
       if (!Buffer.isBuffer(req.body) || !req.body.length) return fail(res, 400, 'school.excel_err.empty_file');
+      // 머리줄을 못 알아보면 풀이 전에 { needMap } 을 돌려준다 — 화면이 열을 맞춰 ?map= 으로 다시 부른다(계정·줄 아무것도 안 만든다)
+      const reshape = reshapeOf(req);
+      if (!reshape) { const nm = rosterNeedMap(await readWorkbook(req.body)); if (nm) return res.json(nm); }
       let links = [];
       const hooks = linkHooks(req.orgId, req.session.userId, null);
       const before = hooks.before;
       hooks.before = async (c, plan, book) => { const l = await before(c, plan, book); if (l) links = l; return l; };
-      const w = await previewWhole(pool, req.orgId, req.session.userId, req.body, { names: pickNames(req), remove: removeOf(req), hooks });
+      const w = await previewWhole(pool, req.orgId, req.session.userId, req.body, { names: pickNames(req), remove: removeOf(req), hooks, reshape });
       const plans = w.sheets.map((s) => s.plan);
       const hasErr = plans.some((p) => p.errors.length);
       res.json({
@@ -995,7 +1000,7 @@ export function rosterRouter(pool) {
     try {
       if (!Buffer.isBuffer(req.body) || !req.body.length) return fail(res, 400, 'school.excel_err.empty_file');
       const run = { links: [] };
-      const w = await applyWhole(pool, req.orgId, req.session.userId, req.body, { names: pickNames(req), dropOk: req.query.drop === 'ok', remove: removeOf(req), hooks: linkHooks(req.orgId, req.session.userId, run), alwaysBatch: true });
+      const w = await applyWhole(pool, req.orgId, req.session.userId, req.body, { names: pickNames(req), dropOk: req.query.drop === 'ok', remove: removeOf(req), hooks: linkHooks(req.orgId, req.session.userId, run), alwaysBatch: true, reshape: reshapeOf(req) });
       if (w.held) return heldReply(res, w.held);
       const out = { ...w.total, created: w.created, links: run.links.map(hideIds) };
       await auditSoft({ ...me(req), action: 'roster.excel', table: 'delete_batch', rowId: out.batchId, after: { added: out.added, changed: out.changed, removed: out.removed, failed: out.failed.length, requested: out.links.filter((x) => x.done && x.kind === 'requested').length } });

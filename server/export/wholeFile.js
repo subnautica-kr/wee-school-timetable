@@ -60,8 +60,9 @@ const mergeOut = (total, o) => {
 // names: 'add' | 'skip' | null(아직 안 물음 — 「넣는다」로 풀어 이름을 모은다)
 // remove: true(모든 시트) 또는 지울 시트 이름 배열 · hooks.before(c, plan, book) / hooks.after(c, plan, book, out, mine) — 시트마다(명단 아이디 연결용)
 // alwaysBatch: 바꿀 것이 없어도 되돌리기 묶음을 연다(명단 탭 길의 옛 응답 꼴 — batchId 가 늘 있음)
-export async function runWhole(c, orgId, userId, buf, { names = null, remove = true, hooks = {}, alwaysBatch = false } = {}) {
-  const book = await readWorkbook(buf);
+// reshape(book): 읽은 책을 풀이 전에 고친다(명단 열 맞추기 ?map= · T-1834)
+export async function runWhole(c, orgId, userId, buf, { names = null, remove = true, hooks = {}, alwaysBatch = false, reshape = null } = {}) {
+  const book = reshape ? reshape(await readWorkbook(buf)) : await readWorkbook(buf);
   const present = WHOLE_ORDER.filter((s) => book[s.sheet]);
   if (!present.length) throw err(400, 'school.excel_err.no_sheet', { 시트: WHOLE_ORDER.map((s) => s.sheet).join('·') });
   const empty = present.filter((s) => !filled(book[s.sheet])).map((s) => s.sheet);
