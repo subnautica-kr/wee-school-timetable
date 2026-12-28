@@ -76,3 +76,54 @@ test('시작 카드(반 0개)는 한 파일 패널 안쪽에 있고, 반이 있�
   assert.equal(tagWith(has, 'data-testid', 'start-card'), null);
   assert.equal(tagWith(has, 'data-testid', 'wide-panel'), null);
 });
+
+// ---- T-1838 5차 4-라 — 명단 반영 뒤 점검 값이 달라진다 · 명단 줄 초점 · 다시 받기 ----
+import { setupSchoolEnv, HAS_DB } from './fixtures/school-env.js';
+import ExcelJS from 'exceljs';
+import { parseFocus, focusRoute, focusTarget } from '../web/src/admin/rosterFocus.js';
+import { routeHash, parseRoute } from '../web/src/tabRoute.js';
+
+test('반영 뒤 점검 값이 달라진다 — 담임 없는 반이 명단 반영 뒤 사라진다', { skip: !HAS_DB && 'DATABASE_URL 없음' }, async (tt) => {
+  const env = await setupSchoolEnv(tt, 'sf38');
+  const { call, P, tag } = env;
+  const cr = await call('POST', `${P}/classrooms`, { grade: 1, class_no: 1 });
+  assert.ok(cr.status < 300, JSON.stringify(cr.json));
+  const items = (st) => (st.checks.find((c) => c.key === 'no_homeroom')?.items || []).length;
+  const before = (await call('GET', `${P}/school-setup/status`)).json;
+  assert.equal(items(before), 1, '반영 전엔 담임 없는 반 하나');
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('명단');
+  ws.addRow(['이름', '담당', '담임 반']);
+  ws.addRow([`가${tag}`, '담임', '1-1']);
+  const buf = Buffer.from(await wb.xlsx.writeBuffer());
+  const ap = await call('POST', `${P}/roster/excel/apply`, buf);
+  assert.equal(ap.status, 200, JSON.stringify(ap.json));
+  const after = (await call('GET', `${P}/school-setup/status`)).json;
+  assert.equal(items(after), 0, '반영 뒤엔 점검 값이 달라진다');
+});
+
+test('명단 초점 주소는 해시 한 꼴이고 줄·안내 자리로 풀린다', () => {
+  assert.equal(routeHash(focusRoute('member', 12)), '#/roster/member/12');
+  assert.equal(routeHash(focusRoute('class', 7)), '#/roster/class/7');
+  assert.deepEqual(parseFocus(parseRoute('#/roster/member/12')), { kind: 'member', id: 12 });
+  assert.equal(parseFocus(parseRoute('#/roster')), null);
+  assert.equal(parseFocus(parseRoute('#/roster/member/abc')), null);
+  assert.equal(parseFocus(parseRoute('#/school/member/3')), null);
+  assert.equal(focusTarget({ kind: 'member', id: 12 }, []), 'roster-row-12');
+  assert.equal(focusTarget({ kind: 'class', id: 7 }, [{ id: 7, homeroom_membership_id: null }]), 'roster-no-teacher');
+  assert.equal(focusTarget({ kind: 'class', id: 7 }, [{ id: 7, homeroom_membership_id: 5 }]), null);
+});
+
+test('명단 화면은 초점을 칠하고, 바뀐 뒤·탭이 다시 보일 때 점검 값을 다시 받는다', () => {
+  const R = fs.readFileSync(new URL('../web/src/admin/Roster.jsx', import.meta.url), 'utf8');
+  assert.match(R, /parseFocus\(route\)/);
+  assert.match(R, /data-roster-row/);
+  assert.match(R, /id="roster-no-teacher"/);
+  assert.match(R, /scrollIntoView/);
+  assert.match(R, /schoolStatusStore\.refresh\(`\/orgs\/\$\{orgId\}`\); return load\(\)/);
+  assert.match(R, /try \{ await fn\(\); await reload\(\); \}/);
+  assert.match(R, /<RosterExcel base=\{base\} onDone=\{reload\}/);
+  assert.match(R, /onDone: reload,/);
+  assert.match(R, /addEventListener\('visibilitychange'/);
+  assert.match(R, /removeEventListener\('visibilitychange'/);
+});
