@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, Card, Collapse, FileButton, Group, Stack, Text } from '@mantine/core';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { Alert, Anchor, Button, Card, Collapse, FileButton, Group, Stack, Text } from '@mantine/core';
+import { fixHref } from './fixHref.js';
 import { api, apiFile, loadsWidePath } from '../api.js';
 import { saveBlob } from '../download.js';
 import { t } from '../T.jsx';
@@ -322,7 +323,15 @@ export function SetupScreen({ P, st, err, load, goOld, go, onMakeGroup, onHelp }
           {st.checks.filter((c) => c.count > 0).map((c) => (
             <div key={c.key} data-testid={`check-item-${c.key}`}>
               <Text size="sm" fw={500}>{t(`school.setup_issue.${c.key}`)} · {countText(c)}</Text>
-              <Text size="xs" c="dimmed">{c.items.map(itemText).join(' · ')}{c.count > c.items.length ? moreItems(c) : ''}</Text>
+              <Text size="xs" c="dimmed" data-testid={`check-links-${c.key}`}>
+                {t('school.setup_fix.lead')}{' › '}
+                {c.items.map((i, n) => { // 항목마다 「고치러 가기」 — 주소는 순수 함수 fixHref(T-1837)
+                  const href = fixHref(c.key, i);
+                  const txt = itemText(i);
+                  return <Fragment key={`${i.id}:${n}`}>{n > 0 && ' · '}{href ? <Anchor size="xs" href={href} aria-label={t('school.setup_fix.go_aria', { 이름: txt })} data-testid={`fix-${c.key}`}>{txt}</Anchor> : txt}</Fragment>; // 문구-예외: 문구 변수 이름
+                })}
+                {c.count > c.items.length ? moreItems(c) : ''}
+              </Text>
             </div>
           ))}
           {!st.ready && <Text size="sm" c="dimmed">{t('school.wizard_check.not_ready')}</Text>} {/* 알림일 뿐 — 단추는 늘 켠다 */}

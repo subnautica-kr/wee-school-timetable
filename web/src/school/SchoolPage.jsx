@@ -23,6 +23,7 @@ import SchoolSetup from './SchoolSetup.jsx';
 import SetupLink from './SetupLink.jsx';
 import PinGrid from './PinGrid.jsx';
 import { useRoute } from '../tabRoute.js';
+import { roomFocusOf } from './fixHref.js';
 import { loadsOfClass } from '../grid/unplaced.js';
 import LoadsFilter from './LoadsFilter.jsx';
 import { ruleRoomName } from './roomRuleInput.js';
@@ -293,7 +294,7 @@ function ClassTable({ P, admin, classes, reload, setError, loadErr }) {
   );
 }
 
-function Basics({ P, admin, seed }) {
+function Basics({ P, admin, seed, roomFocus }) {
   const org = useOrgConfig(P); // 기관 설정: 학기 시작 달·상한(넘으면 경고만 — 입력은 막지 않음)
   const [term, reloadTerm, termErr] = useLoad(`${P}/term`);
   const [classes, reloadClasses, classesErr] = useLoad(`${P}/classrooms`);
@@ -357,7 +358,7 @@ function Basics({ P, admin, seed }) {
       <Text size="sm" c="dimmed">{t('school.basics.lunch_note')}</Text>
       <TimesTable key={cfg ? `ready:${maxP}` : 'wait'} n={maxP} times={cfg?.times} disabled={locked} onSave={(t) => run(() => saveTimes(t))()} />
       {delBox}
-      <SpecialRooms P={P} admin={admin} seed={seed} onSaved={() => setError('')} />
+      <SpecialRooms P={P} admin={admin} seed={seed} focus={roomFocus} onSaved={() => setError('')} />
       <Subjects P={P} admin={admin} />
     </Stack>
   );
@@ -694,7 +695,7 @@ export default function SchoolPage({ user, goTab, focus, setupGo }) {
         {has('rules') && <Tabs.Tab value="rules">{t('school.tabs.rules')}</Tabs.Tab>}
       </Tabs.List>
       {admin && <Tabs.Panel value="setup" pt="md"><SchoolSetup P={P} goOld={goOld} go={go} onMakeGroup={makeGroup} /></Tabs.Panel>}
-      {has('basic') && <Tabs.Panel value="basic" pt="md"><TabLine k="basic" testid="basic-one-line" /><Basics P={P} admin={admin} seed={groupSeed} /></Tabs.Panel>}
+      {has('basic') && <Tabs.Panel value="basic" pt="md"><TabLine k="basic" testid="basic-one-line" /><Basics P={P} admin={admin} seed={groupSeed} roomFocus={roomFocusOf(route)} /></Tabs.Panel>}
       {has('spec') && <Tabs.Panel value="spec" pt="md"><TabLine k="spec" testid="spec-one-line" /><Specialists P={P} admin={admin} /></Tabs.Panel>}
       {has('loads') && <Tabs.Panel value="loads" pt="md"><LoadsLine P={P} link={<SetupLink step="loads" onGo={goSetup} />} /><Loads P={P} admin={admin} focus={focus} classId={route[0] === 'school' && route[1] === 'loads' ? route[2] : null} onAllClasses={() => setTab('loads')} /></Tabs.Panel>}
       {has('pins') && <Tabs.Panel value="pins" pt="md">
