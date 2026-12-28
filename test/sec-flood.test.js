@@ -76,18 +76,18 @@ test('요청 폭주', { skip: !HAS_DB && 'DB 없음' }, async (t) => {
     assert.equal((await f.client().login('viewA', f.orgA, reset.json.temp)).status, 200);
   });
 
-  await t.test('큰 본문 거부: JSON 5MB·1.5MB → 413, 엑셀 올리기 3MB·6MB → 413, 서버는 계속 산다', async () => {
+  await t.test('큰 본문 거부: JSON 5MB·1.5MB → 413, 엑셀 올리기 6MB → 413, 서버는 계속 산다', async () => {
     const a = await f.as('adminA');
     const big = (n) => JSON.stringify({ name: 'x'.repeat(n) });
     assert.equal((await a.call('POST', `${oA}/subjects`, big(5 * 1024 * 1024))).status, 413);
     assert.equal((await a.call('POST', `${oA}/subjects`, big(1.5 * 1024 * 1024))).status, 413);
     assert.equal((await a.call('POST', '/api/auth/login', big(5 * 1024 * 1024))).status, 413);
     const bin = { 'content-type': 'application/octet-stream' };
-    assert.equal((await a.call('POST', `${oA}/roster/import/preview`, Buffer.alloc(3 * 1024 * 1024, 1), bin)).status, 413);
+    assert.equal((await a.call('POST', `${oA}/roster/excel/preview`, Buffer.alloc(6 * 1024 * 1024, 1), bin)).status, 413); // 명단 엑셀 길 상한 5MB(옛 올리기 길 2MB 는 T-1860 에 걷힘)
     assert.equal((await a.call('POST', `${oA}/homeroom-subjects/preview`, Buffer.alloc(6 * 1024 * 1024, 1), bin)).status, 413);
-    // 큰 배열(줄 수 상한)
-    const rows = Array.from({ length: 5001 }, (_, i) => ({ name: `n${i}` })); // 안전 천장(기관 한도 1000 은 경고만)
-    assert.equal((await a.call('POST', `${oA}/roster/import`, { rows })).status, 400);
+    // 큰 배열(줄 수 상한) — 명단 일괄 연결의 안전 천장(옛 올리기 길은 T-1860 에 걷힘)
+    const rows = Array.from({ length: 5001 }, (_, i) => ({ name: `n${i}`, loginId: `n${i}` }));
+    assert.equal((await a.call('POST', `${oA}/roster/bulk-link`, { rows })).status, 400);
     const cells = Array.from({ length: 50001 }, () => ({ classroom_id: f.A.class, weekday: 1, period: 1 }));
     assert.equal((await a.call('POST', `${oA}/timetables/generated`, { name: 'big', cells })).status, 413); // 천장 50000 넘기 전에 본문 1MB 상한이 먼저 막는다
     assert.equal((await a.call('GET', `${oA}/classrooms`)).status, 200);

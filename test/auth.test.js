@@ -3,7 +3,6 @@ import test from 'node:test';
 import { cleanupOrgs } from './sec-helpers.js';
 import assert from 'node:assert/strict';
 import argon2 from 'argon2';
-import ExcelJS from 'exceljs';
 import { passwordProblem, tempPassword } from '../server/passwords.js';
 
 const HAS_DB = !!(process.env.DATABASE_URL || process.env.DATABASE_URL_FILE);
@@ -108,26 +107,22 @@ test('로그인 흐름', { skip: !HAS_DB && 'DB 없음 — 건너뜀' }, async (
     if (admins.length === 1) assert.equal((await a.call('PATCH', `/api/orgs/${school}/roster/${admins[0].id}`, { role: '교직원' })).status, 409);
   });
 
-  await t.test('엑셀: 양식·미리보기·올리기 — 못 읽은 줄은 표시만 하고 나머지는 만든다', async () => {
+  // 옛 한꺼번에 올리기 길(/roster/import)은 걷혔다(T-1860) — 같은 뜻(못 읽은 사람은 그 사람만 거절 · 나머지는 만든다)을 화면 길 POST /roster 줄마다로 본다.
+  // 머리줄 읽기(열 맞추기)는 roster-excel-map-5b 가 본다.
+  await t.test('사람 더하기 줄마다: 이름 없는 줄·모르는 권한은 그 줄만 거절 · 나머지는 임시 비밀번호로 만든다', async () => {
     const a = client();
     await a.login(school, adm);
-    const wb = new ExcelJS.Workbook();
-    const ws = wb.addWorksheet('명단');
-    ws.addRow(['성명', '아이디', '역할']);
-    ws.addRow(['박교사', `${tag}-park`, '교직원']);
-    ws.addRow(['', `${tag}-noname`, '교직원']);
-    ws.addRow(['이교사', `${tag}-lee`, '교장']);
-    const buf = Buffer.from(await wb.xlsx.writeBuffer());
-    const pv = await a.call('POST', `/api/orgs/${school}/roster/import/preview`, null, buf);
-    assert.equal(pv.status, 200);
-    assert.deepEqual(pv.json.mapping, { name: 0, loginId: 1, role: 2, duty: -1, classroom: -1 });
-    const rows = pv.json.rows.map(([name, loginId, role]) => ({ name, loginId, role }));
-    const im = await a.call('POST', `/api/orgs/${school}/roster/import`, { rows });
-    assert.equal(im.json.made, 1);
-    assert.equal(im.json.failed, 2);
-    assert.equal(im.json.results[0].temp.length, 8);
-    assert.match(im.json.results[1].error, /이름/);
-    assert.match(im.json.results[2].error, /권한/);
+    const P = `/api/orgs/${school}`;
+    const ok = await a.call('POST', `${P}/roster`, { name: '박교사', loginId: `${tag}-park`, role: '교직원' });
+    const noName = await a.call('POST', `${P}/roster`, { name: '', loginId: `${tag}-noname`, role: '교직원' });
+    const badRole = await a.call('POST', `${P}/roster`, { name: '이교사', loginId: `${tag}-lee`, role: '교장' });
+    assert.equal(ok.status, 201);
+    assert.equal(ok.json.temp.length, 8);
+    assert.equal(noName.status, 400);
+    assert.match(noName.json.error, /이름/);
+    assert.equal(badRole.status, 400);
+    assert.match(badRole.json.error, /권한/);
+    assert.equal((await a.call('GET', `${P}/roster`)).json.filter((x) => [`${tag}-noname`, `${tag}-lee`].includes(x.loginId)).length, 0);
   });
 
   await t.test('시스템 관리자: 기관 등록 → 첫 관리자 → 중지하면 로그인 막힘 · 비번 초기화 · 명단은 못 봄', async () => {
