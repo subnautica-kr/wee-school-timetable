@@ -138,6 +138,9 @@ test('기관 경계(전 경로): A 세션으로 B 기관·B 자원을 두드리�
     hit++;
     if (res.status !== 404) fails.push(`${m} ${url} ${JSON.stringify(body)} → ${res.status}`);
   }
+  // 보결 기록 엑셀(T-1826) — 남의 기관 URL 은 404 · 내 기관이어도 교직원은 404(경로 긁기 표에도 들어 있다)
+  assert.ok(list.some((r) => r.path.endsWith('/substitutes/record.xlsx')), '기록 엑셀 길이 경로 표에 있다');
+  assert.equal((await a.call('GET', `/api/orgs/${f.orgB}/substitutes/record.xlsx?from=2026-03-01&to=2026-03-31`)).status, 404);
   // 담임 과목 반영은 남의 반 줄을 「건너뛴」다(거부 대신 skipped)
   const hs = await a.call('POST', `${oA}/homeroom-subjects/apply`, { rows: [{ classroom_id: B.class, subject_id: A.subject, hours: 1 }] });
   assert.equal(hs.status, 200);
