@@ -1,6 +1,7 @@
 # 10 서버 API — 사실 장부 (5권 개발자용)
 
 > 앱 「우리학교 시간표」 0.3.21 · 근거는 워크트리 p-1506 의 `server/app.js` 와 `server/routes/*.js`. 줄 번호는 이 가지 기준.
+> 0.3.25 에 걷음(T-1860): 옛 명단 올리기 길 셋(`GET /roster/template`·`POST /roster/import/preview`·`POST /roster/import`)과 그 길에만 쓰이던 문구 줄을 이 장에서 뺐다. 지금 쓰는 길은 `POST /roster`·`/roster/excel`·`/roster/excel/preview`·`/roster/excel/apply`. 표 줄 수는 위 센 날짜 기준이라 3줄 적다.
 
 ## 센 방법과 대조
 
@@ -294,9 +295,6 @@
 | POST | `/api/orgs/:orgId/roster/excel/preview` | (라우터) requireOrgAction('school.manage')(roster.js:73) · [본문 raw] | 학교 자료 통째 엑셀 미리보기 | server/routes/roster.js:878 |
 | POST | `/api/orgs/:orgId/roster/excel/apply` | (라우터) requireOrgAction('school.manage')(roster.js:73) · [본문 raw] | 학교 자료 통째 엑셀 반영(?remove·?names·?drop) | server/routes/roster.js:902 |
 | POST | `/api/orgs/:orgId/roster/excel/undo` | (라우터) requireOrgAction('school.manage')(roster.js:73) | 학교 자료 통째 엑셀 반영 되돌리기(batchId) | server/routes/roster.js:914 |
-| GET | `/api/orgs/:orgId/roster/template` | (라우터) requireOrgAction('school.manage')(roster.js:73) | 명단 엑셀 양식 내려받기 | server/routes/roster.js:926 |
-| POST | `/api/orgs/:orgId/roster/import/preview` | (라우터) requireOrgAction('school.manage')(roster.js:73) · [본문 raw 2mb] | 명단 파일 읽어 열 이름+줄 돌려주기(저장 안 함) | server/routes/roster.js:944 |
-| POST | `/api/orgs/:orgId/roster/import` | (라우터) requireOrgAction('school.manage')(roster.js:73) | 명단 줄별로 만들기 — 임시 비밀번호는 응답 한 번 | server/routes/roster.js:985 |
 | POST | `/api/orgs/:orgId/roster/bulk-link` | (라우터) requireOrgAction('school.manage')(roster.js:73) | 여러 줄 계정 일괄 연결 | server/routes/roster.js:1102 |
 | POST | `/api/orgs/:orgId/roster/invites/bulk` | (라우터) requireOrgAction('school.manage')(roster.js:73) | 초대 코드 일괄 발급(+xlsx) | server/routes/roster.js:1122 |
 
