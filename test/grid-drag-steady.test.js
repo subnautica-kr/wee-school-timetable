@@ -30,3 +30,12 @@ test('Grid.jsx: 시작 칸 내용·겹침 표시(v.label)는 drag 상태로 가�
   assert.doesNotMatch(body, /drag|over\b|cpv/); // 칸 내용 갈래가 끌기 상태를 읽으면 줄 높이가 끄는 동안 바뀔 수 있다
   assert.match(body, /\{v && <Text size="xs" c=\{v\.color\} fw=\{700\}>\{v\.label\}<\/Text>\}/);
 });
+
+test('T-1865: 놓을 자리 글자는 한 줄 말줄임 · 배경은 불투명 body 색이 아니다(밑 글자가 비친다)', () => {
+  assert.equal(PREVIEW_STYLE.whiteSpace, 'nowrap');
+  assert.equal(PREVIEW_STYLE.textOverflow, 'ellipsis');
+  assert.equal(PREVIEW_STYLE.overflow, 'hidden');
+  assert.notEqual(PREVIEW_STYLE.background, 'var(--mantine-color-body)');
+  assert.match(PREVIEW_STYLE.background, /color-mix|rgba|transparent/);
+  for (const f of ['Grid.jsx', 'OwnerWeek.jsx']) assert.doesNotMatch(src(f).match(/<Text[^>]*data-testid="drag-preview"[^>]*>/)[0], /lineClamp/);
+});

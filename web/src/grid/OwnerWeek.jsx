@@ -44,7 +44,7 @@ export default function OwnerWeek({ d, view, owner, days, day, edit }) {
                     );
                   })}
                   {v && <Text size="xs" c={v.color} fw={700}>{v.label}</Text>}
-                  {here && <Text size="xs" fw={700} c={TONE_TEXT[pv.tone]} data-testid="drag-preview" lineClamp={2} style={PREVIEW_STYLE}>{edit.tip(pv)}</Text>}
+                  {here && <Text size="xs" fw={700} c={TONE_TEXT[pv.tone]} data-testid="drag-preview" title={edit.tip(pv)} style={PREVIEW_STYLE}>{edit.tip(pv)}</Text>}
                 </Table.Td>
               );
             })}

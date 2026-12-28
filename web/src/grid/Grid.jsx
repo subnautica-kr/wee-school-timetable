@@ -455,7 +455,7 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
                           {offDay(w, p) && <Text size="xs" c="orange" fw={700}>{t('grid.cell.off_period')}</Text>}
                         </>
                       ) : <Text size="xs" c="dimmed">{offDay(w, p) ? t('grid.cell.off_day') : ' '}</Text>}
-                      {here && <Text size="xs" fw={700} c={bad ? 'red' : 'green'} data-testid="drag-preview" lineClamp={2} style={PREVIEW_STYLE}>{bad ? t('grid.cell.drag_overlap', vOver(pv.overlaps.join(' · '))) : t('grid.cell.drag_ok')}{pv.vacates ? t('grid.cell.drag_vacate') : t('grid.cell.drag_swap')}</Text>}
+                      {here && <Text size="xs" fw={700} c={bad ? 'red' : 'green'} data-testid="drag-preview" title={`${bad ? t('grid.cell.drag_overlap', vOver(pv.overlaps.join(' · '))) : t('grid.cell.drag_ok')}${pv.vacates ? t('grid.cell.drag_vacate') : t('grid.cell.drag_swap')}`} style={PREVIEW_STYLE}>{bad ? t('grid.cell.drag_overlap', vOver(pv.overlaps.join(' · '))) : t('grid.cell.drag_ok')}{pv.vacates ? t('grid.cell.drag_vacate') : t('grid.cell.drag_swap')}</Text>}
                     </Table.Td>
                   );
                 })}
