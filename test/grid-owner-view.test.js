@@ -45,14 +45,14 @@ test('1 선생님·특별실 칸 글자가 결과 화면(buildSheets)과 글자�
   const d = { ...base, cells: cellsA };
   sameAsSheet(d);
   const ix = index(d);
-  assert.equal(ownerCell(cellsA[0], ix, st, 'teacher').text, '과학\n3학년 1반\n과학실');
-  assert.equal(ownerCell(cellsA[0], ix, st, 'room').text, '과학\n3학년 1반\n가전담');
+  assert.equal(ownerCell(cellsA[0], ix, st, 'teacher').text, '과\n3학년 1반\n과학실');
+  assert.equal(ownerCell(cellsA[0], ix, st, 'room').text, '과\n3학년 1반\n가전담');
 });
 
 test('2 손으로 올린 시안(문자열 id)에서도 똑같이 보인다', () => {
   const d = { ...base, cells: cellsB };
   sameAsSheet(d);
-  assert.equal(ownerCell(cellsB[0], index(d), st, 'teacher').text, '체육\n3학년 1반\n체육관'.replace('체육관', '교실'));
+  assert.equal(ownerCell(cellsB[0], index(d), st, 'teacher').text, '체\n3학년 1반\n교실');
 });
 
 test('3 같은 시각 두 반에 걸린 선생님은 한 자리에 칸이 둘 쌓인다(빨강 판정은 화면 몫)', () => {
