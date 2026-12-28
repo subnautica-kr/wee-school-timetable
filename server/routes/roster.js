@@ -23,13 +23,13 @@ import { todayKST } from '../applied.js';
 import { resolveUntil, notifyConcurrent } from '../concurrent.js';
 import { isLastAdmin, forced } from '../lastAdmin.js';
 import { sameName, sameBirth, matchPerson } from '../match.js';
-import { CEIL, dutyWarnings, loadConfig, withWarnings } from '../orgConfig.js';
+import { CEIL, dutyFromText, dutyWarnings, loadConfig, withWarnings } from '../orgConfig.js';
 
 // 명단 탭 — 줄 = 계정. 관리자만(school.manage). 모든 쿼리에 membership.org_id = req.orgId.
 // 시스템관리자 줄은 명단에 안 나오고 못 건드린다.
 const idParam = z.coerce.number().int().positive();
 const ROLES = [ROLE.ORG_ADMIN, ROLE.STAFF, ROLE.VIEWER];
-const dutyIn = z.string().trim().min(1).max(20); // 목록 밖이면 거부 대신 경고(기관 설정 duties)
+const dutyIn = z.string().trim().max(200); // 글 → 담당은 dutyFromText 가 엑셀 길과 같은 규칙으로 바꾼다(빈 글 null · 낱말 포함이면 그 값 · 20자 넘는 엉뚱한 글은 거절). 목록 밖이면 거부 대신 경고(기관 설정 duties)
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const isDate = (s) => { const m = DATE_RE.exec(s); const d = m && new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); return !!d && d.getUTCDate() === +m[3] && d.getUTCMonth() === +m[2] - 1; };
 const birthIn = z.string().trim().refine(isDate).nullable().optional();
@@ -38,6 +38,14 @@ const STATUS_ORDER = [MEMBER_STATUS.ACTIVE, MEMBER_STATUS.LEAVE, MEMBER_STATUS.T
 // 칸 이름 → 문구 키. 줄 안의 칸(rows.name)은 마지막 토막으로 찾는다.
 const LABELS = { name: 'common.field.name', loginId: 'signup.form.login_id', birthDate: 'signup.form.birth', role: 'common.field.role', duty: 'common.field.duty', status: 'common.field.status', ids: 'common.field.teacher', classroom: 'common.field.classroom', until: 'common.field.date', genMaxConsec: 'roster.gen_field.max_consec', genMaxPerDay: 'roster.gen_field.max_per_day', genDayMode: 'roster.gen_field.day_mode', genOneSubjectDay: 'roster.gen_field.one_subject_day' };
 const badIn = inputFailer(LABELS, { code: 'roster.err.bad_input' });
+// 받은 담당 글을 엑셀 길과 같은 규칙으로 바꿔 d.duty 에 되넣는다(T-1863). 못 쓰는 글이면 false.
+const normDuty = async (pool, req, d) => {
+  if (typeof d.duty !== 'string') return true;
+  const v = dutyFromText(await loadConfig(pool, req.orgId), d.duty);
+  if (v === undefined) return false;
+  d.duty = v;
+  return true;
+};
 // 줄 넣기 — loginId 가 없으면 계정 없는 줄(새 길) · 있으면 「계정 만들어 주기」(옛 길: 계정 + 임시 비밀번호)
 const personBody = z.object({
   name: z.string().trim().min(1).max(NAME_MAX),
@@ -130,6 +138,7 @@ export function rosterRouter(pool) {
       const p = personBody.safeParse(req.body);
       if (!p.success) return failInput(res, p.error, { code: 'roster.err.bad_input', labels: LABELS, messages: { loginId: ['common.input.login_chars'] } });
       const d = p.data;
+      if (!(await normDuty(pool, req, d))) return fail(res, 400, 'roster.excel_err.duty');
       const warn = async () => dutyWarnings(await loadConfig(pool, req.orgId), d.duty);
       if (!d.loginId) {
         const l = await createLine(pool, { orgId: req.orgId, name: d.name, role: d.role, duty: d.duty ?? null, birthDate: d.birthDate ?? null });
@@ -222,6 +231,7 @@ export function rosterRouter(pool) {
       const ln = await target(req);
       if (!ln) return nf(res);
       const d = p.data;
+      if (!(await normDuty(pool, req, d))) return fail(res, 400, 'roster.excel_err.duty');
       const status = d.status ?? (d.hidden === undefined ? undefined : d.hidden ? MEMBER_STATUS.RETIRED : MEMBER_STATUS.ACTIVE);
       const losesAdmin = ln.role === ROLE.ORG_ADMIN && d.role && d.role !== ROLE.ORG_ADMIN;
       // 이름은 줄 이름(학교가 적은 이름)이라 계정에 안 닿는다 — 계정에 닿는 건 아이디뿐
