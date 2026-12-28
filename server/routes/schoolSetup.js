@@ -281,6 +281,7 @@ export function schoolSetupRouter(pool) {
     } catch (e) { next(e); }
   });
 
+  const stepSheets = (p) => [{ sheet: p.sheet, name: p.spec.name, add: p.add.length, change: p.change.length, remove: p.remove.length, same: p.same.length, unread: new Set(p.errors.map((e) => e.line)).size, errors: p.errors, failed: [] }]; // 한 파일 미리 보기(sheetCounts)와 같은 꼴(T-1832)
   const sheetJson = (p) => ({ sheet: p.sheet, name: p.spec.name, add: p.add.length, change: p.change.length, remove: p.remove.length, same: p.same.length, errors: p.errors });
   r.post('/school-setup/:step/preview', gate, rawXlsx, async (req, res, next) => {
     try {
@@ -290,7 +291,7 @@ export function schoolSetupRouter(pool) {
       const p = await planOf(pool, req.orgId, req.step.spec, req.body);
       const fresh = await newNames(pool, req.orgId, p, req.session.userId); // 새로 만들 이름 목록(T-1378w) — 시수표·고정 금지만 처음 보는 이름이 나온다
       const drop = req.step.spec.dropCount ? await req.step.spec.dropCount(pool, req.orgId, p) : null; // 같이 지워질 방(T-1391w · 특별실 시트)
-      res.json({ ...sheetJson(p), ...(dropAny(drop) ? { dropRooms: drop.rooms, dropItems: drop.items, dropClasses: drop.classes, dropText: dropText(drop) } : {}), names: fresh ? nameText(fresh.list) : {}, ask: fresh?.ask ?? [], similar: fresh?.similar ?? [], ...(p.errors.length ? { marked: (await markErrors(req.body, [p])).toString('base64'), markedName: t('school.excel.file_marked') } : {}) });
+      res.json({ ...sheetJson(p), sheets: stepSheets(p), empty: [], ...(dropAny(drop) ? { dropRooms: drop.rooms, dropItems: drop.items, dropClasses: drop.classes, dropText: dropText(drop) } : {}), names: fresh ? nameText(fresh.list) : {}, ask: fresh?.ask ?? [], similar: fresh?.similar ?? [], ...(p.errors.length ? { marked: (await markErrors(req.body, [p])).toString('base64'), markedName: t('school.excel.file_marked') } : {}) });
     } catch (e) { excelErr(res, next, e); }
   });
 
