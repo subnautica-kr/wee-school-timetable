@@ -13,7 +13,8 @@ import { quickPeriods, hasSchoolClasses } from './quickDefaults.js';
 import { ClearTermButton } from '../settings/DangerZone.jsx';
 import { emptyCount, confirmText } from '../../../shared/ttConfirm.js';
 import { CLASS_NO_CEIL, GRADE_CEIL, outsideCells, periodsMax, periodsOn } from '../../../shared/periods.js';
-import { movePreview, dropSwap } from '../../../shared/ttDrag.js';
+import { movePreview } from '../../../shared/ttDrag.js';
+import { spotOf, spotKey, dropTarget, dropRequest } from './dragState.js';
 import { placeView, anyRoom } from '../../../shared/sheetCalc.js';
 import UnplacedList from './UnplacedList.jsx';
 import { findById, nthClash, clashSpots, pickOrFirst, sameId, loadPick, savePick } from './pick.js';
@@ -159,7 +160,7 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
   const [endDate, setEndDate] = useState(''); // 끝나는 날(비우면 계속)
   const [d, setD] = useState(null);
   const [classId, setClassId] = useState(() => loadPick().classId);
-  const [sel, setSel] = useState(null); // {weekday, period}
+  const [sel, setSel] = useState(null); // 고른 칸 {classroom_id, weekday, period} — 반 번호를 함께 싣는다(T-1847)
   const cfg = useOrgConfig(P);
   const DAYS = cfg.weekdays; // 요일은 기관 설정 한 곳(서버 config.weekdays)
   const roomsFeature = featureOn(cfg.features, 'rooms');
@@ -173,7 +174,7 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
   const [undo, setUndo] = useState([]);
   const [view, setView] = useState(() => loadPick().view || 'class'); // 격자 보기: 반별 · 선생님별 · 특별실별(T-1827)
   const [ownerPick, setOwnerPick] = useState(() => loadPick().owner || {}); // 보기마다 고른 선생님·특별실 id
-  const [drag, setDrag] = useState(null); // 끌고 있는 칸 {weekday, period}
+  const [drag, setDrag] = useState(null); // 끌고 있는 칸 {classroom_id, weekday, period} — 선생님별 보기에선 끈 칸의 반(T-1847)
   const [over, setOver] = useState(null); // 지나가는 칸 {weekday, period}
   const saving = useRef(false);
   const [isSaving, setSaving] = useState(false);
@@ -248,11 +249,11 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
     if (ok) pop();
     return ok;
   };
-  const open = (w, p) => {
+  const open = (at) => { // at = 칸 자리 {classroom_id, weekday, period}
     if (!admin) return;
     setError('');
-    const c = cellMap.get(`${cls.id}:${w}:${p}`);
-    setSel({ weekday: w, period: p });
+    const c = cellMap.get(spotKey(at));
+    setSel(at);
     setForm({ subject_id: c?.subject_id ? String(c.subject_id) : null, membership_id: c?.membership_id ? String(c.membership_id) : null, second_membership_id: c?.second_membership_id ? String(c.second_membership_id) : null, special_room_id: c?.special_room_id ? String(c.special_room_id) : null });
   };
   const num = (v) => (v ? Number(v) : null);
@@ -262,7 +263,7 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
     try { await commitOnce(clear); } finally { saving.current = false; setSaving(false); }
   };
   const commitOnce = async (clear) => {
-    const base = { classroom_id: cls.id, weekday: sel.weekday, period: sel.period };
+    const base = { classroom_id: sel.classroom_id, weekday: sel.weekday, period: sel.period };
     const nn = (form.newSubject || '').trim();
     let madeSubject = false;
     if (!clear && nn) { // 처음 보는 과목 이름은 그 자리에서 과목으로 만든다
@@ -300,7 +301,7 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
     lead: t('grid.confirm.delete_lead', vStatus(d.timetable.status)) + (d.timetable.status === CONFIRMED ? t('grid.confirm.delete_lead_confirmed') : ''), onDone: () => { schoolStatusStore.refresh(P); onDeleted(); } }));
   const teacherPlan = planTeacherEntry(form.newTeacher, d.teachers, d.inactive_teachers);
   const clashNote = sel ? clashText(
-    teacherClashes(d.cells, { classroom_id: cls.id, weekday: sel.weekday, period: sel.period, membership_id: num(form.membership_id), second_membership_id: num(form.second_membership_id) }),
+    teacherClashes(d.cells, { classroom_id: sel.classroom_id, weekday: sel.weekday, period: sel.period, membership_id: num(form.membership_id), second_membership_id: num(form.second_membership_id) }),
     (id) => name(d.teachers, id)?.name,
     (cid) => { const k = findById(d.classrooms, cid); return k ? `${k.grade}-${k.class_no}` : t('grid.cell.other_class'); }) : '';
   const goClash = () => { // 겹침 배지 → 겹친 칸이 있는 반으로 바꾸고 그 칸으로(누를 때마다 다음 겹침)
@@ -322,13 +323,12 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
   const owners = curView === 'class' ? [] : ownersOf(curView, d);
   const owner = curView === 'class' ? null : pickOwner(owners, ownerPick[curView]);
   const pickClass = (id) => { setView('class'); setClassId(id); };
-  const pv = drag && over ? movePreview(d.cells, { classroom_id: cls.id, ...drag }, { classroom_id: cls.id, ...over }, { periods: d.periods, gradeOf, roomCap: Object.fromEntries(d.rooms.filter((r) => r.capacity != null).map((r) => [r.id, r.capacity])) }) : null;
+  const pv = drag && over ? movePreview(d.cells, drag, dropTarget(drag, over), { periods: d.periods, gradeOf, roomCap: Object.fromEntries(d.rooms.filter((r) => r.capacity != null).map((r) => [r.id, r.capacity])) }) : null;
   const drop = async (w, p) => {
     const from = drag; setDrag(null); setOver(null);
-    if (!admin || !from || (from.weekday === w && from.period === p)) return;
-    const src = cellMap.get(`${cls.id}:${from.weekday}:${from.period}`);
-    if (!src) return;
-    await swapCells(dropSwap(cls.id, from, { weekday: w, period: p })); // 놓을 자리에 칸이 있으면 맞바꿈, 없으면 옛 칸이 빈다 — 저장·되돌리기 한 번
+    const req = admin ? dropRequest(from, { weekday: w, period: p }) : null; // 같은 자리면 null · 반은 끈 칸의 반
+    if (!req || !cellMap.get(spotKey(from))) return;
+    await swapCells(req); // 놓을 자리에 칸이 있으면 맞바꿈, 없으면 옛 칸이 빈다 — 저장·되돌리기 한 번
   };
 
   // 끌어 옮기기는 포인터 이벤트(마우스·터치 공통). 손가락은 처음 눌린 칸에 묶이니 좌표로 칸을 찾는다.
@@ -408,9 +408,9 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
                   const here = pv && over.weekday === w && over.period === p; // 놓을 자리 미리보기
                   const bad = here && pv.overlaps.length > 0;
                   return (
-                    <Table.Td key={w} className={`${w === day ? 'day-on' : 'day-off'} ${v ? `cell-${v.color}` : ''}`} style={{ cursor: admin ? 'pointer' : 'default', ...(spot && spot.weekday === w && spot.period === p ? { outline: '3px solid var(--mantine-color-red-6)', outlineOffset: -3 } : {}),...(admin && c ? { touchAction: drag ? 'none' : 'pan-y', userSelect: 'none' } : {}), background: here ? (bad ? 'var(--mantine-color-red-2)' : 'var(--mantine-color-green-1)') : v ? (v.color === 'red' ? 'var(--mantine-color-red-1)' : 'var(--mantine-color-yellow-1)') : undefined }} onClick={() => { if (moved.current) { moved.current = false; return; } open(w, p); }}
+                    <Table.Td key={w} className={`${w === day ? 'day-on' : 'day-off'} ${v ? `cell-${v.color}` : ''}`} style={{ cursor: admin ? 'pointer' : 'default', ...(spot && spot.weekday === w && spot.period === p ? { outline: '3px solid var(--mantine-color-red-6)', outlineOffset: -3 } : {}),...(admin && c ? { touchAction: drag ? 'none' : 'pan-y', userSelect: 'none' } : {}), background: here ? (bad ? 'var(--mantine-color-red-2)' : 'var(--mantine-color-green-1)') : v ? (v.color === 'red' ? 'var(--mantine-color-red-1)' : 'var(--mantine-color-yellow-1)') : undefined }} onClick={() => { if (moved.current) { moved.current = false; return; } open(spotOf(cls.id, w, p)); }}
                       data-w={w} data-p={p} {...(admin && c ? { 'data-drag': 1 } : {})}
-                      onPointerDown={(e) => { moved.current = false; if (admin && c && e.button === 0) { setDrag({ weekday: w, period: p }); } }}>
+                      onPointerDown={(e) => { moved.current = false; if (admin && c && e.button === 0) { setDrag(spotOf(cls.id, w, p)); } }}>
                       {c ? (
                         <>
                           <Text size="sm" fw={600}>{subjName(c.subject_id) || '·'}</Text>
@@ -429,7 +429,7 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
           </Table.Tbody>
         </Table>)}
       </div>
-      <Modal opened={!!sel} onClose={() => setSel(null)} title={sel ? t('grid.modal.title', vModal(cls, DAYS[sel.weekday - 1], sel.period)) : ''}>
+      <Modal opened={!!sel} onClose={() => setSel(null)} title={sel ? t('grid.modal.title', vModal(findById(d.classrooms, sel.classroom_id) || cls, DAYS[sel.weekday - 1], sel.period)) : ''}>
         <Stack>
           {error && <Alert color="red" data-testid="modal-error">{error}</Alert>}
           <Select label={t('grid.modal.subject')} allowDeselect={false} searchable data={d.subjects.map((s) => ({ value: String(s.id), label: s.name }))} value={form.subject_id} onChange={(v) => setForm({ ...form, subject_id: v })} />
