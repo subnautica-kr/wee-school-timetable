@@ -128,6 +128,7 @@ export default {
     "_자리": "자동 생성 설정 › 줄 하나·카드 틀 › 켬 낱말 · 바뀜 표시 · 더 보기 · 기본값으로",
     "on": "켜기",
     "band_label": "{줄} 세기",
+    "band_label_rule": "{규칙} 세기",
     "pick_label": "{줄} 고르기",
     "changed": "바꿈",
     "changed_n": "바꾼 줄 {수}개",

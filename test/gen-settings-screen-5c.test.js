@@ -3,7 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import argon2 from 'argon2';
-import { ROWS, GROUP, readRow, writeRow, saveBody, changedRowCount, resetRows } from '../web/src/rules/rows.js';
+import { ROWS, GROUP, readRow, writeRow, saveBody, changedRowCount, resetRows, leadRules, secondBandRule } from '../web/src/rules/rows.js';
+import { RULE_TEXT } from '../web/src/rules/ruleText.js';
 import { PARAM_DEFAULT } from '../web/src/rules/paramDefault.js';
 import { PARAM_SPEC } from '../web/src/rules/extra.js';
 import { renderHTML } from './render-helpers.js';
@@ -75,6 +76,34 @@ test('C3b 그리기: 카드 하나 · 늘 보임 여섯 · 더 보기 닫힘 · 
   assert.ok(consec.includes('data-per-teacher="consec"'));
   assert.ok(html.includes('data-per-teacher="teacherDay"'), '선생님 요일 줄에도 명단 안내');
   assert.ok(!html.includes('data-param="maxPerDay"'), '몰기가 아니면 하루 상한 칸 숨김');
+});
+
+test('T-1854 그리기: 고르개 줄에 세기 고르개가 그려지고, 딸린 쪽 세기가 기본과 다를 때만 둘째가 붙는다', async () => {
+  const sig = { gather: false, sync: false, rooms: false };
+  const html = await card({ weights: {}, signals: sig });
+  for (const id of ['consec', 'sameSubject', 'teacherDay']) {
+    const name = t(ROWS.find((r) => r.id === id).textKey);
+    assert.ok(html.includes(`aria-label="${t('rules.rowui.band_label', { 줄: name })}"`), `${id} 주 세기 고르개`);
+  }
+  const w2 = { ruleBand: { consecutive: '거의필수' } };
+  const html2 = await card({ weights: w2, signals: sig });
+  assert.equal(secondBandRule('consec', w2), 'consecutive');
+  assert.ok(html2.includes(`aria-label="${t('rules.rowui.band_label_rule', { 규칙: RULE_TEXT.consecutive[0] })}"`), '둘째 세기 고르개');
+  assert.ok(!html.includes(`aria-label="${t('rules.rowui.band_label_rule', { 규칙: RULE_TEXT.consecutive[0] })}"`), '기본이면 둘째 없음');
+});
+
+test('T-1854: 세기를 바꾸면 그 줄 저장값만 바뀌고, 그대로 저장하면 같다', () => {
+  for (const id of ['consec', 'sameSubject', 'teacherDay']) {
+    const row = ROWS.find((r) => r.id === id);
+    const lead = leadRules(row, {})[0];
+    const before = SHAPES.packed;
+    const cur = readRow(row, before).bands[lead];
+    assert.deepEqual(writeRow(before, row, { bands: { [lead]: cur } }), before, `${id} 그대로`);
+    const after = writeRow(before, row, { bands: { [lead]: '거의필수' } });
+    assert.equal(after.ruleBand[lead], '거의필수');
+    assert.deepEqual({ ...after, ruleBand: undefined }, { ...before, ruleBand: undefined }, `${id} 다른 칸은 그대로`);
+    assert.deepEqual(Object.keys(after.ruleBand), [lead]);
+  }
 });
 
 test('C3b 그리기: 쓰는 학교 줄 — 신호 켬·신호 못 받음·값 바꿈이면 보인다', async () => {
