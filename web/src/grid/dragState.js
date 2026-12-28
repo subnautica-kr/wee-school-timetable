@@ -16,3 +16,24 @@ export const dropRequest = (drag, at) => {
   if (!drag || !at || (drag.weekday === at.weekday && drag.period === at.period)) return null;
   return dropSwap(drag.classroom_id, drag, at);
 };
+
+// ── 선생님별 보기 끌기(T-1852 · 설계 2번 표 · 판정 2·6) ──
+// 놓기 계획: 선생님별 판정(movePreview 의 hidden·other)을 보고 보낼 요청과 물을 것을 정한다.
+// 이 선생님의 다른 반 수업이 놓을 자리에 있으면 두 쌍({pairs})으로 두 반을 한 번에 · 안 보이는 수업과 맞바꾸면 묻는다.
+// 반별 보기(판정에 owner 가 없음)는 묻지 않고 옛 한 쌍 요청 그대로.
+export function dropPlan(req, pv) {
+  if (!req) return null;
+  const two = !!pv?.other && pv.pairs?.length === 2;
+  const asks = [...(two ? ['other'] : []), ...(pv?.hidden ? ['hidden'] : []), ...(two && pv.displaced ? ['displaced'] : [])];
+  return { req: two ? { pairs: pv.pairs } : req, asks };
+}
+
+// 미리 보기 색 다섯(판정 tone → 칸 꾸밈 · 글자 색). 서로 바꿈(other)은 초록 바탕이되 밀려나는 수업이 있으면 판정이 노랑(warn)을 준다.
+export const TONE_STYLE = {
+  clash: { background: 'var(--mantine-color-red-2)' },
+  noclass: { outline: '3px solid var(--mantine-color-orange-6)', outlineOffset: -3 },
+  warn: { background: 'var(--mantine-color-yellow-2)' },
+  ok: { background: 'var(--mantine-color-green-1)' },
+};
+export const TONE_TEXT = { clash: 'red', noclass: 'orange', warn: 'yellow.9', ok: 'green' };
+export const toneStyle = (pv) => (pv ? TONE_STYLE[pv.tone] ?? null : null);
