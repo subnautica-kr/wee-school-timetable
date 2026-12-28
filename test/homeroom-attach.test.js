@@ -41,5 +41,5 @@ test('담임 붙이기: PATCH 로 붙이고 비우기 · 한 사람이 두 반�
   assert.equal((await call('GET', `${P}/loads`)).json.lines.filter((l) => l.classroom_id === c1 && !l.membership_id).length, 0);
 });
 
-// 옛 한꺼번에 올리기 길(/roster/import)의 「반」 열 · 옛 양식 미리보기 시험 둘은 그 길과 같이 걷혔다(T-1860).
+// 옛 한꺼번에 올리기 길의 「반」 열 · 옛 양식 미리보기 시험 둘은 그 길과 같이 걷혔다(T-1860).
 // 같은 뜻은 새 길 시험이 본다 — 담임 반 열(있는 반은 담임 · 없는 반은 그 칸만 오류): roster-homeroom-excel · 옛 양식 머리(성명·ID·권한·담임/전담·반)가 맞추기 없이 읽힘: roster-excel-map-5b.

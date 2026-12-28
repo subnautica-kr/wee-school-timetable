@@ -107,7 +107,7 @@ test('로그인 흐름', { skip: !HAS_DB && 'DB 없음 — 건너뜀' }, async (
     if (admins.length === 1) assert.equal((await a.call('PATCH', `/api/orgs/${school}/roster/${admins[0].id}`, { role: '교직원' })).status, 409);
   });
 
-  // 옛 한꺼번에 올리기 길(/roster/import)은 걷혔다(T-1860) — 같은 뜻(못 읽은 사람은 그 사람만 거절 · 나머지는 만든다)을 화면 길 POST /roster 줄마다로 본다.
+  // 옛 한꺼번에 올리기 길은 걷혔다(T-1860) — 같은 뜻(못 읽은 사람은 그 사람만 거절 · 나머지는 만든다)을 화면 길 POST /roster 줄마다로 본다.
   // 머리줄 읽기(열 맞추기)는 roster-excel-map-5b 가 본다.
   await t.test('사람 더하기 줄마다: 이름 없는 줄·모르는 권한은 그 줄만 거절 · 나머지는 임시 비밀번호로 만든다', async () => {
     const a = client();
