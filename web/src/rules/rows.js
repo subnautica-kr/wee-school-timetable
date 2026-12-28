@@ -3,6 +3,7 @@
 // 원칙: 쓰기는 읽은 값과 다른 칸만 건드린다 — 읽은 값을 그대로 쓰면 저장값이 글자째 같다(왕복). 고르개는 자기 키만 쓴다.
 // 화면 글자는 키 이름(textKey)만 둔다 — 문구는 shared/text/ 쪽(C3a 판).
 import { SOFT_RULES, DAY_MODE } from '../gen/soft.js';
+import { PARAM_DEFAULT } from './paramDefault.js';
 
 export const GROUP = Object.freeze({ ALWAYS: 'always', USED: 'used', MORE: 'more' });
 // 고르개 값(저장값 아님 · 화면 상태 이름)
@@ -12,8 +13,8 @@ export const PICK = Object.freeze({
   EVEN: 'even', PACK: 'pack', // 선생님 요일: 고르게 · 몰기
   NONE: 'none', // 상관없음(공통)
 });
-// 세부값 기본(extra.js PARAM_SPEC 의 def · 엔진 기본과 같다)
-export const PARAM_DEFAULT = Object.freeze({ maxConsec: 6, dailySubjectCap: 6, amTolerance: 3, maxPerDay: 6 });
+// 세부값 기본은 paramDefault.js 한 곳(extra.js 도 거기서 읽는다)
+export { PARAM_DEFAULT };
 
 const P = PICK;
 // 줄 정의. rules = 이 줄이 세기를 맡는 규칙 · params = 이 줄 안 세부값 칸 · option = 켜기 칸 · signal = 「쓰는 학교만」 판정 신호 이름
@@ -170,6 +171,16 @@ export const visibleRows = (weights, signals, group) => ROWS.filter((r) => (!gro
 
 // 「더 보기 (바꾼 것 n개)」의 n — 접힌 줄 가운데 기본과 다른 줄 수
 export const foldedChangedCount = (weights) => ROWS.filter((r) => r.group === GROUP.MORE && rowChanged(r, weights)).length;
+
+// 「바꾼 줄 n개」의 n — 모든 줄 가운데 기본과 다른 줄 수(보임·접힘 무관)
+export const changedRowCount = (weights) => ROWS.filter((r) => rowChanged(r, weights)).length;
+
+// 저장 본문 — 보이는 줄이 아니라 화면 상태(받은 저장값에 고친 것을 얹은 것) 전체를 그대로 낸다(T-1853 · 설계 위험 2).
+// 접힌 줄·숨은 줄·off·묶음 가중·모르는 키까지 실린다. 옛 회피 칸(avoid)만 뺀다 — 서버가 어차피 버리고 저장값 쪽 것을 지킨다.
+export function saveBody(weights) {
+  const { avoid: _old, ...rest } = obj(weights);
+  return rest;
+}
 
 // 「기본값으로」 — 이 카드가 맡은 값(줄 규칙 세기·세부값·켜기·off)만 걷는다. 묶음 가중(bands·tierMult…)과 모르는 키는 그대로.
 export function resetRows(weights) {

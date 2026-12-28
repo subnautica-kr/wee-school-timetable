@@ -26,7 +26,9 @@ test('연결 두 줄 + 세부값 안내가 문구 키로 걸려 있다', () => {
 test('세부값 넷(연속수업·하루 상한·요일 배치·하루 한 학년 교과)에 안내가 붙는다', () => {
   assert.match(SRC, /PER_TEACHER_PARAM = new Set\(\['maxConsec', 'maxPerDay'\]\)/);
   assert.match(SRC, /PER_TEACHER_OPTION = new Set\(\['oneSubjectDay'\]\)/);
-  assert.ok(SRC.includes("day_mode_desc')}<br /><PerTeacherHint"), '요일 배치 안내');
+  // T-1853: 요일 배치는 「선생님 요일」 줄 고르개가 됐다 — 안내는 그 줄의 세부값(maxPerDay)을 따라 줄 밑에 붙는다(그리기 확인은 gen-settings-screen-5c)
+  assert.ok(SRC.includes('PER_TEACHER_PARAM.has(k)') && SRC.includes('PER_TEACHER_OPTION.has(row.option)'), '줄 단위 안내 판정');
+  assert.ok(SRC.includes('<PerTeacherHint />'), '요일 배치 안내');
 });
 
 test('연결 주소 — 명단·고정·금지', () => {
