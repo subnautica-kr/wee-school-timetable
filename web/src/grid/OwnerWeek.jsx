@@ -1,7 +1,7 @@
 import { Table, Text } from '@mantine/core';
 import { t } from '../T.jsx';
 import { ownerGrid } from './owners.js';
-import { spotOf, toneStyle, TONE_TEXT } from './dragState.js';
+import { spotOf, toneStyle, TONE_TEXT, PREVIEW_HOST, PREVIEW_STYLE } from './dragState.js';
 
 // 격자 선생님별·특별실별 한 주(T-1827).
 // 자리마다 칸을 여럿 쌓아 그리고, 서버 위반이 걸린 자리는 반별 표처럼 바탕색을 칠한다(합반은 서버가 위반으로 안 낸다).
@@ -30,7 +30,7 @@ export default function OwnerWeek({ d, view, owner, days, day, edit }) {
               return (
                 <Table.Td key={s.weekday} data-w={s.weekday} data-p={row.period} className={`${s.weekday === day ? 'day-on' : 'day-off'} ${v ? `cell-${v.color}` : ''}`}
                   data-tone={pv ? pv.tone : undefined}
-                  style={{ background: v ? (v.color === 'red' ? 'var(--mantine-color-red-1)' : 'var(--mantine-color-yellow-1)') : undefined, ...(toneStyle(pv) || {}) }}>
+                  style={{ background: v ? (v.color === 'red' ? 'var(--mantine-color-red-1)' : 'var(--mantine-color-yellow-1)') : undefined, ...(toneStyle(pv) || {}), ...(here ? PREVIEW_HOST : {}) }}>
                   {s.cells.map((c) => {
                     const at = spotOf(c.classroom_id, s.weekday, row.period);
                     return (
@@ -44,7 +44,7 @@ export default function OwnerWeek({ d, view, owner, days, day, edit }) {
                     );
                   })}
                   {v && <Text size="xs" c={v.color} fw={700}>{v.label}</Text>}
-                  {here && <Text size="xs" fw={700} c={TONE_TEXT[pv.tone]} data-testid="drag-preview" lineClamp={2} style={{ width: 0, minWidth: '100%' }}>{edit.tip(pv)}</Text>}
+                  {here && <Text size="xs" fw={700} c={TONE_TEXT[pv.tone]} data-testid="drag-preview" lineClamp={2} style={PREVIEW_STYLE}>{edit.tip(pv)}</Text>}
                 </Table.Td>
               );
             })}

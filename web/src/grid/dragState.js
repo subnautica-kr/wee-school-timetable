@@ -36,4 +36,8 @@ export const TONE_STYLE = {
   ok: { background: 'var(--mantine-color-green-1)' },
 };
 export const TONE_TEXT = { clash: 'red', noclass: 'orange', warn: 'yellow.9', ok: 'green' };
+// 놓을 자리 글자(drag-preview)는 칸 위에 떠 있는 덧칠 — 끄는 동안 칸·줄 높이가 바뀌면 아래 줄이 밀려
+// 손가락 밑 칸이 한 칸 위로 어긋난다(T-1857). 칸은 자리만 내주고(relative) 글자는 흐름 밖(absolute)·포인터 통과.
+export const PREVIEW_HOST = { position: 'relative' };
+export const PREVIEW_STYLE = { position: 'absolute', left: 2, right: 2, bottom: 2, zIndex: 1, pointerEvents: 'none', background: 'var(--mantine-color-body)', borderRadius: 4, padding: '0 2px', boxShadow: '0 0 0 1px var(--mantine-color-gray-4)' };
 export const toneStyle = (pv) => (pv ? TONE_STYLE[pv.tone] ?? null : null);
