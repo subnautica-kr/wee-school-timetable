@@ -171,7 +171,7 @@ export const rosterSpec = {
   removable: false, // 명단 줄 지우기는 관리자 잠김 위험이 있어 엑셀로는 안 연다(명단 탭 지우기 길이 맡는다)
   cols: [
     headed(RO, 'name', false, { alias: ['roster.legacy_sheet.read_name_alt'], dbcols: ['name'], required: true, max: NAME_MAX, read: (s) => ({ set: { name: s } }) }),
-    headed(RO, 'duty', false, { alias: ['roster.legacy_sheet.h_duty'], dbcols: ['duty'], list: (ctx) => ctx?.cfg?.duties ?? [],
+    headed(RO, 'duty', false, { alias: ['roster.legacy_sheet.h_duty', 'roster.legacy_sheet.read_duty_a', 'roster.legacy_sheet.read_duty_b'], dbcols: ['duty'], list: (ctx) => ctx?.cfg?.duties ?? [],
       read: (s, ctx) => { const d = dutyFromText(ctx.cfg, s); return d === undefined ? { error: t('roster.excel_err.duty') } : { set: { duty: d } }; } }),
     headed(RO, 'birth', true, { dbcols: ['birth_date'], read: readBirth }),
     headed(RO, 'loginId', true, { alias: ['roster.legacy_sheet.h_id', 'roster.legacy_sheet.read_id_lower'], dbcols: [], read: () => ({ set: {} }) }, 'login'),
