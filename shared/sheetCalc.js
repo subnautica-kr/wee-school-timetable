@@ -60,7 +60,7 @@ function cellView(c, ix, st, { teacher = true, cls = null, room = true } = {}) {
   return { text: lines.filter(Boolean).join('\n'), kind, shade, special: !!pl?.special };
 }
 
-function index(d) {
+export function index(d) {
   const by = (a) => new Map((a || []).map((x) => [Number(x.id), x])); // pg bigint 는 문자열 — 숫자로 맞춘다
   return { subject: by(d.subjects), teacher: by(d.teachers), room: by(d.rooms), classroom: by(d.classrooms), anyRoom: anyRoom(d.rooms) };
 }
@@ -97,12 +97,19 @@ function ownerSheet(d, st, own, title, cellOf) {
   return { title, header: head(d), rows };
 }
 
+// 선생님별·특별실별 보기의 칸 글자 — 출력 시트·자동 생성 결과·격자 선생님별 보기가 같이 쓰는 한 곳.
+// view: 'teacher'(칸에 반 이름, 교사 줄 없음) | 'room'(반 이름 + 교사, 장소 줄 없음) · ix: index(d)
+export function ownerCell(c, ix, st, view) {
+  const cl = ix.classroom.get(Number(c.classroom_id));
+  const cls = cl ? className(cl) : null;
+  return view === 'room' ? cellView(c, ix, st, { teacher: true, cls, room: false }) : cellView(c, ix, st, { teacher: false, cls });
+}
+
 // 교사 하나의 시트 — 칸에 반 이름
 export function teacherSheet(d, st, teacher) {
   const own = d.cells.filter((c) => hasTeacher(c, teacher.id));
   return ownerSheet(d, st, own, t('output.sheet.teacher_title', { 이름: teacher.name }), (c, ix) => {
-    const cl = ix.classroom.get(Number(c.classroom_id));
-    return cellView(c, ix, st, { teacher: false, cls: cl ? className(cl) : null });
+    return ownerCell(c, ix, st, 'teacher');
   });
 }
 
@@ -110,8 +117,7 @@ export function teacherSheet(d, st, teacher) {
 export function roomSheet(d, st, room) {
   const own = d.cells.filter((c) => Number(c.special_room_id) === Number(room.id));
   return ownerSheet(d, st, own, t('output.sheet.room_title', { 이름: room.name }), (c, ix) => {
-    const cl = ix.classroom.get(Number(c.classroom_id));
-    return cellView(c, ix, st, { teacher: true, cls: cl ? className(cl) : null, room: false });
+    return ownerCell(c, ix, st, 'room');
   });
 }
 
