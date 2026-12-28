@@ -5,8 +5,8 @@ import { ROW_BY_ID, readRow, rowChanged, writeRow } from './rows.js';
 
 // 줄 하나(이름 · 고르개 또는 켜기 또는 세기 · 바뀜 표시). 저장값(weights)을 받아 그리고, 바꾸면 새 저장값을 onChange 로 알리기만 한다(저장은 부모 몫).
 // 세부값 칸은 조립 판(C3b)이 줄 옆에 붙인다. 글자는 문구 키로만.
-// 문구 키는 세 토막(영역.묶음.쓰임)만 읽는다 → rows.js 의 pickTextKey(점 넷)가 아니라 「줄_고름」 밑줄 꼴을 쓴다
-const pickKey = (row, p) => `rules.pick.${row.id}_${p}`;
+// 문구 키는 세 토막(영역.묶음.쓰임)만 읽는다 → rows.js 의 pickTextKey(점 넷)가 아니라 「줄이름_고름」 밑줄 꼴을 쓴다
+const pickKey = (row, p) => `rules.pick.${row.textKey.split('.').pop()}_${p}`;
 const BAND_KEY = { [BAND.MUST]: 'rules.band.must', [BAND.IMPORTANT]: 'rules.band.important', [BAND.PREFER]: 'rules.band.prefer' };
 
 export default function RuleRow({ row: rowOrId, weights, onChange, disabled = false }) {

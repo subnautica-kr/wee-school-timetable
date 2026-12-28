@@ -116,12 +116,12 @@ export default {
     "consec_join": "이어 붙이기",
     "consec_reduce": "줄이기",
     "consec_none": "상관없음",
-    "sameSubject_spread": "요일마다 흩기",
-    "sameSubject_adjacent": "하루 두 번이면 붙이기",
-    "sameSubject_none": "상관없음",
-    "teacherDay_even": "고르게",
-    "teacherDay_pack": "몰기",
-    "teacherDay_none": "상관없음",
+    "same_subject_spread": "요일마다 흩기",
+    "same_subject_adjacent": "하루 두 번이면 붙이기",
+    "same_subject_none": "상관없음",
+    "teacher_day_even": "고르게",
+    "teacher_day_pack": "몰기",
+    "teacher_day_none": "상관없음",
     "teacher_day_ph": "기본 고르게"
   },
   "rowui": {
