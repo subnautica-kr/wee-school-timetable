@@ -23,7 +23,7 @@ const itemText = (i) => {
 };
 
 // 되묻는 노란 상자는 이 하나다(화면마다 상자를 따로 만들지 않는다) — 이름 묻기(넣고 반영 | 그 줄만 빼고)·지울 칸 묻기가 같이 쓴다
-function AskBox({ testid, text, busy, onAdd, onSkip, addText }) {
+export function AskBox({ testid, text, busy, onAdd, onSkip, addText }) {
   return (
     <Alert color="yellow" data-testid={testid}>
       <Stack gap={4}>
