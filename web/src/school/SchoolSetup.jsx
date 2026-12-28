@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Badge, Button, Card, Collapse, FileButton, Group, Stack, Text } from '@mantine/core';
+import { Alert, Button, Card, Collapse, FileButton, Group, Stack, Text } from '@mantine/core';
 import { api, apiFile, loadsWidePath } from '../api.js';
 import { saveBlob } from '../download.js';
-import T, { t } from '../T.jsx';
+import { t } from '../T.jsx';
 import { pairText } from '../../../shared/sameName.js';
 import { wholeLines } from './wholeResult.js';
 import OneLine from '../OneLine.jsx';
@@ -10,8 +10,7 @@ import { schoolOneLineKey, useSchoolStatus } from './schoolStatus.js';
 
 const undoneText = (r) => [t('school.wizard_msg.undone'), r?.notice].filter(Boolean).join(' '); // 반쯤 되돌렸으면 서버가 notice 로 까닭을 준다(T-1674)
 
-// 학교 자료 넣기 7단계 — 1~5 양식 받기+올리기(올리면 바로 저장) · 6 확인 · 7 생성. 서버: /school-setup/*
-const STEPS = ['school', 'rooms', 'roster', 'loads', 'pins'];
+// 학교 자료 넣기 — 한 파일 받기·올리기(미리 보기 → 반영) · 점검 결과 · 자동 생성으로. 서버: /school-setup/*
 
 const b64Blob = (b64) => new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: 'application/octet-stream' });
 
@@ -165,7 +164,7 @@ export function WidePanel({ S, P, onChanged, others, seed, bare }) {
 }
 
 // 한 파일 화면(T-1397w) — 전체 양식 받기 · 전체 올리기(다섯 시트) → 시트마다 결과 → 반영. 묻는 상자는 위 AskBox 그대로(처음 보는 이름 · 지울 방)
-function WholePanel({ S, onChanged }) {
+function WholePanel({ S, onChanged, start }) {
   const [pv, setPv] = useState(null);
   const [file, setFile] = useState(null);
   const [ask, setAsk] = useState(null);
@@ -233,6 +232,7 @@ function WholePanel({ S, onChanged }) {
           <Button variant="default" size="xs" onClick={down} data-testid="whole-down">{t('school.whole_up.down')}</Button>
           <PickFile size="xs" loading={busy} disabled={busy} data-testid="whole-pick" accept=".xlsx" onPick={pick}>{t('school.whole_up.pick')}</PickFile>
         </Group>
+        {start}
         {err && <Alert color="red">{err}</Alert>}
         {msg && (
           <Alert color="green" data-testid="whole-done">
@@ -264,126 +264,19 @@ function WholePanel({ S, onChanged }) {
   );
 }
 
-function StepCard({ S, P, step, onChanged, goOld, wideAbove }) {
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
-  const [msg, setMsg] = useState('');
-  const [hold, setHold] = useState(null); // 못 읽은 줄 알림(묻지 않음 · T-1369): {errors, marked, markedName}
-  const [ask, setAsk] = useState(null); // 처음 보는 이름을 한 번 묻는 중: {file, text}
-  const [dropAsk, setDropAsk] = useState(null); // 방까지 지우는 파일을 한 번 묻는 중(T-1391w): {file, names, text}
-  const [made, setMade] = useState([]); // 새로 넣은 이름 알림 줄
-  const [notes, setNotes] = useState([]); // 고정·금지 펼침 알림 줄
-  const [batch, setBatch] = useState(null);
-  const key = step.key;
-
-  async function down() {
-    setErr('');
-    try {
-      const res = await fetch(`/api${S}/${key}/file`, { credentials: 'same-origin' });
-      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || '');
-      saveBlob(await res.blob(), t('school.setup_file.name', { 단계: step.label })); // 문구-예외: 문구 변수 이름
-    } catch (e) { setErr(t('school.wizard_msg.fail', { 사유: e.message })); } // 문구-예외: 문구 변수 이름
-  }
-  // names: 처음 보는 이름을 물었을 때 고른 쪽 — 'add'(목록에 넣고 반영) · 'skip'(그 줄만 빼고 반영) · sure: 방까지 지우는 파일을 한 번 물은 뒤(drop=ok)
-  async function send(file, names, sure) {
-    setBusy(true); setErr(''); setMsg(''); setAsk(null); setDropAsk(null); setHold(null); setMade([]); setNotes([]);
-    try {
-      const q = [names ? `names=${names}` : '', sure ? 'drop=ok' : ''].filter(Boolean).join('&');
-      const r = await api('POST', `${S}/${key}/apply${q ? `?${q}` : ''}`, file);
-      setBatch(r.batchId || null);
-      const n = (r.added || 0) + (r.changed || 0) + (r.removed || 0);
-      setMsg(n ? t('school.wizard_msg.saved', { 추가: r.added || 0, 고침: r.changed || 0, 지움: r.removed || 0 }) : t('school.wizard_msg.same_only')); // 문구-예외: 문구 변수 이름
-      const madeLine = (k, xs) => { const names = xs.join(', '); return t(`school.setup_names.${k}`, { 개수: xs.length, 이름: names }); }; // 문구-예외: 문구 변수 이름
-      setMade([...Object.entries(r.created || {}).filter(([, xs]) => xs.length).map(([k, xs]) => madeLine(k, xs)), ...(r.similar?.length ? [t('school.setup_names.maybe_same', { 쌍: pairText(r.similar) })] : [])]);
-      setNotes([...(r.pinNotice ? [r.pinNotice] : []), ...(r.pinNotes || []), ...(r.note ? [r.note] : [])]); // 고정·금지 줄을 칸으로 편 알림(T-1381w) · 지운 방은 휴지통에서(T-1391w)
-      if (r.errors?.length) setHold({ errors: r.errors, marked: r.marked, markedName: r.markedName, note: t('school.setup_names.unread', { 개수: r.unreadLines || r.errors.length }) }); // 문구-예외: 문구 변수 이름
-      if (r.failed?.length) setErr(t('school.wizard_msg.failed', { 개수: r.failed.length })); // 문구-예외: 문구 변수 이름
-      onChanged();
-    } catch (e) {
-      if (e.status === 409 && e.body?.needNames) setAsk({ file, text: e.message });
-      else if (e.status === 409 && e.body?.needDrop) setDropAsk({ file, names, text: e.message });
-      else if (e.body?.errors?.length) { setHold({ ...e.body, note: e.message }); }
-      else setErr(t('school.wizard_msg.fail', { 사유: e.message })); // 문구-예외: 문구 변수 이름
-    } finally { setBusy(false); }
-  }
-  async function pick(f) {
-    if (!f || busy) return;
-    setBatch(null);
-    await send(f, null);
-  }
-  async function undo() {
-    setBusy(true); setErr('');
-    try { const u = await api('POST', `${S}/undo`, { batchId: batch }); setBatch(null); setMsg(undoneText(u)); onChanged(); } catch (e) { setErr(t('school.wizard_msg.fail', { 사유: e.message })); } finally { setBusy(false); } // 문구-예외: 문구 변수 이름
-  }
-  const errs = hold?.errors || [];
-  const filledText = step.empty ? t('school.wizard.empty') : t('school.wizard.filled', { 개수: step.count }); // 문구-예외: 문구 변수 이름
-  const lineText = (x) => t('school.wizard_msg.error_line', { 줄: x.line, 칸: x.col ?? '', 사유: x.msg ?? '' }); // 문구-예외: 문구 변수 이름
-  const moreText = t('school.wizard_msg.more_errors', { 개수: errs.length - 8 }); // 문구-예외: 문구 변수 이름
-  return (
-    <Card withBorder padding="sm" data-testid={`setup-step-${key}`}>
-      <Stack gap="xs">
-        <Group justify="space-between">
-          <Group gap="xs">
-            <Text fw={600}>{step.no}. {step.label}</Text>
-            {!(step.optional && !step.done) && <Badge color={step.done ? 'green' : 'gray'} variant={step.done ? 'filled' : 'light'}>{t(step.done ? 'school.wizard.done' : 'school.wizard.todo')}</Badge>}{/* 선택 단계가 비었다고 「남음」을 달지 않는다 */}
-            {step.optional && <Badge variant="outline" color="gray">{t('school.wizard.optional')}</Badge>}
-          </Group>
-          <Text size="sm" c="dimmed">{filledText}</Text>
-        </Group>
-        <Text size="sm" c="dimmed"><T k={`school.wizard_step.${key}`} /></Text>
-        {key !== 'loads' && <Group>
-          <Button variant="default" size="xs" onClick={down}>{t('school.wizard_btn.download')}</Button>
-          <PickFile size="xs" loading={busy} disabled={busy} accept=".xlsx" onPick={pick}>{t('school.wizard_btn.upload')}</PickFile>
-          <Button variant="subtle" size="xs" onClick={() => goOld(key)}>{t('school.wizard_btn.old')}</Button>
-        </Group>}
-        {key === 'loads' && (() => {
-          const others = <>
-            <Button variant="default" size="xs" onClick={down}>{t('school.wizard_btn.download')}</Button>
-            <PickFile size="xs" loading={busy} disabled={busy} accept=".xlsx" onPick={pick}>{t('school.wizard_btn.upload')}</PickFile>
-            <Button variant="subtle" size="xs" onClick={() => goOld(key)}>{t('school.wizard_btn.old')}</Button>
-          </>;
-          return wideAbove ? <Group>{others}</Group> : <WidePanel S={S} P={P} onChanged={onChanged} others={others} />; // 맨 위 시작 카드가 받기·올리기를 맡는 동안은 다른 양식 단추만(T-1481)
-        })()}
-        {err && <Alert color="red">{err}</Alert>}
-        {msg && (
-          <Alert color="green">
-            {msg}{batch && <> <Button variant="subtle" size="compact-xs" disabled={busy} onClick={undo}>{t('school.wizard_btn.undo')}</Button></>}
-            {made.map((x, i) => <Text key={i} size="sm" data-testid="setup-made">{x}</Text>)}
-            {notes.map((x, i) => <Text key={i} size="sm" data-testid="setup-pin-note">{x}</Text>)}
-          </Alert>
-        )}
-        {ask && (
-          <AskBox testid="setup-names-ask" text={ask.text} busy={busy} onAdd={() => send(ask.file, 'add')} onSkip={() => send(ask.file, 'skip')} />
-        )}
-        {dropAsk && (
-          <AskBox testid="setup-drop-ask" text={dropAsk.text} busy={busy} onAdd={() => send(dropAsk.file, dropAsk.names, true)} addText={t('school.wide_up.apply_drop')} />
-        )}
-        {hold && (
-          <Alert color="orange">
-            <Stack gap={4}>
-              {hold.note && <Text size="sm">{hold.note}</Text>}
-              {errs.slice(0, 8).map((x, i) => <Text key={i} size="xs" c="red">{lineText(x)}</Text>)}
-              {errs.length > 8 && <Text size="xs" c="dimmed">{moreText}</Text>}
-              <Group>
-                {hold.marked && <Button size="xs" variant="default" onClick={() => saveBlob(b64Blob(hold.marked), hold.markedName || t('school.excel.file_marked'))}>{t('school.wizard_btn.marked')}</Button>}
-                <Button size="xs" variant="subtle" onClick={() => setHold(null)}>{t('school.wizard_btn.cancel')}</Button>
-              </Group>
-            </Stack>
-          </Alert>
-        )}
-      </Stack>
-    </Card>
-  );
+// 학교 자료 넣기 화면 — 넷만(T-1835): 전체 양식 받기 → 전체 올리기(한 파일 패널) → 점검 결과(늘 보임) → 자동 생성으로 가기.
+// 상태 받기와 그리기를 나눈다 — 그리기(SetupScreen)는 st 를 받아 그려서 서버 없이 시험한다.
+export default function SchoolSetup({ P, goOld, go, onMakeGroup, onHelp }) {
+  const { st, err, refresh } = useSchoolStatus(P); // 공용 자리(schoolStatus.js) — 올리기·저장 뒤에만 다시 받는다
+  return <SetupScreen P={P} st={st} err={err} load={refresh} goOld={goOld} go={go} onMakeGroup={onMakeGroup} onHelp={onHelp} />;
 }
 
-export default function SchoolSetup({ P, goOld, go, onMakeGroup, onHelp }) {
+export function SetupScreen({ P, st, err, load, goOld, go, onMakeGroup, onHelp }) {
   const S = `${P}/school-setup`;
-  const { st, err, refresh } = useSchoolStatus(P); // 공용 자리(schoolStatus.js) — 올리기·저장 뒤에만 다시 받는다
-  const load = refresh;
   const [actErr, setErr] = useState('');
   const ready = !!st;
   const startCard = useRef(null); // 처음 상태가 「반 없음」이면 true(런4)
-  useEffect(() => { if (go?.k && ready) document.querySelector(`[data-testid="setup-step-${go.k}"]`)?.scrollIntoView({ block: 'start' }); }, [go, ready]); // 옛 올리기 자리의 링크가 오면 그 단계 카드로
+  useEffect(() => { if (go?.k && ready) document.querySelector('[data-testid="whole-panel"]')?.scrollIntoView({ block: 'start' }); }, [go, ready]); // 옛 올리기 자리의 링크가 오면 한 파일 패널로(단계 카드는 걷었다)
   if (err && !st) return <Alert color="red">{err}</Alert>;
   if (!st) return <Text size="sm" c="dimmed">{t('school.wizard.loading')}</Text>;
   const byKey = Object.fromEntries(st.steps.map((s) => [s.key, s]));
@@ -391,37 +284,30 @@ export default function SchoolSetup({ P, goOld, go, onMakeGroup, onHelp }) {
   const issuesText = t('school.wizard_check.issues', { 개수: st.issueTotal }); // 문구-예외: 문구 변수 이름
   const countText = (c) => t('school.wizard_check.count', { 개수: c.count }); // 문구-예외: 문구 변수 이름
   const moreItems = (c) => ` ${t('school.wizard_check.more', { 개수: c.count - c.items.length })}`; // 문구-예외: 문구 변수 이름
-  const gen = byKey.generate;
-  const chk = byKey.check;
   if (startCard.current === null) startCard.current = (byKey.school?.extra?.classes ?? 0) === 0; // 반이 없던 학교만 — 올린 뒤 카드가 사라지면 결과·되돌리기도 같이 사라지니 이 화면을 여는 동안은 그대로 둔다
+  // 시작 카드는 한 파일 패널 안쪽 안내로 붙는다(판정 19) — 빈 학교는 가로표 한 장이 가장 짧다
+  const start = startCard.current && (
+    <Card withBorder padding="sm" data-testid="start-card">
+      <Stack gap="xs">
+        <Text fw={600}>{t('school.start.title')}</Text>
+        <Text size="sm" c="dimmed">{t('school.start.lead_inside')}</Text>
+        <WidePanel S={S} P={P} onChanged={load} />
+      </Stack>
+    </Card>
+  );
   return (
     <Stack gap="sm" data-testid="school-setup">
       <OneLine text={`${t(schoolOneLineKey(st))} (${termText})`} onHelp={onHelp} testid="school-one-line" />
       {actErr && <Alert color="red">{actErr}</Alert>}
       {err && <Alert color="red" data-testid="recheck-fail">{err}</Alert>}
-      {startCard.current && (
-        <Card withBorder padding="sm" data-testid="start-card">
-          <Stack gap="xs">
-            <Text fw={600}>{t('school.start.title')}</Text>
-            <Text size="sm" c="dimmed">{t('school.start.lead')}</Text>
-            <WidePanel S={S} P={P} onChanged={load} />
-          </Stack>
-        </Card>
-      )}
-      {startCard.current && <Text size="sm" fw={600} data-testid="start-more">{t('school.start.more')}</Text>}
-      <WholePanel S={S} onChanged={load} />
-      {STEPS.map((k) => byKey[k] && <StepCard key={k} S={S} P={P} step={byKey[k]} onChanged={load} goOld={goOld} wideAbove={startCard.current} />)}
-      <Card withBorder padding="sm" data-testid="setup-step-check">
+      <WholePanel S={S} onChanged={load} start={start} />
+      <Card withBorder padding="sm" data-testid="setup-check">
         <Stack gap="xs">
           <Group justify="space-between">
-            <Group gap="xs">
-              <Text fw={600}>{chk.no}. {chk.label}</Text>
-              <Badge color={chk.done ? 'green' : 'gray'} variant={chk.done ? 'filled' : 'light'}>{t(chk.done ? 'school.wizard.done' : 'school.wizard.todo')}</Badge>
-            </Group>
+            <Text fw={600}>{t('school.setup_check.title')}</Text>
             <Button variant="subtle" size="xs" onClick={load}>{t('school.wizard_btn.recheck')}</Button>
           </Group>
-          <Text size="sm" c="dimmed"><T k="school.wizard_step.check" /></Text>
-          {chk.unchecked ? <Text size="sm" c="dimmed" data-testid="check-nothing">{t('school.wizard_check.nothing')}</Text> : st.issueTotal === 0 ? <Text size="sm" c="green">{t('school.wizard_check.all_ok')}</Text> : <Text size="sm" c="orange">{issuesText}</Text>}
+          {st.issueTotal === 0 ? <Text size="sm" c="green" data-testid="check-ok">{t('school.wizard_check.all_ok')}</Text> : <Text size="sm" c="orange" data-testid="check-issues">{issuesText}</Text>}
           {(st.similar || []).map((g) => (
             <Alert key={g.key} color="blue" data-testid="similar-room">
               <Stack gap={4}>
@@ -434,22 +320,13 @@ export default function SchoolSetup({ P, goOld, go, onMakeGroup, onHelp }) {
             </Alert>
           ))}
           {st.checks.filter((c) => c.count > 0).map((c) => (
-            <div key={c.key}>
+            <div key={c.key} data-testid={`check-item-${c.key}`}>
               <Text size="sm" fw={500}>{t(`school.setup_issue.${c.key}`)} · {countText(c)}</Text>
               <Text size="xs" c="dimmed">{c.items.map(itemText).join(' · ')}{c.count > c.items.length ? moreItems(c) : ''}</Text>
             </div>
           ))}
-        </Stack>
-      </Card>
-      <Card withBorder padding="sm" data-testid="setup-step-generate">
-        <Stack gap="xs">
-          <Group gap="xs">
-            <Text fw={600}>{gen.no}. {gen.label}</Text>
-            <Badge color={gen.done ? 'green' : 'gray'} variant={gen.done ? 'filled' : 'light'}>{t(gen.done ? 'school.wizard.done' : 'school.wizard.todo')}</Badge>
-          </Group>
-          <Text size="sm" c="dimmed"><T k="school.wizard_step.generate" /></Text>
           {!st.ready && <Text size="sm" c="dimmed">{t('school.wizard_check.not_ready')}</Text>} {/* 알림일 뿐 — 단추는 늘 켠다 */}
-          <Group><Button size="xs" onClick={() => goOld('generate')}>{t('school.wizard_btn.go_generate')}</Button></Group>
+          <Group><Button size="xs" onClick={() => goOld('generate')} data-testid="go-generate">{t('school.wizard_btn.go_generate')}</Button></Group>
         </Stack>
       </Card>
     </Stack>

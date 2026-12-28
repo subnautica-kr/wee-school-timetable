@@ -27,15 +27,17 @@ test('도움말 따라 하기 안내는 시수표(2단계) → 자동 생성(3�
 test('학교 자료 맨 위: 반이 없을 때만 「시수표 한 장으로 시작」 카드, 있으면 한 줄만', () => {
   const s = src('web/src/school/SchoolSetup.jsx');
   assert.match(s, /startCard\.current = \(byKey\.school\?\.extra\?\.classes \?\? 0\) === 0/, '반 수 0 일 때만');
-  assert.match(s, /\{startCard\.current && \(\s*<Card[^>]*data-testid="start-card"/);
+  // T-1835: 시작 카드는 한 파일 패널 안쪽 안내로 옮겼다 — 반 0 일 때만 · 한 줄이 패널(카드 포함) 위 · 카드는 패널 안
+  assert.match(s, /const start = startCard\.current && \(\s*<Card[^>]*data-testid="start-card"/);
   const top = s.slice(s.indexOf('data-testid="school-setup"'));
-  assert.ok(top.indexOf('school-one-line') < top.indexOf('start-card'), '한 줄이 카드 위');
-  assert.ok(top.indexOf('start-card') < top.indexOf('<WholePanel'), '카드가 나머지 카드 위');
+  assert.ok(top.indexOf('school-one-line') < top.indexOf('<WholePanel'), '한 줄이 패널 위');
+  assert.match(top, /<WholePanel [^>]*start=\{start\}/, '카드가 한 파일 패널 안쪽');
+  assert.match(s.slice(s.indexOf('function WholePanel')), /<\/Group>\n\s+\{start\}/, '패널 단추 바로 아래');
   assert.match(t('school.start.title'), /시수표 한 장으로 시작/);
-  // 시작 카드가 받기·올리기를 맡으면 시수표 단계 카드는 같은 패널을 두 번 그리지 않는다
-  assert.match(s, /wideAbove \? <Group>/);
+  // 시작 카드가 받기·올리기를 맡으니 같은 가로표 패널을 두 번 그리지 않는다(단계 카드는 걷었다)
+  assert.equal((s.slice(s.indexOf('export default function SchoolSetup')).match(/<WidePanel /g) || []).length, 1);
   // 한 줄과 카드 글이 같지 않다
-  assert.notEqual(t('school.start.lead'), t('school.oneline.school_no_class'));
+  assert.notEqual(t('school.start.lead_inside'), t('school.oneline.school_no_class'));
 });
 
 test('도움말 화면별 소개 gen: 자동 생성 화면에서 걷히는 소개 본문을 이어 받는다(같은 문구 키)', () => {
