@@ -1,7 +1,7 @@
 import ExcelJS from 'exceljs';
 import JSZip from 'jszip';
 import { t, liveText, bothWords } from '../../shared/text/index.js';
-import { CEIL, dutyFromText, loadConfig } from '../orgConfig.js';
+import { CEIL, DUTY, dutyFromText, loadConfig } from '../orgConfig.js';
 import { loadsSpec, pinsSpec, wholeNum } from './loadsImport.js';
 import { gradeSpec, roomsSpec } from './schoolImport.js';
 import { EXAMPLE_ROW, headed } from './sheetHead.js';
@@ -130,6 +130,7 @@ const homeCanon = (s) => { // 같은 뜻의 글자(「3-1,3-2」·「3-2, 3-1」
   const g = parseHomeCell(s);
   return g.length && g.every(Boolean) ? g.sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => `${x[0]}-${x[1]}`).join(', ') : String(s ?? '').trim();
 };
+const homeFromDuty = (s) => { const g = parseHomeCell(s); return g.length && g.every(Boolean) ? g : null; }; // 담당 칸이 통째로 반 번호 꼴이면 그 반들
 const TERM_LIVE = '진행'; // 문구-예외: 저장 값
 const homeRooms = async (db, orgId) => (await db.query(
   `SELECT c.id, c.grade, c.class_no, c.homeroom_membership_id AS home FROM classroom c
@@ -172,7 +173,17 @@ export const rosterSpec = {
   cols: [
     headed(RO, 'name', false, { alias: ['roster.legacy_sheet.read_name_alt'], dbcols: ['name'], required: true, max: NAME_MAX, read: (s) => ({ set: { name: s } }) }),
     headed(RO, 'duty', false, { alias: ['roster.legacy_sheet.h_duty', 'roster.legacy_sheet.read_duty_a', 'roster.legacy_sheet.read_duty_b'], dbcols: ['duty'], list: (ctx) => ctx?.cfg?.duties ?? [],
-      read: (s, ctx) => { const d = dutyFromText(ctx.cfg, s); return d === undefined ? { error: t('roster.excel_err.duty') } : { set: { duty: d } }; } }),
+      read: (s, ctx, cells) => {
+        // 담당 칸에 반 번호(「2-1」 · 다른 프로그램 명단의 「담임」 머리) — 담당 = 담임, 담임 반 = 그 값. 담임 반 열에 값이 있으면 그쪽이 반을 정한다(담당만 담임). 미리 보기·반영이 같은 길.
+        const g = homeFromDuty(s);
+        if (g) {
+          if (cells?.homeroom) return { set: { duty: DUTY.HOMEROOM } };
+          const ids = g.map(([gr, no]) => ctx.rooms?.find((r) => r.grade === gr && r.class_no === no)?.id);
+          if (ids.some((x) => x == null)) return { error: t('roster.excel_err.homeroom_none'), keep: true };
+          return { set: { duty: DUTY.HOMEROOM, homeroom: [...new Set(ids)] } };
+        }
+        const d = dutyFromText(ctx.cfg, s); return d === undefined ? { error: t('roster.excel_err.duty') } : { set: { duty: d } };
+      } }),
     headed(RO, 'birth', true, { dbcols: ['birth_date'], read: readBirth }),
     headed(RO, 'loginId', true, { alias: ['roster.legacy_sheet.h_id', 'roster.legacy_sheet.read_id_lower'], dbcols: [], read: () => ({ set: {} }) }, 'login'),
     headed(RO, 'homeroom', true, { alias: ['roster.legacy_sheet.h_class'], dbcols: [], keepBlank: true, norm: homeCanon,
@@ -198,10 +209,14 @@ export const rosterSpec = {
   // 같은 반을 두 줄 이상이 적었으면 그 줄들의 담임 반 칸만 오류(한 칸에 둘 = 물리) — { 줄 → { homeroom: 사유 } } · 다른 칸·다른 반은 그대로 들어간다
   scan: (ctx, rows, cols) => {
     const at = cols.homeroom;
+    const du = cols.duty;
     const by = new Map();
-    if (at >= 0) rows.forEach((r, li) => {
+    if (at >= 0 || du >= 0) rows.forEach((r, li) => {
       if (li === 0 || !r) return;
-      const ids = new Set(parseHomeCell(String(r[at] ?? '').trim()).filter(Boolean).map(([gr, no]) => ctx.rooms.find((x) => x.grade === gr && x.class_no === no)?.id).filter((x) => x != null));
+      const hc = at >= 0 ? String(r[at] ?? '').trim() : '';
+      const dc = du >= 0 ? String(r[du] ?? '').trim() : '';
+      const txt = hc || (homeFromDuty(dc) ? dc : ''); // 담임 반 열이 비면 담당 칸의 반 번호가 반을 정한다
+      const ids = new Set(parseHomeCell(txt).filter(Boolean).map(([gr, no]) => ctx.rooms.find((x) => x.grade === gr && x.class_no === no)?.id).filter((x) => x != null));
       for (const id of ids) by.set(id, [...(by.get(id) ?? []), li + 1]);
     });
     const out = new Map();

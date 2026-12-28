@@ -4,7 +4,7 @@ import { FEATURES, featuresUpTo } from '../shared/features.js';
 import { CAPACITY_CEIL, CLASS_NO_CEIL, GRADE_CEIL, PERIOD_CEIL, periodsMax } from '../shared/periods.js';
 import { t } from '../shared/text/index.js';
 
-const DUTY = { HOMEROOM: '담임', SPECIALIST: '전담', NONCLASS: '비교과' }; // 문구-예외: 저장 값
+export const DUTY = { HOMEROOM: '담임', SPECIALIST: '전담', NONCLASS: '비교과' }; // 문구-예외: 저장 값
 
 export const DEFAULTS = {
   weekdays: ['월', '화', '수', '목', '금'], // 문구-예외: 저장 값
