@@ -145,6 +145,21 @@ export default {
     "reason_label": "사유 (암호화되어 본인·관리자만 봐요)",
     "submit": "{낱말:보결} 올리기"
   },
+  "sub_rec": {
+    "_자리": "보결 화면 › 기록 탭 › 엑셀로 내려받은 파일을 열 때",
+    "xlsx_file": "{낱말:보결} 기록 {시작}~{끝}.xlsx",
+    "xlsx_sheet": "{낱말:보결} 기록",
+    "xlsx_date": "날짜",
+    "xlsx_period": "교시",
+    "xlsx_class": "학년반",
+    "xlsx_subject": "교과",
+    "xlsx_absent": "결강한 분",
+    "xlsx_taken": "맡은 분",
+    "xlsx_status": "상태",
+    "xlsx_entered": "입력함",
+    "xlsx_class_label": "{학년}학년 {반}반",
+    "xlsx_entered_yes": "입력함"
+  },
   "sub_fair": {
     "_자리": "보결 화면 › 형평성 탭 › 맡은 횟수를 볼 때",
     "lead": "이번 학기에 맡은 횟수 — 적게 간(안 간) 분이 위에 와요.",

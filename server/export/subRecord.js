@@ -3,6 +3,8 @@
 // 교과는 저장하지 않고 읽을 때 그 날 적용 확정본에서 붙인다 · 확정본이 없으면 빈칸(줄은 안 빠뜨림).
 import { appliedTimetable } from '../applied.js';
 import { SUBSTITUTE_STATUS } from '../../shared/codes.js';
+import { t } from '../../shared/text/index.js';
+import { makeXlsx } from './xlsx.js';
 
 export const MAX_DAYS = 366;
 const weekdayOf = (d) => ((new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7) + 1;
@@ -50,4 +52,17 @@ export async function recordRows(pool, orgId, opts) {
       entered: x.entered_at != null, entered_at: x.entered_at ? new Date(x.entered_at).toISOString() : null,
     };
   });
+}
+
+// 엑셀 — recordRows 가 만든 줄을 그대로 옮긴다(거르기는 그 안 · 여기선 줄을 더하거나 빼지 않는다). 사람이 볼 여덟 열만 · id 등 속 값 없음.
+const SUB_REC_COLS = ['date', 'period', 'class', 'subject', 'absent', 'taken', 'status', 'entered'];
+export async function recordXlsx(rows) {
+  const K = (k) => t(`operations.sub_rec.xlsx_${k}`);
+  const cell = (text) => ({ text: String(text ?? '') });
+  const header = SUB_REC_COLS.map((c) => cell(K(c)));
+  const body = rows.map((x) => [
+    x.on_date, x.period, x.grade != null && x.class_no != null ? t('operations.sub_rec.xlsx_class_label', { 학년: x.grade, 반: x.class_no }) : '',
+    x.subject, x.absent_name, x.taken_name, x.status, x.entered ? K('entered_yes') : '',
+  ].map(cell));
+  return makeXlsx([{ title: K('sheet'), header, rows: body }], {}, K('sheet'), 20);
 }

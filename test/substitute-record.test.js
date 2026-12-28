@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import ExcelJS from 'exceljs';
 import { setup } from './sec-helpers.js';
 import { seal } from '../server/seal.js';
 import { ACTION_LABEL } from '../shared/audit-labels.js';
@@ -170,4 +171,52 @@ test('권한: 교직원은 못 보고 못 누른다 · 남의 기관 길·줄은
   assert.equal((await f.pool.query(`SELECT entered_at FROM substitute WHERE id = $1`, [ids.taken])).rows[0].entered_at, null);
 
   assert.ok(ACTION_LABEL['substitute.entered'] && ACTION_LABEL['substitute.entered_off']);
+});
+
+// 엑셀 길 — 쿼리를 그대로 붙여 받아 시트 줄을 읽는다(call 은 글자로만 줘서 fetch 로 직접)
+async function xlsxOf(f, c, qs) {
+  const res = await fetch(`${f.base}/api/orgs/${f.orgA}/substitutes/record.xlsx?${qs}`, { headers: { cookie: c.cookie } });
+  if (res.status !== 200) return { status: res.status, rows: null };
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(Buffer.from(await res.arrayBuffer()));
+  const ws = wb.worksheets[0];
+  const rows = [];
+  ws.eachRow((row) => rows.push(row.values.slice(1).map((v) => String(v ?? ''))));
+  return { status: 200, rows, type: res.headers.get('content-type'), text: JSON.stringify(rows) };
+}
+
+test('엑셀 줄 수가 화면 응답과 같다(숨기기·이름 거르기를 켠 채로도) · 열 머리 여덟 · 사유 글 없음', { skip }, async (t) => {
+  const { f, ids, P } = await fixture(t);
+  const c = await f.as('adminA');
+  assert.equal((await c.call('POST', `${P}/substitutes/${ids.taken}/entered`, { on: true })).status, 200);
+  const base = 'from=2026-03-01&to=2026-04-30';
+  const cases = ['', '&open=1&cancelled=1', '&hide_entered=1', '&open=1&cancelled=1&hide_entered=1', `&who=${encodeURIComponent('외부강사')}`, '&open=1&hide_entered=1&who=' + encodeURIComponent('없는이름')];
+  let sawFew = false;
+  for (const extra of cases) {
+    const j = await c.call('GET', `${P}/substitutes/record?${base}${extra}`);
+    const x = await xlsxOf(f, c, base + extra);
+    assert.equal(x.status, 200, extra);
+    assert.match(x.type, /spreadsheetml/);
+    assert.equal(x.rows.length - 1, j.json.count, `줄 수 ${extra}`);
+    assert.equal(x.rows[0].length, 8, '열 머리 여덟');
+    assert.ok(!x.text.includes(SECRET), '사유 평문 없음');
+    if (extra.includes('hide_entered') || extra.includes('who')) sawFew = true;
+  }
+  assert.ok(sawFew);
+  // 숨기기가 실제로 줄을 줄였는지(비교가 빈 것끼리가 아님을 못 박는다)
+  const all = await xlsxOf(f, c, `${base}&open=1&cancelled=1`);
+  const hid = await xlsxOf(f, c, `${base}&open=1&cancelled=1&hide_entered=1`);
+  assert.equal(hid.rows.length, all.rows.length - 1);
+  assert.equal((await xlsxOf(f, c, `${base}&who=${encodeURIComponent('외부강사')}`)).rows.length, 2);
+  // 기간이 어긋나면 400
+  assert.equal((await xlsxOf(f, c, 'from=2026-04-30&to=2026-03-01')).status, 400);
+});
+
+test('엑셀 길 권한: 교직원 404 · 남의 기관 길은 내 기관 줄이 안 섞인다', { skip }, async (t) => {
+  const { f } = await fixture(t);
+  const q = 'from=2026-03-01&to=2026-04-30&open=1&cancelled=1';
+  const staff = await f.as('staffA');
+  assert.equal((await staff.call('GET', `/api/orgs/${f.orgA}/substitutes/record.xlsx?${q}`)).status, 404);
+  const b = await f.as('adminB');
+  assert.equal((await b.call('GET', `/api/orgs/${f.orgA}/substitutes/record.xlsx?${q}`)).status, 404, '남의 기관 길');
 });

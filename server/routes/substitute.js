@@ -13,7 +13,7 @@ import { fail, failInput } from '../fail.js';
 import { t } from '../../shared/text/index.js';
 import { SUBSTITUTE_STATUS, MEMBER_STATUS, ROLE, PIN_TARGET, PIN_KIND, NOTIFY_KIND } from '../../shared/codes.js';
 import { notify } from '../notify.js';
-import { recordRows, rangeOk } from '../export/subRecord.js';
+import { recordRows, recordXlsx, rangeOk } from '../export/subRecord.js';
 
 // 보결: 올리기 · 후보(A~D·제외 사유) · 맡기(먼저 누른 한 명) · 형평성 · 관리자 강제 지정·해제.
 // 후보 밖 사람이 맡아도 거부하지 않고 경고 목록으로 돌려준다(업무 규칙은 알림·경고).
@@ -166,6 +166,19 @@ export function substituteRouter(pool, opts = {}) {
       if (!rangeOk(q.data.from, q.data.to)) return fail(res, 400, 'operations.err.sub_rec_range');
       const rows = await recordRows(pool, req.orgId, { from: q.data.from, to: q.data.to, open: q.data.open, cancelled: q.data.cancelled, hideEntered: q.data.hide_entered, who: q.data.who });
       res.json({ from: q.data.from, to: q.data.to, count: rows.length, rows });
+    } catch (e) { next(e); }
+  });
+
+  // 같은 쿼리·같은 권한 — 줄은 recordRows 한 곳에서만(화면 응답과 줄 수가 구조로 같다)
+  r.get('/substitutes/record.xlsx', requireOrgAction('substitute.record'), async (req, res, next) => {
+    try {
+      const q = z.object({ from: DATE, to: DATE, open: flag, cancelled: flag, hide_entered: flag, who: z.string().trim().max(40).optional() }).safeParse(req.query);
+      if (!q.success) return bad(res, q.error);
+      if (!rangeOk(q.data.from, q.data.to)) return fail(res, 400, 'operations.err.sub_rec_range');
+      const rows = await recordRows(pool, req.orgId, { from: q.data.from, to: q.data.to, open: q.data.open, cancelled: q.data.cancelled, hideEntered: q.data.hide_entered, who: q.data.who });
+      res.set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      res.set('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(t('operations.sub_rec.xlsx_file', { 시작: q.data.from, 끝: q.data.to }))}`);
+      res.send(await recordXlsx(rows));
     } catch (e) { next(e); }
   });
 
