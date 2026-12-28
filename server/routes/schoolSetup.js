@@ -102,7 +102,7 @@ export function schoolSetupRouter(pool) {
     issues.over_teacher = people.filter((p) => (sumByTeacher.get(Number(p.id)) ?? 0) > maxSlots)
       .map((p) => ({ id: Number(p.id), name: p.name, hours: sumByTeacher.get(Number(p.id)), cap: maxSlots }));
     // 교사·교과(·시수)가 빈 줄
-    issues.incomplete = lines.filter(isIncomplete).map((l) => ({ id: l.id, no_teacher: !l.membership_id, no_subject: !l.subject_id, no_hours: !(l.weekly_hours > 0) }));
+    issues.incomplete = lines.filter(isIncomplete).map((l) => ({ id: l.id, classroom_id: l.classroom_id, no_teacher: !l.membership_id, no_subject: !l.subject_id, no_hours: !(l.weekly_hours > 0) }));
     // 받을 수 있는 수업보다 많은 특별실 — 한 번에 한 반, 주 칸 수 기준
     // 받을 수 있는 수업 = 주 칸 수 × 정원(한 번에 들어가는 반 수 · 비면 1) · 방을 쓰는 시수만 센다(room_hours 비면 주당 시수 전부)
     // 묶음 줄은 구성원 방들의 받을 수 있는 수업을 합쳐 한 덩이로 견준다(구성원 방에 직접 붙은 줄도 같이 센다)

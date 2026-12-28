@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { t } from '../shared/text/index.js';
 import { fixHref, fixRoute, roomFocusOf, FIX_KINDS } from '../web/src/school/fixHref.js';
 import { parseRoute } from '../web/src/tabRoute.js';
+import { setupSchoolEnv, HAS_DB } from './fixtures/school-env.js';
 import { renderHTML, innerOf, tagWith, textOf } from './render-helpers.js';
 
 const SERVER_KEYS = ['over_class', 'over_teacher', 'incomplete', 'over_room', 'no_homeroom', 'no_class']; // server/routes/schoolSetup.js status 의 issues 키
@@ -77,4 +78,20 @@ test('학교 기본 특별실 절이 주소로 온 방 이름을 강조한다', 
   const none = await draw(null);
   assert.equal(tagWith(none, 'data-testid', 'room-focus'), null, '주소에 없으면 강조 없음');
   assert.ok(!textOf(none).includes(t('school.room_focus.badge')));
+});
+
+// T-1842 — 안 채운 반 항목이 서버에서 반 번호를 싣고, 그 번호로 그 반 주소가 나온다(서버 응답을 받는 꼴 · 지어낸 학교)
+test('안 채운 반 항목이 반 번호를 싣는다 → 그 반 주소', { skip: !HAS_DB && 'DATABASE_URL 없음' }, async (tt) => {
+  const { pool, orgId, call, P } = await setupSchoolEnv(tt, 'fx');
+  const one = async (sql, a) => Number((await pool.query(sql, a)).rows[0].id);
+  const term = await one(`INSERT INTO term (org_id, year, semester) VALUES ($1, 2027, 1) RETURNING id`, [orgId]);
+  const sub = await one(`INSERT INTO subject (org_id, name) VALUES ($1, '별보기') RETURNING id`, [orgId]);
+  const cls = await one(`INSERT INTO classroom (org_id, term_id, grade, class_no) VALUES ($1, $2, 1, 1) RETURNING id`, [orgId, term]);
+  const line = await one(`INSERT INTO teaching_load (org_id, term_id, classroom_id, subject_id, membership_id, weekly_hours) VALUES ($1, $2, $3, $4, NULL, 2) RETURNING id`, [orgId, term, cls, sub]);
+  const r = await call('GET', `${P}/school-setup/status`);
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  const item = r.json.checks.find((c) => c.key === 'incomplete').items[0];
+  assert.equal(item.id, line, '옛 칸(시수 줄 번호)은 그대로');
+  assert.equal(item.classroom_id, cls, '반 번호를 싣는다');
+  assert.equal(fixHref('incomplete', item), `#/school/loads/${cls}`, '그 반 주소');
 });
