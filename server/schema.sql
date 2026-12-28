@@ -191,6 +191,7 @@ CREATE TABLE IF NOT EXISTS substitute (
   taken_membership_id BIGINT REFERENCES membership(id), -- 맡은 사람은 한 칸 = 한 명
   taken_outside_name  TEXT,                             -- 명단 밖 이름
   grade_ab          TEXT CHECK (grade_ab IN ('A','B','C','D')),
+  entered_at        TIMESTAMPTZ,                        -- 「입력함」 표시(나이스에 넣은 때 · NULL = 아직 · 032)
   created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
   deleted_at        TIMESTAMPTZ
 );

@@ -22,6 +22,7 @@ export const PERMISSIONS = {
   'timetable.view': [ADMIN, STAFF, VIEW], // 보기·내려받기·인쇄
   'substitute.own': [ADMIN, STAFF], // 보결 올리기·맡기·내 것 취소
   'substitute.force': [ADMIN], // 강제 지정·해제·남의 것 취소
+  'substitute.record': [ADMIN], // 보결 「기록」 탭 보기·「입력함」 표시(T-1823)
   'booking.own': [ADMIN, STAFF], // 특별실 예약·내 것 취소
   'booking.manage': [ADMIN], // 고정 칸 잠금·남의 예약 취소
   'attendance.own': [ADMIN, STAFF], // 내 근태 입력

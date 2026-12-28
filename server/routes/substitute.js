@@ -13,6 +13,7 @@ import { fail, failInput } from '../fail.js';
 import { t } from '../../shared/text/index.js';
 import { SUBSTITUTE_STATUS, MEMBER_STATUS, ROLE, PIN_TARGET, PIN_KIND, NOTIFY_KIND } from '../../shared/codes.js';
 import { notify } from '../notify.js';
+import { recordRows, rangeOk } from '../export/subRecord.js';
 
 // 보결: 올리기 · 후보(A~D·제외 사유) · 맡기(먼저 누른 한 명) · 형평성 · 관리자 강제 지정·해제.
 // 후보 밖 사람이 맡아도 거부하지 않고 경고 목록으로 돌려준다(업무 규칙은 알림·경고).
@@ -156,6 +157,38 @@ export function substituteRouter(pool, opts = {}) {
     } catch (e) { next(e); }
   });
 
+  // 기록 — 기간으로 본 보결 표(관리자). 줄 만들기는 export/subRecord.js 한 곳 · 사유 글 없음 · LIMIT 없음
+  const flag = z.enum(['1', '0']).optional().transform((v) => v === '1');
+  r.get('/substitutes/record', requireOrgAction('substitute.record'), async (req, res, next) => {
+    try {
+      const q = z.object({ from: DATE, to: DATE, open: flag, cancelled: flag, hide_entered: flag, who: z.string().trim().max(40).optional() }).safeParse(req.query);
+      if (!q.success) return bad(res, q.error);
+      if (!rangeOk(q.data.from, q.data.to)) return fail(res, 400, 'operations.err.sub_rec_range');
+      const rows = await recordRows(pool, req.orgId, { from: q.data.from, to: q.data.to, open: q.data.open, cancelled: q.data.cancelled, hideEntered: q.data.hide_entered, who: q.data.who });
+      res.json({ from: q.data.from, to: q.data.to, count: rows.length, rows });
+    } catch (e) { next(e); }
+  });
+
+  // 입력함 표시 켜기·풀기 — 이미 그 상태면 아무것도 안 바꾸고 기록도 안 남긴다
+  r.post('/substitutes/:sid/entered', requireOrgAction('substitute.record'), async (req, res, next) => {
+    try {
+      const s = await getOne(req);
+      if (!s) return notFound(res); // 남의 기관 줄·없는 번호는 본문 검사보다 먼저 404
+      const p = z.object({ on: z.boolean() }).safeParse(req.body);
+      if (!p.success) return bad(res, p.error);
+      const up = await pool.query(
+        p.data.on
+          ? `UPDATE substitute SET entered_at = now() WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL AND entered_at IS NULL RETURNING entered_at`
+          : `UPDATE substitute SET entered_at = NULL WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL AND entered_at IS NOT NULL RETURNING entered_at`,
+        [s.id, req.orgId]);
+      // 동작 이름은 리터럴로 — 삼항이면 이름표 검사(audit-labels)가 못 긁는다
+      if (up.rowCount && p.data.on) await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'substitute.entered', table: 'substitute', rowId: s.id, after: { on_date: s.on_date } });
+      if (up.rowCount && !p.data.on) await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'substitute.entered_off', table: 'substitute', rowId: s.id, after: { on_date: s.on_date } });
+      const now = (await pool.query(`SELECT entered_at FROM substitute WHERE id = $1`, [s.id])).rows[0]?.entered_at ?? null;
+      res.json({ ok: true, entered: now != null, entered_at: now ? new Date(now).toISOString() : null });
+    } catch (e) { next(e); }
+  });
+
   // 형평성 — 「안 간 사람」부터. 한 번도 안 간 사람도 0 으로
   r.get('/substitutes/fairness', own, async (req, res, next) => {
     try {
@@ -266,7 +299,8 @@ export function substituteRouter(pool, opts = {}) {
         if (!c.tt) warnings.push({ code: 'no_timetable', detail: t('operations.sub_warn.no_timetable') });
       }
       const up = await pool.query(
-        `UPDATE substitute SET status = '${SUBSTITUTE_STATUS.TAKEN}', taken_membership_id = $3, taken_outside_name = $4, grade_ab = $5
+        `UPDATE substitute SET status = '${SUBSTITUTE_STATUS.TAKEN}', taken_membership_id = $3, taken_outside_name = $4, grade_ab = $5,
+           entered_at = CASE WHEN taken_membership_id IS NOT DISTINCT FROM $3::bigint AND taken_outside_name IS NOT DISTINCT FROM $4::text THEN entered_at ELSE NULL END
          WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL AND status = ANY($6)
          RETURNING id`,
         [s.id, req.orgId, membershipId ?? null, outsideName ?? null, grade, allowReassign ? [SUBSTITUTE_STATUS.OPEN, SUBSTITUTE_STATUS.TAKEN] : [SUBSTITUTE_STATUS.OPEN]]);
@@ -316,7 +350,7 @@ export function substituteRouter(pool, opts = {}) {
       const m = await me(req);
       if (!isAdmin(req) && !(m && s.taken_membership_id === m.id)) return notFound(res);
       const up = await pool.query(
-        `UPDATE substitute SET status = '${SUBSTITUTE_STATUS.OPEN}', taken_membership_id = NULL, taken_outside_name = NULL, grade_ab = NULL WHERE id = $1 AND org_id = $2 AND status = '${SUBSTITUTE_STATUS.TAKEN}' AND deleted_at IS NULL`, [s.id, req.orgId]);
+        `UPDATE substitute SET status = '${SUBSTITUTE_STATUS.OPEN}', taken_membership_id = NULL, taken_outside_name = NULL, grade_ab = NULL, entered_at = NULL WHERE id = $1 AND org_id = $2 AND status = '${SUBSTITUTE_STATUS.TAKEN}' AND deleted_at IS NULL`, [s.id, req.orgId]);
       if (!up.rowCount) return fail(res, 409, 'operations.err.sub_not_taken');
       await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'substitute.release', table: 'substitute', rowId: s.id });
       // 결강을 올린 분에게 알린다(본인이 푼 것이면 안 알림)
