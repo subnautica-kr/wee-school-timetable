@@ -67,7 +67,7 @@ test('탭 올리기는 미리 보기 전엔 저장하지 않는다(화면)', () 
 test('탭마다 SetupLink 자리를 탭 엑셀이 차지한다', () => {
   const p = src('web/src/school/SchoolPage.jsx');
   assert.doesNotMatch(p, /SetupLink/);
-  for (const k of ['school', 'rooms', 'loads', 'pins']) assert.match(p, new RegExp(`<TabExcel P=\\{P\\} step="${k}"`), k);
+  for (const k of ['school', 'rooms', 'pins']) assert.match(p, new RegExp(`<TabExcel P=\\{P\\} step="${k}"`), k);
 });
 
 test('시수표 가로표 미리 보기도 sheets[] 를 주고 저장하지 않는다', { skip: !HAS_DB && 'DATABASE_URL 없음' }, async (tt) => {
@@ -90,4 +90,10 @@ test('도움말 시트: 올리면 바로 저장 줄이 없고 넣는 순서가 �
   assert.ok(lines.length, '도움말 시트');
   assert.ok(!lines.some((l) => l.includes('올리면 바로 저장')));
   assert.ok(lines.some((l) => l.includes('넣는 순서')));
+});
+
+test('시수표 탭엔 TabExcel 이 없다 (받기·올리기는 LoadUpload 몫)', () => {
+  const p = src('web/src/school/SchoolPage.jsx');
+  assert.doesNotMatch(p, /<TabExcel[^>]*step="loads"/);
+  assert.match(p, /<LoadsLine P=\{P\} \/>/);
 });

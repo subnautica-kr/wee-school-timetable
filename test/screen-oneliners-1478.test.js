@@ -53,7 +53,7 @@ test('도움말 연결 키는 소개 글이 있는 키다', () => {
 test('T-1485 화면 위 안내는 한 줄: 넣기 링크는 한 줄 안 · 학교 자료 긴 문단 없음 · 올리기 설명은 접힘 안', () => {
   const p = src('web/src/school/SchoolPage.jsx');
   assert.doesNotMatch(p, /<\/?[A-Za-z]*Line [^>]*\/>\s*<TabExcel/, '링크가 한 줄 밖에 따로 서면 안 된다');
-  assert.equal((p.match(/link=\{admin \? <(TabExcel|>)/g) || []).length, 3, '학교 기본·시수표·고정 금지 모두 한 줄 안 탭 엑셀');
+  assert.equal((p.match(/link=\{admin \? <(TabExcel|>)/g) || []).length, 2, '학교 기본·고정 금지는 한 줄 안 탭 엑셀 (시수표는 LoadUpload 몫, T-1844)');
   assert.match(src('web/src/OneLine.jsx'), /wrap="wrap"/, '좁은 폭에서 줄바꿈');
   const s = src('web/src/school/SchoolSetup.jsx');
   assert.doesNotMatch(s, /school\.wizard\.lead/);

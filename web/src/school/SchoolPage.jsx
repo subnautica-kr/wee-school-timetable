@@ -698,7 +698,7 @@ export default function SchoolPage({ user, goTab, focus, setupGo }) {
       {admin && <Tabs.Panel value="setup" pt="md"><SchoolSetup P={P} goOld={goOld} go={go} onMakeGroup={makeGroup} /></Tabs.Panel>}
       {has('basic') && <Tabs.Panel value="basic" pt="md"><TabLine k="basic" testid="basic-one-line" link={admin ? <><TabExcel P={P} step="school" onDone={refreshStatus} /><TabExcel P={P} step="rooms" onDone={refreshStatus} /></> : null} /><Basics key={xl} P={P} admin={admin} seed={groupSeed} roomFocus={roomFocusOf(route)} /></Tabs.Panel>}
       {has('spec') && <Tabs.Panel value="spec" pt="md"><TabLine k="spec" testid="spec-one-line" /><Specialists P={P} admin={admin} /></Tabs.Panel>}
-      {has('loads') && <Tabs.Panel value="loads" pt="md"><LoadsLine P={P} link={admin ? <TabExcel P={P} step="loads" onDone={refreshStatus} /> : null} /><Loads key={xl} P={P} admin={admin} focus={focus} classId={route[0] === 'school' && route[1] === 'loads' ? route[2] : null} onAllClasses={() => setTab('loads')} /></Tabs.Panel>}
+      {has('loads') && <Tabs.Panel value="loads" pt="md"><LoadsLine P={P} /><Loads key={xl} P={P} admin={admin} focus={focus} classId={route[0] === 'school' && route[1] === 'loads' ? route[2] : null} onAllClasses={() => setTab('loads')} /></Tabs.Panel>}
       {has('pins') && <Tabs.Panel value="pins" pt="md">
         <TabLine k="pins" testid="pins-one-line" link={admin ? <TabExcel P={P} step="pins" onDone={refreshStatus} /> : null} />
         <Tabs value={pinKind} onChange={(k) => goRoute(['school', 'pins', k])} keepMounted={false}>
