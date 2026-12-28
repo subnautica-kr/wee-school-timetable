@@ -16,15 +16,14 @@ test('Roster.jsx: 일괄 상태 바꾸기는 숨은 줄을 빼고 되묻는다',
   assert.match(src, /roster\.bulk\.apply_ask/);
 });
 
-test('Roster.jsx: 열 맞추기·연결 해제 창은 창 안에 오류를 띄우고 단추가 돈다', () => {
+test('Roster.jsx: 연결 해제 창은 창 안에 오류를 띄우고 단추가 돈다', () => {
   const src = rd('admin/Roster.jsx');
-  assert.match(src, /\{impErr && <Alert/);
   assert.match(src, /\{unlinkErr && <Alert/);
-  assert.match(src, /loading=\{busy\} disabled=\{imp\.map\.name < 0\}/);
+  assert.doesNotMatch(src, /impErr|imp\.map/); // 열 맞추기 창은 걷음(T-1833)
 });
 
 test('FileButton 셋은 resetRef 로 고른 뒤 비운다', () => {
-  for (const f of ['admin/Roster.jsx', 'admin/RosterExcel.jsx', 'grid/GridExcel.jsx']) {
+  for (const f of ['admin/RosterExcel.jsx', 'grid/GridExcel.jsx']) {
     const src = rd(f);
     assert.match(src, /<FileButton resetRef=\{\w+\}/, f);
     assert.match(src, /\w+\.current\?\.\(\)/, f);

@@ -76,7 +76,7 @@ export default function RosterExcel({ base, onDone }) {
 
   return (
     <>
-      <Button variant="default" onClick={() => setOpen(true)} data-testid="roster-excel-open">{t('roster.excel_ui.button')}</Button>
+      <Button variant="default" onClick={() => setOpen(true)} data-testid="roster-excel-open">{t('roster.excel_ui.button_new')}</Button>
       <Modal opened={open} onClose={close} title={t('roster.excel_ui.title')} size="lg">
         <Stack>
           <Text size="sm">{t('roster.excel_ui.intro')}</Text>
