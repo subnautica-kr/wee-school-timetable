@@ -1,11 +1,24 @@
 // 특별실 주간 표 + 끌어 옮기기 미리보기 — 순수 함수. 막지 않고 보여 주기만 한다.
 import { findOverlaps } from './overlap.js';
+import { hasTeacher } from './cellTeachers.js';
 
 // 방 하나의 주간 표: Map "요일:교시" → 그 칸에 든 cells. 서로 다른 반이 둘 이상이면 겹침.
 export function roomWeek(cells, roomId) {
   const m = new Map();
   for (const c of cells) {
     if (String(c.special_room_id) !== String(roomId)) continue;
+    const k = `${c.weekday}:${c.period}`;
+    (m.get(k) ?? m.set(k, []).get(k)).push(c);
+  }
+  return m;
+}
+// 선생님 하나(첫째·둘째 교사 모두) 또는 특별실 하나의 한 주: Map "요일:교시" → 그 자리에 든 cells(반이 여럿이면 쌓인다).
+// view: 'teacher' | 'room' · 반별은 한 반의 칸이라 여기 없다.
+export function ownerWeek(cells, view, id) {
+  if (view === 'room') return roomWeek(cells, id);
+  const m = new Map();
+  for (const c of cells) {
+    if (!hasTeacher(c, id)) continue;
     const k = `${c.weekday}:${c.period}`;
     (m.get(k) ?? m.set(k, []).get(k)).push(c);
   }
