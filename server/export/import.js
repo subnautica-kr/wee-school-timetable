@@ -334,8 +334,8 @@ export async function makeWorkbook(specs, data, { ctx = {}, path = 'board', cust
   const wb = new ExcelJS.Workbook();
   const help = wb.addWorksheet(t('school.excel.help_sheet'));
   const setup = path === 'setup';
-  const rmLine = specs.some((s) => s.removable) ? [t(setup ? 'school.excel.help_remove_setup' : 'school.excel.help_remove_board')] : [];
-  [t('school.excel.help_common'), ...specs.flatMap((s) => custom[s.name]?.help ?? [`${s.sheet} — ${s.help}`]), [t(setup ? 'school.excel.help_setup' : 'school.excel.help_board'), ...rmLine].join(' ')]
+  const rmLine = specs.some((s) => s.removable) ? [t(setup ? 'school.excel.help_remove_apply' : 'school.excel.help_remove_board')] : [];
+  [t('school.excel.help_common'), ...specs.flatMap((s) => custom[s.name]?.help ?? [`${s.sheet} — ${s.help}`]), [t(setup ? 'school.excel.help_preview' : 'school.excel.help_board'), ...rmLine, ...(setup ? [t('school.excel.help_order')] : [])].join(' ')]
     .forEach((s, i) => { help.addRow([s]).font = { bold: i === 0 }; });
   help.getColumn(1).width = 120;
   let listWs = null;

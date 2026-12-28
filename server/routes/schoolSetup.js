@@ -188,7 +188,7 @@ export function schoolSetupRouter(pool) {
       await currentTerm(pool, req.orgId);
       const p = await planWideFile(pool, req.orgId, req.body);
       const fresh = await newNames(pool, req.orgId, p, req.session.userId);
-      res.json({ ...wideJson(p), ...(await wideStat(req.body, p)), names: fresh ? nameText(fresh.list) : {}, ask: fresh?.ask ?? [], similar: fresh?.similar ?? [] });
+      res.json({ ...wideJson(p), sheets: [{ sheet: p.sheet, name: loadsSpec.name, add: p.add.length, change: p.change.length, remove: p.remove.length, same: p.same.length, unread: new Set(p.errors.map((e) => e.line)).size, errors: p.errors, failed: [] }], empty: [], ...(await wideStat(req.body, p)), names: fresh ? nameText(fresh.list) : {}, ask: fresh?.ask ?? [], similar: fresh?.similar ?? [] });
     } catch (e) { excelErr(res, next, e); }
   };
   const wideApply = async (req, res, next) => {

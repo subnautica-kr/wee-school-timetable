@@ -20,7 +20,7 @@ import LoadUpload from './LoadUpload.jsx';
 import { findPerson, withCurrent, markedName, vacantText } from '../grid/vacant.js';
 import SpecialRooms, { warnTexts } from './SpecialRooms.jsx';
 import SchoolSetup from './SchoolSetup.jsx';
-import SetupLink from './SetupLink.jsx';
+import TabExcel from './TabExcel.jsx';
 import PinGrid from './PinGrid.jsx';
 import { useRoute } from '../tabRoute.js';
 import { roomFocusOf } from './fixHref.js';
@@ -670,7 +670,8 @@ export default function SchoolPage({ user, goTab, focus, setupGo }) {
   useEffect(() => { if (focus) setTab('loads', { replace: true }); }, [focus]); // 「빈 것 목록」으로 오라는 말이 오면 시수표 탭으로 // eslint-disable-line react-hooks/exhaustive-deps
   const [go, setGo] = useState(setupGo || null); // {k, n} — 옛 올리기 자리에서 단계 화면으로 가라는 말
   useEffect(() => { if (setupGo) { setGo(setupGo); setTab('setup', { replace: true }); } }, [setupGo]); // eslint-disable-line react-hooks/exhaustive-deps
-  const goSetup = admin ? (k) => { setGo({ k, n: Date.now() }); setTab('setup'); } : undefined;
+  const [xl, setXl] = useState(0); // 탭 엑셀 반영·되돌리기 뒤 그 탭 본문을 다시 세워 새 값을 읽는다
+  const refreshStatus = () => { schoolStatusStore.refresh(P); setXl((n) => n + 1); };
   const cur = tab && ((tab === 'setup' && admin) || has(tab)) ? tab : on[0]; // 비관리자가 #/school/setup 로 와도 첫 탭으로(T-1767 14번)
   // 7단계 화면의 「직접 고치는 화면」 링크 — 학교 자료 안 탭은 여기서 옮기고, 바깥 탭(명단·자동 생성)은 윗줄 탭을 바꾸는 goTab 으로 옮긴다
   // 특별실 단계는 방 등록 칸(학교 기본 탭 안 SpecialRooms)으로 — 윗줄 「rooms」 는 예약 메뉴라 그리로 보내면 안 된다
@@ -695,14 +696,14 @@ export default function SchoolPage({ user, goTab, focus, setupGo }) {
         {has('rules') && <Tabs.Tab value="rules">{t('school.tabs.rules')}</Tabs.Tab>}
       </Tabs.List>
       {admin && <Tabs.Panel value="setup" pt="md"><SchoolSetup P={P} goOld={goOld} go={go} onMakeGroup={makeGroup} /></Tabs.Panel>}
-      {has('basic') && <Tabs.Panel value="basic" pt="md"><TabLine k="basic" testid="basic-one-line" /><Basics P={P} admin={admin} seed={groupSeed} roomFocus={roomFocusOf(route)} /></Tabs.Panel>}
+      {has('basic') && <Tabs.Panel value="basic" pt="md"><TabLine k="basic" testid="basic-one-line" link={admin ? <><TabExcel P={P} step="school" onDone={refreshStatus} /><TabExcel P={P} step="rooms" onDone={refreshStatus} /></> : null} /><Basics key={xl} P={P} admin={admin} seed={groupSeed} roomFocus={roomFocusOf(route)} /></Tabs.Panel>}
       {has('spec') && <Tabs.Panel value="spec" pt="md"><TabLine k="spec" testid="spec-one-line" /><Specialists P={P} admin={admin} /></Tabs.Panel>}
-      {has('loads') && <Tabs.Panel value="loads" pt="md"><LoadsLine P={P} link={<SetupLink step="loads" onGo={goSetup} />} /><Loads P={P} admin={admin} focus={focus} classId={route[0] === 'school' && route[1] === 'loads' ? route[2] : null} onAllClasses={() => setTab('loads')} /></Tabs.Panel>}
+      {has('loads') && <Tabs.Panel value="loads" pt="md"><LoadsLine P={P} link={admin ? <TabExcel P={P} step="loads" onDone={refreshStatus} /> : null} /><Loads key={xl} P={P} admin={admin} focus={focus} classId={route[0] === 'school' && route[1] === 'loads' ? route[2] : null} onAllClasses={() => setTab('loads')} /></Tabs.Panel>}
       {has('pins') && <Tabs.Panel value="pins" pt="md">
-        <TabLine k="pins" testid="pins-one-line" link={<SetupLink step="pins" onGo={goSetup} />} />
+        <TabLine k="pins" testid="pins-one-line" link={admin ? <TabExcel P={P} step="pins" onDone={refreshStatus} /> : null} />
         <Tabs value={pinKind} onChange={(k) => goRoute(['school', 'pins', k])} keepMounted={false}>
           <Tabs.List>{[PIN.TEACHER, PIN.CLASS, PIN.ROOM].map((k) => <Tabs.Tab key={k} value={k}>{valueName('pin.target_kind', k)}</Tabs.Tab>)}</Tabs.List>
-          {[PIN.TEACHER, PIN.CLASS, PIN.ROOM].map((k) => <Tabs.Panel key={k} value={k} pt="md"><Pins P={P} admin={admin} kind={k} /></Tabs.Panel>)}
+          {[PIN.TEACHER, PIN.CLASS, PIN.ROOM].map((k) => <Tabs.Panel key={k} value={k} pt="md"><Pins key={xl} P={P} admin={admin} kind={k} /></Tabs.Panel>)}
         </Tabs>
       </Tabs.Panel>}
       {has('rules') && <Tabs.Panel value="rules" pt="md"><TabLine k="rules" testid="rules-one-line" /><Rules P={P} admin={admin} /></Tabs.Panel>}
