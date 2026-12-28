@@ -1,0 +1,177 @@
+{
+  "version": "0.3.21",
+  "base": "b93b418",
+  "opts": {
+    "k": 8,
+    "perMs": 600000
+  },
+  "seeds": [
+    1,
+    7,
+    42,
+    1234,
+    98765
+  ],
+  "schools": {
+    "empty": {
+      "1": {
+        "hash": "abab9d170ee3ff4ccd2c10568e2794446d5b4dfeb5138c92defbc1f57301863b",
+        "cells": 180,
+        "hard": 0,
+        "rr": 0
+      },
+      "7": {
+        "hash": "9208f828dd0344d9c7c6890de33e7fae74666d7d840a4d9fc79179bbfe4045e1",
+        "cells": 180,
+        "hard": 0,
+        "rr": 0
+      },
+      "42": {
+        "hash": "c24e2208d90b388b7cba6f2c8400f3ef7d14b20ffdf4b2f1947d6d15c5a90c14",
+        "cells": 180,
+        "hard": 0,
+        "rr": 0
+      },
+      "1234": {
+        "hash": "659368ede63a53ddcb8de31a8983a484006ed750e6ca13da41eb83c328742e77",
+        "cells": 180,
+        "hard": 0,
+        "rr": 0
+      },
+      "98765": {
+        "hash": "8d440b33561efc3c41b73d82895628cee890a5954d401eb0dc7d607608c8aff7",
+        "cells": 180,
+        "hard": 0,
+        "rr": 0
+      }
+    },
+    "defaults": {
+      "1": {
+        "hash": "abab9d170ee3ff4ccd2c10568e2794446d5b4dfeb5138c92defbc1f57301863b",
+        "cells": 180,
+        "hard": 0,
+        "rr": 0
+      },
+      "7": {
+        "hash": "9208f828dd0344d9c7c6890de33e7fae74666d7d840a4d9fc79179bbfe4045e1",
+        "cells": 180,
+        "hard": 0,
+        "rr": 0
+      },
+      "42": {
+        "hash": "c24e2208d90b388b7cba6f2c8400f3ef7d14b20ffdf4b2f1947d6d15c5a90c14",
+        "cells": 180,
+        "hard": 0,
+        "rr": 0
+      },
+      "1234": {
+        "hash": "659368ede63a53ddcb8de31a8983a484006ed750e6ca13da41eb83c328742e77",
+        "cells": 180,
+        "hard": 0,
+        "rr": 0
+      },
+      "98765": {
+        "hash": "8d440b33561efc3c41b73d82895628cee890a5954d401eb0dc7d607608c8aff7",
+        "cells": 180,
+        "hard": 0,
+        "rr": 0
+      }
+    },
+    "pairsStrong": {
+      "1": {
+        "hash": "9fe410cc88f97cbc2b6790a1e4720357560b9d64cb1043f0e5b7ab5033e1c048",
+        "cells": 180,
+        "hard": 0,
+        "rr": 0
+      },
+      "7": {
+        "hash": "7e0b6ce1e4fc644d8e5084e8d154fb51be9aa6908a5f77b50039263bd9fe4771",
+        "cells": 180,
+        "hard": 0,
+        "rr": 0
+      },
+      "42": {
+        "hash": "2d350e93da793b1656dd03b8a9cb2b3a545af6001eb50c4b6348de212fffb286",
+        "cells": 180,
+        "hard": 0,
+        "rr": 0
+      },
+      "1234": {
+        "hash": "51f29ba807c3cf256a6b99f02c7c1838b6c5f5945b5e66b842889f1f472424b7",
+        "cells": 180,
+        "hard": 0,
+        "rr": 0
+      },
+      "98765": {
+        "hash": "30f01e9213e068a5793e6815beda7fdd86227aadc9d762943062f9f576223835",
+        "cells": 180,
+        "hard": 0,
+        "rr": 0
+      }
+    },
+    "packRound": {
+      "1": {
+        "hash": "f956dcaeff8e9f5db1a9b7090071805fdbc552cb3ca5d743e836de7f1f70e63f",
+        "cells": 180,
+        "hard": 0,
+        "rr": 0
+      },
+      "7": {
+        "hash": "a876fa5015e9e3a67a16118b26f326fa8e90682dae8414ab7fadaa5969b4ee10",
+        "cells": 180,
+        "hard": 0,
+        "rr": 0
+      },
+      "42": {
+        "hash": "1a97f41f17b7c1bd7cc2d73ba71e6e9f7b6799508db973de56d0a3234e59c775",
+        "cells": 180,
+        "hard": 0,
+        "rr": 0
+      },
+      "1234": {
+        "hash": "025cdc27f4bc69ca271d6a62a2e3ff930bbf1b604e6b897849ef486263cc5912",
+        "cells": 180,
+        "hard": 0,
+        "rr": 0
+      },
+      "98765": {
+        "hash": "1ddac1eedd76c44ad37608da38dc5135f8c5743e8a46b5e1417fc20a6bb542cc",
+        "cells": 180,
+        "hard": 0,
+        "rr": 0
+      }
+    },
+    "optionsOn": {
+      "1": {
+        "hash": "dd4606990e05f5f1b31d05d5a0432364db8e258c572873446f7a8705692af606",
+        "cells": 180,
+        "hard": 0,
+        "rr": 0
+      },
+      "7": {
+        "hash": "be4e84e298ba1bdfb25cda67899134de4414149a555a72aa1c4297921079baf8",
+        "cells": 180,
+        "hard": 0,
+        "rr": 0
+      },
+      "42": {
+        "hash": "9fec3aadb1ccd6588cf0b9bf5fe204e4d7eeed6fdee1ef46f1a0f4c0887dd277",
+        "cells": 180,
+        "hard": 0,
+        "rr": 0
+      },
+      "1234": {
+        "hash": "7d953ffa3faf83da78eb384b2e4feaff2c6853f6d552d2199a44e05fc2e43d96",
+        "cells": 180,
+        "hard": 0,
+        "rr": 0
+      },
+      "98765": {
+        "hash": "87abcc868d25d8e329c765efbbe29ba9183b0432a25cc4bc84e695723fc49acc",
+        "cells": 180,
+        "hard": 0,
+        "rr": 0
+      }
+    }
+  }
+}
