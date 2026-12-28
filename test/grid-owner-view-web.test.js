@@ -77,11 +77,15 @@ test('4 아래 「특별실 주간 보기」 고르개는 없다 — 특별실�
   assert.doesNotMatch(g, /roomWeek|roomView|data-testid="room-week"/);
 });
 
-test('선생님별·특별실별 표는 읽기 전용 · 반별 표와 같은 칸 이름표', () => {
+test('선생님별·특별실별 표는 반별 표와 같은 칸 이름표 · 특별실별은 읽기 전용(끌기는 선생님별 관리자만 — T-1852)', () => {
   const o = src('grid/OwnerWeek.jsx');
   assert.match(o, /className="tt-grid"/);
   assert.match(o, /data-w=\{s\.weekday\} data-p=\{row\.period\}/);
-  assert.doesNotMatch(o, /onPointerDown|data-drag|onClick|api\(/, '끌기·고치기는 이 판에 없다');
+  assert.doesNotMatch(o, /api\(/, '표 부품은 직접 보내지 않는다(Grid 의 write 한 길)');
+  assert.match(o, /\.\.\.\(edit \? \{\s*'data-drag': 1,/, '끌기·누르기는 edit 를 받았을 때만');
+  const g = src('grid/Grid.jsx');
+  assert.match(g, /const ownerEdit = curView === 'teacher' && admin \?/, '특별실별·학교 쪽(관리자 아님)엔 edit 가 없다');
+  assert.match(g, /edit=\{ownerEdit\}/);
 });
 
 test('자동 생성 결과 보기의 대상 목록도 같은 ownersOf', () => {

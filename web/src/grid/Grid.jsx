@@ -14,7 +14,7 @@ import { ClearTermButton } from '../settings/DangerZone.jsx';
 import { emptyCount, confirmText } from '../../../shared/ttConfirm.js';
 import { CLASS_NO_CEIL, GRADE_CEIL, outsideCells, periodsMax, periodsOn } from '../../../shared/periods.js';
 import { movePreview } from '../../../shared/ttDrag.js';
-import { spotOf, spotKey, dropTarget, dropRequest } from './dragState.js';
+import { spotOf, spotKey, dropTarget, dropRequest, dropPlan } from './dragState.js';
 import { placeView, anyRoom } from '../../../shared/sheetCalc.js';
 import UnplacedList from './UnplacedList.jsx';
 import { findById, nthClash, clashSpots, pickOrFirst, sameId, loadPick, savePick } from './pick.js';
@@ -42,6 +42,10 @@ const vModal = (c, day, p) => ({ 학년: c.grade, 반: c.class_no, 요일: day, 
 const vSimilar = (s) => ({ 이름: s }); // 문구-예외: 문구 변수 이름
 const vNote = (s) => ({ 알림: s }); // 문구-예외: 문구 변수 이름
 const vOwner = (name, o) => ({ 이름: name, 대상: o.name }); // 문구-예외: 문구 변수 이름
+const vLesson = (k, s, w) => ({ 반: k, 교과: s, 선생님: w }); // 문구-예외: 문구 변수 이름
+const vLess = (s) => ({ 수업: s }); // 문구-예외: 문구 변수 이름
+const vPair = (a, b) => ({ 가: a, 나: b }); // 문구-예외: 문구 변수 이름
+const vRoomOf = (k) => ({ 반: k }); // 문구-예외: 문구 변수 이름
 // 폰은 오늘 요일부터. 기관 요일 수보다 큰 날(주말인데 토요일이 없는 학교)은 월
 const todayDay = (n) => { const w = new Date().getDay(); const k = w === 0 ? 7 : w; return k <= n ? k : 1; };
 
@@ -323,13 +327,40 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
   const owners = curView === 'class' ? [] : ownersOf(curView, d);
   const owner = curView === 'class' ? null : pickOwner(owners, ownerPick[curView]);
   const pickClass = (id) => { setView('class'); setClassId(id); };
-  const pv = drag && over ? movePreview(d.cells, drag, dropTarget(drag, over), { periods: d.periods, gradeOf, roomCap: Object.fromEntries(d.rooms.filter((r) => r.capacity != null).map((r) => [r.id, r.capacity])) }) : null;
+  // 끌기 판정 재료 — 선생님별 보기면 그 선생님(owner)을 실어 놓을 자리 판정(색 다섯·숨은 수업·두 수업 서로 바꾸기)을 더 받는다(T-1852)
+  const dragCtx = { periods: d.periods, gradeOf, roomCap: Object.fromEntries(d.rooms.filter((r) => r.capacity != null).map((r) => [r.id, r.capacity])), ...(curView === 'teacher' && owner ? { owner: { view: 'teacher', id: owner.id } } : {}) };
+  const pv = drag && over ? movePreview(d.cells, drag, dropTarget(drag, over), dragCtx) : null;
+  const classLabel = (cid) => { const k = findById(d.classrooms, cid); return k ? `${k.grade}-${k.class_no}` : t('grid.cell.other_class'); };
+  const lessonText = (c) => { // 「3-1 국어(가선생)」 — 선생님별 표에 안 보이는 수업도 이름으로 알린다
+    if (!c) return '';
+    const who = teacherNames(c, d.teachers, d.inactive_teachers, t('grid.vacant.mark')).join(' · ');
+    return t(who ? 'grid.owner_drag.lesson' : 'grid.owner_drag.lesson_bare', vLesson(classLabel(c.classroom_id), subjName(c.subject_id) || '·', who));
+  };
+  const dragTip = (x) => (x.tone === 'clash' ? t('grid.cell.drag_overlap', vOver(x.overlaps.join(' · ')))
+    : x.tone === 'noclass' ? t('grid.owner_drag.noclass', vRoomOf(classLabel(x.pairs[0].to.classroom_id)))
+      : x.other ? t('grid.owner_drag.swap_other', vLess(lessonText(x.other)))
+        : x.hidden ? t('grid.owner_drag.swap_hidden', vLess(lessonText(x.hidden)))
+          : t('grid.owner_drag.move_ok'));
+  const dropAsk = (asks, x) => [
+    ...(asks.includes('other') ? [t('grid.owner_drag.ask_other', vPair(lessonText(cellMap.get(spotKey(x.pairs[0].from))), lessonText(x.other)))] : []),
+    ...(asks.includes('hidden') ? [t('grid.owner_drag.ask_hidden', vLess(lessonText(x.hidden)))] : []),
+    ...(asks.includes('displaced') ? [t('grid.owner_drag.ask_displaced', vLess(lessonText(x.displaced)))] : []),
+    t('grid.owner_drag.ask_tail'),
+  ].join('\n');
   const drop = async (w, p) => {
     const from = drag; setDrag(null); setOver(null);
     const req = admin ? dropRequest(from, { weekday: w, period: p }) : null; // 같은 자리면 null · 반은 끈 칸의 반
     if (!req || !cellMap.get(spotKey(from))) return;
-    await swapCells(req); // 놓을 자리에 칸이 있으면 맞바꿈, 없으면 옛 칸이 빈다 — 저장·되돌리기 한 번
+    const fpv = movePreview(d.cells, from, dropTarget(from, { weekday: w, period: p }), dragCtx);
+    const plan = dropPlan(req, fpv); // 반별은 옛 한 쌍 그대로 · 선생님별은 두 쌍({pairs})·묻기가 붙을 수 있다
+    if (plan.asks.length && !(await ask(dropAsk(plan.asks, fpv), { yes: t('grid.owner_drag.ask_yes') }))) return; // 그만두면 아무것도 안 바뀐다
+    await swapCells(plan.req); // 놓을 자리에 칸이 있으면 맞바꿈, 없으면 옛 칸이 빈다 — 저장·되돌리기 한 번(두 쌍도 한 줄)
   };
+  const ownerEdit = curView === 'teacher' && admin ? { // 선생님별 끌기·누르기(특별실별은 읽기 전용 — 판정 16)
+    drag, over, moved, open, tip: dragTip,
+    start: (at) => { if (cellMap.get(spotKey(at))) setDrag(at); },
+    preview: (w, p) => movePreview(d.cells, drag, dropTarget(drag, { weekday: w, period: p }), dragCtx),
+  } : undefined;
 
   // 끌어 옮기기는 포인터 이벤트(마우스·터치 공통). 손가락은 처음 눌린 칸에 묶이니 좌표로 칸을 찾는다.
   const cellAt = (e) => { const el = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-w]'); return el ? { weekday: Number(el.dataset.w), period: Number(el.dataset.p) } : null; };
@@ -388,7 +419,7 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
       </Group>
       <div className="grid-scroll" onPointerMove={pMove} onPointerUp={pUp} onPointerCancel={() => { setDrag(null); setOver(null); }} onTouchStart={(e) => setTx(e.target.closest?.('[data-drag]') ? null : e.touches[0].clientX)} onTouchEnd={(e) => { if (tx != null && Math.abs(e.changedTouches[0].clientX - tx) > 60) go(e.changedTouches[0].clientX < tx ? 1 : -1); setTx(null); }}>
         {curView !== 'class' ? (owner
-          ? <><Text size="xs" c="dimmed" className="no-print" mb={4}>{t('grid.owner_view.read_only')}</Text><OwnerWeek d={d} view={curView} owner={owner} days={DAYS} day={day} /></>
+          ? <><Text size="xs" c="dimmed" className="no-print" mb={4}>{t(ownerEdit ? 'grid.owner_drag.hint' : 'grid.owner_view.read_only')}</Text><OwnerWeek d={d} view={curView} owner={owner} days={DAYS} day={day} edit={ownerEdit} /></>
           : <Text size="sm" c="dimmed" data-testid="owner-empty">{t(`grid.owner_view.empty_${curView}`)}</Text>) : (
         <Table withTableBorder withColumnBorders className="tt-grid">
           <Table.Thead>
