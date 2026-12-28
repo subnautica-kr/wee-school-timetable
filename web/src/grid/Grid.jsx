@@ -14,7 +14,7 @@ import { ClearTermButton } from '../settings/DangerZone.jsx';
 import { emptyCount, confirmText } from '../../../shared/ttConfirm.js';
 import { CLASS_NO_CEIL, GRADE_CEIL, outsideCells, periodsMax, periodsOn } from '../../../shared/periods.js';
 import { movePreview } from '../../../shared/ttDrag.js';
-import { spotOf, spotKey, dropTarget, dropRequest, dropPlan, toneStyle } from './dragState.js';
+import { spotOf, spotKey, dropTarget, dropRequest, dropPlan, toneStyle, PREVIEW_HOST, PREVIEW_STYLE } from './dragState.js';
 import { placeView, anyRoom } from '../../../shared/sheetCalc.js';
 import UnplacedList from './UnplacedList.jsx';
 import { findById, nthClash, clashSpots, pickOrFirst, sameId, loadPick, savePick } from './pick.js';
@@ -440,7 +440,7 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
                   const cpv = drag ? movePreview(d.cells, drag, dropTarget(drag, { weekday: w, period: p }), dragCtx) : null; // 전 칸 미리 색칠(T-1855 · 선생님별과 같은 판정·색)
                   const bad = here && pv.overlaps.length > 0;
                   return (
-                    <Table.Td key={w} data-tone={cpv ? cpv.tone : undefined} className={`${w === day ? 'day-on' : 'day-off'} ${v ? `cell-${v.color}` : ''}`} style={{ cursor: admin ? 'pointer' : 'default', ...(spot && spot.weekday === w && spot.period === p ? { outline: '3px solid var(--mantine-color-red-6)', outlineOffset: -3 } : {}),...(admin && c ? { touchAction: drag ? 'none' : 'pan-y', userSelect: 'none' } : {}), background: here ? (bad ? 'var(--mantine-color-red-2)' : 'var(--mantine-color-green-1)') : v ? (v.color === 'red' ? 'var(--mantine-color-red-1)' : 'var(--mantine-color-yellow-1)') : undefined, ...(toneStyle(cpv) || {}) }} onClick={() => { if (moved.current) { moved.current = false; return; } open(spotOf(cls.id, w, p)); }}
+                    <Table.Td key={w} data-tone={cpv ? cpv.tone : undefined} className={`${w === day ? 'day-on' : 'day-off'} ${v ? `cell-${v.color}` : ''}`} style={{ cursor: admin ? 'pointer' : 'default', ...(spot && spot.weekday === w && spot.period === p ? { outline: '3px solid var(--mantine-color-red-6)', outlineOffset: -3 } : {}),...(admin && c ? { touchAction: drag ? 'none' : 'pan-y', userSelect: 'none' } : {}), background: here ? (bad ? 'var(--mantine-color-red-2)' : 'var(--mantine-color-green-1)') : v ? (v.color === 'red' ? 'var(--mantine-color-red-1)' : 'var(--mantine-color-yellow-1)') : undefined, ...(toneStyle(cpv) || {}), ...(here ? PREVIEW_HOST : {}) }} onClick={() => { if (moved.current) { moved.current = false; return; } open(spotOf(cls.id, w, p)); }}
                       data-w={w} data-p={p} {...(admin && c ? { 'data-drag': 1 } : {})}
                       onPointerDown={(e) => { moved.current = false; if (admin && c && e.button === 0) { setDrag(spotOf(cls.id, w, p)); } }}>
                       {c ? (
@@ -452,7 +452,7 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
                           {offDay(w, p) && <Text size="xs" c="orange" fw={700}>{t('grid.cell.off_period')}</Text>}
                         </>
                       ) : <Text size="xs" c="dimmed">{offDay(w, p) ? t('grid.cell.off_day') : ' '}</Text>}
-                      {here && <Text size="xs" fw={700} c={bad ? 'red' : 'green'} data-testid="drag-preview" lineClamp={2} style={{ width: 0, minWidth: '100%' }}>{bad ? t('grid.cell.drag_overlap', vOver(pv.overlaps.join(' · '))) : t('grid.cell.drag_ok')}{pv.vacates ? t('grid.cell.drag_vacate') : t('grid.cell.drag_swap')}</Text>}
+                      {here && <Text size="xs" fw={700} c={bad ? 'red' : 'green'} data-testid="drag-preview" lineClamp={2} style={PREVIEW_STYLE}>{bad ? t('grid.cell.drag_overlap', vOver(pv.overlaps.join(' · '))) : t('grid.cell.drag_ok')}{pv.vacates ? t('grid.cell.drag_vacate') : t('grid.cell.drag_swap')}</Text>}
                     </Table.Td>
                   );
                 })}
