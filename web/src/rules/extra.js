@@ -2,12 +2,13 @@
 // 저장은 기관 설정 통째 교체라 가중(bands…)과 같은 PUT 에 같이 실어야 안 지워진다.
 import { t, liveText } from '../../../shared/text/index.js';
 import { PERIOD_CEIL } from '../../../shared/periods.js';
+import { PARAM_DEFAULT as D } from './paramDefault.js';
 
 export const PARAM_SPEC = liveText(() => ({
-  maxConsec: { label: t('rules.param.max_consec_label'), def: 6, min: 1, max: PERIOD_CEIL, hint: t('rules.param.max_consec_hint') },
-  dailySubjectCap: { label: t('rules.param.daily_subject_cap_label'), def: 6, min: 1, max: PERIOD_CEIL, hint: t('rules.param.daily_subject_cap_hint') },
-  amTolerance: { label: t('rules.param.am_tolerance_label'), def: 3, min: 0, max: 40, hint: t('rules.param.am_tolerance_hint') },
-  maxPerDay: { label: t('rules.param.max_per_day_label'), def: 6, min: 1, max: PERIOD_CEIL, hint: t('rules.param.max_per_day_hint') },
+  maxConsec: { label: t('rules.param.max_consec_label'), def: D.maxConsec, min: 1, max: PERIOD_CEIL, hint: t('rules.param.max_consec_hint') },
+  dailySubjectCap: { label: t('rules.param.daily_subject_cap_label'), def: D.dailySubjectCap, min: 1, max: PERIOD_CEIL, hint: t('rules.param.daily_subject_cap_hint') },
+  amTolerance: { label: t('rules.param.am_tolerance_label'), def: D.amTolerance, min: 0, max: 40, hint: t('rules.param.am_tolerance_hint') },
+  maxPerDay: { label: t('rules.param.max_per_day_label'), def: D.maxPerDay, min: 1, max: PERIOD_CEIL, hint: t('rules.param.max_per_day_hint') },
 }));
 export const OPTION_SPEC = liveText(() => ({
   roomClassSplit: { label: t('rules.option.room_class_split_label'), hint: t('rules.option.room_class_split_hint') },
