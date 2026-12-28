@@ -18,8 +18,9 @@ const CASES = [
   // 명단 — method 를 적으면 GET 말고 그 방식으로 두드린다
   { path: '/api/orgs/{orgB}/roster', note: '남의 기관 명단' },
   { method: 'POST', path: '/api/orgs/{orgB}/roster', body: { name: 'x', loginId: 'x-roster', role: '교직원' }, note: '남의 기관에 사람 만들기' },
-  { method: 'POST', path: '/api/orgs/{orgB}/roster/import', body: { rows: [{ name: 'x' }] }, note: '남의 기관에 명단 올리기' },
-  { method: 'GET', path: '/api/orgs/{orgB}/roster/template', note: '남의 기관 양식' },
+  { method: 'POST', path: '/api/orgs/{orgB}/roster/excel/apply', body: {}, note: '남의 기관에 명단 엑셀 올리기' },
+  { method: 'POST', path: '/api/orgs/{orgB}/roster/excel/preview', body: {}, note: '남의 기관 명단 엑셀 미리 보기' },
+  { method: 'GET', path: '/api/orgs/{orgB}/roster/excel', note: '남의 기관 명단 엑셀 내려받기' },
   { method: 'PATCH', path: '/api/orgs/{orgA}/roster/{memB}', body: { role: '보기만' }, note: '내 기관 URL + 남의 기관 명단 줄 고치기' },
   { method: 'POST', path: '/api/orgs/{orgA}/roster/{memB}/reset-password', note: '내 기관 URL + 남의 줄 비밀번호 초기화' },
   { method: 'POST', path: '/api/orgs/{orgA}/roster/{memB}/link', note: '내 기관 URL + 남의 줄 계정 연결' },

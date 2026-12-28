@@ -20,8 +20,9 @@ test('권한 상승', { skip: !HAS_DB && 'DB 없음' }, async (t) => {
     ['DELETE', `${oA}/roster/${u.staffA.mid}/link`],
     ['POST', `${oA}/roster/${u.staffA.mid}/invite`],
     ['GET', `${oA}/roster/unlinked`],
-    ['GET', `${oA}/roster/template`],
-    ['POST', `${oA}/roster/import`, { rows: [{ name: 'x', loginId: `${f.tag}-imp`, role: '기관관리자' }] }],
+    ['GET', `${oA}/roster/excel`],
+    ['POST', `${oA}/roster/excel/preview`, {}],
+    ['POST', `${oA}/roster/excel/apply`, {}],
     ['PUT', `${oA}/school/periods`, {}],
     ['POST', `${oA}/classrooms`, { grade: 2, class_no: 1 }],
     ['POST', `${oA}/subjects`, { name: 'x' }],
@@ -88,8 +89,7 @@ test('권한 상승', { skip: !HAS_DB && 'DB 없음' }, async (t) => {
     const c = await f.as('adminA');
     assert.equal((await c.call('PATCH', `${oA}/roster/${u.staffA.mid}`, { role: '시스템관리자' })).status, 400);
     assert.equal((await c.call('POST', `${oA}/roster`, { name: 'x', loginId: `${f.tag}-sys2`, role: '시스템관리자' })).status, 400);
-    const imp = await c.call('POST', `${oA}/roster/import`, { rows: [{ name: 'x', loginId: `${f.tag}-sys3`, role: '시스템관리자' }] });
-    assert.equal(imp.json.made, 0);
+    // 옛 한꺼번에 올리기 길은 걷혔다(T-1860) · 명단 엑셀 길은 권한 열을 읽고 버린다(rosterSpec.ignoreHeads)
     assert.equal((await c.call('GET', '/api/admin/orgs')).status, 404);
   });
 

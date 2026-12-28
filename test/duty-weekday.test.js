@@ -39,7 +39,7 @@ test('요일 범위 · 섞인 칸 묶음', () => {
   }
 });
 
-test('경로: 마이그레이션 · 명단 올리기 목록 밖 글 재확인', { skip: !HAS_DB && 'DB 없음 — 건너뜀' }, async (t) => {
+test('경로: 마이그레이션 · 사람 더하기 목록 밖 글은 받고 경고', { skip: !HAS_DB && 'DB 없음 — 건너뜀' }, async (t) => {
   const { createPool } = await import('../server/db.js');
   const { migrate } = await import('../server/migrate.js');
   const { createApp } = await import('../server/app.js');
@@ -77,18 +77,14 @@ test('경로: 마이그레이션 · 명단 올리기 목록 밖 글 재확인', 
     await pool.query(`UPDATE membership SET duty = '전담' WHERE duty = '전담·비교과'`); // 마이그레이션 82 와 같은 문장
     assert.equal((await pool.query(`SELECT duty FROM membership WHERE id = $1`, [m])).rows[0].duty, '전담');
   });
-  await t.test('명단 올리기: 목록 밖 → 409 되묻기(만들지 않음) → confirm 으로 저장 + 줄 경고', async () => {
-    const rows = [{ name: '가', loginId: `${tag}-a`, duty: '전담·비교과' }, { name: '나', loginId: `${tag}-b`, duty: '행정오타' }];
-    const a = await call('POST', `${P}/roster/import`, { rows });
-    assert.equal(a.status, 409);
-    assert.equal(a.json.needConfirm, true);
-    assert.deepEqual(a.json.odd.map((x) => x.line), [2]);
-    assert.equal((await pool.query(`SELECT count(*)::int AS n FROM app_user WHERE login_id IN ($1,$2)`, [`${tag}-a`, `${tag}-b`])).rows[0].n, 0);
-    const b = await call('POST', `${P}/roster/import`, { rows, confirm: true });
-    assert.equal(b.status, 200);
-    assert.equal(b.json.made, 2);
-    assert.equal(b.json.results[0].warnings, undefined);
-    assert.equal(b.json.results[1].warnings[0].key, 'duty');
-    assert.equal((await pool.query(`SELECT m.duty FROM membership m JOIN app_user u ON u.id = m.user_id WHERE u.login_id = $1`, [`${tag}-a`])).rows[0].duty, '전담');
+  // 옛 한꺼번에 올리기 길의 「409 되묻기 → confirm」 은 그 길과 같이 걷혔다(T-1860). 화면 길(POST /roster)은 목록 밖 담당을 거부하지 않고 저장 + 경고로 알린다.
+  await t.test('사람 더하기: 목록 밖 담당 → 저장 + 경고 · 목록 안 담당은 경고 없음', async () => {
+    const a = await call('POST', `${P}/roster`, { name: '가', loginId: `${tag}-a`, duty: '전담' });
+    assert.equal(a.status, 201);
+    assert.equal(a.json.warnings, undefined);
+    const b = await call('POST', `${P}/roster`, { name: '나', loginId: `${tag}-b`, duty: '행정오타' });
+    assert.equal(b.status, 201);
+    assert.equal(b.json.warnings[0].key, 'duty');
+    assert.equal((await pool.query(`SELECT m.duty FROM membership m JOIN app_user u ON u.id = m.user_id WHERE u.login_id = $1`, [`${tag}-b`])).rows[0].duty, '행정오타');
   });
 });

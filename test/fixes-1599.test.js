@@ -21,8 +21,9 @@ test('대타 후보 — 이번 학기 횟수 적은 순, 동점은 이름 순', 
 test('명단 머리글 — 내보내기는 「권한」, 옛 「역할」 파일도 읽는다', () => {
   assert.equal(t('roster.legacy_sheet.h_role'), '권한');
   assert.equal(t('roster.legacy_sheet.read_role_old'), '역할');
-  const src = fs.readFileSync(new URL('../server/routes/roster.js', import.meta.url), 'utf8');
-  assert.match(src, /role: guess\(\[t\('roster\.legacy_sheet\.h_role'\), t\('roster\.legacy_sheet\.read_role_old'\)\]\)/);
+  // 옛 올리기 길(roster.js guess)은 T-1860 에 걷혔다 — 명단 엑셀 길이 두 머리를 알아보고(읽고 버림) 맞추기를 묻지 않는다
+  const src = fs.readFileSync(new URL('../server/export/import.js', import.meta.url), 'utf8');
+  assert.match(src, /ignoreHeads: \['roster\.legacy_sheet\.h_role', 'roster\.legacy_sheet\.read_role_old'\]/);
   assert.ok(ExcelJS);
 });
 

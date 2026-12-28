@@ -1,4 +1,4 @@
-// T-1679 명단·시수 서버 — 지운 줄의 승인 대기 · 지운 줄의 초대 코드 무효 · 가져오기의 반 담임 보호·한 줄 터짐 · 시수 줄 중복 409. DB 필요.
+// T-1679 명단·시수 서버 — 지운 줄의 승인 대기 · 지운 줄의 초대 코드 무효 · 시수 줄 중복 409(가져오기 시험은 T-1860 에 걷힘). DB 필요.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import argon2 from 'argon2';
@@ -95,40 +95,8 @@ test('명단 줄을 지워도 승인 대기는 목록에 남고(line null) 줄�
   assert.equal(Number((await f.lineUser(L3)).user_id), u1.id);
 });
 
-test('가져오기: 담임이 있는 반은 그대로 두고 알림 · 한 줄이 터져도 나머지 임시 비밀번호는 응답에', { skip: !HAS_DB && 'DB 없음 — 건너뜀' }, async (t) => {
-  const f = await boot(t);
-  const A = await f.mkOrg('가학교');
-  const a = await f.admin(A);
-  const base = `/api/orgs/${A}/roster`;
-  const { smallSchool, seedPeople, seedStructure } = await import('./fixtures/schools.js');
-  const s = smallSchool();
-  const mids = await seedPeople(f.pool, A, f.tag, s);
-  const st = await seedStructure(f.pool, A, s, mids, { withHomerooms: true });
-  const c11 = st.classrooms['1-1'];
-  const before = (await f.pool.query(`SELECT homeroom_membership_id AS h FROM classroom WHERE id = $1`, [c11])).rows[0].h;
-  assert.ok(before, '1-1 반에 담임이 이미 있다');
-  // 이름이 「터짐줄」인 계정을 만들 때만 DB 가 예외를 던지게 한다(시험 끝에 걷는다)
-  const fn = `boom_${f.tag}`;
-  await f.pool.query(`CREATE FUNCTION ${fn}() RETURNS trigger AS $$ BEGIN IF NEW.name = '터짐줄' THEN RAISE EXCEPTION 'boom'; END IF; RETURN NEW; END $$ LANGUAGE plpgsql`);
-  await f.pool.query(`CREATE TRIGGER ${fn} BEFORE INSERT ON app_user FOR EACH ROW EXECUTE FUNCTION ${fn}()`);
-  const r = await a.call('POST', `${base}/import`, { rows: [
-    { name: '새담임', loginId: `${f.tag}-n1`, duty: '담임', classroom: '1-1' },
-    { name: '터짐줄', loginId: `${f.tag}-n2`, duty: '전담' },
-    { name: '다음줄', loginId: `${f.tag}-n3`, duty: '전담' },
-  ] });
-  await f.pool.query(`DROP TRIGGER IF EXISTS ${fn} ON app_user`);
-  await f.pool.query(`DROP FUNCTION IF EXISTS ${fn}()`);
-  assert.equal(r.status, 200, JSON.stringify(r.json));
-  const after = (await f.pool.query(`SELECT homeroom_membership_id AS h FROM classroom WHERE id = $1`, [c11])).rows[0].h;
-  assert.equal(after, before, '있던 담임을 바꾸지 않는다');
-  assert.deepEqual(r.json.classTaken.map((x) => [x.line, x.classroom]), [[1, '1-1']]);
-  assert.match(r.json.classTaken[0].text, /담임이 이미 있어/);
-  assert.equal(r.json.results[0].ok, true);
-  assert.equal(r.json.results[0].classroom.taken, true);
-  assert.equal(r.json.results[1].ok, false, '터진 줄만 실패');
-  assert.equal(r.json.results[2].ok, true);
-  assert.ok(r.json.results[2].temp, '뒤 줄의 임시 비밀번호는 응답에 실린다');
-});
+// 옛 한꺼번에 올리기 길의 「담임 있는 반 보호 · 한 줄 터짐에도 나머지 임시 비밀번호」 시험은 그 길과 같이 걷혔다(T-1860).
+// 화면 길은 사람을 한 줄씩 따로 만들고(POST /roster · 한 거래 T-1781) 담임 반은 명단 엑셀 길이 「바뀜」으로 알린다(roster-homeroom-excel).
 
 test('시수 줄 추가: 같은 학기·반·교과·선생님 줄이 살아 있으면 409 · 다른 반은 통과', { skip: !HAS_DB && 'DB 없음 — 건너뜀' }, async (t) => {
   const { setupSchoolEnv } = await import('./fixtures/school-env.js');

@@ -5,6 +5,7 @@ import { createPool } from '../server/db.js';
 import { migrate } from '../server/migrate.js';
 import { createApp } from '../server/app.js';
 import { cleanupOrgs } from '../test/sec-helpers.js';
+import { addPeople } from '../test/fixtures/people.js';
 
 const pool = createPool();
 await migrate(pool);
@@ -38,8 +39,8 @@ try {
   await adm.login();
   const rows = Array.from({ length: 1000 }, (_, i) => ({ name: `명${i}`, loginId: `${tag}-r${i}`, role: '교직원' }));
   let t0 = performance.now();
-  const r = await adm.call('POST', `/api/orgs/${org}/roster/import`, { rows, confirm: true });
-  console.log('명단 1000줄', r.status, Math.round(performance.now() - t0), 'ms');
+  const r = await addPeople(adm.call, `/api/orgs/${org}`, rows); // 화면 길(POST /roster 줄마다) · T-1860
+  console.log('명단 1000줄', `made=${r.made} failed=${r.failed}`, Math.round(performance.now() - t0), 'ms');
   const ss = await Promise.all(ids.slice(1).map(sess)); // 20명
   const lat = await Promise.all(ss.map(async (s) => { const t = performance.now(); const x = await s.login(); return x.status === 200 ? performance.now() - t : NaN; }));
   const ok = lat.filter(Number.isFinite).sort((a, b) => a - b);

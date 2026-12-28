@@ -197,18 +197,13 @@ export async function apply(c, src, opts = {}) {
   // 교과가 하나도 없는 기관은 첫 교과 쓰기 때 기본 교과가 먼저 생긴다 — 미리 생기게 해 두고 거기에 맞춘다
   if (!st.subjects.length && src.subjects.length) { await c.ok('GET', c.org('/subjects')); st = await snapshot(c); }
 
-  // 1. 명단 — 명단 올리기 길(줄마다 임시 비밀번호)
+  // 1. 명단 — 화면의 사람 더하기 길(POST /roster · 줄마다 한 번 · 새 계정이면 임시 비밀번호 · T-1860)
   let m = match(src, st, opts);
   if (m.create.people.length) {
-    const rows = m.create.people.map((p) => ({ name: p.name, loginId: p.loginId, role: p.role ?? '교직원', duty: p.duty ?? '' }));
-    for (let i = 0; i < rows.length; i += 500) {
-      const part = rows.slice(i, i + 500);
-      let r = await c.call('POST', c.org('/roster/import'), { rows: part });
-      if (r.status === 409 && r.json?.needConfirm) r = await c.call('POST', c.org('/roster/import'), { rows: part, confirm: true });
-      if (r.status !== 200) throw new Error(`명단 올리기 실패 ${r.status} ${r.json?.error ?? ''}`);
-      for (const x of r.json.results) {
-        if (x.ok) { done.people++; accounts.push({ name: x.name, loginId: x.loginId, tempPassword: x.temp }); } else failed.push({ what: '교사', id: x.name || x.loginId, reason: `계정을 못 만들었다: ${x.error}` });
-      }
+    for (const p of m.create.people) {
+      const row = { name: p.name, loginId: p.loginId, role: p.role ?? '교직원', ...(p.duty ? { duty: p.duty } : {}) };
+      const r = await c.call('POST', c.org('/roster'), row);
+      if (r.status === 201) { done.people++; accounts.push({ name: p.name, loginId: r.json.loginId, tempPassword: r.json.temp }); } else failed.push({ what: '교사', id: p.name || p.loginId, reason: `계정을 못 만들었다: ${r.json?.error ?? r.status}` });
     }
     log(`명단 ${done.people}명 만듦`);
     st = await snapshot(c);

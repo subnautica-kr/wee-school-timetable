@@ -5,9 +5,7 @@ import { requireOrgAction } from '../guard.js';
 import { createAccount, createLine, createUserOnly, releaseUnlinked, resetPassword, moveInFrom, moveOut, ID_RE } from '../accounts.js';
 import { issueInvite } from '../invite.js';
 import { contactNudgeDue, markContactNudge, saveContact } from '../orgContact.js';
-import { getRuleLevels } from '../rules.js';
 import { HAS_LOAD_SQL } from '../hasLoadSql.js';
-import { currentTerm } from './school.js';
 import { audit, killSessions } from '../audit.js';
 import { inTx, removeWithCascade } from '../cascade.js';
 import { gatherOn, rosterSpec, markErrors, sheetCols, undoExcel, NAME_MAX, readWorkbook, rosterNeedMap, parseRosterMap, applyRosterMap } from '../export/import.js';
@@ -25,7 +23,7 @@ import { todayKST } from '../applied.js';
 import { resolveUntil, notifyConcurrent } from '../concurrent.js';
 import { isLastAdmin, forced } from '../lastAdmin.js';
 import { sameName, sameBirth, matchPerson } from '../match.js';
-import { CEIL, dutyFromText, dutyKnown, dutyWarnings, limitWarnings, loadConfig, withWarnings } from '../orgConfig.js';
+import { CEIL, dutyWarnings, loadConfig, withWarnings } from '../orgConfig.js';
 
 // 명단 탭 — 줄 = 계정. 관리자만(school.manage). 모든 쿼리에 membership.org_id = req.orgId.
 // 시스템관리자 줄은 명단에 안 나오고 못 건드린다.
@@ -65,8 +63,7 @@ const patchBody = z.object({
 });
 const bulkStatusBody = z.object({ ids: z.array(idParam).min(1).max(CEIL.rosterRows), status: z.enum(STATUSES) });
 
-const MAX_ROWS = CEIL.rosterRows; // 안전 천장. 기관 limits.rosterRows 를 넘으면 경고
-const MAX_COLS = 20;
+const MAX_ROWS = CEIL.rosterRows; // 안전 천장(일괄 연결 줄 수)
 
 export function rosterRouter(pool) {
   const r = express.Router({ mergeParams: true });
@@ -1018,130 +1015,6 @@ export function rosterRouter(pool) {
       res.json(out);
     } catch (e) { excelErr(res, next, e); }
   });
-
-  // ── 엑셀 ─────────────────────────────────────────
-  r.get('/template', async (req, res, next) => {
-    try {
-      const wb = new ExcelJS.Workbook();
-      const ws = wb.addWorksheet(t('roster.legacy_sheet.sheet'));
-      ws.addRow([t('roster.legacy_sheet.h_name'), t('roster.legacy_sheet.h_id'), t('roster.legacy_sheet.h_role'), t('roster.legacy_sheet.h_duty'), t('roster.legacy_sheet.h_class')]);
-      ws.addRow([t('roster.legacy_sheet.ex_name'), t('roster.legacy_sheet.ex_name'), t('roster.legacy_sheet.ex_role'), t('roster.legacy_sheet.ex_duty'), '3-1']);
-      ws.addRow([t('roster.legacy_sheet.note')]);
-      ws.getRow(1).font = { bold: true };
-      ws.columns.forEach((c, i) => (c.width = [14, 16, 14, 14, 10][i]));
-      res.set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-      res.set('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(t('roster.legacy_sheet.file'))}`);
-      res.send(Buffer.from(await wb.xlsx.writeBuffer()));
-    } catch (e) {
-      next(e);
-    }
-  });
-
-  // 올린 파일을 읽어 열 이름 + 줄만 돌려준다(저장 안 함). 열 맞추기는 화면이 하고 /import 로 보낸다.
-  r.post('/import/preview', express.raw({ type: () => true, limit: '2mb' }), async (req, res, next) => {
-    try {
-      if (!Buffer.isBuffer(req.body) || !req.body.length) return fail(res, 400, 'roster.err.legacy_empty_file');
-      const wb = new ExcelJS.Workbook();
-      try {
-        await wb.xlsx.load(req.body);
-      } catch {
-        return fail(res, 400, 'roster.err.legacy_unreadable');
-      }
-      const ws = wb.worksheets[0];
-      if (!ws) return fail(res, 400, 'roster.err.legacy_no_sheet');
-      const cell = (v) => {
-        if (v == null) return '';
-        if (typeof v === 'object') return String(v.text ?? v.result ?? (v.richText ? v.richText.map((x) => x.text).join('') : '')).trim();
-        return String(v).trim();
-      };
-      const all = [];
-      ws.eachRow({ includeEmpty: false }, (row) => {
-        if (all.length > MAX_ROWS) return;
-        const vals = [];
-        for (let c = 1; c <= Math.min(MAX_COLS, ws.columnCount); c++) vals.push(cell(row.getCell(c).value));
-        if (vals.some(Boolean)) all.push(vals);
-      });
-      if (all.length < 2) return fail(res, 400, 'roster.err.legacy_no_rows');
-      const headers = all[0];
-      const guess = (names) => headers.findIndex((h) => names.some((n) => h.replace(/\s/g, '').includes(n)));
-      const legacyWarn = limitWarnings(await loadConfig(pool, req.orgId), { rosterRows: all.length - 1 });
-      res.json({
-        headers,
-        rows: all.slice(1, MAX_ROWS + 1),
-        truncated: all.length > MAX_ROWS + 1,
-        ...(legacyWarn.length ? { warnings: legacyWarn } : {}),
-        mapping: { name: guess([t('roster.legacy_sheet.h_name'), t('roster.legacy_sheet.read_name_alt')]), loginId: guess([t('roster.legacy_sheet.h_id'), t('roster.legacy_sheet.read_id_lower'), t('roster.legacy_sheet.read_id_alt')]), role: guess([t('roster.legacy_sheet.h_role'), t('roster.legacy_sheet.read_role_old')]), duty: guess([t('roster.legacy_sheet.read_duty_a'), t('roster.legacy_sheet.read_duty_b')]), classroom: guess([t('roster.legacy_sheet.h_class')]) },
-      });
-    } catch (e) {
-      next(e);
-    }
-  });
-
-  // 줄별로 만든다. 못 읽은 줄은 거부하지 않고 줄 번호와 이유를 돌려준다(나머지는 그대로 만든다).
-  // 응답의 temp 는 한 번뿐 — 「ID·임시 비밀번호」 목록은 화면이 이 응답으로 내려받게 만든다.
-  r.post('/import', async (req, res, next) => {
-    try {
-      const p = z.object({ rows: z.array(z.object({ name: z.string().max(200), loginId: z.string().max(200).optional(), role: z.string().max(50).optional(), duty: z.string().max(50).optional(), classroom: z.string().max(50).optional() })).max(MAX_ROWS), confirm: z.boolean().optional() }).safeParse(req.body);
-      if (!p.success) return badIn(res, p.error);
-      const cfg = await loadConfig(pool, req.orgId);
-      const warnings = limitWarnings(cfg, { rosterRows: p.data.rows.length });
-      const results = [];
-      // 목록 밖 담당 구분(오타) — 수위가 재확인이면 한 번 되묻고(아무것도 만들지 않음) confirm 으로 다시 오면 만든다. 끔이면 말없이.
-      const dutyLevel = (await getRuleLevels(pool, req.orgId)).duty_unknown;
-      const odd = p.data.rows.map((raw, i) => ({ line: i + 1, name: (raw.name || '').trim(), duty: dutyFromText(cfg, (raw.duty || '').trim()) })).filter((x) => x.duty && !dutyKnown(cfg, x.duty));
-      if (odd.length && dutyLevel === '재확인' && !p.data.confirm) { // 문구-예외: 저장 값
-        return res.status(409).json({ needConfirm: true, odd: odd.map((x) => ({ ...x, msg: dutyWarnings(cfg, x.duty)[0].msg })), duties: cfg.duties });
-      }
-      // argon2 해시가 줄당 ~80ms 라 1000줄 77초 — 8줄씩 묶어 동시에 만든다(결과는 줄 순서 그대로). 같은 ID 가 한 묶음에 겹치면 어느 줄이 이길지는 정해지지 않고 한 줄만 만들어진다.
-      const term = await currentTerm(pool, req.orgId);
-      const doRow = async (raw, i) => {
-        const line = i + 1;
-        const name = (raw.name || '').trim();
-        const loginId = (raw.loginId || '').trim() || name;
-        const role = (raw.role || '').trim() || ROLE.STAFF;
-        const dutyText = (raw.duty || '').trim();
-        // 담임·전담/비교과는 옛 말 그대로 읽고, 그 밖의 글은 기관 목록에서 찾는다. 목록에 없어도 거부하지 않고 줄에 경고를 붙인다.
-        const duty = dutyFromText(cfg, dutyText);
-        const bad = !name ? t('roster.row_err.no_name') : !ID_RE.test(loginId) ? t('roster.row_err.bad_login') : !ROLES.includes(role) ? t('roster.row_err.bad_role', { 목록: ROLES.join('·') }) : duty === undefined ? t('roster.row_err.bad_duty') : null;
-        if (bad) {
-          return { line, name, loginId, ok: false, error: bad };
-        }
-        let a;
-        try {
-          a = await createAccount(pool, { orgId: req.orgId, name, loginId, role, duty });
-        } catch (e) {
-          return { line, name, loginId, ok: false, error: t('roster.row_err.crashed') }; // 이 줄만 실패로 — 앞서 만든 줄의 임시 비밀번호는 응답에 그대로 싣는다(T-1679)
-        }
-        const dw = dutyLevel === '끔' ? [] : dutyWarnings(cfg, duty); // 문구-예외: 저장 값
-        if (a.error) return { line, name, loginId, ok: false, error: a.error };
-        // 선택 열 「반」: 있는 반이면 그 반 담임으로 붙인다. 없는 반이면 사람은 받고 못 찾았다고만 알린다.
-        const room = (raw.classroom || '').trim();
-        let classroom;
-        if (room) {
-         try {
-          const m = room.match(/^(\d{1,2})\s*(?:학년|-|\s)\s*(\d{1,2})\s*(?:반)?$/);
-          // 담임이 이미 있는 반은 바꾸지 않는다(IS NULL) — 새로 온 선생님 명단의 「반」 칸이 있던 담임을 말없이 밀어내지 않게(T-1679)
-          const hit = m && (await pool.query(`UPDATE classroom SET homeroom_membership_id = $4 WHERE org_id = $1 AND term_id = $2 AND grade = $3 AND class_no = $5 AND deleted_at IS NULL AND homeroom_membership_id IS NULL RETURNING id`, [req.orgId, term.id, Number(m[1]), a.membershipId, Number(m[2])])).rows[0];
-          const exists = hit || (m && (await pool.query(`SELECT 1 FROM classroom WHERE org_id = $1 AND term_id = $2 AND grade = $3 AND class_no = $4 AND deleted_at IS NULL`, [req.orgId, term.id, Number(m[1]), Number(m[2])])).rows[0]);
-          classroom = hit ? { text: room, found: true } : exists ? { text: room, found: true, taken: true } : { text: room, found: false };
-         } catch (e) {
-          classroom = { text: room, found: false }; // 반 붙이기만 터져도 계정은 이미 있다 — 줄 결과는 ok 로 두어 임시 비밀번호를 잃지 않게
-         }
-        }
-        return { line, name, loginId, role, ok: true, temp: a.temp, ...(dw.length ? { warnings: dw } : {}), ...(classroom ? { classroom } : {}) };
-      };
-      const rows = p.data.rows;
-      for (let i = 0; i < rows.length; i += 8) results.push(...(await Promise.all(rows.slice(i, i + 8).map((raw, j) => doRow(raw, i + j)))));
-      const made = results.filter((x) => x.ok).length;
-      await auditSoft({ ...me(req), action: 'roster.import', table: 'membership', after: { made, failed: results.length - made } }); // 임시 비밀번호는 응답에 한 번뿐 — 기록이 터져도 응답은 낸다
-      const classMissing = results.filter((x) => x.classroom && !x.classroom.found).map((x) => ({ line: x.line, name: x.name, classroom: x.classroom.text }));
-      const classTaken = results.filter((x) => x.classroom?.taken).map((x) => ({ line: x.line, name: x.name, classroom: x.classroom.text, text: t('roster.row_err.class_taken', { 반: x.classroom.text }) }));
-      res.json(withWarnings({ results, made, failed: results.length - made, classMissing, classTaken }, warnings));
-    } catch (e) {
-      next(e);
-    }
-  });
-
 
   // ── 일괄 연결(T-1322b②-D) — 계정 여럿을 명단 줄에 한 번에 잇는다. 줄마다 거래를 따로 걸어 한 줄이 막혀도 나머지는 간다.
   //   입력 { rows:[{ membershipId?|name, loginId }], concurrent? } → { results:[{ index, membershipId, name, loginId, group, code?, msg, ... }], counts:{ linked, pending, check } }

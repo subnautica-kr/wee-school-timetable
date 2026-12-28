@@ -35,10 +35,6 @@ test('명단 · 반 · 특별실 · 시수표 · 교시 · 빠른 시작: 틀린
   assert.equal(by(ro.json).loginId.message, tr('common.input.login_chars'));
   assert.ok(ro.json.error.includes('이름: 채워 주세요'));
 
-  const imp = await a.call('POST', `${o}/roster/import`, { rows: [{ name: 5 }] });
-  assert.equal(imp.status, 400);
-  assert.equal(by(imp.json)['rows.name'].label, '이름');
-
   const cl = await a.call('POST', `${o}/classrooms`, { grade: 0, class_no: 99999 });
   assert.equal(cl.status, 400);
   assert.equal(by(cl.json).grade.label, '학년');
