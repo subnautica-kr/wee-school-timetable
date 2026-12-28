@@ -4,9 +4,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ROOT, codeFiles, allowed, literalsOf, countLiterals, textFiles, readTextFile, allPhrases, forbiddenHits, keyCalls,
+  ROOT, codeFiles, allowed, literalsOf, countLiterals, textFiles, readTextFile, allPhrases, forbiddenHits, keyCalls, dupKeys,
   testCopies, readBaseline,
 } from '../scripts/text-scan.js';
+import fs from 'node:fs';
+import path from 'node:path';
 import { AREAS, t, makeT, makeValueName, josa, varsOf, termsOf, stripMarks, GLOSSARY, STRICT } from '../shared/text/index.js';
 import { GLOSSARY as WEB_GLOSSARY } from '../web/src/glossary.js';
 import { makeFail } from '../server/fail.js';
@@ -76,6 +78,22 @@ function rawOf(key) {
   const [a, g, u] = key.split('.');
   return AREAS[a][g][u];
 }
+
+test('text-guard: 문구 파일 안에 같은 객체 안 같은 키가 두 번 나오지 않는다(뒤엣것이 앞엣것을 덮는다 · T-1831)', () => {
+  const bad = [];
+  for (const file of textFiles()) {
+    const src = fs.readFileSync(path.join(ROOT, 'shared/text', file), 'utf8');
+    for (const d of dupKeys(src)) bad.push(`${file} ${d.path || '(맨 위)'} 의 「${d.key}」 — ${d.lines.join('·')}줄`);
+  }
+  assert.deepEqual(bad, [], `같은 키 두 번:\n${bad.join('\n')}`);
+});
+
+test('text-guard: 겹친 키 찾개 — 안쪽·바깥 겹침을 잡고 다른 묶음의 같은 이름·글 속 따옴표는 놓아 준다(T-1831)', () => {
+  const ok = 'export default {\n "a": {"x": "1", "y": "2"},\n "b": {"x": "{\\"a\\":1}", "y": "3"}\n};';
+  assert.deepEqual(dupKeys(ok), []);
+  const bad = 'export default {\n "a": {"x": "1"},\n "a": {"y": "2"},\n "b": {"k": "1",\n "k": "2"}\n};';
+  assert.deepEqual(dupKeys(bad).map((d) => [d.path, d.key, d.lines.join()]), [['', 'a', '2,3'], ['b', 'k', '4,5']]);
+});
 
 test('text-guard: 문구의 [[낱말]] 은 용어 사전에 있다', () => {
   const glossary = readTextFile('glossary.js');

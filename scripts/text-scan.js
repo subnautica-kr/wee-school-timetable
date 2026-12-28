@@ -119,6 +119,40 @@ export function readTextFile(file, root = ROOT) {
   return JSON.parse(m[1]);
 }
 
+// 같은 객체 안에서 같은 키가 두 번 나오는 자리 — JSON.parse 는 뒤엣것이 앞엣것을 조용히 덮어 못 본다(T-1831).
+// 반환 [{ path: '묶음.하위', key, lines: [첫줄, 둘째줄…] }]. `export default {JSON};` 꼴 글자를 직접 훑는다.
+export function dupKeys(src) {
+  const out = [];
+  const stack = []; // { kind: 'o'|'a', keys: Map, path }
+  let i = 0, line = 1, expectKey = false, lastKey = '';
+  const n = src.length;
+  while (i < n) {
+    const c = src[i];
+    if (c === '\n') { line++; i++; continue; }
+    if (c === '"') {
+      let j = i + 1, str = '';
+      while (j < n && src[j] !== '"') { if (src[j] === '\\') { str += src[j] + src[j + 1]; j += 2; } else { str += src[j]; j++; } }
+      const top = stack[stack.length - 1];
+      if (top && top.kind === 'o' && expectKey) {
+        const key = JSON.parse('"' + str + '"');
+        if (top.keys.has(key)) {
+          const hit = out.find((h) => h.pathKey === top.path + '\0' + key);
+          if (hit) hit.lines.push(line);
+          else out.push({ path: top.path, key, lines: [top.keys.get(key), line], pathKey: top.path + '\0' + key });
+        } else top.keys.set(key, line);
+        lastKey = key; expectKey = false;
+      }
+      i = j + 1; continue;
+    }
+    if (c === '{') { const top = stack[stack.length - 1]; const path = top ? (top.path ? top.path + '.' : '') + (top.kind === 'o' ? lastKey : '[]') : ''; stack.push({ kind: 'o', keys: new Map(), path }); expectKey = true; }
+    else if (c === '[') { const top = stack[stack.length - 1]; const path = top ? (top.path ? top.path + '.' : '') + (top.kind === 'o' ? lastKey : '[]') : ''; stack.push({ kind: 'a', path }); expectKey = false; }
+    else if (c === '}' || c === ']') { stack.pop(); expectKey = false; }
+    else if (c === ',') { const top = stack[stack.length - 1]; expectKey = !!top && top.kind === 'o'; }
+    i++;
+  }
+  return out.map(({ pathKey, ...h }) => h);
+}
+
 // 영역 파일의 문구 목록 — [{ key, s }] (묶음·쓰임이 _ 로 시작하거나 ? 로 끝나면 문구 아님)
 export function phrasesOf(area, obj) {
   const out = [];
