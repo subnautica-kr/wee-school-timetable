@@ -9,7 +9,14 @@ const KEY = 'grid.pick';
 export function parsePick(raw) {
   try {
     const o = JSON.parse(raw);
-    return { tid: o?.tid != null ? String(o.tid) : null, classId: o?.classId != null ? String(o.classId) : null };
+    const out = { tid: o?.tid != null ? String(o.tid) : null, classId: o?.classId != null ? String(o.classId) : null };
+    // 격자 보기(반별·선생님별·특별실별)와 보기마다 고른 대상(T-1827) — 적힌 것만 싣는다(옛 기록은 위 두 칸 그대로)
+    if (['class', 'teacher', 'room'].includes(o?.view)) out.view = o.view;
+    if (o?.owner && typeof o.owner === 'object') {
+      const own = Object.fromEntries(['teacher', 'room'].filter((v) => o.owner[v] != null).map((v) => [v, String(o.owner[v])]));
+      if (Object.keys(own).length) out.owner = own;
+    }
+    return out;
   } catch { return { tid: null, classId: null }; }
 }
 // 겹침(빨강) 위반이 걸린 칸 목록 — 위반 하나가 반 여럿을 가리키면(교사 겹침 = 두 반) 반마다 한 칸으로 펼치고,

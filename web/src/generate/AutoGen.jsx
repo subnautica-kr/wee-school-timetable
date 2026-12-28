@@ -16,11 +16,11 @@ import { allOff, allOn, relaxInput, RELAX_KEYS } from './relaxInput.js';
 import { todayStr } from '../today.js';
 import { teacherNames } from '../grid/secondTeacher.js';
 import { markedName, vacantText } from '../grid/vacant.js';
-import { hasTeacher } from '../../../shared/cellTeachers.js';
 import { buildSheets, SHEET_DEFAULTS, placeView, anyRoom } from '../../../shared/sheetCalc.js';
 import { t, valueName } from '../T.jsx';
 import { useConfirm } from '../Confirm.jsx';
 import { loadPick, savePick, findById, saveFix, draftFixClass } from '../grid/pick.js';
+import { ownersOf } from '../grid/owners.js';
 import { writeRoute } from '../tabRoute.js';
 import { cascadeOpts, useDelete } from '../DeleteDialog.jsx';
 import { memoGet, memoSet, readRes } from './genMemo.js';
@@ -348,10 +348,8 @@ export function ResultView({ input, cells }) {
   const d = useMemo(() => ({ cells, classrooms: input.classrooms, subjects: input.subjects, teachers: input.teachers, rooms: input.rooms, weekdays: input.weekdays, periodConfig: input.periods }), [input, cells]);
   const sd = useMemo(() => ({ ...d, teachers: [...d.teachers, ...(input.inactive_teachers || []).map((x) => ({ id: x.id, name: markedName(x.name) }))] }), [d, input]); // 칸에 이름은 보이되 고르는 목록엔 안 넣는다
   const all = useMemo(() => buildSheets(sd, SHEET_DEFAULTS, { view }), [sd, view]);
-  // 고르기 목록: 시트 제목과 같은 순서 · 값은 대상 id (반별은 input.classrooms 순서)
-  const owners = view === 'teacher' ? d.teachers.filter((x) => cells.some((c) => hasTeacher(c, x.id))).sort((a, b) => a.name.localeCompare(b.name, 'ko'))
-    : view === 'room' ? (d.rooms || []).filter((x) => cells.some((c) => Number(c.special_room_id) === Number(x.id))).sort((a, b) => a.name.localeCompare(b.name, 'ko'))
-      : d.classrooms;
+  // 고르기 목록: 시트 제목과 같은 순서 · 값은 대상 id (반별은 input.classrooms 순서) — 격자 보기와 같은 한 곳(grid/owners.js)
+  const owners = ownersOf(view, d);
   const label = (x) => (view === 'class' ? `${x.grade}학년 ${x.class_no}반` : x.name); // 문구-예외: 반 이름 꼴(출력 시트와 같은 글자)
   const cur = owners.find((x) => String(x.id) === String(pick[view])) || owners[0];
   const sheet = cur ? buildSheets(sd, SHEET_DEFAULTS, { view, id: cur.id })[0] : null;

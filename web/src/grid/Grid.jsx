@@ -13,7 +13,7 @@ import { quickPeriods, hasSchoolClasses } from './quickDefaults.js';
 import { ClearTermButton } from '../settings/DangerZone.jsx';
 import { emptyCount, confirmText } from '../../../shared/ttConfirm.js';
 import { CLASS_NO_CEIL, GRADE_CEIL, outsideCells, periodsMax, periodsOn } from '../../../shared/periods.js';
-import { roomWeek, isClash, movePreview, dropSwap } from '../../../shared/ttDrag.js';
+import { movePreview, dropSwap } from '../../../shared/ttDrag.js';
 import { placeView, anyRoom } from '../../../shared/sheetCalc.js';
 import UnplacedList from './UnplacedList.jsx';
 import { findById, nthClash, clashSpots, pickOrFirst, sameId, loadPick, savePick } from './pick.js';
@@ -21,6 +21,8 @@ import { planTeacherEntry } from './teacherEntry.js';
 import { teacherNames, teacherClashes, clashText } from './secondTeacher.js';
 import { withCurrent, markedName } from './vacant.js';
 import GridExcel from './GridExcel.jsx';
+import OwnerWeek from './OwnerWeek.jsx';
+import { viewsOf, ownersOf, pickOwner } from './owners.js';
 
 const UNDO_MAX = 50;
 const GRADE_DEFAULT = 6; // 빠른 시작 처음 학년 칸 수 — 학교 학년 수는 아래 「학년 수」 칸에서 바꾼다(물리 천장만 GRADE_CEIL)
@@ -38,6 +40,7 @@ const vOver = (s) => ({ 겹침: s }); // 문구-예외: 문구 변수 이름
 const vModal = (c, day, p) => ({ 학년: c.grade, 반: c.class_no, 요일: day, 교시: p }); // 문구-예외: 문구 변수 이름
 const vSimilar = (s) => ({ 이름: s }); // 문구-예외: 문구 변수 이름
 const vNote = (s) => ({ 알림: s }); // 문구-예외: 문구 변수 이름
+const vOwner = (name, o) => ({ 이름: name, 대상: o.name }); // 문구-예외: 문구 변수 이름
 // 폰은 오늘 요일부터. 기관 요일 수보다 큰 날(주말인데 토요일이 없는 학교)은 월
 const todayDay = (n) => { const w = new Date().getDay(); const k = w === 0 ? 7 : w; return k <= n ? k : 1; };
 
@@ -168,7 +171,8 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
   const go = (n) => setDay((x) => Math.min(DAYS.length, Math.max(1, x + n)));
   const [form, setForm] = useState({});
   const [undo, setUndo] = useState([]);
-  const [roomView, setRoomView] = useState(null);
+  const [view, setView] = useState(() => loadPick().view || 'class'); // 격자 보기: 반별 · 선생님별 · 특별실별(T-1827)
+  const [ownerPick, setOwnerPick] = useState(() => loadPick().owner || {}); // 보기마다 고른 선생님·특별실 id
   const [drag, setDrag] = useState(null); // 끌고 있는 칸 {weekday, period}
   const [over, setOver] = useState(null); // 지나가는 칸 {weekday, period}
   const saving = useRef(false);
@@ -180,6 +184,7 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
   const load = useCallback(() => api('GET', `${P}/timetables/${tid}`).then((r) => { setD(r); setClassId((c) => (findById(r.classrooms, c) ? c : r.classrooms[0]?.id ?? null)); }).catch((e) => setError(e.message)), [P, tid]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => { if (classId != null) savePick({ ...loadPick(), classId: String(classId) }); }, [classId]);
+  useEffect(() => { savePick({ ...loadPick(), view, owner: ownerPick }); }, [view, ownerPick]);
   const [spot, setSpot] = useState(null); // 겹침 배지가 가리킨 칸 {weekday, period}
   const [clashN, setClashN] = useState(0);
   useEffect(() => { // 가리킨 칸으로 스크롤하고 잠깐 테두리를 보인다
@@ -302,6 +307,7 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
     const s = nthClash(d.violations, clashN);
     if (!s) return;
     setClashN(clashN + 1);
+    setView('class'); // 겹친 칸은 반별 표에서 가리킨다
     if (s.classId != null && findById(d.classrooms, s.classId)) setClassId(s.classId);
     setDay(s.weekday);
     setSpot({ weekday: s.weekday, period: s.period });
@@ -310,7 +316,12 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
   const redCount = d.violations.filter((v) => v.color === 'red').length;
   const clashCount = clashSpots(d.violations).length || redCount; // 「n곳」 = 배지가 도는 칸 수(칸 없는 빨강만 있으면 위반 수)
   const gradeOf = Object.fromEntries(d.classrooms.map((k) => [k.id, k.grade]));
-  const roomCapOf = (id) => findById(d.rooms, id)?.capacity ?? 1; // 특별실 주간 보기 겹침도 끌기 미리보기처럼 정원을 본다
+  // 보기 고르개(T-1827): 특별실 자료가 없으면 특별실별이 빠진다 · 반별이 아닌 보기는 읽기 전용(옛 「특별실 주간 보기」는 특별실별로 옮겼다)
+  const views = viewsOf(d);
+  const curView = views.includes(view) ? view : 'class';
+  const owners = curView === 'class' ? [] : ownersOf(curView, d);
+  const owner = curView === 'class' ? null : pickOwner(owners, ownerPick[curView]);
+  const pickClass = (id) => { setView('class'); setClassId(id); };
   const pv = drag && over ? movePreview(d.cells, { classroom_id: cls.id, ...drag }, { classroom_id: cls.id, ...over }, { periods: d.periods, gradeOf, roomCap: Object.fromEntries(d.rooms.filter((r) => r.capacity != null).map((r) => [r.id, r.capacity])) }) : null;
   const drop = async (w, p) => {
     const from = drag; setDrag(null); setOver(null);
@@ -340,7 +351,12 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
       {confirmBox}{delBox}
       {error && <Alert color="red">{error}</Alert>}
       <Group className="no-print" justify="space-between">
-        <Select label={t('grid.bar.class_label')} data={d.classrooms.map((c) => ({ value: String(c.id), label: t('grid.bar.class_item', vClass(c)) }))} value={String(cls.id)} onChange={(v) => setClassId(v)} allowDeselect={false} w={150} />
+        <Group align="end">
+          <Select label={t('grid.owner_view.label')} data={views.map((v) => ({ value: v, label: t(`grid.owner_view.view_${v}`) }))} value={curView} onChange={(v) => v && setView(v)} allowDeselect={false} w={130} data-testid="grid-view" />
+          {curView === 'class'
+            ? <Select label={t('grid.bar.class_label')} data={d.classrooms.map((c) => ({ value: String(c.id), label: t('grid.bar.class_item', vClass(c)) }))} value={String(cls.id)} onChange={(v) => setClassId(v)} allowDeselect={false} w={150} />
+            : <Select label={t(`grid.owner_view.pick_${curView}`)} data={owners.map((x) => ({ value: String(x.id), label: x.name }))} value={owner ? String(owner.id) : null} onChange={(v) => v && setOwnerPick({ ...ownerPick, [curView]: v })} allowDeselect={false} w={170} disabled={!owner} data-testid="grid-owner" />}
+        </Group>
         <Group>
           {redCount > 0 && <Badge color="red" size="lg" component="button" type="button" style={{ cursor: 'pointer' }} title={t('grid.bar.clash_go')} data-testid="clash-badge" onClick={goClash}>{t('grid.bar.clash', vCount(clashCount))}</Badge>}
           {d.violations.some((v) => v.color === 'yellow') && <Badge color="yellow" size="lg">{t('grid.bar.warn')}</Badge>}
@@ -357,8 +373,8 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
           <Button color="red" variant="light" onClick={deleteTt}>{t('grid.bar.delete')}</Button>
         </Group>
       )}
-      <UnplacedList P={P} tid={tid} d={d} classId={cls.id} onPick={setClassId} />
-      <Text className="print-only" fw={700}>{t('grid.bar.print_title', vPrint(d.timetable.name, cls))}</Text>
+      <UnplacedList P={P} tid={tid} d={d} classId={cls.id} onPick={pickClass} />
+      <Text className="print-only" fw={700}>{owner ? t('grid.owner_view.print_title', vOwner(d.timetable.name, owner)) : t('grid.bar.print_title', vPrint(d.timetable.name, cls))}</Text>
       {admin && !hasCells && <Finger text={t('grid.empty.finger_cell')} />}
       {msg && (
         <Alert className="no-print" color={msg.list.some((v) => v.color === 'red') ? 'red' : 'yellow'} withCloseButton onClose={() => setMsg(null)}>
@@ -371,6 +387,9 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
         <Button variant="default" size="xs" disabled={day >= DAYS.length} onClick={() => go(1)}>{t('grid.day.next')} ▶</Button>
       </Group>
       <div className="grid-scroll" onPointerMove={pMove} onPointerUp={pUp} onPointerCancel={() => { setDrag(null); setOver(null); }} onTouchStart={(e) => setTx(e.target.closest?.('[data-drag]') ? null : e.touches[0].clientX)} onTouchEnd={(e) => { if (tx != null && Math.abs(e.changedTouches[0].clientX - tx) > 60) go(e.changedTouches[0].clientX < tx ? 1 : -1); setTx(null); }}>
+        {curView !== 'class' ? (owner
+          ? <><Text size="xs" c="dimmed" className="no-print" mb={4}>{t('grid.owner_view.read_only')}</Text><OwnerWeek d={d} view={curView} owner={owner} days={DAYS} day={day} /></>
+          : <Text size="sm" c="dimmed" data-testid="owner-empty">{t(`grid.owner_view.empty_${curView}`)}</Text>) : (
         <Table withTableBorder withColumnBorders className="tt-grid">
           <Table.Thead>
             <Table.Tr>
@@ -408,40 +427,8 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
               </Table.Tr>
             ))}
           </Table.Tbody>
-        </Table>
+        </Table>)}
       </div>
-      {roomsOn && <Stack gap={4} className="no-print">
-        <Select label={t('grid.room_week.label')} placeholder={t('grid.room_week.ph')} clearable data={d.rooms.map((r) => ({ value: String(r.id), label: r.name }))} value={roomView} onChange={setRoomView} w={260} />
-        {roomView && (() => {
-          const wk = roomWeek(d.cells, roomView);
-          const maxP = Math.max(1, ...d.classrooms.map((k) => periodsMax(d.periods, k.grade)), ...[...wk.keys()].map((k) => Number(k.split(':')[1])));
-          return (
-            <div style={{ overflowX: 'auto' }} data-testid="room-week">
-              <Table withTableBorder withColumnBorders style={{ minWidth: 80 + DAYS.length * 110 }}>
-                <Table.Thead><Table.Tr><Table.Th w={50}>{t('grid.cell.period')}</Table.Th>{DAYS.map((x) => <Table.Th key={x} ta="center">{x}</Table.Th>)}</Table.Tr></Table.Thead>
-                <Table.Tbody>{Array.from({ length: maxP }, (_, i) => i + 1).map((p) => (
-                  <Table.Tr key={p}>
-                    <Table.Td ta="center" fw={600}>{p}</Table.Td>
-                    {DAYS.map((_x, wi) => {
-                      const list = wk.get(`${wi + 1}:${p}`);
-                      const clash = isClash(list, roomCapOf(roomView));
-                      return (
-                        <Table.Td key={wi} style={{ background: clash ? 'var(--mantine-color-red-1)' : undefined }}>
-                          {list?.map((c) => {
-                            const k = findById(d.classrooms, c.classroom_id);
-                            return <Text size="xs" key={c.classroom_id} c={clash ? 'red' : undefined}>{k ? `${k.grade}-${k.class_no}` : ''} {name(d.subjects, c.subject_id)?.name || ''} {teacherNames(c, d.teachers, d.inactive_teachers, t('grid.vacant.mark')).join(' · ')}</Text>;
-                          })}
-                          {clash && <Text size="xs" c="red" fw={700}>{t('grid.room_week.clash')}</Text>}
-                        </Table.Td>
-                      );
-                    })}
-                  </Table.Tr>
-                ))}</Table.Tbody>
-              </Table>
-            </div>
-          );
-        })()}
-      </Stack>}
       <Modal opened={!!sel} onClose={() => setSel(null)} title={sel ? t('grid.modal.title', vModal(cls, DAYS[sel.weekday - 1], sel.period)) : ''}>
         <Stack>
           {error && <Alert color="red" data-testid="modal-error">{error}</Alert>}
