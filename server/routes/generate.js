@@ -2,7 +2,7 @@ import express from 'express';
 import { z } from 'zod';
 import { isRealDate } from '../concurrent.js';
 import { requireOrgAction } from '../guard.js';
-import { applyLevels, getRuleLevels } from '../rules.js';
+import { applyLevels, getRuleLevels, levelsWithOff } from '../rules.js';
 import { findOverlapsFor, periodTime } from '../violations.js';
 import { appliedTimetable } from '../applied.js';
 import { currentTerm } from './school.js';
@@ -216,7 +216,7 @@ export function generateRouter(pool) {
         rooms: await q(`SELECT id, name, purpose, capacity FROM special_room WHERE org_id = $1 AND deleted_at IS NULL ORDER BY id`),
         // 특별실 묶음(T-1312): 구성원은 살아 있는 같은 기관 방만
         room_groups: [...savedGroups, ...merged.temp_groups],
-        levels: await getRuleLevels(pool, o),
+        levels: levelsWithOff(await getRuleLevels(pool, o), org.soft_weights?.off), // 저장값의 off(상관없음 규칙)는 「끔」으로 얹는다 — off 가 없으면 그대로(5차 C2)
       });
     } catch (e) { next(e); }
   });
