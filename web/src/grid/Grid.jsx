@@ -41,6 +41,7 @@ const vOver = (s) => ({ 겹침: s }); // 문구-예외: 문구 변수 이름
 const vModal = (c, day, p) => ({ 학년: c.grade, 반: c.class_no, 요일: day, 교시: p }); // 문구-예외: 문구 변수 이름
 const vSimilar = (s) => ({ 이름: s }); // 문구-예외: 문구 변수 이름
 const vNote = (s) => ({ 알림: s }); // 문구-예외: 문구 변수 이름
+const vTeacherWeek = (n) => ({ 선생님: n }); // 문구-예외: 문구 변수 이름
 const vOwner = (name, o) => ({ 이름: name, 대상: o.name }); // 문구-예외: 문구 변수 이름
 const vLesson = (k, s, w) => ({ 반: k, 교과: s, 선생님: w }); // 문구-예외: 문구 변수 이름
 const vLess = (s) => ({ 수업: s }); // 문구-예외: 문구 변수 이름
@@ -325,6 +326,8 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
   const views = viewsOf(d);
   const curView = views.includes(view) ? view : 'class';
   const owners = curView === 'class' ? [] : ownersOf(curView, d);
+  const selCell = sel ? cellMap.get(spotKey(sel)) : null; // 칸 창이 가리키는 저장된 수업
+  const selTeacher = selCell?.membership_id ? d.teachers.find((x) => String(x.id) === String(selCell.membership_id)) : null; // 선생님 없으면 null → 안 그림
   const owner = curView === 'class' ? null : pickOwner(owners, ownerPick[curView]);
   const pickClass = (id) => { setView('class'); setClassId(id); };
   // 끌기 판정 재료 — 선생님별 보기면 그 선생님(owner)을 실어 놓을 자리 판정(색 다섯·숨은 수업·두 수업 서로 바꾸기)을 더 받는다(T-1852)
@@ -470,6 +473,12 @@ function Editor({ P, tid, admin, onChanged, onDeleted }) {
           {admin && <TextInput label={t('grid.modal.teacher_new')} placeholder={t('grid.modal.teacher_new_ph')} value={form.newTeacher || ''} onChange={(e) => setForm({ ...form, newTeacher: e.currentTarget.value })}
             description={teacherPlan.similar.length ? t('grid.modal.teacher_similar', vSimilar(teacherPlan.similar.join(', '))) : undefined} data-testid="teacher-new" />}
           <Select label={t('grid.modal.second')} clearable searchable placeholder={t('grid.modal.none')} data={withCurrent(d.teachers.filter((x) => String(x.id) !== String(form.membership_id)).map((x) => ({ value: String(x.id), label: x.name })), form.second_membership_id, d.inactive_teachers, (x) => markedName(x.name))} value={form.second_membership_id ?? null} onChange={(v) => setForm({ ...form, second_membership_id: v })} />
+          {selTeacher && ( // 칸 창 안 선생님의 한 주(T-1861) — OwnerWeek 읽기 전용(edit 없음)
+            <div data-testid="modal-teacher-week">
+              <Text size="xs" fw={700} mb={4}>{t('grid.modal.teacher_week', vTeacherWeek(selTeacher.name))}</Text>
+              <div style={{ overflowX: 'auto' }}><OwnerWeek d={d} view="teacher" owner={selTeacher} days={DAYS} day={sel.weekday} /></div>
+            </div>
+          )}
           {clashNote && <Alert color="yellow" data-testid="second-clash">{t('grid.modal.clash_note', vNote(clashNote))}</Alert>}
           {roomsOn && <Select label={t('grid.modal.room')} clearable placeholder={t('grid.modal.none')} data={d.rooms.map((r) => ({ value: String(r.id), label: r.name }))} value={form.special_room_id} onChange={(v) => setForm({ ...form, special_room_id: v })} />}
           <Group justify="space-between">
