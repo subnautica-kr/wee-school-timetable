@@ -70,7 +70,7 @@ import { readFileSync } from 'node:fs';
 test('엑셀 창 열 맞추기 표(화면)', async (tt) => {
   const src = readFileSync(new URL('../web/src/admin/RosterExcel.jsx', import.meta.url), 'utf8');
   await tt.test('열 맞추기 표가 needMap 응답을 읽는다', () => {
-    assert.match(src, /pv\?\.needMap/);
+    assert.match(src, /pv\?\.needMap\b/);
     assert.match(src, /pv\.fields\.map/);
     assert.match(src, /out\.guess/);
     assert.match(src, /data-testid="roster-excel-map"/);
