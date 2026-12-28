@@ -93,6 +93,8 @@ export default {
     "substitute_create": "{낱말:보결} 올림",
     "substitute_release": "{낱말:보결} 풂",
     "substitute_take": "{낱말:보결} 맡음",
+    "substitute_entered": "{낱말:보결} 입력함 표시",
+    "substitute_entered_off": "{낱말:보결} 입력함 표시 풂",
     "classroom_delete": "반 지움",
     "teaching_load_delete": "시수 줄 지움",
     "special_room_delete": "{낱말:특별실} 지움",

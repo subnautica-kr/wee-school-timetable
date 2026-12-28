@@ -64,6 +64,7 @@ test('기관 경계(전 경로): A 세션으로 B 기관·B 자원을 두드리�
     'POST /timetables/:tid/confirm': { starts_on: '2026-09-01' },
     'PATCH /timetables/:tid': { name: 'x' },
     'POST /substitutes/:sid/assign': { outside_name: 'x' },
+    'POST /substitutes/:sid/entered': { on: true },
   };
   const QUERY = { '/timetables/:tid/compare': `?a=${B.class}&b=${B.class}` };
   const sub = (r) => r.path.replace(/^\/api\/(orgs\/:orgId(\/roster)?|admin|auth)/, '') || '/';
