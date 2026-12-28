@@ -8,6 +8,7 @@ import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { HAS_DB, PW, setup } from './sec-helpers.js';
 import { run } from '../tools/migrate/index.js';
 import { makeClient } from '../tools/migrate/client.js';
+import { addPeople } from './fixtures/people.js';
 
 const FIXTURE = new URL('../tools/migrate/test/fixtures/sample-school.fixture.json', import.meta.url);
 const fixturePath = decodeURIComponent(FIXTURE.pathname).replace(/^\/([A-Za-z]:)/, '$1');
@@ -44,14 +45,13 @@ test('옛 자료 이전 도구', { skip: !HAS_DB }, async (t) => {
   const live = async (sql, orgId) => Number((await one(sql, [orgId])).n);
   const midOf = async (orgId, name) => (await one(`SELECT m.id FROM membership m JOIN app_user u ON u.id = m.user_id WHERE m.org_id = $1 AND u.name = $2`, [orgId, name]))?.id;
 
-  // 명단 올리기 길로 사람을 미리 올린다(앱 화면에서 명단부터 올린 학교)
+  // 화면의 사람 더하기 길(POST /roster 줄마다)로 사람을 미리 올린다(앱 화면에서 명단부터 올린 학교)
   const cM = makeClient(f.base, { orgId: orgM });
   await cM.login(adminM, PW);
   const rows = SEEDED.map((name) => ({ name, loginId: `${tag}-${name}` }));
-  let r = await cM.call('POST', cM.org('/roster/import'), { rows });
-  if (r.status === 409) r = await cM.call('POST', cM.org('/roster/import'), { rows, confirm: true });
-  assert.equal(r.status, 200);
-  assert.ok(r.json.results.every((x) => x.ok));
+  const r = await addPeople(cM.call, cM.org(''), rows);
+  assert.equal(r.made, SEEDED.length);
+  assert.ok(r.results.every((x) => x.ok));
 
   let out = [];
   const print = (s) => out.push(String(s));
