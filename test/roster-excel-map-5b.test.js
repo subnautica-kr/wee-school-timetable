@@ -64,3 +64,28 @@ test('명단 엑셀 열 맞추기', { skip }, async (tt) => {
     assert.equal(await count(`SELECT count(*)::int AS n FROM membership WHERE org_id = $1 AND name = '다라샘' AND user_id IS NOT NULL`, [orgId]), 0);
   });
 });
+
+// T-1836 화면 쪽(소스 대조) — 열 맞추기 표는 엑셀 창 안에 있다
+import { readFileSync } from 'node:fs';
+test('엑셀 창 열 맞추기 표(화면)', async (tt) => {
+  const src = readFileSync(new URL('../web/src/admin/RosterExcel.jsx', import.meta.url), 'utf8');
+  await tt.test('열 맞추기 표가 needMap 응답을 읽는다', () => {
+    assert.match(src, /pv\?\.needMap/);
+    assert.match(src, /pv\.fields\.map/);
+    assert.match(src, /out\.guess/);
+    assert.match(src, /data-testid="roster-excel-map"/);
+  });
+  await tt.test('맞춘 열을 map 에 실어 다시 부르고 반영에도 싣는다', () => {
+    assert.match(src, /\?map=\$\{encodeURIComponent\(JSON\.stringify\(mapPicked\(\)\)\)\}/);
+    assert.match(src, /readPreview\(file, q\)/);
+    assert.match(src, /excel\/apply\$\{mapQ \?/);
+    assert.match(src, /mapSel\.name === ''/); // 이름 열 없이는 못 보낸다
+  });
+  await tt.test('확인 필요 줄에 초대 코드 안내가 붙는다', () => {
+    assert.match(src, /link_line[^\n]*\n?[^\n]*invite_hint|invite_hint/);
+    assert.match(src, /roster\.excel_ui\.invite_hint/);
+  });
+  await tt.test('옛 다른 꼴 길은 되살리지 않았다', () => {
+    assert.doesNotMatch(src, /import\/preview|roster\/import|other_upload/);
+  });
+});
