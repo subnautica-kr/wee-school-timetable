@@ -46,9 +46,9 @@ test('5 휴지통 되살리기 응답 notice·skipped 를 띄운다', () => {
   assert.match(s, /r\.notice/);
 });
 
-test('6 옛 명단 가져오기 결과가 classMissing·classTaken 을 보여 준다', () => {
+test('6 옛 명단 가져오기 결과 문구는 남아 있고 명단 화면은 옛 길을 부르지 않는다(T-1833)', () => {
   const s = src('web/src/admin/Roster.jsx');
-  assert.match(s, /result\.classMissing/);
-  assert.match(s, /result\.classTaken/);
+  assert.doesNotMatch(s, /\/import/);
+  assert.doesNotMatch(s, /result\.classMissing/);
   assert.match(t('roster.import_ui.class_missing', { 줄: 3, 이름: '가', 반: '9-9' }), /3줄 가 · 9-9 반/);
 });
