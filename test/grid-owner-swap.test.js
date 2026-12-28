@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import argon2 from 'argon2';
 import { spotOf, spotKey, dropTarget, dropRequest } from '../web/src/grid/dragState.js';
 import { ownerGrid } from '../web/src/grid/owners.js';
-import { movePreview } from '../shared/ttDrag.js';
+import { movePreview, movesPreview } from '../shared/ttDrag.js';
 import { cleanupOrgs } from './sec-helpers.js';
 
 const HAS_DB = !!(process.env.DATABASE_URL || process.env.DATABASE_URL_FILE);
@@ -138,4 +138,110 @@ test('7 선생님별에서 만든 요청을 보내면 반별 보기에서 그 �
   const back = await get();
   assert.equal(view(back, c2), view(before, c2));
   assert.equal(view(back, c1), view(before, c1));
+});
+
+// ---- 9 · 10 (T-1850) ----
+const room9 = { ...base, rooms: [{ id: 5, name: '과학실', capacity: 1 }] };
+const gradeOf = { 11: 3, 12: 3 };
+const ctx9 = (extra = {}) => ({ periods: base.periods, gradeOf, roomCap: { 5: 1 }, owner: { view: 'teacher', id: 7 }, ...extra });
+const C = (classroom_id, weekday, period, o = {}) => ({ classroom_id, weekday, period, subject_id: 1, membership_id: null, special_room_id: null, ...o });
+const S = (c, w, p) => ({ classroom_id: c, weekday: w, period: p });
+
+test('9 미리 보기: 방이 찬 자리는 빨강 · 수업 없는 교시는 주황 · 숨은 수업 이름 재료가 나온다', () => {
+  void room9;
+  // 빨강: 3-1 월1 이 과학실 · 3-2 화3 도 과학실 — 3-1 을 화3 으로 옮기면 방이 찬다
+  const redCells = [C(11, 1, 1, { special_room_id: 5, membership_id: 7 }), C(12, 2, 3, { special_room_id: 5, membership_id: 8 })];
+  const red = movePreview(redCells, S(11, 1, 1), S(11, 2, 3), ctx9());
+  assert.equal(red.tone, 'clash');
+  assert.ok(red.overlaps.length >= 1);
+  // 주황: 그 반은 6교시 자리가 없다(5교시까지)
+  const orange = movePreview([C(11, 1, 1, { membership_id: 7 })], S(11, 1, 1), S(11, 2, 6), ctx9());
+  assert.equal(orange.tone, 'noclass');
+  assert.equal(orange.noClass, true);
+  assert.equal(orange.vacates, true);
+  // 노랑: 이 선생님은 비었는데 그 반엔 다른 수업(숨은 수업)이 있다 → 맞바꿈 · 숨은 칸이 재료로 온다
+  const hid = C(12, 2, 2, { subject_id: 2, membership_id: 9 });
+  const yellow = movePreview([C(12, 1, 1, { membership_id: 7 }), hid], S(12, 1, 1), S(12, 2, 2), ctx9());
+  assert.equal(yellow.tone, 'warn');
+  assert.equal(yellow.swap, true);
+  assert.equal(yellow.hidden, hid);
+  assert.equal(yellow.hidden.subject_id, 2);
+  // 초록: 둘 다 빔
+  const green = movePreview([C(12, 1, 1, { membership_id: 7 })], S(12, 1, 1), S(12, 3, 3), ctx9());
+  assert.equal(green.tone, 'ok');
+  assert.equal(green.hidden, null);
+  assert.equal(green.pairs.length, 1);
+  // 반별 보기(owner 없음)는 옛 응답 꼴 그대로 — 겹침 문구·보내는 쪽 비움·맞바꿈
+  const old = movePreview([C(12, 1, 1)], S(12, 1, 1), S(12, 3, 3), { periods: base.periods, gradeOf });
+  assert.deepEqual([old.overlaps, old.vacates, old.swap], [[], true, false]);
+  // 이 선생님의 두 수업 서로 바꾸기: 쌍이 둘 · 겹침 0 · 한 쌍만 옮기면 같은 시각 두 반(교사 겹침)
+  const two = [C(11, 1, 1, { membership_id: 7 }), C(12, 2, 2, { subject_id: 2, membership_id: 7 })];
+  const sw = movePreview(two, S(11, 1, 1), S(11, 2, 2), ctx9());
+  assert.equal(sw.pairs.length, 2);
+  assert.equal(sw.other, two[1]);
+  assert.deepEqual(sw.overlaps, []);
+  assert.equal(sw.tone, 'ok');
+  assert.ok(movesPreview(two, [sw.pairs[0]], ctx9()).overlaps.length >= 1, '한 반만 옮기면 교사 겹침');
+});
+
+test('10 두 쌍 맞바꿈: 한 거래로 두 반이 같이 바뀐다 · 남의 기관 반이면 둘 다 안 바뀐다(404) · 다시 보내면 원상 · 옛 꼴도 받는다', { skip: !HAS_DB && 'DB 없음 — 건너뜀' }, async (t) => {
+  const { createPool } = await import('../server/db.js');
+  const { migrate } = await import('../server/migrate.js');
+  const { createApp } = await import('../server/app.js');
+  const pool = createPool();
+  await migrate(pool);
+  const tag = `t1850${Date.now()}`;
+  const hash = await argon2.hash('pw-test-1234');
+  const org = (await pool.query(`INSERT INTO org (name, kind) VALUES ($1, '초') RETURNING id`, [`${tag}-O`])).rows[0].id;
+  const org2 = (await pool.query(`INSERT INTO org (name, kind) VALUES ($1, '초') RETURNING id`, [`${tag}-P`])).rows[0].id;
+  const u = (await pool.query(`INSERT INTO app_user (name, login_id, password_hash, must_change_password) VALUES ('adm',$1,$2,FALSE) RETURNING id`, [`${tag}-adm`, hash])).rows[0].id;
+  const m = (await pool.query(`INSERT INTO membership (org_id, user_id, role) VALUES ($1,$2,'기관관리자') RETURNING id`, [org, u])).rows[0].id;
+  const term = (await pool.query(`INSERT INTO term (org_id, year, semester) VALUES ($1, 2026, 2) RETURNING id`, [org])).rows[0].id;
+  const term2 = (await pool.query(`INSERT INTO term (org_id, year, semester) VALUES ($1, 2026, 2) RETURNING id`, [org2])).rows[0].id;
+  const mk = async (o, tm, n) => (await pool.query(`INSERT INTO classroom (org_id, term_id, grade, class_no) VALUES ($1,$2,3,$3) RETURNING id`, [o, tm, n])).rows[0].id;
+  const c1 = await mk(org, term, 1);
+  const c2 = await mk(org, term, 2);
+  const foreign = await mk(org2, term2, 1);
+  const app = createApp(pool, { testMode: true, cookieSecure: false, loginLimit: 1000, apiLimit: 10000 });
+  const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
+  const host = `http://127.0.0.1:${server.address().port}`;
+  t.after(async () => { server.close(); await cleanupOrgs(pool, [org, org2], tag); await pool.end(); });
+  let cookie = '';
+  let csrf = '';
+  const call = async (method, path, body) => {
+    const res = await fetch(host + path, { method, headers: { 'content-type': 'application/json', cookie, 'x-csrf-token': csrf }, body: body ? JSON.stringify(body) : undefined });
+    const sc = res.headers.getSetCookie?.() ?? [];
+    if (sc.length) cookie = sc.map((c) => c.split(';')[0]).join('; ');
+    const json = await res.json().catch(() => null);
+    if (json?.csrf) csrf = json.csrf;
+    return { status: res.status, json };
+  };
+  await call('GET', '/api/auth/session');
+  assert.equal((await call('POST', '/api/auth/login', { orgId: org, loginId: `${tag}-adm`, password: 'pw-test-1234' })).status, 200);
+  const P = `/api/orgs/${org}`;
+  const g = await call('POST', `${P}/timetables/generated`, { name: '두 쌍 시안', cells: [
+    { classroom_id: c1, weekday: 1, period: 1, subject_id: null, membership_id: m },
+    { classroom_id: c2, weekday: 2, period: 2, subject_id: null, membership_id: m },
+  ] });
+  assert.equal(g.status, 201);
+  const tid = g.json.id;
+  const snap = async () => (await call('GET', `${P}/timetables/${tid}`)).json.cells.map((c) => `${c.classroom_id}:${c.weekday}:${c.period}`).sort().join(' ');
+  const before = await snap();
+  const pairs = [{ from: S(c1, 1, 1), to: S(c1, 2, 2) }, { from: S(c2, 2, 2), to: S(c2, 1, 1) }];
+  // 남의 기관 반이 섞이면 404 · 아무것도 안 바뀐다
+  const bad = await call('POST', `${P}/timetables/${tid}/cells/swap`, { pairs: [pairs[0], { from: S(foreign, 2, 2), to: S(foreign, 1, 1) }] });
+  assert.equal(bad.status, 404);
+  assert.equal(await snap(), before, '실패하면 둘 다 안 바뀐다');
+  // 셋 이상은 거부
+  assert.equal((await call('POST', `${P}/timetables/${tid}/cells/swap`, { pairs: [pairs[0], pairs[1], pairs[0]] })).status, 400);
+  // 두 쌍: 두 반이 같이 바뀐다
+  assert.equal((await call('POST', `${P}/timetables/${tid}/cells/swap`, { pairs })).status, 200);
+  const after = await snap();
+  assert.equal(after, [`${c1}:2:2`, `${c2}:1:1`].sort().join(' '));
+  // 같은 요청을 다시 보내면 원상
+  assert.equal((await call('POST', `${P}/timetables/${tid}/cells/swap`, { pairs })).status, 200);
+  assert.equal(await snap(), before);
+  // 옛 꼴(한 쌍)도 그대로 받는다
+  assert.equal((await call('POST', `${P}/timetables/${tid}/cells/swap`, pairs[0])).status, 200);
+  assert.ok((await snap()).includes(`${c1}:2:2`));
 });

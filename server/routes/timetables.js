@@ -50,7 +50,9 @@ async function saveCell(db, orgId, ttId, d) {
   );
 }
 const slotIn = z.object({ classroom_id: z.coerce.number().int().positive(), weekday: z.number().int().min(1).max(7), period: z.number().int().min(1).max(CEIL.periods) });
-const swapIn = z.object({ from: slotIn, to: slotIn });
+const pairIn = z.object({ from: slotIn, to: slotIn });
+// 옛 꼴 {from,to}(한 쌍) 도 새 꼴 {pairs:[…]}(최대 둘 — 이 선생님의 두 수업 서로 바꾸기) 도 받는다
+const swapIn = z.union([pairIn, z.object({ pairs: z.array(pairIn).min(1).max(2) })]).transform((v) => ({ pairs: 'pairs' in v ? v.pairs : [v] }));
 const CELL_COLS = 'classroom_id, weekday, period, subject_id, membership_id, second_membership_id, special_room_id';
 const REFS = {
   classroom_id: `SELECT 1 FROM classroom WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL`,
@@ -238,8 +240,8 @@ export function timetablesRouter(pool) {
       if (!tt) return notFound(res);
       const p = swapIn.safeParse(req.body);
       if (!p.success) return fail(res, 400, 'common.err.bad_input');
-      const { from, to } = p.data;
-      for (const x of [from, to]) {
+      const { pairs } = p.data;
+      for (const x of pairs.flatMap((q) => [q.from, q.to])) {
         if (!(await refOk(pool, 'classroom_id', x.classroom_id, req.orgId, tt))) return notFound(res);
       }
       const db = await pool.connect();
@@ -251,10 +253,12 @@ export function timetablesRouter(pool) {
               WHERE org_id = $1 AND timetable_id = $2 AND classroom_id = $3 AND weekday = $4 AND period = $5 AND deleted_at IS NULL FOR UPDATE`,
             [req.orgId, tt.id, x.classroom_id, x.weekday, x.period],
           )).rows[0] ?? {};
-        const a = await read(from);
-        const b = await read(to);
-        await saveCell(db, req.orgId, tt.id, { ...to, subject_id: a.subject_id, membership_id: a.membership_id, second_membership_id: a.second_membership_id ?? null, special_room_id: a.special_room_id });
-        await saveCell(db, req.orgId, tt.id, { ...from, subject_id: b.subject_id, membership_id: b.membership_id, second_membership_id: b.second_membership_id ?? null, special_room_id: b.special_room_id });
+        for (const { from, to } of pairs) { // 한 거래 안에서 쌍을 차례로 — 어느 하나가 실패하면 롤백으로 전부 안 바뀐다
+          const a = await read(from);
+          const b = await read(to);
+          await saveCell(db, req.orgId, tt.id, { ...to, subject_id: a.subject_id, membership_id: a.membership_id, second_membership_id: a.second_membership_id ?? null, special_room_id: a.special_room_id });
+          await saveCell(db, req.orgId, tt.id, { ...from, subject_id: b.subject_id, membership_id: b.membership_id, second_membership_id: b.second_membership_id ?? null, special_room_id: b.special_room_id });
+        }
         await db.query('COMMIT');
       } catch (e) {
         await db.query('ROLLBACK').catch(() => {});
@@ -263,7 +267,7 @@ export function timetablesRouter(pool) {
         db.release();
       }
       if (tt.status === TIMETABLE_STATUS.CONFIRMED) await audit(pool, { orgId: req.orgId, userId: req.session.userId, action: 'timetable.edit_confirmed', table: 'timetable', rowId: tt.id, after: { name: tt.name, swap: true } });
-      const w = limitWarnings(await loadConfig(pool, req.orgId), { periods: Math.max(from.period, to.period) });
+      const w = limitWarnings(await loadConfig(pool, req.orgId), { periods: Math.max(...pairs.flatMap((q) => [q.from.period, q.to.period])) });
       res.json(withWarnings({ ok: true, ...(await recheck(req.orgId, tt)) }, w));
     } catch (e) {
       if (e.code === '23505') return fail(res, 409, 'common.err.duplicate');
