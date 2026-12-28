@@ -1,6 +1,6 @@
 # 문구 전수 — guide (235줄)
 
-> 기계 추출(/tmp/t1607/dump.mjs · 레포 밖 · T-1607 에서 다시 뽑음). 「쓰는 곳」은 키 전체를 따옴표째 grep 한 결과 — 0건이면 키를 조립해 쓰는 곳(동적 키, 예: `guide.feature_${키}.name`)이거나 안 쓰는 문구다(가르지 않았다).
+> 기계 추출(/tmp/t1607/dump.mjs · 레포 밖 · T-1859 에서 다시 뽑음(0.3.24)). 「쓰는 곳」은 키 전체를 따옴표째 grep 한 결과 — 0건이면 키를 조립해 쓰는 곳(동적 키, 예: `guide.feature_${키}.name`)이거나 안 쓰는 문구다(가르지 않았다).
 > 「자리(언제)」는 문구 파일의 `_자리` 주석(화면 › 무엇 › 언제)을 그대로 옮겼다. 빈칸은 그 묶음에 `_자리` 가 없는 것.
 > `{이름}` 은 그릴 때 채우는 값, `(을/를)` 은 받침 따라 고르는 조사, `{낱말:특별실}` 은 학교가 고른 낱말(우리 학교 낱말)로 바뀌는 자리, `[[낱말]]` 은 낱말 풀이 링크, `**굵게**` 는 굵은 글자다(shared/text/index.js:1-4).
 
@@ -213,7 +213,7 @@
 | `guide.order.s3` | (필요하면) 명단 → 고정·금지·피하기 | 처음 안내 › 처음이면 이 순서로 줄 › 켜진 기능만 | shared/text/guide.js:317 | shared/feature-guide.js:40 |
 | `guide.order.s4` | 시안 저장 → 확정 | 처음 안내 › 처음이면 이 순서로 줄 › 켜진 기능만 | shared/text/guide.js:318 | shared/feature-guide.js:41 |
 | `guide.order.s5` | 출력 | 처음 안내 › 처음이면 이 순서로 줄 › 켜진 기능만 | shared/text/guide.js:319 | shared/feature-guide.js:42 |
-| `guide.help_gen.title` | 자동 생성 — 시수표를 넣었으면 시안을 만들어요 | 도움말 창 › 화면별 소개 › 자동 생성을 골랐을 때(화면 위에서 걷은 소개 글을 여기서 읽어요) | shared/text/guide.js:323 | web/src/grid/Guide.jsx:104 |
+| `guide.help_gen.title` | 자동 생성 — 시수표를 넣었으면 시안을 만들어요 | 도움말 창 › 화면별 소개 › 자동 생성을 골랐을 때(화면 위에서 걷은 소개 글을 여기서 읽어요) | shared/text/guide.js:323 | web/src/grid/Guide.jsx:112 |
 | `guide.welcome.s1` | 학교 자료 › 시수표 — 한 장 올리면 반·선생님·{낱말:교과}(이/가) 같이 들어가요 | 처음 안내 › 환영 창 목록 › 켜진 기능만 | shared/text/guide.js:327 | shared/feature-guide.js:48 |
 | `guide.welcome.s2` | 자동 생성 — 시안을 만들어요 | 처음 안내 › 환영 창 목록 › 켜진 기능만 | shared/text/guide.js:328 | shared/feature-guide.js:49 |
 | `guide.welcome.s3` | 필요하면 — 명단(선생님 계정)·고정·금지·피하기를 더 넣어요 | 처음 안내 › 환영 창 목록 › 켜진 기능만 | shared/text/guide.js:329 | shared/feature-guide.js:50 |
