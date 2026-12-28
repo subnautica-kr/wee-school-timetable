@@ -56,7 +56,8 @@ export const ROWS = Object.freeze([
   { id: 'oneSubjectDay', group: GROUP.MORE, textKey: 'rules.row.one_subject_day', rules: ['oneSubjectDay'], option: 'oneSubjectDay' },
 ].map((r) => Object.freeze(r)));
 export const ROW_BY_ID = Object.freeze(Object.fromEntries(ROWS.map((r) => [r.id, r])));
-export const pickTextKey = (row, pick) => `rules.pick.${row.id}.${pick}`; // 문구-예외: 문구 키 이름
+// 문구 키는 세 토막(영역.묶음.쓰임)만 읽힌다 → 「줄 문구 이름_고름」 밑줄 꼴(예 rules.pick.same_subject_adjacent)
+export const pickTextKey = (row, pick) => `rules.pick.${row.textKey.split('.').pop()}_${pick}`; // 문구-예외: 문구 키 이름
 
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 const rowOf = (r) => (typeof r === 'string' ? ROW_BY_ID[r] : r);
