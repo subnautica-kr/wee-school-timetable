@@ -42,6 +42,37 @@ test('명단 엑셀 열 맞추기', { skip }, async (tt) => {
     assert.deepEqual(roster.errors, []);
   });
 
+  // T-1845 — 다른 프로그램 명단은 「담임」 머리 아래 반 번호(2-1)를 적는다 → 담당 = 담임 · 담임 반 = 그 값
+  const term = Number((await pool.query(`INSERT INTO term (org_id, year, semester, status) VALUES ($1, 2026, 2, '진행') RETURNING id`, [orgId])).rows[0].id);
+  const room = {};
+  for (const [g, n] of [[2, 1], [2, 2], [4, 1], [4, 2]]) room[`${g}-${n}`] = Number((await pool.query(`INSERT INTO classroom (org_id, term_id, grade, class_no) VALUES ($1,$2,$3,$4) RETURNING id`, [orgId, term, g, n])).rows[0].id);
+  const homeName = async (k) => (await pool.query(`SELECT m.name, m.duty FROM classroom c JOIN membership m ON m.id = c.homeroom_membership_id WHERE c.id = $1`, [room[k]])).rows[0];
+
+  await tt.test('담임 칸에 반 번호(2-1)가 있으면 담당 담임 + 담임 반(T-1845)', async () => {
+    const buf = await book('명단', [['성명', 'ID', '담임'], ['하나샘', `${tag}-h1`, '2-1'], ['둘이샘', `${tag}-h2`, '2학년 2반'], ['셋이샘', `${tag}-h3`, '전담']]);
+    const pv = await call('POST', `${P}/roster/excel/preview`, buf);
+    assert.equal(pv.status, 200, JSON.stringify(pv.json));
+    const roster = pv.json.sheets.find((s) => s.name === 'roster');
+    assert.deepEqual(roster.errors, []);
+    assert.deepEqual(roster.add, [2, 3, 4]);
+    const ap = await call('POST', `${P}/roster/excel/apply`, buf);
+    assert.equal(ap.status, 200, JSON.stringify(ap.json));
+    assert.deepEqual(await homeName('2-1'), { name: '하나샘', duty: '담임' });
+    assert.deepEqual(await homeName('2-2'), { name: '둘이샘', duty: '담임' });
+    assert.equal((await pool.query(`SELECT duty FROM membership WHERE org_id = $1 AND name = '셋이샘'`, [orgId])).rows[0].duty, '전담');
+  });
+
+  await tt.test('담임 반 열에 값이 있으면 그 열이 반을 정한다(T-1845)', async () => {
+    const buf = await book('명단', [['성명', '담임', '반'], ['넷이샘', '4-1', '4-2']]);
+    const pv = await call('POST', `${P}/roster/excel/preview`, buf);
+    assert.equal(pv.status, 200, JSON.stringify(pv.json));
+    assert.deepEqual(pv.json.sheets.find((s) => s.name === 'roster').errors, []);
+    const ap = await call('POST', `${P}/roster/excel/apply`, buf);
+    assert.equal(ap.status, 200, JSON.stringify(ap.json));
+    assert.deepEqual(await homeName('4-2'), { name: '넷이샘', duty: '담임' });
+    assert.equal(await homeName('4-1'), undefined);
+  });
+
   const odd = [['선생님 성함', '사번', '메모'], ['다라샘', `${tag}-da`, '아무 글'], ['마바샘', '', '']];
   await tt.test('낯선 머리줄은 열 맞추기를 돌려준다', async () => {
     const pv = await call('POST', `${P}/roster/excel/preview`, await book('명단', odd));
