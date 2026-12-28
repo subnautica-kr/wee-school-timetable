@@ -68,7 +68,8 @@ test('격자 끌어 놓기는 저장을 한 번만 부르고 되돌리기에 한
   const src = await readFile(new URL('../web/src/grid/Grid.jsx', import.meta.url), 'utf8');
   const drop = src.slice(src.indexOf('const drop = async'), src.indexOf('// 끌어 옮기기는 포인터 이벤트'));
   assert.equal((drop.match(/await (save|swapCells)\(/g) || []).length, 1, drop);
-  assert.match(drop, /swapCells\(dropSwap\(/);
+  assert.match(drop, /const req = admin \? dropRequest\(/); // 맞바꿈 요청은 dropRequest(= dropSwap 한 번) · T-1847 부터 반 번호는 끈 칸에서
+  assert.match(drop, /await swapCells\(req\)/);
   assert.match(src, /if \(prev\.swap\) \{ const ok = await swapCells\(prev\.swap, \{ record: false \}\)/); // 성공했을 때만 되돌리기 줄을 뺀다(T-1686)
 });
 
