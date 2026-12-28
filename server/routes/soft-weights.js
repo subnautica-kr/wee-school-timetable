@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { requireOrgAction } from '../guard.js';
 import { audit } from '../audit.js';
 import { fail } from '../fail.js';
-import { BAND, DAY_MODE } from '../../shared/codes.js';
+import { BAND, DAY_MODE, SOFT_OFF_KEYS } from '../../shared/codes.js';
 import { CEIL } from '../orgConfig.js';
 import { currentTerm } from './school.js';
 
@@ -19,6 +19,8 @@ const weights = z.object({
   ruleBand: z.record(z.string().max(40), z.enum(Object.values(BAND))).optional(),
   tierMult: z.record(z.enum(['1', '2', '3']), w).optional(),
   avoidanceTierMult: z.record(z.enum(['1', '2', '3']), w).optional(),
+  // 상관없음으로 끈 규칙 키(5차 C2) — 없으면 옛 꼴. 생성 재료에서 levels 「끔」으로 얹는다
+  off: z.array(z.enum(SOFT_OFF_KEYS)).max(SOFT_OFF_KEYS.length).transform((a) => [...new Set(a)]).optional(),
   // 권장 규칙 재료: 숫자 값 · 선택 규칙 켜기 — 생성기 soft-adapter.js 가 읽는다
   params: z.object({
     maxConsec: z.number().int().min(1).max(CEIL.periods).optional(),
@@ -96,7 +98,13 @@ export function softWeightsRouter(pool) {
   r.get('/soft-weights', view, guard(async (req, res) => {
     const { rows } = await pool.query(`SELECT soft_weights FROM org WHERE id = $1 AND deleted_at IS NULL`, [req.orgId]);
     const tiers = await pool.query(`SELECT id, tier FROM membership WHERE org_id = $1 AND deleted_at IS NULL AND tier IS NOT NULL`, [req.orgId]);
-    res.json({ weights: rows[0]?.soft_weights ?? {}, tiers: tiers.rows.map((t) => ({ membership_id: Number(t.id), tier: t.tier })) });
+    // 신호 셋 — 그 학교에 그 줄이 쓸모 있나(화면이 「쓰는 학교만」 줄을 보일지 가르는 재료): gather 낱개 모으기를 켠 시수표 줄 · sync 진도 맞춤 줄 · rooms 특별실
+    const t = await currentTerm(pool, req.orgId);
+    const sig = (await pool.query(
+      `SELECT EXISTS (SELECT 1 FROM teaching_load WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL AND gather_singles) AS gather,
+              EXISTS (SELECT 1 FROM teaching_load WHERE org_id = $1 AND term_id = $2 AND deleted_at IS NULL AND sync_progress) AS sync,
+              EXISTS (SELECT 1 FROM special_room WHERE org_id = $1 AND deleted_at IS NULL) AS rooms`, [req.orgId, t.id])).rows[0];
+    res.json({ weights: rows[0]?.soft_weights ?? {}, signals: { gather: !!sig.gather, sync: !!sig.sync, rooms: !!sig.rooms }, tiers: tiers.rows.map((t) => ({ membership_id: Number(t.id), tier: t.tier })) });
   }));
 
   r.put('/soft-weights', manage, guard(async (req, res) => {

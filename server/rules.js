@@ -1,6 +1,7 @@
 // 규칙 수위 — 한 곳. 앱은 업무 규칙을 거부하지 않고 세 수위로만 말한다.
 //   알림: 저장됨 · 노랑 목록  /  경고: 저장됨 · 빨강 · 되돌리기  /  재확인: 「그래도 저장할까요」 한 번 묻고 저장  /  끔
 import { t } from '../shared/text/index.js';
+import { SOFT_OFF_KEYS } from '../shared/codes.js';
 
 const LV = { NOTE: '알림', WARN: '경고', RECHECK: '재확인', OFF: '끔' }; // 문구-예외: 저장 값
 export const LEVELS = [LV.NOTE, LV.WARN, LV.RECHECK, LV.OFF];
@@ -42,6 +43,13 @@ export function resolveLevels(stored) {
 export async function getRuleLevels(pool, orgId) {
   const { rows } = await pool.query(`SELECT rule_levels FROM org WHERE id = $1 AND deleted_at IS NULL`, [orgId]);
   return resolveLevels(rows[0]?.rule_levels);
+}
+
+// 생성 재료용 — 저장값의 off(끈 권장 규칙 키들)를 levels 위에 「끔」으로 얹는다. off 가 없거나 비면 levels 를 그대로(같은 객체) 돌려준다.
+export function levelsWithOff(levels, off) {
+  if (!Array.isArray(off) || !off.length) return levels;
+  const keys = off.filter((k) => SOFT_OFF_KEYS.includes(k));
+  return keys.length ? { ...levels, ...Object.fromEntries(keys.map((k) => [k, LV.OFF])) } : levels;
 }
 
 // 위반 목록 [{rule, detail}] → 수위를 붙인 목록. 「끔」은 뺀다. 거부하지 않는다.

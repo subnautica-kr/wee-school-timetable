@@ -57,3 +57,5 @@ export const DAY_MODE = freeze({ SPREAD: '분산', PACK: '몰기' });
 // 규칙 수준(level) — server/rules.js 의 LV 와 같은 값
 export const LEVEL = freeze({ NOTE: '알림', WARN: '경고', RECHECK: '재확인', OFF: '끔' });
 export const LEVEL_OFF = LEVEL.OFF;
+// 「상관없음」으로 끌 수 있는 권장 규칙 다섯(org.soft_weights.off · 5차 C2) — 생성 재료에서 levels 「끔」으로 얹힌다. 규칙 키는 web/src/gen/soft.js 의 SOFT_RULES 와 같다
+export const SOFT_OFF_KEYS = freeze(['cycleSpread', 'subjAdjacent', 'prefConsec', 'consecutive', 'teacherDayCompact']);

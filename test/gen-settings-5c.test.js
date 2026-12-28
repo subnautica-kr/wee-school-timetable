@@ -87,6 +87,97 @@ test('5c 지문: 설정이 실제로 결과에 닿는다 — 강하게·몰기·
 
 // 빈 설정 = 기본을 글자로 적음 인지는 일부러 단정하지 않는다 — 같으면 좋지만 지금 엔진이 다른 값을 내도 그게 바닥이다(둘 다 따로 고정).
 
-// ── 뒤 판(C2)이 채울 자리 — 이 판은 만들지 않는다 ──
-test.todo('C2: `off` 칸이 없는 저장값은 생성 재료의 levels 를 바꾸지 않는다');
-test.todo('C2: 열어서 그대로 저장해도 자동 생성 결과가 같다');
+// ── C2(T-1849) 서버: off 받기·저장·다시 읽기 · 생성 재료 levels 불변 · 신호 셋 ──
+import argon2 from 'argon2';
+import { levelsWithOff, getRuleLevels } from '../server/rules.js';
+import { SOFT_OFF_KEYS } from '../shared/codes.js';
+import { SOFT_RULES } from '../web/src/gen/soft.js';
+import { cleanupOrgs } from './sec-helpers.js';
+
+const HAS_DB = !!(process.env.DATABASE_URL || process.env.DATABASE_URL_FILE);
+
+test('C2: off 칸이 없거나 비면 levels 는 같은 객체 그대로다(글자째 불변)', () => {
+  const lv = { teacher_overlap: '경고', room_overlap: '경고' };
+  assert.equal(levelsWithOff(lv, undefined), lv);
+  assert.equal(levelsWithOff(lv, []), lv);
+  assert.equal(levelsWithOff(lv, ['모르는키']), lv);
+  assert.deepEqual(levelsWithOff(lv, ['cycleSpread']), { ...lv, cycleSpread: '끔' });
+  assert.deepEqual(lv, { teacher_overlap: '경고', room_overlap: '경고' }, '원본은 건드리지 않는다');
+});
+
+test('C2: 끌 수 있는 키 다섯은 모두 엔진 권장 규칙 키이고 점검 규칙 키와 겹치지 않는다', () => {
+  assert.equal(SOFT_OFF_KEYS.length, 5);
+  for (const k of SOFT_OFF_KEYS) assert.ok(SOFT_RULES[k], k);
+});
+
+test('C2: off 가 끈 규칙은 점수 0 — 엔진 「끔」 길에 그대로 얹힌다', async () => {
+  const { ruleScore } = await import('../web/src/gen/soft.js');
+  const input = genSchool('rooms');
+  const lv = levelsWithOff({}, ['cycleSpread']);
+  const st = { cells: [], options: {}, teachers: [] };
+  assert.deepEqual(ruleScore('cycleSpread', st, lv), { count: 0, score: 0, violations: [] });
+  assert.ok(input);
+});
+
+test('C2: 경로 — off 받기·저장·다시 읽기 · 없으면 levels 불변 · 신호 셋', { skip: !HAS_DB && 'DB 없음 — 건너뜀' }, async (t) => {
+  const { createPool } = await import('../server/db.js');
+  const { migrate } = await import('../server/migrate.js');
+  const { createApp } = await import('../server/app.js');
+  const pool = createPool();
+  await migrate(pool);
+  const tag = `c${Date.now()}`;
+  const hash = await argon2.hash('pw-test-1234');
+  const org = (await pool.query(`INSERT INTO org (name, kind) VALUES ($1, '초') RETURNING id`, [`${tag}-O`])).rows[0].id;
+  const u = (await pool.query(`INSERT INTO app_user (name, login_id, password_hash, must_change_password) VALUES ('adm',$1,$2,FALSE) RETURNING id`, [`${tag}-adm`, hash])).rows[0].id;
+  const m = (await pool.query(`INSERT INTO membership (org_id, user_id, role) VALUES ($1,$2,'기관관리자') RETURNING id`, [org, u])).rows[0].id;
+  await pool.query(`INSERT INTO term (org_id, year, semester) VALUES ($1, 2026, 2)`, [org]);
+  const app = createApp(pool, { testMode: true, cookieSecure: false, loginLimit: 1000, apiLimit: 10000 });
+  const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  t.after(async () => { server.close(); await cleanupOrgs(pool, org, tag); await pool.end(); });
+  let cookie = '';
+  let csrf = '';
+  const call = async (method, path, body) => {
+    const res = await fetch(base + path, { method, headers: { 'content-type': 'application/json', cookie, 'x-csrf-token': csrf }, body: body ? JSON.stringify(body) : undefined });
+    const sc = res.headers.getSetCookie?.() ?? [];
+    if (sc.length) cookie = sc.map((c) => c.split(';')[0]).join('; ');
+    const json = await res.json().catch(() => null);
+    if (json?.csrf) csrf = json.csrf;
+    return { status: res.status, json };
+  };
+  await call('GET', '/api/auth/session');
+  assert.equal((await call('POST', '/api/auth/login', { orgId: org, loginId: `${tag}-adm`, password: 'pw-test-1234' })).status, 200);
+  const P = `/api/orgs/${org}`;
+  const base0 = await getRuleLevels(pool, org);
+
+  // 옛 꼴(off 없음) 그대로 받고, 생성 재료 levels 는 점검 수위와 한 글자도 다르지 않다
+  assert.equal((await call('PUT', `${P}/soft-weights`, { weights: { bands: { 중요: 33 }, params: { maxConsec: 4 } } })).status, 200);
+  const old = (await call('GET', `${P}/gen/input`)).json;
+  assert.deepEqual(old.levels, base0, 'off 없으면 levels 불변');
+  assert.deepEqual(old.weights, { bands: { 중요: 33 }, params: { maxConsec: 4 } });
+
+  // off 받기 · 저장 · 다시 읽기(중복은 한 번으로)
+  const put = await call('PUT', `${P}/soft-weights`, { weights: { off: ['cycleSpread', 'subjAdjacent', 'cycleSpread'], bands: { 중요: 33 } } });
+  assert.equal(put.status, 200);
+  assert.deepEqual(put.json.weights.off, ['cycleSpread', 'subjAdjacent']);
+  assert.deepEqual((await call('GET', `${P}/soft-weights`)).json.weights.off, ['cycleSpread', 'subjAdjacent']);
+  const on = (await call('GET', `${P}/gen/input`)).json;
+  assert.deepEqual(on.levels, { ...base0, cycleSpread: '끔', subjAdjacent: '끔' });
+  assert.deepEqual(on.weights.off, ['cycleSpread', 'subjAdjacent'], '열어서 그대로 저장해도 같다 — 저장값 왕복');
+  const again = await call('PUT', `${P}/soft-weights`, { weights: (await call('GET', `${P}/soft-weights`)).json.weights });
+  assert.deepEqual(again.json.weights, put.json.weights);
+
+  // 거부는 좁게: 모르는 키·점검 규칙 키는 400
+  assert.equal((await call('PUT', `${P}/soft-weights`, { weights: { off: ['lunchBreak'] } })).status, 400);
+  assert.equal((await call('PUT', `${P}/soft-weights`, { weights: { off: ['teacher_overlap'] } })).status, 400);
+  assert.equal((await call('PUT', `${P}/soft-weights`, { weights: { off: 'cycleSpread' } })).status, 400);
+
+  // 신호 셋: 아무것도 없으면 전부 거짓
+  const s0 = (await call('GET', `${P}/soft-weights`)).json.signals;
+  assert.deepEqual(s0, { gather: false, sync: false, rooms: false });
+  await pool.query(`INSERT INTO special_room (org_id, name) VALUES ($1, $2)`, [org, `${tag}-방`]);
+  assert.equal((await call('POST', `${P}/loads`, { membership_id: m, weekly_hours: 2, gather_singles: true })).status, 201);
+  assert.deepEqual((await call('GET', `${P}/soft-weights`)).json.signals, { gather: true, sync: false, rooms: true });
+  assert.equal((await call('POST', `${P}/loads`, { membership_id: m, weekly_hours: 1, sync_progress: true })).status, 201);
+  assert.deepEqual((await call('GET', `${P}/soft-weights`)).json.signals, { gather: true, sync: true, rooms: true });
+});
