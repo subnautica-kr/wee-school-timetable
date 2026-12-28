@@ -29,7 +29,7 @@ export default function RuleRow({ row: rowOrId, weights, onChange, disabled = fa
     const second = secondBandRule(row, weights);
     const data = row.picks.map((p) => ({ value: p, label: t(pickKey(row, p)) }));
     control = (
-      <Group gap={6} wrap="nowrap">
+      <Group gap={6} wrap="wrap">
         <SegmentedControl
           size="xs" data={data} value={cur.pick ?? ''} disabled={disabled}
           aria-label={t('rules.rowui.pick_label', { 줄: name })}
@@ -45,8 +45,8 @@ export default function RuleRow({ row: rowOrId, weights, onChange, disabled = fa
     control = bandSelect(row.rules[0], t('rules.rowui.band_label', { 줄: name }), 'lead');
   }
   return (
-    <Group justify="space-between" wrap="nowrap" data-rule-row={row.id} data-changed={changed ? '1' : '0'}>
-      <Group gap={8} wrap="nowrap">
+    <Group justify="space-between" wrap="wrap" data-rule-row={row.id} data-changed={changed ? '1' : '0'}>
+      <Group gap={8} wrap="wrap">
         <Text size="sm"><T k={row.textKey} /></Text>
         {changed && <Badge size="xs" variant="light">{t('rules.rowui.changed')}</Badge>}
       </Group>

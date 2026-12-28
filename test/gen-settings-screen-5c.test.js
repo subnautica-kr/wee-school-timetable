@@ -171,3 +171,12 @@ test('C3b 서버 왕복: 열어서(GET) 그대로 저장(PUT saveBody)해도 저
     assert.deepEqual(after.levels, before.levels, `${name}: 생성 재료 levels`);
   }
 });
+
+// T-1856 — 좁은 폭(390px)에서 줄이 화면 밖으로 안 나간다: 줄 바깥·이름·고르개 묶음 Group 은 줄바꿈 가능이어야 한다.
+test('T-1856: 줄 부품의 Group 은 nowrap 이 아니다(고르개 묶음이 줄바꿈 가능)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../web/src/rules/RuleRow.jsx', import.meta.url), 'utf8');
+  assert.ok(!/wrap="nowrap"/.test(src), 'RuleRow 에 wrap="nowrap" 없음');
+  assert.match(src, /<Group gap=\{6\} wrap="wrap">\s*<SegmentedControl/, '고르개 묶음 wrap');
+  assert.match(src, /<Group justify="space-between" wrap="wrap" data-rule-row/, '줄 바깥 wrap');
+});
