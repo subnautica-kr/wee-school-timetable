@@ -167,14 +167,15 @@ export const rosterSpec = {
   get sheet() { return t('roster.excel.sheet'); },
   get help() { return `${t('roster.excel.help')} ${t('roster.excel.help_gen')}`; }, // 도움말 시트엔 새 열 이름을 늘 적는다(값 없는 학교도 열을 더해 적을 수 있게)
   table: 'membership',
+  ignoreHeads: ['roster.legacy_sheet.h_role', 'roster.legacy_sheet.read_role_old'], // 옛 「다른 꼴」 양식의 권한·역할 열 — 읽고 버린다(T-1834 · 이 길은 계정·권한을 안 건드린다) · 별칭·버림 낱말은 옛 양식 문구 키(legacy_sheet.*)를 그대로 쓴다 — 옛 길을 걷어도 그 키는 남길 것
   removable: false, // 명단 줄 지우기는 관리자 잠김 위험이 있어 엑셀로는 안 연다(명단 탭 지우기 길이 맡는다)
   cols: [
-    headed(RO, 'name', false, { dbcols: ['name'], required: true, max: NAME_MAX, read: (s) => ({ set: { name: s } }) }),
-    headed(RO, 'duty', false, { dbcols: ['duty'], list: (ctx) => ctx?.cfg?.duties ?? [],
+    headed(RO, 'name', false, { alias: ['roster.legacy_sheet.read_name_alt'], dbcols: ['name'], required: true, max: NAME_MAX, read: (s) => ({ set: { name: s } }) }),
+    headed(RO, 'duty', false, { alias: ['roster.legacy_sheet.h_duty'], dbcols: ['duty'], list: (ctx) => ctx?.cfg?.duties ?? [],
       read: (s, ctx) => { const d = dutyFromText(ctx.cfg, s); return d === undefined ? { error: t('roster.excel_err.duty') } : { set: { duty: d } }; } }),
     headed(RO, 'birth', true, { dbcols: ['birth_date'], read: readBirth }),
-    headed(RO, 'loginId', true, { dbcols: [], read: () => ({ set: {} }) }, 'login'),
-    headed(RO, 'homeroom', true, { dbcols: [], keepBlank: true, norm: homeCanon,
+    headed(RO, 'loginId', true, { alias: ['roster.legacy_sheet.h_id', 'roster.legacy_sheet.read_id_lower'], dbcols: [], read: () => ({ set: {} }) }, 'login'),
+    headed(RO, 'homeroom', true, { alias: ['roster.legacy_sheet.h_class'], dbcols: [], keepBlank: true, norm: homeCanon,
       read: (s, ctx) => {
         if (!s) return { set: {} };
         const g = parseHomeCell(s);
@@ -264,10 +265,59 @@ export function sheetCols(spec, head = []) {
     return head.findIndex((h) => names.has(String(h ?? '').trim()));
   };
   return {
-    cols: spec.cols.map((c) => find(() => c.head, ...(c.old != null ? [() => c.old] : []), ...(c.oldHead ? [() => c.oldHead] : []))), // oldHead: 이름을 바꾼 열 머리의 옛 이름(T-1714)
+    cols: spec.cols.map((c) => find(() => c.head, ...(c.old != null ? [() => c.old] : []), ...(c.oldHead ? [() => c.oldHead] : []), ...(c.alias ?? []).map((k) => () => t(k)))), // oldHead: 이름을 바꾼 열 머리의 옛 이름(T-1714) · alias: 옛 양식 머리 문구 키(T-1834)
     key: find(() => t('school.excel.key_name'), () => t('school.excel.key_head')),
     remove: spec.removable ? find(() => t('school.excel.remove_name'), () => t('school.excel.remove_head')) : -1,
   };
+}
+
+// 명단 열 맞추기(T-1834) — 명단 시트 머리줄을 못 알아보면 미리 보기가 { needMap } 을 돌려주고, 화면이 ?map= 으로 다시 부른다.
+// 명단 시트 = 「명단」 시트 · 아는 시트가 하나도 없으면 첫 시트(옛 양식·다른 프로그램 파일).
+const MAP_ROWS = 5; // needMap 에 실어 보내는 보기 줄 수(머리줄 아래)
+const rosterSheetName = (book) => (book[rosterSpec.sheet] ? rosterSpec.sheet : EXCEL_SPECS.some((s) => book[s.sheet]) ? null : Object.keys(book)[0] ?? null);
+// 머리줄 검사 — 이름 열을 못 찾았거나, 비지 않은 머리 칸 중 아무 열(별칭·관리 번호·지움·버리는 열)에도 안 맞는 칸이 있으면 needMap
+export function rosterNeedMap(book) {
+  const name = rosterSheetName(book);
+  const rows = name ? book[name] : null;
+  if (!rows || !rows.slice(1).some((r) => (r ?? []).some((c) => String(c ?? '').trim()))) return null;
+  const headers = (rows[0] ?? []).map((h) => String(h ?? '').trim());
+  const sc = sheetCols(rosterSpec, headers);
+  const drop = new Set(rosterSpec.ignoreHeads.flatMap((k) => bothWords(() => t(k))));
+  const known = new Set([...sc.cols, sc.key, sc.remove].filter((i) => i >= 0));
+  const unknown = headers.map((h, i) => (h && !known.has(i) && !drop.has(h) ? i : -1)).filter((i) => i >= 0);
+  if (name === rosterSpec.sheet && sc.cols[0] >= 0 && !unknown.length) return null; // 시트 이름을 모르는 파일은 늘 한 번 맞춘다
+  return {
+    needMap: true,
+    sheet: name,
+    headers,
+    rows: rows.slice(1).filter((r) => (r ?? []).some((c) => String(c ?? '').trim())).slice(0, MAP_ROWS).map((r) => headers.map((_, i) => String(r[i] ?? '').trim())),
+    guess: Object.fromEntries(rosterSpec.cols.map((c, i) => [c.key, sc.cols[i]]).filter(([, i]) => i >= 0)),
+    unknown,
+    fields: rosterSpec.cols.map((c) => ({ key: c.key, head: c.head, required: !!c.required })),
+  };
+}
+// ?map= 글자 → { 열 key: 0부터 열 번호 } · 틀리면 400(모르는 key · 번호 겹침 · 이름 열 없음)
+export function parseRosterMap(text) {
+  let m;
+  try { m = JSON.parse(String(text)); } catch { throw err(400, 'roster.excel_err.bad_map'); }
+  const keys = new Set(rosterSpec.cols.map((c) => c.key));
+  if (!m || typeof m !== 'object' || Array.isArray(m)) throw err(400, 'roster.excel_err.bad_map');
+  const ent = Object.entries(m).filter(([, v]) => v != null && v !== -1);
+  if (ent.some(([k, v]) => !keys.has(k) || !Number.isInteger(v) || v < 0 || v > 200) || new Set(ent.map(([, v]) => v)).size !== ent.length || !ent.some(([k]) => k === 'name')) throw err(400, 'roster.excel_err.bad_map');
+  return Object.fromEntries(ent);
+}
+// 열 맞춤 적용 — 명단 시트 머리줄만 바꿔 쓴다: 맞춘 열은 그 열 머리로, 관리 번호·지움은 그대로, 나머지 칸은 비운다(읽지 않음). 줄 값은 안 건드린다.
+export function applyRosterMap(book, map) {
+  const name = rosterSheetName(book);
+  if (!name) throw err(400, 'roster.excel_err.bad_map');
+  const rows = book[name];
+  const head = rows[0] ?? [];
+  const sc = sheetCols(rosterSpec, head);
+  const at = new Map(Object.entries(map).map(([k, i]) => [i, rosterSpec.cols.find((c) => c.key === k).head]));
+  const width = Math.max(head.length, ...at.keys()) + 1;
+  const newHead = Array.from({ length: width }, (_, i) => (at.has(i) ? at.get(i) : i === sc.key || i === sc.remove ? head[i] : ''));
+  const out = { ...book, [rosterSpec.sheet]: [newHead, ...rows.slice(1)] };
+  return out;
 }
 
 const KEY_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD9D9D9' } };
